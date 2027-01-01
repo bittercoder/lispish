@@ -158,7 +158,10 @@ internal sealed partial class Server
         private void SetUpMembers()
         {
             var imported = new System.Collections.Generic.List<string>(server.Session?.Imports() ?? []);
-            foreach (var space in lists.Forms.Concat(LoadedWith().SelectMany(f => new SourceLists(f.Text).Forms))
+            var loaded = LoadedWith().ToList();
+            // A file that does not parse may import anything. It is reported where it is asked for.
+            if (loaded.Any(f => Diagnostics.FirstError(f.Text) is not null)) return;
+            foreach (var space in lists.Forms.Concat(loaded.SelectMany(f => new SourceLists(f.Text).Forms))
                          .SelectMany(ImportedAlone).Distinct())
             {
                 // A type brings no extension methods. What is not loaded here may be a namespace that the run loads.
@@ -195,7 +198,14 @@ internal sealed partial class Server
                 return null;
             var type = KnownAs(new Symbol(parts[0].Text) { Position = symbol.Position })?.Type;
             var mayBeNil = false;
-            for (var i = 1; i < parts.Count && type is not null; i++)
+            var first = 1;
+            if (type is null && StaticStart(parts) is var (owner, member))
+            {
+                type = DotNet.StaticValueResult(owner, parts[member].Text, member == parts.Count - 1 ? arguments : 0);
+                first = member + 1;
+            }
+
+            for (var i = first; i < parts.Count && type is not null; i++)
             {
                 if (DotNet.ExactTypes(type) is not { } types) return null;
                 mayBeNil |= (symbol.Name[0] == '?' || parts[i - 1].Safe) && TypeSubstitution.WithoutNil(type) != type;

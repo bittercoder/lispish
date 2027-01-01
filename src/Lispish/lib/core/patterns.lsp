@@ -1,4 +1,4 @@
-(needs ordering unions)
+(needs ordering unions assume)
 
 ; (match x pattern result... :else result) evaluates the result of the clause whose pattern fits x.
 ;
@@ -18,7 +18,7 @@
 ; ? (a test of the value), app (a pattern of what a function gives), == (equal to a value), dict and the records and types.
 (def %pattern-expanders (mutable-dict))
 
-(defn %pattern-check-name [name]
+(defn %pattern-check-name [name] :returns Any
   (when (any? (fn [h] (equals h name)) (append %match-core-heads (list "list" "quote")))
     (%union-fail "defpattern" (str name " is a pattern that match has"))))
 
@@ -31,25 +31,25 @@
      '~name))
 
 ; A vector pattern [a b & rest], which is also written (list a b & rest), as the constructors that it is made of, a head and a tail, or the empty list.
-(defn %match-list-pattern [items]
-  (cond (empty? items) '(%empty)
-        (and (symbol? (first items)) (equals (str (first items)) "&"))
-        (if (= (count items) 2)
-            (%match-expand (second items))
+(defn %match-list-pattern [items] :returns Any
+  (cond (empty? (%assume (or Seq nil) items)) '(%empty)
+        (and (symbol? (first (%assume (or Seq nil) items))) (equals (str (first (%assume (or Seq nil) items))) "&"))
+        (if (= (count (%assume (or Seq nil) items)) 2)
+            (%match-expand (second (%assume (or Seq nil) items)))
             (%union-fail "match" "& takes the one pattern that follows it"))
-        :else (list '%cons (%match-expand (first items)) (%match-list-pattern (rest items)))))
+        :else (list '%cons (%match-expand (first (%assume (or Seq nil) items))) (%match-list-pattern (rest (%assume (or Seq nil) items))))))
 
 ; Each second item of the pairs that follow a pattern's head, as a pattern.
-(defn %match-expand-pairs [items]
-  (cond (empty? items) '()
-        (empty? (rest items)) items
-        :else (cons (first items) (cons (%match-expand (second items)) (%match-expand-pairs (rest (rest items)))))))
+(defn %match-expand-pairs [items] :returns Any
+  (cond (empty? (%assume (or Seq nil) items)) '()
+        (empty? (rest (%assume (or Seq nil) items))) items
+        :else (cons (first (%assume (or Seq nil) items)) (cons (%match-expand (second (%assume (or Seq nil) items))) (%match-expand-pairs (rest (rest (%assume (or Seq nil) items))))))))
 
 ;  #(a b) was a vector pattern, and is now read as a function, which prints as it was written.
 (defn %match-old-vector? [pattern]
   (and (some? (%match-head pattern)) (.StartsWith (pr-str pattern) "#(")))
 
-(defn %match-old-vector [pattern]
+(defn %match-old-vector [pattern] :returns Any
   (let [written (pr-str (apply vector (nth 2 pattern)))]
     (%syntax-error pattern "Unknown pattern"
                    (str "match: " (pr-str pattern) " is a function, not a pattern, as in " written)
@@ -57,57 +57,57 @@
                    (str "A vector pattern is written in square brackets: " written))))
 
 ; The pattern as the ones that the compiler knows.
-(defn %match-expand [pattern]
+(defn %match-expand [pattern] :returns Any
   (let [head (%match-head pattern)]
     (cond (%match-old-vector? pattern) (%match-old-vector pattern)
           (vector? pattern) (%match-list-pattern (%list-items pattern))
           (nil? head) pattern
           (some? (get %pattern-expanders head))
-          (%match-expand (apply (get %pattern-expanders head) (rest pattern)))
-          (equals head "list") (%match-list-pattern (rest pattern))
+          (%match-expand (apply (get %pattern-expanders head) (rest (%assume (or Seq nil) pattern))))
+          (equals head "list") (%match-list-pattern (rest (%assume (or Seq nil) pattern)))
           (equals head "quote") (list '== pattern)
           (equals head "?")
-          (cond (< (count pattern) 2) (%union-fail "match" "? takes a test")
-                (= (count pattern) 2) pattern
-                :else (cons 'and (cons (list '? (second pattern)) (apply list (map %match-expand (drop 2 pattern))))))
-          (equals head "==") (if (= (count pattern) 2) pattern (%union-fail "match" "== takes one value"))
+          (cond (< (count (%assume (or Seq nil) pattern)) 2) (%union-fail "match" "? takes a test")
+                (= (count (%assume (or Seq nil) pattern)) 2) pattern
+                :else (cons 'and (cons (list '? (second (%assume (or Seq nil) pattern))) (apply list (map %match-expand (drop 2 (%assume (or Seq nil) pattern)))))))
+          (equals head "==") (if (= (count (%assume (or Seq nil) pattern)) 2) pattern (%union-fail "match" "== takes one value"))
           (equals head "app")
-          (if (= (count pattern) 3)
-              (list (first pattern) (second pattern) (%match-expand (nth 2 pattern)))
+          (if (= (count (%assume (or Seq nil) pattern)) 3)
+              (list (first (%assume (or Seq nil) pattern)) (second (%assume (or Seq nil) pattern)) (%match-expand (nth 2 pattern)))
               (%union-fail "match" "app takes a function and a pattern"))
           (equals head "dict")
-          (if (even? (count (rest pattern)))
-              (cons (first pattern) (%match-expand-pairs-of-dict (rest pattern)))
+          (if (even? (count (rest (%assume (or Seq nil) pattern))))
+              (cons (first (%assume (or Seq nil) pattern)) (%match-expand-pairs-of-dict (rest (%assume (or Seq nil) pattern))))
               (%union-fail "match" "dict takes a pattern for each key"))
-          (%match-core? pattern) (cons (first pattern) (apply list (map %match-expand (rest pattern))))
-          (%match-record? pattern) (cons (first pattern) (apply list (map %match-expand (rest pattern))))
-          (> (count pattern) 1) (cons (first pattern) (cons (%match-expand (second pattern)) (%match-expand-pairs (apply list (drop 2 pattern)))))
+          (%match-core? pattern) (cons (first (%assume (or Seq nil) pattern)) (apply list (map %match-expand (rest (%assume (or Seq nil) pattern)))))
+          (%match-record? pattern) (cons (first (%assume (or Seq nil) pattern)) (apply list (map %match-expand (rest (%assume (or Seq nil) pattern)))))
+          (> (count (%assume (or Seq nil) pattern)) 1) (cons (first (%assume (or Seq nil) pattern)) (cons (%match-expand (second (%assume (or Seq nil) pattern))) (%match-expand-pairs (apply list (drop 2 (%assume (or Seq nil) pattern))))))
           :else pattern)))
 
-(defn %match-expand-pairs-of-dict [items]
-  (if (empty? items) '() (cons (first items) (cons (%match-expand (second items)) (%match-expand-pairs-of-dict (rest (rest items)))))))
+(defn %match-expand-pairs-of-dict [items] :returns Any
+  (if (empty? (%assume (or Seq nil) items)) '() (cons (first (%assume (or Seq nil) items)) (cons (%match-expand (second (%assume (or Seq nil) items))) (%match-expand-pairs-of-dict (rest (rest (%assume (or Seq nil) items))))))))
 
 ; The clauses as (pattern result guards) lists, where guards is empty or holds the one expression that follows :when.
-(defn %match-no-result [who pattern]
+(defn %match-no-result [who pattern] :returns Any
   (%syntax-error pattern "Missing result" (str who ": " (pr-str pattern) " has no result")
                  "this pattern has no result after it"
                  "Clauses are a pattern and then its result, one after another, as in (match x 1 :one :else :other)."))
 
-(defn %match-clauses [clauses &optional (who "match")]
-  (cond (empty? clauses) '()
-        (empty? (rest clauses)) (%match-no-result who (first clauses))
-        (equals (second clauses) :when)
-        (cond (equals (first clauses) :else) (%union-fail who ":else cannot have a :when")
-              (< (count clauses) 4) (%match-no-result who (first clauses))
-              :else (cons (list (first clauses) (nth 3 clauses) (list (nth 2 clauses)))
-                          (%match-clauses (drop 4 clauses) who)))
-        :else (cons (list (first clauses) (second clauses) '()) (%match-clauses (rest (rest clauses)) who))))
+(defn %match-clauses [clauses &optional (who "match")] :returns Any
+  (cond (empty? (%assume (or Seq nil) clauses)) '()
+        (empty? (rest (%assume (or Seq nil) clauses))) (%match-no-result who (first (%assume (or Seq nil) clauses)))
+        (equals (second (%assume (or Seq nil) clauses)) :when)
+        (cond (equals (first (%assume (or Seq nil) clauses)) :else) (%union-fail who ":else cannot have a :when")
+              (< (count (%assume (or Seq nil) clauses)) 4) (%match-no-result who (first (%assume (or Seq nil) clauses)))
+              :else (cons (list (first (%assume (or Seq nil) clauses)) (nth 3 clauses) (list (nth 2 clauses)))
+                          (%match-clauses (drop 4 (%assume (or Seq nil) clauses)) who)))
+        :else (cons (list (first (%assume (or Seq nil) clauses)) (second (%assume (or Seq nil) clauses)) '()) (%match-clauses (rest (rest (%assume (or Seq nil) clauses))) who))))
 
-(defn %match-else? [clause] (equals (first clause) :else))
+(defn %match-else? [clause] (equals (first (%assume (or Seq nil) clause)) :else))
 
-(defn %match-nil? [clause] (equals (first clause) nil))
+(defn %match-nil? [clause] (equals (first (%assume (or Seq nil) clause)) nil))
 
-(defn %match-guarded? [clause] (not (empty? (nth 2 clause))))
+(defn %match-guarded? [clause] (not (empty? (%assume (or Seq nil) (nth 2 clause)))))
 
 ;  The name of the head of a pattern that is a list, as a string, or nil.
 (defn %match-head [pattern]
@@ -124,11 +124,11 @@
 ;  The record that the head of a pattern names where the match is, as record-of describes it, or nil.
 (defn %match-record-of [pattern]
   (when (and (some? (%match-head pattern)) (not (%match-core? pattern)))
-    (when-let [record (record-of (first pattern))]
+    (when-let [record (record-of (first (%assume (or Seq nil) pattern)))]
       (unless (some? (get %union-retired (first record)))
         record))))
 
-(defn %match-union-of [record] (get %union-of (first record)))
+(defn %match-union-of [record] :returns Any (get %union-of (first (%assume (or Seq nil) record))))
 
 ; Whether a pattern is a case of a union, which a type is not.
 (defn %match-union-case? [pattern]
@@ -143,7 +143,7 @@
 (defn %match-record? [pattern] (some? (%match-record-of pattern)))
 
 ; What is known of a record pattern: its union, or nil, then its fields.
-(defn %match-info [pattern]
+(defn %match-info [pattern] :returns Any
   (let [record (%match-record-of pattern)]
     (cons (%match-union-of record) (rest (rest record)))))
 
@@ -157,36 +157,36 @@
   (and (list? pattern) (not (empty? pattern)) (not (%match-record? pattern)) (not (%match-core? pattern))))
 
 ; The patterns that an or stands for, or the one pattern if it is not an or.
-(defn %match-alternatives [pattern]
-  (if (%match-or? pattern) (apply concat (map %match-alternatives (rest pattern))) (list pattern)))
+(defn %match-alternatives [pattern] :returns Any
+  (if (%match-or? pattern) (apply concat (map %match-alternatives (rest (%assume (or Seq nil) pattern)))) (list pattern)))
 
 ; The union and fields of the record a pattern names, once it is known to name every field.
-(defn %match-case [pattern]
+(defn %match-case [pattern] :returns Any
   (let [info (%match-info pattern)]
-    (unless (= (count (rest info)) (count (rest pattern)))
-      (%union-fail "match" (str (first pattern) " has " (count (rest info)) " fields, but the pattern names "
-                                (count (rest pattern)))))
+    (unless (= (count (rest (%assume (or Seq nil) info))) (count (rest (%assume (or Seq nil) pattern))))
+      (%union-fail "match" (str (first (%assume (or Seq nil) pattern)) " has " (count (rest (%assume (or Seq nil) info))) " fields, but the pattern names "
+                                (count (rest (%assume (or Seq nil) pattern))))))
     info))
 
 ;  A pattern that has been expanded, with its vector patterns written as vectors again, for an error to show.
-(defn %match-written [pattern]
+(defn %match-written [pattern] :returns Any
   (let [head (%match-head pattern)]
     (cond (or (equals head "%cons") (equals head "%empty")) (apply vector (%match-written-items pattern))
           (and (list? pattern) (not (empty? pattern))) (apply list (map %match-written pattern))
           :else pattern)))
 
-(defn %match-written-items [pattern]
+(defn %match-written-items [pattern] :returns Any
   (let [head (%match-head pattern)]
     (cond (equals head "%empty") '()
-          (equals head "%cons") (cons (%match-written (second pattern)) (%match-written-items (nth 2 pattern)))
+          (equals head "%cons") (cons (%match-written (second (%assume (or Seq nil) pattern))) (%match-written-items (nth 2 pattern)))
           :else (list (symbol "&") (%match-written pattern)))))
 
 ; The names that a pattern binds, as strings. It checks the pattern as far as can be before the types are looked for.
-(defn %match-names [pattern]
+(defn %match-names [pattern] :returns Any
   (cond (symbol? pattern) (if (equals (str pattern) "_") '() (list (str pattern)))
         (%match-constant? pattern) '()
         (%match-or? pattern)
-        (let [alternatives (map %match-names (rest pattern))]
+        (let [alternatives (map %match-names (rest (%assume (or Seq nil) pattern)))]
           (when (empty? alternatives) (%union-fail "match" "or needs a pattern to try"))
           (doseq [names (rest alternatives)]
             (unless (equals (sort names) (sort (first alternatives)))
@@ -198,44 +198,44 @@
         (%match-core? pattern) (%match-core-names pattern)
         (%match-record? pattern)
         (do (%match-case pattern)
-          (%match-distinct (apply concat (map %match-names (rest pattern)))))
+          (%match-distinct (apply concat (map %match-names (rest (%assume (or Seq nil) pattern))))))
         :else (do (when (%pattern-refusal pattern) (%pattern-refusal pattern (%match-written pattern)))
-                (%match-distinct (apply concat (map %match-names (%match-type-parts pattern)))))))
+                (%match-distinct (apply concat (map %match-names (%assume (or Seq nil) (%match-type-parts pattern))))))))
 
 ;  The names that a pattern bound by the compiler, rather than rewritten from another pattern, binds.
-(defn %match-core-names [pattern]
+(defn %match-core-names [pattern] :returns Any
   (let [head (%match-head pattern)]
-    (cond (equals head "and") (%match-distinct (apply concat (map %match-names (rest pattern))))
+    (cond (equals head "and") (%match-distinct (apply concat (map %match-names (rest (%assume (or Seq nil) pattern)))))
           (equals head "not")
-          (do (unless (empty? (%match-names (second pattern))) (%union-fail "match" "not cannot bind names"))
+          (do (unless (empty? (%assume (or Seq nil) (%match-names (second (%assume (or Seq nil) pattern))))) (%union-fail "match" "not cannot bind names"))
             '())
           (equals head "?") '()
           (equals head "==") '()
           (equals head "app") (%match-names (nth 2 pattern))
           (equals head "dict") (%match-distinct (apply concat (map %match-names (%match-dict-patterns pattern))))
-          (equals head "%cons") (%match-distinct (apply concat (map %match-names (rest pattern))))
+          (equals head "%cons") (%match-distinct (apply concat (map %match-names (rest (%assume (or Seq nil) pattern)))))
           (equals head "%empty") '()
           :else (%union-fail "match" (str "not a pattern: " (pr-str (%match-written pattern)))))))
 
 ;  (dict key pattern...): the key and pattern of each pair.
-(defn %match-dict-pairs [pattern]
-  (let [pairs (fn [items] (if (empty? items) '() (cons (list (first items) (second items)) (pairs (rest (rest items))))))]
-    (pairs (rest pattern))))
+(defn %match-dict-pairs [pattern] :returns Any
+  (let [pairs (fn [items] (if (empty? (%assume (or Seq nil) items)) '() (cons (list (first (%assume (or Seq nil) items)) (second (%assume (or Seq nil) items))) (pairs (rest (rest (%assume (or Seq nil) items)))))))]
+    (pairs (rest (%assume (or Seq nil) pattern)))))
 
-(defn %match-dict-patterns [pattern] (map second (%match-dict-pairs pattern)))
+(defn %match-dict-patterns [pattern] (map second (%assume (or Seq nil) (%match-dict-pairs pattern))))
 
 ;  (Type pattern :Property pattern...): the patterns of what the type holds, then of each property.
-(defn %match-type-parts [pattern]
-  (cons (second pattern) (%match-property-patterns pattern)))
+(defn %match-type-parts [pattern] :returns Any
+  (cons (second (%assume (or Seq nil) pattern)) (%match-property-patterns pattern)))
 
 (defn %match-property-patterns [pattern]
-  (map second (%match-property-pairs pattern)))
+  (map second (%assume (or Seq nil) (%match-property-pairs pattern))))
 
-(defn %match-property-pairs [pattern]
-  (let [pairs (fn [items] (if (empty? items) '() (cons (list (first items) (second items)) (pairs (rest (rest items))))))]
-    (pairs (rest (rest pattern)))))
+(defn %match-property-pairs [pattern] :returns Any
+  (let [pairs (fn [items] (if (empty? (%assume (or Seq nil) items)) '() (cons (list (first (%assume (or Seq nil) items)) (second (%assume (or Seq nil) items))) (pairs (rest (rest (%assume (or Seq nil) items)))))))]
+    (pairs (rest (rest (%assume (or Seq nil) pattern))))))
 
-(defn %match-distinct [names]
+(defn %match-distinct [names] :returns Any
   (when-let [twice (%union-first-duplicate names)]
     (%union-fail "match" (str "duplicate field name: " twice)))
   names)

@@ -22,7 +22,9 @@ internal static partial class DotNet
                 return new Diagnostic("Unknown .NET type")
                 {
                     Primary = new Label(default, $"no type is named {name}"),
-                    Hint = name == "Integer"
+                    Hint = BuiltInType.WrongArguments(name) is { } miscounted
+                        ? miscounted
+                        : name == "Integer"
                         ? "Integer is a whole number of any size, so it is no one .NET type. Write long, or System.Numerics.BigInteger."
                         : BuiltInType.Named(name) is not null && near.Count == 0
                         ? $"{name} is a type of Lispish's own. To check that a value is one, write (expect {name} value)."

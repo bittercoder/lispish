@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
 
 namespace Lispish.LanguageServer;
@@ -51,6 +52,13 @@ internal sealed record Finding(TextRange Range, int Severity, string? Code, stri
 internal static class Diagnostics
 {
     private const int Error = 1;
+
+    // Kept by the text, as files that others require are asked of on every check.
+    private static readonly ConditionalWeakTable<string, StrongBox<Finding?>> Unparsed = [];
+
+    // The first thing that stops a text from parsing; null if it parses.
+    public static Finding? FirstError(string text) =>
+        Unparsed.GetValue(text, t => new(Of(t).FirstOrDefault(f => f.Severity == 1))).Value;
 
     public static List<Finding> Of(string text)
     {

@@ -1,31 +1,31 @@
-(needs patterns)
+(needs patterns assume)
 
 ; Code that evaluates to what the pattern's test says of the value v: the code of k, given the names bound so far as a list
 ; of (name value) pairs, if it fits, or the fail code if not. A value is only ever read into a variable of its own, and the
 ; names are bound at the end, so that a name cannot hide a function that a later test of the pattern calls.
-(defn %match-test [pattern v bound k fail]
-  (cond (symbol? pattern) (k (if (equals (str pattern) "_") bound (cons (list pattern v) bound)))
+(defn %match-test [pattern v bound k fail] :returns Any
+  (cond (symbol? pattern) (k (if (equals (str pattern) "_") bound (cons (list pattern v) (%assume (or Seq nil) bound))))
         (equals pattern nil) `(if (nil? (union-value ~v)) ~(k bound) ~fail)
         (%match-constant? pattern) `(if (%matches ~v ~pattern "match") ~(k bound) ~fail)
         (%match-core? pattern) (%match-test-core pattern v bound k fail)
         (%match-record? pattern)
         (let [info (%match-info pattern)
-              parts (map (fn [_] (gensym "part")) (rest pattern))]
-          `(if (~(symbol (str (first pattern) "?")) ~v)
+              parts (map (fn [_] (gensym "part")) (rest (%assume (or Seq nil) pattern)))]
+          `(if (~(symbol (str (first (%assume (or Seq nil) pattern)) "?")) ~v)
                (let [~@(apply concat (map (fn [part field] (list part `(%field ~v ~field)))
                                           parts (rest info)))]
-                 ~(%match-test-all (rest pattern) parts bound k fail))
+                 ~(%match-test-all (rest (%assume (or Seq nil) pattern)) parts bound k fail))
                ~fail))
         :else (%match-test-type pattern v bound k fail)))
 
 ; A type that .NET has, or a number that Lispish names, is asked of .NET, which converts the value to it. One that only
 ; Lispish has is asked of as matches? does, which leaves the value as it is.
-(defn %match-test-type [pattern v bound k fail]
+(defn %match-test-type [pattern v bound k fail] :returns Any
   (let [held (gensym "held")
         value `(union-value ~v)
-        exact (%pattern-exact (first pattern))
-        type (if (nil? exact) (first pattern) exact)
-        own? (and (nil? exact) (some? (%pattern-types (first pattern))))]
+        exact (%pattern-exact (first (%assume (or Seq nil) pattern)))
+        type (if (nil? exact) (first (%assume (or Seq nil) pattern)) exact)
+        own? (and (nil? exact) (some? (%pattern-types (first (%assume (or Seq nil) pattern)))))]
     `(if ~(if own?
               `(matches? ~type ~value)
               `(instance? (typeof ~type) ~value))
@@ -34,15 +34,15 @@
          ~fail)))
 
 ;  The patterns that the compiler knows. The others are rewritten to these before it sees them.
-(defn %match-test-core [pattern v bound k fail]
+(defn %match-test-core [pattern v bound k fail] :returns Any
   (let [head (%match-head pattern)]
     (cond (equals head "or") (%match-test-or pattern v bound k fail)
           (equals head "and")
-          (%match-test-all (rest pattern) (map (fn [_] v) (rest pattern)) bound k fail)
+          (%match-test-all (rest (%assume (or Seq nil) pattern)) (map (fn [_] v) (rest (%assume (or Seq nil) pattern))) bound k fail)
           (equals head "not")
-          `(if ~(%match-test (second pattern) v '() (fn [_] false) true) ~(k bound) ~fail)
-          (equals head "?") `(if (~(second pattern) ~v) ~(k bound) ~fail)
-          (equals head "==") `(if (equals ~v ~(second pattern)) ~(k bound) ~fail)
+          `(if ~(%match-test (second (%assume (or Seq nil) pattern)) v '() (fn [_] false) true) ~(k bound) ~fail)
+          (equals head "?") `(if (~(second (%assume (or Seq nil) pattern)) ~v) ~(k bound) ~fail)
+          (equals head "==") `(if (equals ~v ~(second (%assume (or Seq nil) pattern))) ~(k bound) ~fail)
           (equals head "app")
           (let [applied (gensym "applied")]
             `(let [~applied (~(second pattern) ~v)] ~(%match-test (nth 2 pattern) applied bound k fail)))
@@ -55,19 +55,19 @@
             `(if (and (%match-seq? ~v) (not (empty? ~v)))
                  (let [~item (first ~v)
                        ~more (rest ~v)]
-                   ~(%match-test-all (rest pattern) (list item more) bound k fail))
+                   ~(%match-test-all (rest (%assume (or Seq nil) pattern)) (list item more) bound k fail))
                  ~fail)))))
 
 ; The value of each key of a dict pattern has to be there and fit the pattern that comes with the key.
-(defn %match-test-entries [pairs v bound k fail]
-  (if (empty? pairs)
+(defn %match-test-entries [pairs v bound k fail] :returns Any
+  (if (empty? (%assume (or Seq nil) pairs))
       (k bound)
-      (let [key (first (first pairs))
+      (let [key (first (%assume (or Seq nil) (first (%assume (or Seq nil) pairs))))
             entry (gensym "entry")]
         `(if (has? ~v ~key)
              (let [~entry (get ~v ~key)]
-               ~(%match-test (second (first pairs)) entry bound
-                             (fn [b] (%match-test-entries (rest pairs) v b k fail))
+               ~(%match-test (second (%assume (or Seq nil) (first (%assume (or Seq nil) pairs)))) entry bound
+                             (fn [b] (%match-test-entries (rest (%assume (or Seq nil) pairs)) v b k fail))
                              fail))
              ~fail))))
 
@@ -79,54 +79,54 @@
 (defn %match-dict? [v] (instance? (typeof System.Collections.IDictionary) v))
 
 ;  The type's own pattern is tested on what the value is as that type, then each property's on what it reads.
-(defn %match-test-properties [pattern held bound k fail]
+(defn %match-test-properties [pattern held bound k fail] :returns Any
   (let [props (%match-property-pairs pattern)
-        parts (map (fn [_] (gensym "prop")) props)]
+        parts (map (fn [_] (gensym "prop")) (%assume (or Seq nil) props))]
     `(let [~@(apply concat (map (fn [part prop]
                                   (list part `(~(symbol (str "." (.Substring (str (first prop)) 1))) ~held)))
                                 parts props))]
-       ~(%match-test-all (cons (second pattern) (map second props)) (cons held parts) bound k fail))))
+       ~(%match-test-all (cons (second (%assume (or Seq nil) pattern)) (map second (%assume (or Seq nil) props))) (cons held parts) bound k fail))))
 
-(defn %match-test-all [patterns vs bound k fail]
-  (if (empty? patterns)
+(defn %match-test-all [patterns vs bound k fail] :returns Any
+  (if (empty? (%assume (or Seq nil) patterns))
       (k bound)
-      (%match-test (first patterns) (first vs) bound
-                   (fn [b] (%match-test-all (rest patterns) (rest vs) b k fail))
+      (%match-test (first (%assume (or Seq nil) patterns)) (first (%assume (or Seq nil) vs)) bound
+                   (fn [b] (%match-test-all (rest (%assume (or Seq nil) patterns)) (rest (%assume (or Seq nil) vs)) b k fail))
                    fail)))
 
 ; The alternatives of an or each go to one function of the names that they bind, which holds the code that follows.
-(defn %match-test-or [pattern v bound k fail]
+(defn %match-test-or [pattern v bound k fail] :returns Any
   (let [names (%match-names pattern)
-        params (map (fn [n] (gensym "alt")) names)
+        params (map (fn [n] (gensym "alt")) (%assume (or Seq nil) names))
         done (gensym "done")
         attempt (fn [alternatives]
-                  (let [alternative (first alternatives)
-                        rest-alternatives (rest alternatives)
+                  (let [alternative (first (%assume (or Seq nil) alternatives))
+                        rest-alternatives (rest (%assume (or Seq nil) alternatives))
                         pass (fn [b]
-                               `(~done ~@(map (fn [n] (second (first (filter (fn [pair] (equals (str (first pair)) n)) b))))
-                                              names)))]
+                               `(~done ~@(map (fn [n] (second (%assume (or Seq nil) (first (filter (fn [pair] (equals (str (first (%assume (or Seq nil) pair))) n)) (%assume (or Seq nil) b))))))
+                                              (%assume (or Seq nil) names))))]
                     (if (empty? rest-alternatives)
                         (%match-test alternative v '() pass fail)
                         (let [next (gensym "next")]
                           `(let [~next (fn [] "%helper" ~(attempt rest-alternatives))]
                              ~(%match-test alternative v '() pass `(~next)))))))]
     `(let [~done (fn [~@params] "%helper" ~(k (append (map (fn [n p] (list (symbol n) p)) names params) bound)))]
-       ~(attempt (rest pattern)))))
+       ~(attempt (rest (%assume (or Seq nil) pattern))))))
 
 ; The code of a clause, which falls to the code of the clauses after it where its pattern or its guard does not fit.
 ; Where async? is true, something in the clauses awaits, so what is made of a function is an async function, which is
 ; awaited where it is called, as an await cannot be in a function that is not.
-(defn %match-clause-code [clause v after async?]
-  (let [flat? (and (not (%match-guarded? clause)) (not (%match-or? (first clause))) (%match-shallow? (first clause)))
+(defn %match-clause-code [clause v after async?] :returns Any
+  (let [flat? (and (not (%assume Boolean (%match-guarded? clause))) (not (%assume Boolean (%match-or? (first (%assume (or Seq nil) clause))))) (%match-shallow? (first (%assume (or Seq nil) clause))))
         fail (gensym "fail")
         function (if async? `fn-async `fn)
         call (fn [code] (if async? `(await ~code) code))
         code (fn [fail-code]
-               (%match-test (first clause) v '()
+               (%match-test (first (%assume (or Seq nil) clause)) v '()
                             (fn [bound]
-                              (let [result (call `((~function [~@(map first bound)] "%helper" ~(second clause)) ~@(map second bound)))]
+                              (let [result (call `((~function [~@(map first bound)] "%helper" ~(second (%assume (or Seq nil) clause))) ~@(map second (%assume (or Seq nil) bound))))]
                                 (if (%match-guarded? clause)
-                                    `(if ~(call `((~function [~@(map first bound)] "%helper" ~(first (nth 2 clause))) ~@(map second bound)))
+                                    `(if ~(call `((~function [~@(map first bound)] "%helper" ~(first (%assume (or Seq nil) (nth 2 clause)))) ~@(map second (%assume (or Seq nil) bound))))
                                          ~result
                                          ~fail-code)
                                     result)))
@@ -147,12 +147,12 @@
 (defn %match-covering [clause]
   (if (or (%match-else? clause) (%match-guarded? clause))
       '()
-      (filter %match-shallow? (%match-alternatives (first clause)))))
+      (filter %match-shallow? (%assume (or Seq nil) (%match-alternatives (first (%assume (or Seq nil) clause)))))))
 
 ; Whether a clause fits anything at all that gets to it.
-(defn %match-catch-all? [clause]
+(defn %match-catch-all? [clause] :returns Boolean
   (or (%match-else? clause)
-      (and (not (%match-guarded? clause)) (any? symbol? (%match-alternatives (first clause))))))
+      (and (not (%assume Boolean (%match-guarded? clause))) (any? symbol? (%assume (or Seq nil) (%match-alternatives (first (%assume (or Seq nil) clause))))))))
 
 ; A match that leaves cases out, with the pattern of a clause for each of them.
 (defn %match-incomplete [missing patterns]
@@ -162,21 +162,21 @@
                :hint (str "Add a clause for " (join " and " patterns) ", or :else with a result for the rest.")))
 
 ; Checks the clauses by their patterns: that they are of one union, say nothing twice and leave no case of it out.
-(defn %match-check [clauses value]
-  (when (and (any? %match-else? clauses) (not (%match-else? (last clauses))))
+(defn %match-check [clauses value] :returns Any
+  (when (and (any? %match-else? (%assume (or Seq nil) clauses)) (not (%assume Boolean (%match-else? (last (%assume (or Seq nil) clauses))))))
     (%union-fail "match" ":else must be the last clause"))
   (doseq [clause clauses]
-    (unless (%match-else? clause) (%match-names (first clause))))
+    (unless (%match-else? clause) (%match-names (first (%assume (or Seq nil) clause)))))
   (when-let [found (%match-coverage clauses value)]
-    (if (equals (first found) "wrong")
-        (raise-error (str "match: " (second found))
+    (if (equals (first (%assume (or Seq nil) found)) "wrong")
+        (raise-error (str "match: " (second (%assume (or Seq nil) found)))
                      :title "Wrong pattern"
-                     :label (second found)
+                     :label (second (%assume (or Seq nil) found))
                      :hint "Each case is matched once, and all the patterns are of one union.")
-        (%match-incomplete (second found) (nth 2 found)))))
+        (%match-incomplete (second (%assume (or Seq nil) found)) (nth 2 found)))))
 
 ; Code that checks that the types cover the cases of the union that is matched, if it is one.
-(defn %match-covered [value types]
+(defn %match-covered [value types] :returns Any
   (let [missing (gensym "missing")]
     `(let [~missing (union-missing ~value (concat ~@(map (fn [p]
                                                            (let [own (%pattern-types (first p))]
@@ -194,20 +194,20 @@
                  :exception (new NoMatchingClause message value))))
 
 ; Code that evaluates to the clauses' choice.
-(defn %match-build [value clauses async?]
-  (if (empty? clauses)
+(defn %match-build [value clauses async?] :returns Any
+  (if (empty? (%assume (or Seq nil) clauses))
       `(%match-nothing ~value)
-      (let [clause (first clauses)]
+      (let [clause (first (%assume (or Seq nil) clauses))]
         (if (%match-else? clause)
-            (second clause)
-            (%match-clause-code clause value (%match-build value (rest clauses) async?) async?)))))
+            (second (%assume (or Seq nil) clause))
+            (%match-clause-code clause value (%match-build value (rest (%assume (or Seq nil) clauses)) async?) async?)))))
 
 (defmacro match [x & clauses]
   "Looks at the shape of a value and gives the result of the first clause whose pattern fits it, naming its parts as it does. With no clause that fits, and no :else, it throws NoMatchingClause."
-  (let [parsed (apply list (map (fn [c] (cons (%match-expand (first c)) (rest c))) (%match-clauses clauses)))]
+  (let [parsed (apply list (map (fn [c] (cons (%match-expand (first (%assume (or Seq nil) c))) (rest (%assume (or Seq nil) c)))) (%assume (or Seq nil) (%match-clauses clauses))))]
     (%match-check parsed x)
     (let [value (gensym "match")
-          types (filter %match-type? (apply concat (map %match-covering parsed)))]
+          types (filter %match-type? (%assume (or Seq nil) (apply concat (map %match-covering (%assume (or Seq nil) parsed)))))]
       `(let [~value ~x]
-         ~@(if (and (not (empty? types)) (not (any? %match-catch-all? parsed))) (list (%match-covered value types)) '())
-         ~(%match-build value parsed (awaits? `(do ~@(map second parsed) ~@(apply concat (map (fn [c] (nth 2 c)) parsed)))))))))
+         ~@(if (and (not (empty? types)) (not (any? %match-catch-all? (%assume (or Seq nil) parsed)))) (list (%match-covered value types)) '())
+         ~(%match-build value parsed (awaits? `(do ~@(map second (%assume (or Seq nil) parsed)) ~@(apply concat (map (fn [c] (nth 2 c)) (%assume (or Seq nil) parsed))))))))))

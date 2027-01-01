@@ -25,7 +25,7 @@ multiplication inside the function, and doesn't mention the order.
   (* (:price order) (:cups order)))
 
 (cost {:price 2.50M :cups "2"})
-;error> *: not a number
+;error> *: expected a Number
 ```
 
 ## Type the parameters and the result
@@ -64,7 +64,7 @@ so describe it with [`deftype`](shapes.md).
 (cost {:drink "tea" :size :large :cups 2})
 ;=> 7.00M
 (cost {:drink "tea" :sise :large :cups 2})
-;error> order has no key :sise
+;error> the type of order does not allow the key :sise
 ```
 
 Your editor completes the keys of an `Order` and the values of a `Size` as you write them. It also underlines the misspelled key before you run anything.

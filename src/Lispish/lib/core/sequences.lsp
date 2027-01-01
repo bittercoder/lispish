@@ -220,7 +220,7 @@
   (check-arg f (%function? f) "a function")
   (check-arg coll (%seqable? coll) "a collection" :hint (%collection-hint coll))
   (%check-each colls c (%seqable? c) "a collection" :hint (%collection-hint c))
-  (%for-each (fn [items] (%mapcat-part f (apply f items)))
+  (%for-each (fn [items] (%mapcat-part "mapcat" "map" (apply f items)))
              (%assume Seq (apply map (fn [& items] items) coll colls))))
 
 ; The items of what f gives for each item, one after another. Each item costs one link, however many parts there have
@@ -242,12 +242,12 @@
                                        (%for-from f items)
                                        (%for-emit (rest (%assume (or Seq nil) part)) f items))))))
 
-(defn %mapcat-part [f part]
+(defn %mapcat-part [name one part]
   (if (%seqable? part)
       part
-      (raise-error (str "mapcat: the function has to give a collection, and it gave " (pr-str part))
-                   :title "Bad argument" :label "the function given to mapcat returned a value that is not a collection"
-                   :hint "To give one item for each, use map.")))
+      (raise-error (str name ": the function has to give a collection, and it gave " (pr-str part))
+                   :title "Bad argument" :label (str "the function given to " name " returned a value that is not a collection")
+                   :hint (str "To give one item for each, use " one "."))))
 
 (defn vec
   "A vector of the items of coll."

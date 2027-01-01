@@ -82,6 +82,16 @@ internal sealed partial class Server
                     var (returns, own) = server.ProtocolResult(file, lists, protocol.Name.Split('/')[^1], member.Name);
                     Bodies.Add(member with { Returns = returns, ReturnsElsewhere = !own });
                 }
+                else if (member is { Returns: null, Base: { } inherited }
+                         // A setter gives nothing, whatever its property holds.
+                         && (member.Property is null || member.Name == "get")
+                         && server.InheritedResult(file, lists, inherited, member.Property ?? member.Name,
+                             member.Property is null ? member.Parameters.Count - 1 : null,
+                             written => Read(written, quiet).Type is NamedType full ? full.Name : written.ToSyntax())
+                             is (var given, var own, var from))
+                {
+                    Bodies.Add(member with { Returns = given, ReturnsElsewhere = !own, Base = from });
+                }
                 else Bodies.Add(member);
                 var signature = word == "extend" && form is { Count: > 2 } && form[2] is Symbol extends
                     ? server.ProtocolFunction(file, lists, extends.Name.Split('/')[^1], member.Name)?.Signature?.Types
@@ -94,6 +104,9 @@ internal sealed partial class Server
                         && name.Position.IsKnown)
                         Assigned(_index.Offset(name.Position), AssignedType(name.Name, written, quiet, ofDotNet: type is not null));
                     if (DeclarationOf(name) is not { } at) continue;
+                    // What gathers the arguments after & is a list, whatever its items are.
+                    if (type is not null && !(i > 0 && Evaluator.IsRestMarker(member.Parameters[i - 1].Name)))
+                        NoteWritten(name, type);
                     var isSelf = i == 0 && member.HasSelf;
                     if (isSelf && properties.Count > 0 && member.Written.Position.IsKnown)
                     {
@@ -148,6 +161,13 @@ internal sealed partial class Server
                 return;
             }
 
+            var bases = members.Form.Skip(2).OfType<List>()
+                .Where(m => m is { IsEmpty: false, First: KeywordValue { Name: "extends" } })
+                .SelectMany(m => m.Rest.OfType<Symbol>());
+            foreach (var extended in bases)
+            foreach (var property in members.Properties.Keys)
+                _redeclared.Add((extended.Name, property));
+
             var properties = _classes[name] = new(StringComparer.Ordinal);
             foreach (var (property, type) in members.Properties)
                 if (AssignedType(property, type, named, ofDotNet: true) is { } assigned)
@@ -160,12 +180,17 @@ internal sealed partial class Server
             if (!owner.Position.IsKnown || (DeclarationOf(owner) ?? SelfBefore(owner)) is not { } at) return null;
             var made = _selfClasses.GetValueOrDefault(at)
                        ?? (_reassigned.Contains(owner.Name) ? null
-                           : _instances.GetValueOrDefault(at) ?? (KnownAs(owner)?.Type as NamedType)?.Name);
+                           : _instances.GetValueOrDefault(at) ?? ClassWritten(at, property)
+                             ?? (KnownAs(owner)?.Type as NamedType)?.Name);
             return made is not null && _classes.TryGetValue(made, out var properties)
                    && properties.TryGetValue(property, out var held)
                 ? held
                 : null;
         }
+
+        // A parameter may be given a subclass, which can declare the property again with another type.
+        private string? ClassWritten(int at, string property) =>
+            _writtenAt.GetValueOrDefault(at) is { } name && !_redeclared.Contains((name, property)) ? name : null;
 
         public (TypeExpr Type, SourcePosition At) Read(SExprBase written, Func<Symbol, TypeExpr> named)
         {

@@ -32,6 +32,12 @@ internal sealed partial class Server
             }
         }
 
+        private void NoteWritten(Symbol? parameter, SExprBase type)
+        {
+            if (parameter is { Position.IsKnown: true } && type is Symbol written)
+                _writtenAt[_index.Offset(parameter.Position)] = written.Name;
+        }
+
         // Each definition of the document, for the names of its types and its defaults.
         private void ReadDefinitions(IReadOnlyList<SymbolResolver.Call> calls)
         {
@@ -129,18 +135,21 @@ internal sealed partial class Server
 
         private void DeclareTyped(ClosureValue closure, List parameters)
         {
-            if (closure.Types is not { } types) return;
-            foreach (var parameter in parameters.OfType<List>().Where(TypeSyntax.IsAnnotated))
+            var defaulted = false;
+            foreach (var item in parameters)
             {
-                var bare = TypeSyntax.Split(parameter).Parameter;
-                if ((bare is List { IsEmpty: false } pair ? pair.First : bare) is Symbol symbol && symbol.Position.IsKnown
-                    && closure.Parameters.IndexOf(symbol.Name) is >= 0 and var at && types.Each[at] is { } declared
-                    // Within the body the rest parameter is a sequence, and its type is that of each item.
-                    && !(closure.IsVariadic && at == closure.Required + closure.OptionalCount))
-                {
-                    _declaredAt[_index.Offset(symbol.Position)] = declared;
-                    _parametersAt[_index.Offset(symbol.Position)] = declared.Type;
-                }
+                defaulted |= item is Symbol { Name: "&optional" or "&key" };
+                if (item is not List parameter || !Evaluator.IsAnnotated(parameter, defaulted)) continue;
+                var (bare, written) = TypeSyntax.Split(parameter);
+                if ((bare is List { IsEmpty: false } pair ? pair.First : bare) is not Symbol { Position.IsKnown: true } symbol)
+                    continue;
+                var at = closure.Parameters.IndexOf(symbol.Name);
+                // Within the body the rest parameter is a sequence, and its type is that of each item.
+                if (closure.IsVariadic && at == closure.Required + closure.OptionalCount) continue;
+                NoteWritten(symbol, written);
+                if (at < 0 || closure.Types?.Each[at] is not { } declared) continue;
+                _declaredAt[_index.Offset(symbol.Position)] = declared;
+                _parametersAt[_index.Offset(symbol.Position)] = declared.Type;
             }
         }
     }

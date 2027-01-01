@@ -192,14 +192,29 @@ public sealed partial class Evaluator
         return Declare(field, written, type, form);
     }
 
-    // A .NET generic type of the record itself, such as List<node> in node, can only be found once the class is made.
-    private static DeclaredType? OfItself(RecordType record, Symbol written, Environment env)
+    // A .NET generic type of the record itself, such as List<node> in node, or of the union that it is a case of, can
+    // only be found once the class is made.
+    private DeclaredType? OfItself(RecordType record, Symbol written, Environment env)
     {
         if (!written.Name.Contains('<')) return null;
         var name = ExpandTypeName(written, env);
-        if (DotNet.GenericOf(name, record.Name, typeof(object)) is null) return null;
+        var space = env.ModuleName ?? "";
+        // Only as a type argument of a .NET type: on its own a union is applied as (Tree A).
+        var outer = WithoutTypeArguments(name);
+        if (_pendingUnions.ContainsKey((space, outer))) return null;
+        var self = _pendingUnions.Keys.Where(k => k.Space == space).Select(k => k.Name).Append(record.Name)
+            .FirstOrDefault(n => DotNet.GenericOf(name, n, typeof(object), argument => Takes(n, argument)) is not null);
+        if (self is null) return null;
+        var own = self == record.Name;
+        // Another union of the file may not be declared yet when a value is made.
         return new DeclaredType(name, null, new BuiltinFunction(name, (args, _) => Boolean(
-            DotNet.TryConvert(args[0], DotNet.GenericOf(name, record.Name, record.ClrType())!, out DotNet.Converted _))));
+            (own ? record.ClrType() : record.UnionClass!(self)) is { } made
+            && DotNet.GenericOf(name, self, made) is { } wanted
+            && DotNet.TryConvert(args[0], wanted, out DotNet.Converted _))));
+
+        bool Takes(string union, string argument) =>
+            _genericUnions.TryGetValue((space, union), out var variables) && variables.Contains(argument)
+            || NamesAType(argument, env);
     }
 
     private readonly ConcurrentDictionary<(string Space, string Name), bool> _pendingUnions = new();
@@ -251,7 +266,8 @@ public sealed partial class Evaluator
         if (BuiltInType.All.ContainsKey(written)) return true;
         if (TypeNames.TrySplitGeneric(written, out _, out var arguments)
             && BuiltInType.All.ContainsKey(WithoutTypeArguments(written)))
-            return arguments.All(a => NamesAType(a, env));
+            return BuiltInType.WrongArguments(written) is null
+                   && arguments.All(a => NamesAType(a, env));
         return DotNet.TryFindType(ExpandArgument(written, env, null, null), out _);
     }
 
@@ -458,8 +474,11 @@ public sealed partial class Evaluator
                 throw EvalException.Blaming($"{type.Name}: {where} {must}, but was given {shown}, {kind}",
                     new Blame(argumentOf?.Invoke(i) ?? i, type.Name, expected, values[i])
                     {
-                        Fault = ("Wrong type", inside is null ? $"this is {kind}" : $"{where} is {kind}"),
-                        Hint = Advice(said, given)
+                        Fault = (TitleFor(said.Type, given), inside is null ? $"this is {kind}" : $"{where} is {kind}"),
+                        Wanted = ($"{type.Name} expects {where} to be:", expected, shown),
+                        Hint = inside is null || said.Type is DeclaredType { Protocol: not null } ? Advice(said, given)
+                            : given is NilValue ? $"To let it be nil, declare it as (or {said.Written} nil)."
+                            : "Give a value that fits, or change the declared type."
                     });
             }
 

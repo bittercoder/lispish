@@ -25,6 +25,10 @@ internal sealed partial class Server
         // The classes of the names that are an object of one, by where each is declared.
         private readonly Dictionary<int, string> _instances = [];
         private readonly Dictionary<int, string> _selfClasses = [];
+        // The type written on a parameter, by where it is declared. A class is not a type that _declaredAt can hold.
+        private readonly Dictionary<int, string> _writtenAt = [];
+        // The properties that a subclass in the file declares, by the class it extends.
+        private readonly HashSet<(string, string)> _redeclared = [];
         // The types of the properties and fields that the first parameter of a member has, by where it is declared.
         private readonly Dictionary<int, IReadOnlyDictionary<string, TypeExpr>> _selves = [];
         // Where each such name can be written before a dot, which the resolver does not follow to its declaration.

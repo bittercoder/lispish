@@ -142,7 +142,7 @@ Use `deftype` to give a shape a name. See [shapes](shapes.md).
 (city {:city "Leeds"})
 ;=> "Leeds"
 (city {:town "Leeds"})
-;error> a has no key :town
+;error> the type of a does not allow the key :town
 ```
 
 ## Unions

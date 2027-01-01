@@ -85,6 +85,10 @@ internal sealed partial class Server
                             CatchPattern(clause[1], span);
 
             foreach (var (form, headIsLocal, _, span) in Judged)
+                if (!headIsLocal && !Skipped.Holds(span) && !Thrown.Holds(span))
+                    TypeArgumentsIn(form, span);
+
+            foreach (var (form, headIsLocal, _, span) in Judged)
                 if (!headIsLocal && form is { Count: 3, First: Symbol { Name: "cast" or "as" } conversion, Rest.First: Symbol { Package: null, Position.IsKnown: true } type }
                     && !Skipped.Holds(span) && !Thrown.Holds(span) && TypeSource.IsLanguage(conversion)
                     && NoSuchType(type.Name, span))
@@ -115,6 +119,65 @@ internal sealed partial class Server
             {
                 Emit(error.Diagnostic, error.Position, error.Detail, "bad-form");
             }
+        }
+
+        // The types written in Type<...>:Member, Type:Member<...> and (new Type<...>).
+        private void TypeArgumentsIn(List form, TextRange at)
+        {
+            var made = form.First is Symbol { Name: "new" } head && TypeSource.IsLanguage(head);
+            var place = 0;
+            foreach (var item in form)
+            {
+                if (item is Symbol { Position.IsKnown: true } symbol)
+                {
+                    if (symbol.Package is { } package)
+                    {
+                        TypeArgument(package, symbol.Position, at);
+                        if (TypeNames.TrySplitGeneric(symbol.Name, out _, out var arguments))
+                            foreach (var argument in arguments) Argument(argument, symbol.Position, at);
+                    }
+                    else if (made && place == 1)
+                        TypeArgument(symbol.Name, symbol.Position, at);
+                }
+
+                place++;
+            }
+        }
+
+        // Only what is inside angle brackets is judged here: a type that has none is reported by what reads it.
+        private void TypeArgument(string written, SourcePosition position, TextRange at)
+        {
+            if (!TypeNames.TrySplitGeneric(written, out var definition, out var arguments)) return;
+            // A generic type of the program's may have the name of one of Lispish's, such as Ref.
+            var own = definition[..definition.IndexOf('<')];
+            if (Context.Server._workspace.Files.Any(f => f.Definitions.Any(d => d.Name == own
+                    || d.Name.StartsWith(own, StringComparison.Ordinal) && d.Name[own.Length..].StartsWith('<')))) return;
+            if (BuiltInType.WrongArguments(written) is { } miscounted)
+            {
+                Emit(new Diagnostic("Wrong type arguments")
+                {
+                    Primary = new Label(position, "wrong number of types in < >"),
+                    Hint = miscounted
+                }, position, miscounted, "unknown-type");
+                return;
+            }
+
+            // A union of the program's takes any type of Lispish's, and .NET only those it has a type for.
+            var ofDotNet = DotNet.TryFindType(definition, out _);
+            foreach (var argument in arguments) Argument(argument, position, at, ofDotNet);
+        }
+
+        private void Argument(string written, SourcePosition position, TextRange at, bool ofDotNet = false)
+        {
+            var name = written.EndsWith("[]", StringComparison.Ordinal) ? written[..^2] : written;
+            var builtIn = BuiltInType.Named(TypeNames.TrySplitGeneric(name, out var definition, out _)
+                ? definition[..definition.IndexOf('<')]
+                : name) is not null;
+            if (ofDotNet && builtIn && !DotNet.TryFindArgument(written, out _))
+                Emit(DotNet.UnknownType(written, position).Diagnostic, position, $"unknown type {written}", "unknown-type");
+            else if (TypeNames.TrySplitGeneric(name, out _, out _)) TypeArgument(name, position, at);
+            else if (!builtIn && NoSuchType(name, at))
+                Emit(DotNet.UnknownType(name, position).Diagnostic, position, $"unknown type {name}", "unknown-type");
         }
 
         // A name with a dot may be of an assembly that is not loaded here.

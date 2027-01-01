@@ -33,6 +33,19 @@ public sealed class AssumeTests
     }
 
     [Fact]
+    public void What_a_template_unquotes_takes_no_step_for_it_either()
+    {
+        using var evaluator = new Evaluator([.. Core.Definitions, .. Parser.ParseAll("""
+            (defmacro plain [x] `(list ~x))
+            (defmacro assuming [x] `(list ~(%assume Any x)))
+            (defmacro writing [x] `(%assume Any ~x))
+            """)]);
+
+        Assert.Equal(StepsTaken(evaluator, "(plain 1)"), StepsTaken(evaluator, "(assuming 1)"));
+        Assert.Equal("(%assume Any 1)", evaluator.EvalAll("(macroexpand-1 '(writing 1))").ToSyntax());
+    }
+
+    [Fact]
     public void A_program_may_still_assume()
     {
         using var evaluator = new Evaluator();

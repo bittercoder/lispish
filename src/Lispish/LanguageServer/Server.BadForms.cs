@@ -177,7 +177,11 @@ internal sealed partial class Server
             var require = file.Requires.FirstOrDefault(r => !r.IsLoad && r.ByName == byName
                 && (byName ? r.Target == ModuleNames.ToFile(target) : r.Target == target));
             if (require is null) continue;
-            if (_workspace.Resolve(file, require) is { } found) Referred(list, found, found.ModuleName, rangeOf, add);
+            if (_workspace.Resolve(file, require) is { } found)
+            {
+                Referred(list, found, found.ModuleName, rangeOf, add);
+                Unreadable("require", target, found, rangeOf(list[1]), add);
+            }
             else if (Missing(file, byName ? ModuleNames.ToFile(target) : target, byName)
                      // A package form can give any module, and nothing is restored to see.
                      && !(byName && _workspace.Files.Any(f => f.HasPackageForm)))
@@ -191,10 +195,21 @@ internal sealed partial class Server
 
         foreach (var form in forms)
         {
-            if (form is List { Count: 2 } load && Evaluator.Is(load.First, "load")
-                && load[1] is StringValue path && Missing(file, path.Value, byName: false))
+            if (form is not List { Count: 2 } load || !Evaluator.Is(load.First, "load") || load[1] is not StringValue path)
+                continue;
+            if (Missing(file, path.Value, byName: false))
                 add(rangeOf(load[1]), $"load: there is no file {path.Value}", Warning, "module");
+            else if (_workspace.Resolve(file, new RequireInfo(path.Value, false, null, [], IsLoad: true)) is { } loaded)
+                Unreadable("load", path.Value, loaded, rangeOf(load[1]), add);
         }
+    }
+
+    // A file that does not parse, which stops the program that asks for it before it starts.
+    private static void Unreadable(string form, string target, FileInfo found, TextRange at, Report add)
+    {
+        if (Diagnostics.FirstError(found.Text) is not { } wrong) return;
+        var line = new TextIndex(found.Text).PositionOf(wrong.Range.Start).Line + 1;
+        add(at, $"{form}: {target} does not parse: {wrong.Message} on line {line}", Warning, "module");
     }
 
     // Whether there is no such file on disk, looked for where running the program would.
@@ -206,6 +221,7 @@ internal sealed partial class Server
     private static void Referred(List require, FileInfo module, string? name, Func<SExprBase, TextRange> rangeOf, Report add)
     {
         if (module.ModuleName is null) return;
+        Hiding(require, rangeOf, add);
         var items = require.ToArray();
         var at = Array.FindIndex(items, i => i is KeywordValue { Name: "refer" });
         if (at < 0 || at + 1 >= items.Length || items[at + 1] is not List referred) return;
@@ -213,6 +229,30 @@ internal sealed partial class Server
             if (!module.ExportList.Contains(symbol.Name))
                 add(rangeOf(symbol), $"{name} does not export {symbol.Name}", Warning, "module",
                     advice: Advice.Near(symbol.Name, Suggest.Similar(symbol.Name, module.ExportList)));
+    }
+
+    // A referred name is written bare, so one that is a form's hides the form in the file that refers it.
+    private static void Hiding(List require, Func<SExprBase, TextRange> rangeOf, Report add)
+    {
+        var items = require.ToArray();
+        SExprBase[] After(string option)
+        {
+            var at = Array.FindIndex(items, i => i is KeywordValue keyword && keyword.Name == option);
+            return at >= 0 && at + 1 < items.Length && items[at + 1] is List list ? [.. list] : [];
+        }
+
+        // As a require does, the last of two renames of one name counts.
+        var renamed = new Dictionary<string, Symbol>(StringComparer.Ordinal);
+        foreach (var pair in After("rename").OfType<List>())
+            if (pair is { Count: 2 } && pair[0] is Symbol from && pair[1] is Symbol to)
+                renamed[from.Name] = to;
+        foreach (var referred in After("refer").OfType<Symbol>())
+        {
+            var local = renamed.GetValueOrDefault(referred.Name, referred);
+            if (Evaluator.CoreForms.Find(local.Name) is { Form.Reserved: false })
+                add(rangeOf(local), $"'{local.Name}' hides the built-in form '{local.Name}' here; lisp/{local.Name} is still the built-in one",
+                    Warning, "shadowed-form");
+        }
     }
 
     // alias/name, where the module that the alias stands for does not export the name.

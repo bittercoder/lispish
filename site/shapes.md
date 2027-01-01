@@ -28,10 +28,10 @@ that name.
 (ship {:street "1 High Street" :city "Leeds"})
 ;=> "1 High Street, Leeds"
 (ship {:stret "1 High Street" :city "Leeds"})
-;error> to has no key :stret
+;error> the type of to does not allow the key :stret
 ```
 
-The error `to has no key :stret` means that `Address`, the type of `to`, has no `:stret` key.
+The error `the type of to does not allow the key :stret` means that `Address`, the type of `to`, has no `:stret` key.
 
 In this example, `zip` can be left out because its type is `(Optional String)`. Use `(Optional T)` when a key may be
 missing. Use `(or T nil)` when the key must be there but its value may be `nil`.

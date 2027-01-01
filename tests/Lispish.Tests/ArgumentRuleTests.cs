@@ -83,6 +83,7 @@ public sealed class ArgumentRuleTests
     [Theory]
     [InlineData("(defn f [& xs &key path url] (declare (exactly-one path url)) 1)\n(f :path 1)")]
     [InlineData("(defn f [&key (kind :type) path] (declare (only path :when kind :type)) 1)\n(f :path 1)")]
+    [InlineData("(defn f [&key (kind :type) (path :type String)] path)\n(f :path \"a\")")]
     public void A_call_that_runs_is_not_reported(string source)
     {
         using var evaluator = new Evaluator();
