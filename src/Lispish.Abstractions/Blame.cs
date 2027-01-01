@@ -14,6 +14,9 @@ internal sealed record Blame(int Argument, string Function, string Expected, SEx
 
     public string? Hint { get; init; }
 
+    /// <summary>Finds the part at fault in what was written for the argument, where only part of it is.</summary>
+    public Func<SExprBase, SourcePosition>? Within { get; init; }
+
     /// <summary>Whether to say what was given under the call, where the argument itself cannot be underlined.</summary>
     public bool LabelsCall { get; init; }
 

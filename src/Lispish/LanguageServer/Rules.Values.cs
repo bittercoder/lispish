@@ -93,6 +93,8 @@ internal sealed partial class Server
                 {
                     if (Context.AssignedProperty(owner, property) is { } held)
                         JudgeDeclared(held.Declared, form, held.TakesNil);
+                    else if (KnownAs(owner)?.Type is { } owned && DotNet.ExactTypes(owned) is [var type])
+                        JudgeDotNetProperty(type, property, form);
                     continue;
                 }
 
@@ -131,6 +133,30 @@ internal sealed partial class Server
             if (takesNil && KnownAs(form[2])?.Type.Equals(TypeExpr.Nil) == true) return;
             if (Unfit("set!", declared, form[2], form) is { } refused) Report(refused);
         }
+
+        // A member that the type has not is reported with the other members.
+        private void JudgeDotNetProperty(Type type, string name, List form)
+        {
+            if (DotNet.WritableTarget(type, name) is not var (found, target)) return;
+            var owner = DotNet.NameOf(type);
+            if (target is null)
+            {
+                Refuse(form[1].Position, $"{owner}.{name} can only be read",
+                    $"Remove the set!, or make a new {owner} with the value you want.");
+                return;
+            }
+
+            var value = form[2];
+            if (!value.Position.IsKnown || value is Symbol or List or VectorValue or SetValue or MapValue
+                || DotNet.TryConvert(value, target, out _) && !(value is NilValue && DotNet.RefusesNil(found)))
+                return;
+            Refuse(value.Position, $"{owner}.{name} cannot be set to {value.ToSyntax()}",
+                $"Give {name} a value of type {DotNet.NameOf(target)}.");
+        }
+
+        private void Refuse(SourcePosition at, string message, string hint) =>
+            Emit(new Diagnostic("Cannot be set") { Primary = new Label(at, message), Hint = hint },
+                at, message, "wrong-type");
 
         private static bool HoldsNil(TypeExpr type) =>
             type.Equals(TypeExpr.Nil) || type is NamedType named && named.Arguments.Any(HoldsNil);

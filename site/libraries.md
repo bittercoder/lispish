@@ -5,7 +5,7 @@ modules. Releases from 0.5.0 can use libraries. To write one, see [Making a libr
 
 ```lisp no-run
 (project greeter
-  (:lispish "0.8")
+  (:lispish "{{series}}")
   (:packages ("Acme.Strings" "1.0.0"))
   (:main "app.lsp"))
 ```

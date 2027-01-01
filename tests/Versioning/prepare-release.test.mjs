@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { nextVersion, parseNote, prepare, readNotes, withVersion } from "../../scripts/prepare-release.mjs";
+import { nextVersion, parseNote, prepare, readNotes } from "../../scripts/prepare-release.mjs";
 
 const root = new URL("../..", import.meta.url).pathname;
 const note = (bump, type, body) => `---\nbump: ${bump}\ntype: ${type}\n---\n${body}\n`;
@@ -14,9 +14,8 @@ function repository(t, notes) {
     const files = {
         "Directory.Build.props": "<LispishVersion>0.6.4</LispishVersion>",
         "src/Lispish.Abstractions/Lispish.Abstractions.csproj": "<PackageValidationBaselineVersion>0.6.3</PackageValidationBaselineVersion>",
-        "site/editor-setup.md": "Such as `lispish-0.6.4.vsix`.\n",
         "site/loops.md": "Loops are new in {{next}}.\n",
-        "site/start.md": '  (:lispish "0.5")\nghcr.io/bittercoder/lispish-web:0.5 and `lispish:0.5-net10.0`, not `"0.5"`\n',
+        "site/start.md": '  (:lispish "{{series}}")\nSuch as `lispish-{{version}}.vsix`.\n',
         "CHANGELOG.md": "# Changelog\n\n## 0.6.4 - 2026-12-28\n\n- Old.\n",
         "changes/README.md": "How to write a note.\n",
         ...Object.fromEntries(Object.entries(notes).map(([name, text]) => [`changes/${name}`, text])),
@@ -32,13 +31,37 @@ test("every note in changes/ can be released", () => {
     readNotes(root);
 });
 
-test("the pages of the site show the current version", () => {
+// Where a page says which Lispish to use, a number would be out of date after the next release.
+function hardCoded(text, version) {
+    const series = version.split("-")[0].split(".").slice(0, 2).join("\\.");
+    const number = `(?:${series}(?!\\.?\\d)|${series}\\.\\d+|\\{\\{next\\}\\})`;
+    const uses = [':lispish "', "lispish(?:-web)?:", '"Lispish" Value="', 'lispish\\.abstractions" Version="',
+        "lispish-(?=[^ `]*\\.vsix)", "this is Lispish "];
+    return text.match(new RegExp(`(?:${uses.join("|")})${number}`, "g")) ?? [];
+}
+
+test("a page that names the current version where a token goes is found", () => {
+    const written = ['(:lispish "0.8")', "lispish:0.8-net10.0", "lispish-web:0.8.0", '"Lispish" Value="0.8"',
+        "lispish-0.8.0.vsix", "this is Lispish 0.8.0.", '(:lispish "{{next}}")'];
+    for (const text of written) assert.notDeepEqual(hardCoded(text, "0.8.0"), [], text);
+    const fine = ['(:lispish "0.6")', "New in 0.8.0.", "0.88 ms", '(:lispish "{{series}}")', "lispish:{{series}}"];
+    for (const text of fine) assert.deepEqual(hardCoded(text, "0.8.0"), [], text);
+});
+
+test("the pages write tokens for the current version, and only tokens that there are", () => {
     const version = /<LispishVersion>([^<]+)</.exec(fs.readFileSync(path.join(root, "Directory.Build.props"), "utf8"))[1];
-    if (version.includes("-")) return;
-    for (const name of fs.readdirSync(path.join(root, "site"), { recursive: true })) {
-        if (!name.endsWith(".md") || name === "upgrading.md") continue;
-        const text = fs.readFileSync(path.join(root, "site", name), "utf8");
-        assert.equal(withVersion(text, version), text, `site/${name} shows another version`);
+    const pages = fs.readdirSync(path.join(root, "site"), { recursive: true }).filter(name => name.endsWith(".md"))
+        .map(name => `site/${name}`);
+    // GitHub shows the READMEs as they are written, so they can't use tokens.
+    for (const name of [...pages, "README.md", "editors/vscode/README.md"]) {
+        const text = fs.readFileSync(path.join(root, name), "utf8");
+        // The upgrading page shows upgrades from older versions.
+        if (name !== "site/upgrading.md") assert.deepEqual(hardCoded(text, version), [], `${name}: write a token`);
+        // The main README names the tokens to say how they are written.
+        if (name === "README.md") continue;
+        const known = name.startsWith("site/") ? ["{{version}}", "{{series}}", "{{next}}"] : [];
+        const tokens = text.match(/\{\{\s*\w+\s*\}\}/g) ?? [];
+        assert.deepEqual(tokens.filter(token => !known.includes(token)), [], name);
     }
 });
 
@@ -63,10 +86,9 @@ test("a release writes the notes into the changelog and sets the version", t => 
         + "### Fixed\n\n- First fix,\n  on two lines.\n- Second fix.\n\n## 0.6.4 - 2026-12-28\n\n- Old.\n");
     assert.match(read("Directory.Build.props"), />0\.6\.5</);
     assert.match(read("src/Lispish.Abstractions/Lispish.Abstractions.csproj"), />0\.6\.4</);
-    assert.equal(read("site/editor-setup.md"), "Such as `lispish-0.6.5.vsix`.\n");
     assert.equal(read("site/loops.md"), "Loops are new in 0.6.5.\n");
-    assert.equal(read("site/start.md"),
-        '  (:lispish "0.6")\nghcr.io/bittercoder/lispish-web:0.6 and `lispish:0.6-net10.0`, not `"0.5"`\n');
+    // Filled by each build of the site.
+    assert.equal(read("site/start.md"), '  (:lispish "{{series}}")\nSuch as `lispish-{{version}}.vsix`.\n');
     assert.deepEqual(fs.readdirSync(path.join(folder, "changes")), ["README.md"]);
 });
 

@@ -192,12 +192,21 @@ internal static partial class DotNet
         }
     }
 
-    // A type argument may also be written with Lispish's name for it. Integer is then long.
-    public static bool TryFindArgument(string name, out Type type)
+    // The type that a written name means where .NET's is wanted: one of .NET's, or else one that Lispish's name is
+    // another way to write, such as String. Aliases are expanded by the caller.
+    public static bool TryFindWritten(string name, out Type type)
     {
         if (TryFindType(name, out type)) return true;
-        type = (name == "Integer" ? typeof(long) : BuiltInType.Converted(name))!;
+        type = BuiltInType.Converted(name)!;
         return type is not null;
+    }
+
+    // A type argument may also be Integer, which is then long.
+    public static bool TryFindArgument(string name, out Type type)
+    {
+        if (name != "Integer" || TryFindType(name, out type)) return TryFindWritten(name, out type);
+        type = typeof(long);
+        return true;
     }
 
     private static bool TryFindLoaded(string name, out Type type)
