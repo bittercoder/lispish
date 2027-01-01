@@ -58,6 +58,16 @@ function rewrite(file, pattern, replacement) {
     writeFileSync(file, text.replace(pattern, replacement));
 }
 
+/** A page of the site, with the versions it shows of the current Lispish set to this one. */
+export function withVersion(text, version) {
+    const series = version.split('.').slice(0, 2).join('.');
+    return text
+        .replace(/^( +\(:lispish ")\d+\.\d+(?=")/gm, `$1${series}`)
+        .replace(/(ghcr\.io\/bittercoder\/lispish(?:-web)?:|`lispish:)\d+\.\d+(?![.\d])/g, `$1${series}`)
+        .replace(/(Include="Lispish" Value=")\d+\.\d+(?=")/g, `$1${series}`)
+        .replace(/(this is Lispish )\d+\.\d+\.\d+(?=\.$)/gm, `$1${version}`);
+}
+
 /** Prepares the release in the repository at root, and returns its version. */
 export function prepare(root, { version, summary, date }) {
     const props = join(root, 'Directory.Build.props');
@@ -82,7 +92,10 @@ export function prepare(root, { version, summary, date }) {
     for (const name of readdirSync(site, { recursive: true }).filter(name => name.endsWith('.md'))) {
         const file = join(site, name);
         const text = readFileSync(file, 'utf8');
-        if (text.includes('{{next}}')) writeFileSync(file, text.replaceAll('{{next}}', released));
+        // The upgrading page shows upgrades from older versions.
+        const versioned = name === 'upgrading.md' ? text : withVersion(text, released);
+        const made = versioned.replaceAll('{{next}}', released);
+        if (made !== text) writeFileSync(file, made);
     }
 
     const changelog = join(root, 'CHANGELOG.md');

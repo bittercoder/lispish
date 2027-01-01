@@ -20,7 +20,7 @@ The program is in `src/`, and `project.lsp` names the file that runs:
 
 ```lisp no-run
 (project shop
-  (:lispish "0.6")
+  (:lispish "0.8")
   (:main "src/app.lsp"))
 ```
 

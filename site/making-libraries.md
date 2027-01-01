@@ -82,7 +82,7 @@ Loading a package that has any other module is an error that says what to rename
 <ItemGroup>
   <EmbeddedResource Include="acme\**\*.lsp" WithCulture="false"
                     LogicalName="lispish/acme/%(RecursiveDir)%(Filename).lsp" />
-  <AssemblyMetadata Include="Lispish" Value="0.6" />
+  <AssemblyMetadata Include="Lispish" Value="0.8" />
 </ItemGroup>
 ```
 
