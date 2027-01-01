@@ -49,7 +49,7 @@ holds up the source behind it.
      (keep (flow/sink (fn [x] x)) :in work))))
 
 (await (onto-chan! inbox (range 6) :keep-open))
-(await (wait-for (fn [] (= :running (get (get (get (flow/inspect live) :nodes) 'work) :state)))))
+(await (wait-for (fn [] (= [1 1] (get (get (get (flow/inspect live) :nodes) 'work) :workers)))))
 (await (wait-for (fn [] (= :blocked-on-put (get (get (get (flow/inspect live) :nodes) 'inbox-source) :state)))))
 
 (def why (flow/why-stuck live))
