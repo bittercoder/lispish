@@ -13,8 +13,8 @@ total
 ;=> 60
 ```
 
-You don't write a type. Values still have .NET types, and a mistake such as adding a number to a string throws when
-that code runs.
+You don't have to write a type. Values still have .NET types, and a mistake such as adding a number to a string throws
+when that code runs. [Types for C# developers](csharp-types.md) shows how to declare them.
 
 ## Blocks
 
