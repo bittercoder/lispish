@@ -24,7 +24,7 @@ public class ErrorCaseTests
     // the allow lists, and recording, are only true of everything, so they are made on .NET 11 alone.
     public static TheoryData<string> Cases() => [.. ErrorCase.All().Select(c => c.Name)
 #if !NET11_0_OR_GREATER
-        .Where(n => !n.StartsWith("union-", StringComparison.Ordinal) && n != "class-closed-written")
+        .Where(n => !n.StartsWith("union-", StringComparison.Ordinal) && n != "class-closed-written" && n != "defunion-same-type-two-names")
 #endif
     ];
 
