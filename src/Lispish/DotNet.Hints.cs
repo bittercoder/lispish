@@ -8,8 +8,11 @@ internal static partial class DotNet
     [GeneratedRegex(@"#\d+")]
     private static partial Regex DefinitionNumber();
 
-    internal static EvalException UnknownType(string name, SourcePosition at) =>
-        new($"Unknown .NET type: {name}", at)
+    internal static EvalException UnknownType(string name, SourcePosition at)
+    {
+        // A record that is a type argument is found by its name and a number, which the program did not write.
+        name = DefinitionNumber().Replace(name, "");
+        return new($"Unknown .NET type: {name}", at)
         {
             Explain = where =>
             {
@@ -22,6 +25,7 @@ internal static partial class DotNet
                 };
             }
         };
+    }
 
     // The full names of the types with a short name, those of System first.
     internal static IReadOnlyList<string> TypesNamed(string name) => AppDomain.CurrentDomain.GetAssemblies()

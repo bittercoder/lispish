@@ -39,8 +39,8 @@ internal static class TextTypes
             else if (((Symbol)form.First).Name == "defrecord")
             {
                 if (form.Count > 2 && form[1] is Symbol record)
-                    known[record.Name] = new RecordStaticType(record.Name,
-                        new Lazy<IReadOnlyList<RecordStaticType.Field>>(Fields(form, Named)));
+                    known[record.Name] = new DeclaredType(record.Name,
+                        new Lazy<IReadOnlyList<RecordField>>(Fields(form, Named)));
             }
             else if (Read(form, Named) is var (name, type))
             {
@@ -55,16 +55,16 @@ internal static class TextTypes
     /// The fields of a record as a defrecord writes them; a type that cannot be read is Any. Without
     /// <paramref name="placed"/>, where each type is written is left out.
     /// </summary>
-    public static List<RecordStaticType.Field> Fields(List form, Func<Symbol, TypeExpr> named, bool placed = false)
+    public static List<RecordField> Fields(List form, Func<Symbol, TypeExpr> named, bool placed = false)
     {
         return FieldsIn(Evaluator.WrittenFields(form), named, placed);
     }
 
     /// <summary>As <see cref="Fields"/>, of the fields as they are written, such as those of a union's case.</summary>
-    public static List<RecordStaticType.Field> FieldsIn(
+    public static List<RecordField> FieldsIn(
         IEnumerable<SExprBase> fields, Func<Symbol, TypeExpr> named, bool placed)
     {
-        var read = new List<RecordStaticType.Field>();
+        var read = new List<RecordField>();
         foreach (var written in fields)
         {
             var bare = MetaClause.Strip(written).Bare;

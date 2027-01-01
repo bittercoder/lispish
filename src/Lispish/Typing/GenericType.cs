@@ -29,11 +29,11 @@ internal sealed class GenericType(string name, IReadOnlyList<string> variables, 
         if (body is MatchType && applied is not MatchType && arguments.Count > 0)
         {
             var asked = Applied(name, arguments);
-            var chosen = applied.Because is { } why ? applied.Chosen($"{asked} is {applied}, as {why}") : applied;
+            var chosen = applied.Spelling.Because is { } why ? applied.Chosen($"{asked} is {applied}, as {why}") : applied;
             return chosen.Computed(asked);
         }
 
-        var made = applied is DeclaredType declared
+        var made = applied is DeclaredType { IsOnlyWritten: false } declared
             ? declared.WithArguments(arguments)
             : arguments.Count == 0 ? applied.Named(name) : applied.Named(Applied(name, arguments));
         return applied.Declared is { } use ? made.Declaring(use with { Arguments = arguments }) : made;
