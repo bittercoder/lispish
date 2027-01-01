@@ -9,6 +9,7 @@ internal sealed partial class Server
         {
             SetUpNames();
             SetUpCalls();
+            SetUpMembers();
             SetUpReports();
         }
 
@@ -133,6 +134,25 @@ internal sealed partial class Server
                     return null;
                 return new(result, $"{head.ToSyntax()} returns {Unify.Show(result)}");
             };
+        }
+
+        // The namespaces that the file imports, or null where one may bring extension methods that are not loaded here.
+        public string[]? Imports { get; private set; }
+
+        private void SetUpMembers()
+        {
+            var imported = lists.Forms.OfType<List>()
+                .Where(f => f is { Count: > 1, First: Symbol { Name: "import" } })
+                .Select(f => f[1] is Symbol space ? space.Name : "")
+                .ToArray();
+            if (!imported.All(n => n.StartsWith("System", StringComparison.Ordinal))) return;
+            Imports = imported;
+            _typeSource.MemberResult = call =>
+                call is { Count: > 1, First: Symbol head } && !_reassigned.Contains(head.Name)
+                && Inference.TypeOf(call[1]) is { } target && DotNet.ExactTypes(target.Type) is { } types
+                && DotNet.MemberResult(types, head.Name[1..], call.Count - 2, imported) is { } result
+                    ? new(result, $"{head.Name} returns {Unify.Show(result)}")
+                    : null;
         }
 
         private void SetUpReports()

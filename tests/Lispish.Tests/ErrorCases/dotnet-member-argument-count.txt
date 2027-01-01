@@ -1,0 +1,18 @@
+error: No method takes these arguments
+  ┌─ dotnet-member-argument-count.lsp:2:3
+  │
+2 │   (.PadLeft name))
+  │   ^^^^^^^^^^^^^^^
+
+.PadLeft can be given:
+
+    (Integer Character)
+    (Integer)
+
+But it was given:
+
+    ()
+
+Called from:
+
+    dotnet-member-argument-count.lsp:4:1, calling pad

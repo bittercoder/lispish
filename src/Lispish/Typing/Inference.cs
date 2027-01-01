@@ -52,6 +52,9 @@ internal interface ITypeSource
     // What .NET says that a call of a static method gives, or null.
     Inferred? StaticResult(List call);
 
+    // What .NET says that .Member of a value gives, where the value's type is known, or null.
+    Inferred? MemberResult(List call);
+
     // The function of lispish.frames that a name calls here, by its own name, or null.
     string? FrameVerb(Symbol head);
 
@@ -190,6 +193,7 @@ internal sealed partial class Inference(ITypeSource source)
         if (head.Package is not null && source.StaticResult(call) is { } stated) return stated;
         if (head.Name is ['.', .. var member] && arguments is [Symbol self] && source.Property(self, member) is { } property)
             return property;
+        if (DotNet.IsMemberName(head.Name) && source.MemberResult(call) is { } read) return read;
         if (source.IsLanguage(head) && Form(head.Name, call, out var formed)) return formed;
         if (source.FrameVerb(head) is { } verb)
         {
