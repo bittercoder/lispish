@@ -2,7 +2,7 @@ error: Type mismatch
   ┌─ add-a-sequence.lsp:1:6
   │
 1 │ (+ 1 (rest [1 2]))
-  │      ^^^^^^^^^^^^ this is a List
+  │      ^^^^^^^^^^^^ this is a sequence
 
 The + function expects arguments of this type:
 

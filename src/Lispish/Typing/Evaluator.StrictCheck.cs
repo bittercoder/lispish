@@ -27,11 +27,11 @@ public sealed partial class Evaluator
                 .Where(c => c is not null && ReferenceEquals(c.Environment, scope) && c.Body.Length > 0)
                 .Select(c => c!.Body[0].Position).Prepend(at)
                 .Select(p => SourceStore.TextFrom(p)?.Source).OfType<SourceText>().DistinctBy(s => (object?)s.Name ?? s);
-            var server = Server.ForCheck(() => this, session: scope).AsStrict();
+            var checker = new Checker(() => this, session: scope, strict: true);
             foreach (var source in sources)
                 // A file is checked where it is, so that what it requires is found beside it.
-                if (source.Name is { } file && File.Exists(file)) AddFile(server, file);
-                else Add(server.CheckText("file:///check.lsp", source.Text), source.Text, null);
+                if (source.Name is { } file && File.Exists(file)) AddFile(checker, file);
+                else Add(checker.CheckText(source.Text), source.Text, null);
         }
         else
         {
@@ -45,15 +45,15 @@ public sealed partial class Evaluator
                         Hint = "Name a module of your own, one that require read from a .lsp file."
                     }
                 };
-            AddFile(Server.ForCheck(() => this, session: scope).AsStrict(), path);
+            AddFile(new Checker(() => this, session: scope, strict: true), path);
         }
 
         return new List([.. found]);
 
-        void AddFile(Server server, string path)
+        void AddFile(Checker checker, string path)
         {
-            server.Reach(path);
-            var (text, findings) = server.Check(path);
+            checker.Reach(path);
+            var (text, findings) = checker.Check(path);
             Add(findings, text, path);
         }
 

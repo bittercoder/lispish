@@ -2,11 +2,11 @@
 
 ; Cases with fields. Each case is a record, and match takes one apart. A match that leaves a case out is an error.
 (defunion shape
-  (circle radius)
-  (rect width height)
+  (circle (radius :type Integer))
+  (rect (width :type Integer) (height :type Integer))
   (dot))
 
-(defn area [s]
+(defn area [(s :type shape)] :returns Integer
   (match s
     (circle r) (* 3 r r)
     (rect w h) (* w h)
@@ -17,11 +17,11 @@
   (ok value)
   (failure reason))
 
-(defn parse-age [text]
+(defn parse-age [(text :type String)] :returns result
   (try (ok (int:Parse text))
     (catch System.FormatException e (failure (str text " is not a number")))))
 
-(defn describe [r]
+(defn describe [(r :type result)] :returns String
   (match r
     (ok age) (str "age " age)
     (failure why) why))
@@ -29,10 +29,10 @@
 ; A union of types that already exist, as C# 15's union makes. It needs .NET 11, and C# code can use it too.
 (defunion IntOrText long string)
 
-(defn size [u]
+(defn size [(u :type IntOrText)] :returns Integer
   (match u
     (long n) n
-    (string s) (count s)))
+    (string s) (count (expect String s))))
 
 ; Any value can be matched by its type, as typecase does in Common Lisp.
 (defn kind [x]

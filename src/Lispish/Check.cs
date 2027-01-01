@@ -61,15 +61,15 @@ internal static class Check
         built?.Give(evaluator);
         int wrong = 0, doubtful = 0, deprecated = 0;
         var said = new List<(string, string)>();
-        var server = LanguageServer.Server.ForCheck(
+        var checker = new Checker(
             () => evaluator,
-            project is not null ? LanguageServer.ProjectLibraries.Loaded(project)
-            : built is not null ? LanguageServer.ProjectLibraries.Loaded(built.Ids) : null);
-        if (alone) server.Reach(files[0]);
-        else server.Folder(folder);
+            project is not null ? ProjectLibraries.Loaded(project)
+            : built is not null ? ProjectLibraries.Loaded(built.Ids) : null);
+        if (alone) checker.Reach(files[0]);
+        else checker.Folder(folder);
         foreach (var file in files)
         {
-            var (text, findings) = server.Check(file);
+            var (text, findings) = checker.Check(file);
             var index = new TextIndex(text);
             foreach (var finding in findings.Where(f => f.Severity <= Warning).OrderBy(f => f.Range.Start))
             {

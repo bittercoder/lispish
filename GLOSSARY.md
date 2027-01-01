@@ -40,6 +40,7 @@ The terms of Lispish's type system. How each feature is used is in the Types cha
   is judged. A file's own come before its project's, which come before the default.
 - **Strict mode**: the setting under which checking before running also reports what it can't tell. It never changes how
   a program runs.
+- **Strict-clean**: a file that strict mode reports nothing on.
 - **Remembered check**: the note a collection keeps that its items were found to fit a type.
 - **Typed macro**: a macro whose shape gives its parts types, so that a call is checked as it is written.
 - **Declaration of a .NET type**: what `declare-dotnet` says of its members, such as their effects.
