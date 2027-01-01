@@ -16,7 +16,6 @@ public sealed partial class StrictCleanLibraryTests
         "src/Lispish/lib/core/binding.lsp",
         "src/Lispish/lib/core/broadcast.lsp",
         "src/Lispish/lib/core/ch.lsp",
-        "src/Lispish/lib/core/flow-run.lsp",
         "src/Lispish/lib/core/format-cl.lsp",
         "src/Lispish/lib/core/match.lsp",
         "src/Lispish/lib/core/patterns.lsp",
