@@ -14,6 +14,29 @@ internal static class LibraryCheck
     public static IEnumerable<(string File, Diagnostic Said)> Run(string folder) =>
         Directory.GetFiles(folder, "*.csproj").Order(StringComparer.Ordinal).SelectMany(Judge);
 
+    /// <summary>What is wrong with the settings of the language that a .csproj has for its files.</summary>
+    public static IEnumerable<(string File, Diagnostic Said)> Settings(string folder)
+    {
+        foreach (var file in Library.MarkedIn(folder))
+        {
+            if (Load(file, LoadOptions.SetLineInfo) is not { } read || Library.LanguageOf(read) is not { } element)
+                continue;
+            var clause = Library.LanguageClauseOf(element);
+            var wrong = clause is null ? null : LanguageClause.Wrong(clause);
+            if (clause is not null && wrong is null) continue;
+
+            var at = (IXmlLineInfo)element;
+            yield return (file, new Diagnostic("Wrong language setting")
+            {
+                IsWarning = true,
+                Primary = new Label(new SourcePosition(at.LineNumber, at.LinePosition),
+                    wrong?.Detail ?? "language: this value does not read"),
+                Source = new SourceText(file, File.ReadAllText(file)),
+                Hint = $"Write :types :loose or :types :strict as its Value, as in {Library.LooseMetadata}."
+            });
+        }
+    }
+
     private static IEnumerable<(string File, Diagnostic Said)> Judge(string project)
     {
         var beside = Path.GetDirectoryName(project)!;
@@ -52,11 +75,11 @@ internal static class LibraryCheck
         });
     }
 
-    internal static XDocument? Load(string file)
+    internal static XDocument? Load(string file, LoadOptions options = LoadOptions.None)
     {
         try
         {
-            return XDocument.Load(file);
+            return XDocument.Load(file, options);
         }
         catch (Exception e) when (e is XmlException or IOException or UnauthorizedAccessException)
         {

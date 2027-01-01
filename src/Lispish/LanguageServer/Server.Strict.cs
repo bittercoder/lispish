@@ -31,7 +31,8 @@ internal sealed partial class Server
 
     private readonly Dictionary<string, (DateTime Written, bool? Strict)> _strictProjects = [];
 
-    // The file's own (language ...) comes before its project's (:language ...), which comes before the default.
+    // The file's own (language ...) comes before its project's or its library's, which comes
+    // before the default.
     private bool IsStrict(FileInfo file, string text, SourceLists lists)
     {
         if (_asksNothingMore) return false;
@@ -46,14 +47,20 @@ internal sealed partial class Server
             own = null;
         }
 
-        return own ?? ProjectStrict(file) ?? LanguageClause.DefaultTypes == "strict";
+        return own ?? ProjectStrict(file) ?? LibraryStrict(file) ?? LanguageClause.DefaultTypes == "strict";
     }
+
+    private static string? FolderOf(FileInfo file) =>
+        Uri.TryCreate(file.Uri, UriKind.Absolute, out var uri) && uri.IsFile
+            ? Path.GetDirectoryName(uri.LocalPath)
+            : null;
+
+    private static bool? LibraryStrict(FileInfo file) =>
+        FolderOf(file) is { } folder ? Library.Above(folder, "check", passOverSeveral: true)?.Strict : null;
 
     private bool? ProjectStrict(FileInfo file)
     {
-        if (!Uri.TryCreate(file.Uri, UriKind.Absolute, out var uri) || !uri.IsFile
-            || Path.GetDirectoryName(uri.LocalPath) is not { } folder || Project.FindAbove(folder) is not { } project)
-            return null;
+        if (FolderOf(file) is not { } folder || Project.FindAbove(folder) is not { } project) return null;
         try
         {
             var written = File.GetLastWriteTimeUtc(project);

@@ -62,6 +62,36 @@ internal sealed partial class Library
         }
     }
 
+    private const string LanguageName = "Lispish.Language";
+
+    /// <summary>The setting that a library's .csproj has for every file of it to be loose.</summary>
+    public const string LooseMetadata = $"<AssemblyMetadata Include=\"{LanguageName}\" Value=\":types :loose\" />";
+
+    /// <summary>What a .csproj says of the language, as the element that says it; null if it says nothing.</summary>
+    public static XElement? LanguageOf(XDocument project) =>
+        LibraryCheck.Elements(project, "AssemblyMetadata")
+            .LastOrDefault(x => (string?)x.Attribute("Include") == LanguageName);
+
+    /// <summary>The settings of such an element, read as <c>(language ...)</c> in a file is; null if they do not read.</summary>
+    public static List? LanguageClauseOf(XElement element)
+    {
+        try
+        {
+            return Parser.ParseAll($"(language {(string?)element.Attribute("Value")})") is [List clause] ? clause : null;
+        }
+        catch (ParseException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Whether the library asks for strict types in every file; null if its .csproj does not say.</summary>
+    public bool? Strict =>
+        LibraryCheck.Load(Csproj) is { } project && LanguageOf(project) is { } element
+        && LanguageClauseOf(element) is { } clause
+            ? LanguageClause.Strict(clause)
+            : null;
+
     private static bool IsMarked(string csproj) =>
         LibraryCheck.Load(csproj) is { } project
         && LibraryCheck.Elements(project, "AssemblyMetadata").Any(x => (string?)x.Attribute("Include") == "Lispish");

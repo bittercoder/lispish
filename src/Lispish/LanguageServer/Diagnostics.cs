@@ -14,6 +14,9 @@ internal sealed record Finding(TextRange Range, int Severity, string? Code, stri
 {
     public string? Hint { get; init; }
 
+    /// <summary>Whether only strict mode reports it. A match that leaves out a case of a union is not counted.</summary>
+    public bool IsOfStrictMode => Code is "strict" or "may-be-nil" or "nil-lookup" or "other-case";
+
     public IReadOnlyList<DocumentFix> Fixes { get; init; } = [];
 
     /// <summary>Other places that say something of it.</summary>

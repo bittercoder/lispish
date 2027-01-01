@@ -99,7 +99,7 @@ internal static partial class Upgrade
             : (text, false);
     }
 
-    private const string LooseClause = "(:language :types :loose)";
+    internal const string LooseClause = "(:language :types :loose)";
 
     // Whether an upgrade goes from before a release to it or past it.
     private static bool Crosses(string from, string to, int major, int minor) =>
@@ -157,7 +157,17 @@ internal static partial class Upgrade
 
             foreach (var (from, length, to) in edits.OrderByDescending(e => e.From))
                 text = text[..from] + to + text[(from + length)..];
-            if (edits.Count > 0) Folders.Rewrite(file, text);
+            var loose = file == library.Csproj && moved.Any(m => Crosses(m.From, m.To, 0, 9))
+                ? WithLooseMetadata(text)
+                : null;
+            if (loose is not null)
+            {
+                text = loose;
+                changes.Add($"{name}: added {Library.LooseMetadata}, so that check and editors report what they did "
+                            + "before. Remove it to use strict mode.");
+            }
+
+            if (edits.Count > 0 || loose is not null) Folders.Rewrite(file, text);
         }
 
         foreach (var change in changes) output.WriteLine(change);
@@ -173,6 +183,20 @@ internal static partial class Upgrade
         output.WriteLine("Next: lispish test, then lispish pack.");
         return 0;
     }
+
+    // The text with the setting on the line after what marks the library; null where it has one already, or the marker
+    // is not one line.
+    private static string? WithLooseMetadata(string text)
+    {
+        if (Parsed(text) is not { } project || Library.LanguageOf(project) is not null
+            || Marker().Match(text) is not { Success: true } marker)
+            return null;
+        var ending = text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
+        return text.Insert(marker.Index + marker.Length, ending + marker.Groups["indent"].Value + Library.LooseMetadata);
+    }
+
+    [GeneratedRegex("""(?<=^|\n)(?<indent>[ \t]*)<AssemblyMetadata\s[^<>]*\bInclude\s*=\s*"Lispish"[^<>]*/>""")]
+    private static partial Regex Marker();
 
     // What check cannot find is said here, as it would change what a program does without an error, or stop it as it runs.
     private const string SyntaxChange =
@@ -195,8 +219,8 @@ internal static partial class Upgrade
     private const string StrictByDefault09 =
         """
         Lispish 0.9 makes strict mode the default: lispish check and editors also report what they can't tell, such as a
-        value of unknown type. Programs run the same. To keep a script or a library as it was, write
-        (language :types :loose) at the top of each file.
+        value of unknown type. Programs run the same. To keep a script as it was, write (language :types :loose) at the
+        top of it.
         See https://lispish.bittercoder.net/upgrading.html#from-08
         """;
 
