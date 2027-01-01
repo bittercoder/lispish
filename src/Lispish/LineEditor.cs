@@ -176,6 +176,7 @@ public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, 
                 }
                 else continue;
 
+                _held = ""; // the same closers at another place may be ones that were typed
                 Close();
             }
 
@@ -219,14 +220,18 @@ public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, 
             var rowStart = result.LastIndexOf('\n') + 1;
             var row = result[rowStart..];
             var cursor = Math.Clamp(at - rowStart, 0, row.Length);
-            if (Brackets.Closers(earlier + row, earlier.Length + row.Length) is { Length: > 0 } rest) row += rest;
+            // A line that is only a comment would take them in.
+            if (!row.TrimStart().StartsWith(';')
+                && Brackets.Closers(earlier + row, earlier.Length + row.Length) is { Length: > 0 } rest) row += rest;
             _line.Clear().Append(row);
             _cursor = cursor;
         }
 
         var now = ClosersAt(_line.ToString(), _cursor);
         var kept = dropped == 0 && existing.StartsWith(_held, StringComparison.Ordinal) ? _held.Length : 0;
-        _held = now.EndsWith(existing, StringComparison.Ordinal) ? now[..(now.Length - existing.Length + kept)] : "";
+        // Fewer than there were, as one was typed over or its opener deleted: those still waiting are at the end.
+        _held = now.EndsWith(existing, StringComparison.Ordinal) ? now[..(now.Length - existing.Length + kept)]
+            : now[^Math.Min(now.Length, _held.Length)..];
     }
 
     // The closing brackets that follow the position.
