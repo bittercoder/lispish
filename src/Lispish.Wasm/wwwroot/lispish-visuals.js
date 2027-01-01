@@ -3,7 +3,8 @@
 // registered for a type, or drawing fails, the plain text is shown.
 //
 // A visual is   <pre class="lispish-visual" data-mime="text/vnd.mermaid" [data-plain=".."] [data-update-id=".."]>payload</pre>
-// which the site writes when it is built (ExampleHtml.cs does the same) and which hydrate() draws once the page is live.
+// and which hydrate() draws once the page is live. The site writes visuals when it is built (ExampleHtml.cs), with the
+// plain text as the content and the payload in data-payload, so that the page reads without JavaScript.
 
 /** The renderers, by media type. A renderer is { label, render(payload, { theme }) }, where render gives a node or a promise of one. */
 export const renderers = new Map();
@@ -34,16 +35,24 @@ export function visualElement({ mediaType, payload, plain, updateId }, doc = doc
     return element;
 }
 
-const sources = new WeakMap(); // visual to its payload, which it is drawn again from
+const sources = new WeakMap(); // visual to its payload and plain text, read before drawing replaces the content
 let drawing = Promise.resolve(); // one at a time, as renderers may share state
+
+// `plain` is what is shown if the visual cannot be drawn.
+function sourceOf(element) {
+    const written = element.getAttribute('data-payload');
+    const content = element.textContent;
+    return written === null
+        ? { payload: content, plain: element.getAttribute('data-plain') ?? content }
+        : { payload: written, plain: content };
+}
 
 /** Draws a visual, if there is a renderer for it, and leaves its text as it was if that fails. Settles when it is done. */
 export function draw(element, theme = themeOf()) {
     const mediaType = element.getAttribute('data-mime');
     const renderer = renderers.get(mediaType);
-    if (!sources.has(element)) sources.set(element, element.textContent);
-    const payload = sources.get(element);
-    const plain = element.getAttribute('data-plain') ?? payload; // what is shown if it cannot be drawn
+    if (!sources.has(element)) sources.set(element, sourceOf(element));
+    const { payload, plain } = sources.get(element);
     if (!renderer) {
         element.textContent = plain;
         return Promise.resolve();
