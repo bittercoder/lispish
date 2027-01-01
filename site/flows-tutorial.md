@@ -15,7 +15,8 @@ makes the channels between them. These nodes are new:
 - `by-region` is a `pub`. It sends each order to whoever reads its region, such as `[by-region :eu]`.
 - `shipping` is a `merge` of the two packers.
 
-`(deftype Order ...)` names the keys an order has. Each function that takes an order declares it with `:type Order`.
+`(deftype Order ...)` gives a name to what an order holds: its keys and their types. A function that takes an order
+declares it with `:type Order`.
 
 ```lisp
 (deftype Order {:id Integer :qty Integer :region Keyword})
