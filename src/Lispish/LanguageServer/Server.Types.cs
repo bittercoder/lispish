@@ -662,11 +662,11 @@ internal sealed partial class Server
         {
             if (!last.Position.IsKnown || thrown.Holds(new TextRange(index.Offset(last.Position), index.Offset(last.Position))))
                 continue;
-            var given = TypeSyntax.IsLiteral(last) || last is VectorValue or MapValue or SetValue ? null : DeclaredAs(last)?.Type;
-            if (given is not null && (last is not Symbol || Unify.HasVariables(given) && given is not TypeVariable || given.Equals(TypeExpr.Any)
-                                      || given.Equals(closure.Returns!.Type)))
+            var literal = TypeSyntax.IsLiteral(last) || last is VectorValue or MapValue or SetValue;
+            var given = last is Symbol && !literal ? DeclaredAs(last)?.Type : null;
+            if (!literal && (given is null || given.Equals(TypeExpr.Any) || given.Equals(closure.Returns!.Type)
+                             || given is not TypeVariable && Unify.HasVariables(given)))
                 continue;
-            if (given is null && !(TypeSyntax.IsLiteral(last) || last is VectorValue or MapValue or SetValue)) continue;
             Report(Evaluator.NotOfVariable(closure.Name ?? "the function", closure.Returns!, last, given));
         }
 

@@ -62,28 +62,18 @@ public sealed partial class Evaluator
 
     /// <summary>
     /// The error of a function given for a parameter that takes another number of arguments than it is called with, or
-    /// null. Named parameters are not judged.
+    /// null.
     /// </summary>
     internal static EvalException? UnfitArity(string function, DeclaredParameter declared, FunctionType asked,
         SExprBase given, IEnumerable<SExprBase> parameters)
     {
-        int required = 0, optional = 0;
-        var isOptional = false;
-        var isVariadic = false;
-        foreach (var parameter in parameters)
-            if (parameter is Symbol { Name: "&key" }) return null;
-            else if (parameter is Symbol { Name: "&optional" }) isOptional = true;
-            else if (parameter is Symbol { Name: "&" }) isVariadic = true;
-            else if (isVariadic) break;
-            else if (isOptional) optional++;
-            else required++;
-
-        var called = asked.Parameters.Count;
-        if (called >= required && (isVariadic || called <= required + optional)) return null;
-        static string Count(int n) => n == 1 ? "1 argument" : $"{n} arguments";
         var named = given is Symbol symbol ? symbol.Name : "this function";
-        var takes = isVariadic ? $"at least {Count(required)}"
-            : optional > 0 ? $"{required} to {required + optional} arguments"
+        var (required, most) = CallSignature.Of(named, parameters.Select(p => p.ToSyntax())).Arity;
+        var called = asked.Parameters.Count;
+        if (called >= required && called <= most) return null;
+        static string Count(int n) => n == 1 ? "1 argument" : $"{n} arguments";
+        var takes = most == int.MaxValue ? $"at least {Count(required)}"
+            : most > required ? $"{required} to {most} arguments"
             : Count(required);
         var message = $"{function}: {declared.Name} must be {declared.Written}, but {named} takes {takes}, not {called}";
         return new EvalException(message, given.Position)
