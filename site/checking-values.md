@@ -26,7 +26,7 @@ runs after the test passes. [`lispish check`](typed-parameters.md) uses this. Yo
 .NET type:
 
 ```lisp
-(defn host-of [address]
+(defn host-of [address] :returns (or String nil)
   (when (matches? System.Uri address)
     address.Host))
 ```

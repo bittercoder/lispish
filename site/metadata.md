@@ -10,7 +10,7 @@ a key with `defmeta` and give it to a definition in a `(:meta ...)` clause.
 
 (defn get-order "Finds one order."
   (:meta (route :get "/orders/{id}") (since "1.0"))
-  [id]
+  [(id :type Integer)]
   id)
 
 (:path (meta-of get-order route))
@@ -38,7 +38,7 @@ In a parameter, field or enum value it comes last.
 (defmeta secret [] :on #{:parameter :field})
 
 (defrecord Login [name (password (:meta (secret)))])
-(defn sign-in [user (code (:meta (secret)))] user)
+(defn sign-in [(user :type String) (code (:meta (secret)))] user)
 
 (meta-of Login.password secret)
 ;=> {}
@@ -64,7 +64,7 @@ fit.
 
 ```lisp
 (defmeta owner [(team :type String)] :on #{:function})
-(defn pay (:meta (owner "billing")) [amount] amount)
+(defn pay (:meta (owner "billing")) [(amount :type Integer)] amount)
 
 (meta pay)
 ;=> {:owner {:team "billing"}}

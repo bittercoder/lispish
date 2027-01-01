@@ -7,8 +7,8 @@ The word "generic" here is unrelated to `List<T>`.
 `(name type)` to say which values it's for.
 
 ```lisp
-(defrecord circle [radius])
-(defrecord rect [width height])
+(defrecord circle [(radius :type Integer)])
+(defrecord rect [(width :type Integer) (height :type Integer)])
 
 (defgeneric area [shape])
 
