@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 namespace Lispish.LanguageServer.Tests;
 
 /// <summary>What is checked and completed on a call of a macro whose shape says the types of its parts.</summary>
+[LooseByDefault]
 public class TypedShapeTests
 {
     private const string Uri = "file:///shapes.lsp";

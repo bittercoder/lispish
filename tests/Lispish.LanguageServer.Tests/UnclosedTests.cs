@@ -1,5 +1,6 @@
 namespace Lispish.LanguageServer.Tests;
 
+[LooseByDefault]
 public class UnclosedTests
 {
     private static IReadOnlyList<Finding> Check(string text) =>

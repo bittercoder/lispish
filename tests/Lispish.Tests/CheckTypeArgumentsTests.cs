@@ -2,6 +2,7 @@ using Lispish.LanguageServer;
 
 namespace Lispish.Tests;
 
+[LooseByDefault]
 public class CheckTypeArgumentsTests
 {
     private static List<Finding> Found(string source) =>

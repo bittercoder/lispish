@@ -2,6 +2,7 @@ using Lispish.LanguageServer;
 
 namespace Lispish.LanguageServer.Tests;
 
+[LooseByDefault]
 public class DistinctTypeCheckTests
 {
     private const string Lengths = "(deftype Meters :distinct Double)\n(deftype Feet :distinct Double)\n";

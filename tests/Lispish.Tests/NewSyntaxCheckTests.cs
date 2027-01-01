@@ -3,6 +3,7 @@ using Lispish.LanguageServer;
 namespace Lispish.Tests;
 
 /// <summary>What reads code without running it understands def, defn, fn and binding vectors.</summary>
+[LooseByDefault]
 public sealed class NewSyntaxCheckTests : IDisposable
 {
     private readonly ScriptFolder _folder = new();

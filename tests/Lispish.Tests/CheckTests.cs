@@ -1,6 +1,7 @@
 namespace Lispish.Tests;
 
 /// <summary><c>lispish check</c>, which reports what can be found wrong without running the program.</summary>
+[LooseByDefault]
 public sealed class CheckTests : IDisposable
 {
     private static string Today => VersionRequirement.ForNewProject(LispishVersion.Current);

@@ -1,6 +1,7 @@
 namespace Lispish.LanguageServer.Tests;
 
 /// <summary>Code that is written inside something else is judged as code anywhere is.</summary>
+[LooseByDefault]
 public class ContainedCodeTests
 {
     private static string[] Codes(string text) =>

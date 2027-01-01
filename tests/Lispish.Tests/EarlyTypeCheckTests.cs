@@ -3,6 +3,7 @@ using Lispish.LanguageServer;
 namespace Lispish.Tests;
 
 /// <summary>What check and the editor say of values that declared types refuse, before anything runs.</summary>
+[LooseByDefault]
 public sealed class EarlyTypeCheckTests
 {
     private const string Sleep = "(defn nap [(seconds :type Integer)] seconds)\n";

@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 namespace Lispish.LanguageServer.Tests;
 
 /// <summary>The fixes that diagnostics propose, offered as quick fixes, and what the diagnostics say.</summary>
+[LooseByDefault]
 public class QuickFixTests
 {
     private const string Uri = "file:///a.lsp";

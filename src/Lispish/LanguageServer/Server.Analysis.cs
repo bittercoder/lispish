@@ -243,9 +243,10 @@ internal sealed partial class Server
         bool IsWritten(TextRange range) => closed.Written(range.Start) < text.Length;
         int At(int offset) => Math.Min(closed.Written(offset), text.Length);
         TextRange Moved(TextRange range) => new(At(range.Start), At(range.End));
-        // An open form may not have all its parts yet, so what is wrong with how it is written is not said.
+        // An open form may not have all its parts yet, so neither what is wrong with how it is written nor what strict
+        // mode can't yet tell of it is said.
         var shape = Syntax.OfPiece(closed.Text);
-        bool OfAnOpenForm(Finding f) => f.Code is "bad-form" or "wrong-arity"
+        bool OfAnOpenForm(Finding f) => f.Code is "bad-form" or "wrong-arity" or "strict"
             && InnermostList(shape.Top, f.Range) is { } list && closed.ReachesAdded(new TextRange(list.Start, list.End));
         return [.. found.Where(f => f.Severity <= Warning && IsWritten(f.Range) && !OfAnOpenForm(f)).Select(f => f with
         {

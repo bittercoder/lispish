@@ -3,6 +3,7 @@ using Lispish.LanguageServer;
 namespace Lispish.Tests;
 
 /// <summary>What check and the editor say of the bodies of the members of records, unions and classes.</summary>
+[LooseByDefault]
 public sealed class MemberTypeCheckTests
 {
     private const string Nap = "(defn nap [(seconds :type Integer)] seconds)\n";

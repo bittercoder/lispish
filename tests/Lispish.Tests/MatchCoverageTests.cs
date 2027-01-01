@@ -3,6 +3,7 @@ using Lispish.LanguageServer;
 namespace Lispish.Tests;
 
 /// <summary>What check and running say of the patterns of a match.</summary>
+[LooseByDefault]
 public sealed class MatchCoverageTests
 {
     private const string Types = """

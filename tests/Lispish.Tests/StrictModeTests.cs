@@ -22,6 +22,9 @@ public sealed class StrictModeTests
         return text["(language :types :strict)\n".Length..];
     }
 
+    [Fact]
+    public void A_file_with_no_setting_is_strict() => Assert.NotEmpty(Found("(defn id [x] x)"));
+
     // The types added for strict mode are checked when these run.
     [Theory]
     [InlineData("(sort-by inc nil)")]
@@ -111,7 +114,8 @@ public sealed class StrictModeTests
     [InlineData("(defn f [x] x)")]
     [InlineData(Colour + "(defn f [(c :type Colour)] :returns Integer (match c :red 1))")]
     [InlineData("(defn f [(n :type Integer)] :returns Integer n)\n(defn g [x] :returns Integer (f x))")]
-    public void Nothing_is_said_outside_strict_mode(string source) => Assert.Empty(Found(source));
+    public void Nothing_is_said_outside_strict_mode(string source) =>
+        Assert.Empty(Found("(language :types :loose)\n" + source));
 
     [Fact]
     public void A_result_that_cannot_be_worked_out_has_to_be_declared()
@@ -277,7 +281,8 @@ public sealed class StrictModeTests
     [InlineData("(:language :types :strict)", "", 1)]
     [InlineData("(:language :types :loose)", "(language :types :strict)\n", 1)]
     [InlineData("(:language :types :loose)", "", 0)]
-    [InlineData("", "", 0)]
+    [InlineData("", "", 1)]
+    [InlineData("", "(language :types :loose)\n", 0)]
     public void A_files_settings_come_before_its_projects(string clause, string settings, int status)
     {
         using var folder = new ScriptFolder();

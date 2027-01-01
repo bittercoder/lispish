@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 namespace Lispish.LanguageServer.Tests;
 
 /// <summary>Editing help for def, defn, fn and binding vectors.</summary>
+[LooseByDefault]
 public class NewSyntaxTests
 {
     private const string Uri = "file:///a.lsp";

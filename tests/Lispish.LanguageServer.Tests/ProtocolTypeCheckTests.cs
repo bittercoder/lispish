@@ -2,6 +2,7 @@ using Lispish.LanguageServer;
 
 namespace Lispish.LanguageServer.Tests;
 
+[LooseByDefault]
 public class ProtocolTypeCheckTests
 {
     private const string Show = """

@@ -6,6 +6,7 @@ namespace Lispish.Tests;
 /// What editing help knows of a native form, given an evaluator that has it. Nothing public hands one to the language
 /// server yet, so this is here rather than with the tests of the public surface.
 /// </summary>
+[LooseByDefault]
 public class NativeFormEditingTests
 {
     private static Evaluator Make()

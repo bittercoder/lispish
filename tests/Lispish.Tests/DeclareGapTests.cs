@@ -3,6 +3,7 @@ using Lispish.LanguageServer;
 namespace Lispish.Tests;
 
 /// <summary>What check and rename know of the inside of <c>declare</c>.</summary>
+[LooseByDefault]
 public sealed class DeclareGapTests
 {
     private const string Fine =

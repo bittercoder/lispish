@@ -1,6 +1,7 @@
 namespace Lispish.Tests;
 
 /// <summary><c>lispish publish</c>: a folder that holds what a program needs to run, and nothing to build it with.</summary>
+[LooseByDefault]
 public sealed class PublishTests : IDisposable
 {
     private static string Today => VersionRequirement.ForNewProject(LispishVersion.Current);

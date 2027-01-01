@@ -2,6 +2,7 @@ using Lispish.LanguageServer;
 
 namespace Lispish.Tests;
 
+[LooseByDefault]
 public sealed class ArgumentRuleTests
 {
     private const string Emit =

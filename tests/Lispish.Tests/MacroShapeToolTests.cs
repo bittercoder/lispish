@@ -1,6 +1,7 @@
 namespace Lispish.Tests;
 
 // What the tools that need no language server do with a macro that declares its shape.
+[LooseByDefault]
 [TestClass(DisableParallelization = true)]
 public sealed class MacroShapeToolTests : IDisposable
 {
