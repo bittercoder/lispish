@@ -1,7 +1,6 @@
 == tests/Lispish.Tests/ErrorCases/add-a-sequence.lsp
 both 1:6-1:18 error wrong-type: this is (Seq Integer) | Give numbers a value that fits, or change the declared type.
 == tests/Lispish.Tests/ErrorCases/agent-action-fails.lsp
-strict 2:20-2:21 error strict: the type of n is unknown until it runs | Declare what n takes, or check it with expect or matches? before the call.
 both 2:22-2:27 error wrong-type: this is a String | Give numbers a value that fits, or change its declared type.
 == tests/Lispish.Tests/ErrorCases/agent-error-mode.lsp
 both 1:28-1:35 error wrong-type: mode cannot be :ignore | Use one of those.
@@ -674,8 +673,6 @@ both 1:12-1:27 error flow-unknown-kind: flow f: unknown stage mapp; the stages a
 == tests/Lispish.Tests/ErrorCases/flow-bad-port.lsp
 both 2:37-2:38 error flow-unread-output: flow f: output :yes is not read; connect it or end it with a sink
 both 2:108-2:118 error flow-port-not-offered: flow f: port maybe of split b is read, but split b offers :yes :no
-== tests/Lispish.Tests/ErrorCases/flow-control-action.lsp
-strict 1:20-3:34 error strict: the type of (flow f (a (flow/source (list 1))) (b (flow/sink (fn [x] x))… is unknown until it runs | Check it with expect, or ask with matches? before the call.
 == tests/Lispish.Tests/ErrorCases/flow-cycle.lsp
 both 1:10-1:11 error flow-cycle: flow f: cycle a -> b -> a; feedback loops are not allowed
 == tests/Lispish.Tests/ErrorCases/flow-duplicate-id.lsp
@@ -686,7 +683,6 @@ both 3:4-3:5 error flow-input-arity: flow f: a sink takes exactly 1 input, got 3
 both 3:34-3:41 error flow-unbound-input: flow f: input ":buffer" is not a node
 both 3:42-3:43 error flow-unbound-input: flow f: input "5" is not a node; did you mean "a"?
 == tests/Lispish.Tests/ErrorCases/flow-empty.lsp
-strict 1:13-1:21 error strict: the type of (flow f) is unknown until it runs | Check it with expect, or ask with matches? before the call.
 both 1:19-1:20 warning undefined-symbol: 'f' is not defined
 == tests/Lispish.Tests/ErrorCases/flow-graph-add-node.lsp
 both 1:16-1:17 error wrong-type: this is an Integer | Give graph a value that fits, or change its declared type.
@@ -722,30 +718,20 @@ both 1:13-1:14 error wrong-type: this is an Integer | Give graph a value that fi
 both 1:16-1:17 error wrong-type: this is an Integer | Give graph a value that fits, or change its declared type.
 == tests/Lispish.Tests/ErrorCases/flow-info-not-a-flow.lsp
 both 1:12-1:13 error wrong-type: this is an Integer | Give fl a value that fits, or change its declared type.
-== tests/Lispish.Tests/ErrorCases/flow-node-arity.lsp
-strict 2:13-2:14 error strict: the type of f is unknown until it runs | Check it with expect, or ask with matches? before the call.
-== tests/Lispish.Tests/ErrorCases/flow-node-error.lsp
-strict 3:20-3:21 error strict: the type of f is unknown until it runs | Check it with expect, or ask with matches? before the call.
 == tests/Lispish.Tests/ErrorCases/flow-node-no-descriptor.lsp
 both 2:4-2:5 error flow-unread-output: flow f: output is not read; connect it or end it with a sink
 both 3:3-3:16 error flow-bad-clause: flow f: a node is written (id descriptor [:in ref...])
 both 4:32-4:33 error flow-unbound-input: flow f: input "b" is not a node; did you mean "a"?
 == tests/Lispish.Tests/ErrorCases/flow-node-symbol.lsp
 both 1:14-1:15 warning undefined-symbol: 'f' is not defined
-strict 2:19-2:20 error strict: the type of g is unknown until it runs | Check it with expect, or ask with matches? before the call.
 both 2:21-2:23 error wrong-type: this is a Keyword | Give id a value that fits, or change its declared type.
 == tests/Lispish.Tests/ErrorCases/flow-nothing-connected.lsp
 both 1:10-1:11 error flow-unread-output: flow f: output is not read; connect it or end it with a sink
-== tests/Lispish.Tests/ErrorCases/flow-sink-nonchan.lsp
-strict 2:20-2:21 error strict: the type of f is unknown until it runs | Check it with expect, or ask with matches? before the call.
 == tests/Lispish.Tests/ErrorCases/flow-subscribe-every.lsp
-strict 5:26-5:31 error strict: the type of chain is unknown until it runs | Check it with expect, or ask with matches? before the call.
 both 6:41-6:47 error wrong-type: this is a String | Give every a value that fits, or change its declared type.
 == tests/Lispish.Tests/ErrorCases/flow-unknown-clause.lsp
 both 2:4-2:5 error flow-unread-output: flow f: output is not read; connect it or end it with a sink
 both 3:3-3:4 error flow-bad-clause: flow f: a clause of a flow is a list, such as (id descriptor [:in ref...])
-== tests/Lispish.Tests/ErrorCases/flow-watch-every.lsp
-strict 5:26-5:31 error strict: the type of chain is unknown until it runs | Check it with expect, or ask with matches? before the call.
 == tests/Lispish.Tests/ErrorCases/flow-watch-not-a-flow.lsp
 both 1:8-1:9 error wrong-type: this is an Integer | Give fl a value that fits, or change its declared type.
 == tests/Lispish.Tests/ErrorCases/fn-literal-argument-outside.lsp

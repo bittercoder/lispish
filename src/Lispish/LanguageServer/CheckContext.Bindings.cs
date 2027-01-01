@@ -241,8 +241,11 @@ internal sealed partial class Server
         private void BindNames(System.Collections.Generic.List<(List Form, bool HeadIsLocal, bool IsStep, TextRange Span)> calls)
         {
             // What each name is bound to, for its type to be worked out from where it is asked.
-            foreach (var (form, headIsLocal, _, _) in calls)
+            foreach (var (form, headIsLocal, isStep, _) in calls)
             {
+                // A step is written without the value that it is given first.
+                if (!isStep && form.First is List { Count: >= 3, First: Symbol { Name: "fn" or "lambda" } } called)
+                    BindCalled(called, form);
                 if (form.First is not Symbol head) continue;
                 var language = !headIsLocal && _typeSource.IsLanguage(head);
                 BindRest(form, head);
@@ -251,6 +254,11 @@ internal sealed partial class Server
                         BindEach(bindings[i], bindings[i + 1]);
                 else if (language && head.Name == "loop" && form.Count > 2 && BindingList.Items(form[1]) is { } looped)
                     BindLoop(form, [.. looped]);
+                else if (language && head.Name is "flow" or "pipeline" && form.Count > 1 && form[1] is Symbol flow)
+                {
+                    if (DeclarationOf(flow) is { } at)
+                        Inference.Bind(at, () => new(new NamedType("Map"), $"{flow.Name} is a flow"));
+                }
                 else if (form.Count == 3 && Evaluator.Unprefixed(head.Name) is var definer && DefinitionHeads.IsDefine(definer)
                          && !DefinitionHeads.IsAsync(definer))
                     BindEach(form[1] is List annotated && TypeSyntax.IsAnnotated(annotated)
@@ -271,19 +279,11 @@ internal sealed partial class Server
                     // A message's type is not known, but a pattern that names a case says what its fields hold.
                     foreach (var clause in Inference.MatchClauses(form, 1))
                         BindPattern(clause.Pattern, () => null);
-                else if (!headIsLocal)
-                    for (var argument = 0; argument < form.Count - 1; argument++)
-                    {
-                        if (form[argument + 1] is not List { Count: >= 3, First: Symbol { Name: "fn" or "lambda" } } lambda
-                            || BindingList.Items(lambda[1]) is not { } parameters)
-                            continue;
-                        for (var parameter = 0; parameter < parameters.Count; parameter++)
-                            if (parameters[parameter] is Symbol bound && DeclarationOf(bound) is { } at)
-                            {
-                                var (call, which, place) = (form, argument, parameter);
-                                Inference.Bind(at, () => Inference.ParameterOf(call, which, place));
-                            }
-                    }
+                else if (language && head.Name is "->" or "->>" && form.Count > 2)
+                    BindThreaded(Inference.Threaded([.. form], last: head.Name == "->>"));
+                // A step is bound with the thread that it is in, which has the value that it is given first.
+                else if (!headIsLocal && !isStep)
+                    BindGiven(form);
             }
         }
 
@@ -296,6 +296,51 @@ internal sealed partial class Server
                     Inference.Narrow(form);
                     Inference.NarrowShaped(form);
                 }
+        }
+
+        // The parameters of each fn that is written as an argument of a call.
+        private void BindGiven(List form)
+        {
+            for (var argument = 0; argument < form.Count - 1; argument++)
+            {
+                if (form[argument + 1] is not List { Count: >= 3, First: Symbol { Name: "fn" or "lambda" } } lambda
+                    || BindingList.Items(lambda[1]) is not { } parameters)
+                    continue;
+                for (var parameter = 0; parameter < parameters.Count; parameter++)
+                    if (parameters[parameter] is Symbol bound && DeclarationOf(bound) is { } at)
+                    {
+                        var (call, which, place) = (form, argument, parameter);
+                        Inference.Bind(at, () => Inference.ParameterOf(call, which, place));
+                    }
+            }
+        }
+
+        // Each call of a thread, from the last step inwards.
+        private void BindThreaded(SExprBase? threaded)
+        {
+            while (threaded is List { IsEmpty: false } call)
+            {
+                if (call.First is List { Count: >= 3, First: Symbol { Name: "fn" or "lambda" } } called)
+                    BindCalled(called, call);
+                else BindGiven(call);
+                // The threaded value is the first argument or the last, and is itself a step where it is a call.
+                var arguments = call.Rest.ToArray();
+                threaded = arguments.Select(a => a as List)
+                    .LastOrDefault(a => a is { IsEmpty: false, First: Symbol { Name: not ("fn" or "lambda") } });
+            }
+        }
+
+        // A function that is called where it is written takes the arguments of that call.
+        private void BindCalled(List lambda, List call)
+        {
+            if (BindingList.Items(lambda[1]) is not { } parameters) return;
+            var arguments = call.Rest.ToArray();
+            for (var i = 0; i < parameters.Count && i < arguments.Length; i++)
+            {
+                // After &optional, &key or &, parameters and arguments no longer pair by place.
+                if (parameters[i] is Symbol { Name: ['&', ..] }) break;
+                BindValue(parameters[i], arguments[i]);
+            }
         }
 
         private FileInfo[]? _loadedWith;
@@ -336,6 +381,8 @@ internal sealed partial class Server
                     ? BindingList.Items(form[DefnLayout.ParametersAt(form)])
                     : null;
             if (parameters is null) return;
+            foreach (var pattern in parameters.OfType<VectorValue>())
+                BindPattern(pattern, () => null);
             var rest = Array.FindIndex(parameters.ToArray(), Evaluator.IsRestMarker);
             if (rest < 0 || rest + 1 >= parameters.Count) return;
             var (written, type) = parameters[rest + 1] is List annotated && TypeSyntax.IsAnnotated(annotated)
