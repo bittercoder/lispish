@@ -333,6 +333,11 @@ internal sealed partial class Inference
                 }
 
                 break;
+            // A type pattern binds a value of the type that it names.
+            case List { Count: 2, First: Symbol named } typed
+                when source.ReadType(named, []) is NamedType { Arguments.Count: 0 } of && BuiltInType.All.ContainsKey(of.Name):
+                BindPattern(typed[1], () => new(of, $"the pattern takes a {of.Name}"), bind);
+                break;
         }
     }
 
