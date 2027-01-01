@@ -1174,9 +1174,7 @@ strict 170:7-170:20 hint strict: %fi-diagnosis returns (or Map nil), as worked o
 strict 174:7-174:21 hint strict: flow/why-stuck returns Map, as worked out | Write it, so that it is checked and stays so.
 strict 183:7-183:21 error strict: what flow/subscribe returns is unknown | Write :returns and a type after its parameters.
 strict 194:27-194:29 error strict: the type of fl is unknown until it runs | Declare what fl takes, or check it with expect or matches? before the call.
-strict 194:40-194:45 error strict: the type of ended is unknown until it runs | Check it with expect, or ask with matches? before the call.
 both 195:32-195:37 hint unused: 'final' is never used
-strict 202:42-202:46 error strict: the type of stop is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 206:7-206:12 hint strict: watch returns Map, as worked out | Write it, so that it is checked and stays so.
 strict 217:7-217:17 error strict: what stop-watch returns is unknown | Write :returns and a type after its parameters.
 strict 224:7-224:17 error strict: what %fi-bundle returns is unknown | Write :returns and a type after its parameters.
@@ -1574,7 +1572,7 @@ strict 152:13-152:29 error strict: the type of (get fl :status) is unknown until
 strict 153:13-153:27 error strict: the type of (get fl :done) is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 170:7-170:19 error strict: what %frun-gated? returns is unknown | Write :returns and a type after its parameters.
 strict 176:7-176:20 error strict: what %frun-landing returns is unknown | Write :returns and a type after its parameters.
-strict 185:13-185:28 error strict: what %frun-step-gate returns is unknown | Write :returns and a type after its parameters.
+strict 185:13-185:28 hint strict: %frun-step-gate returns (or Chan nil), as worked out | Write it, so that it is checked and stays so.
 strict 186:18-186:32 error strict: the type of (get fl :step) is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 189:23-189:38 error strict: the type of (get s :events) is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 194:7-194:23 hint strict: %frun-step-done! returns (or Boolean nil), as worked out | Write it, so that it is checked and stays so.

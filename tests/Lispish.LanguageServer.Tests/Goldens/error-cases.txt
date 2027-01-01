@@ -775,6 +775,8 @@ both 2:12-2:23 error wrong-type: this is a String | Give plan a value that fits,
 both 2:12-2:13 error wrong-type: this is an Integer | Give plan a value that fits, or change its declared type.
 == tests/Lispish.Tests/ErrorCases/frames-column-name-type.lsp
 both 3:13-3:14 error wrong-type: this is an Integer | Give name a value that fits, or change its declared type.
+== tests/Lispish.Tests/ErrorCases/frames-column-of-channel.lsp
+both 3:11-3:38 error wrong-type: this is a Chan | Give frame a value that fits, or change the declared type.
 == tests/Lispish.Tests/ErrorCases/frames-columns-lengths-from-function.lsp
 strict 2:7-2:11 hint strict: make returns (Frame {:fruit String :price Any}), as worked out | Write it, so that it is checked and stays so.
 == tests/Lispish.Tests/ErrorCases/frames-csv-missing.lsp
@@ -1774,6 +1776,8 @@ strict 1:7-1:11 error strict: what load returns is unknown | Write :returns and 
 both 2:11-2:61 warning bad-form: this waits, and the function around it cannot | Define the function that waits with defn-async, as in (defn-async f [] ...), and await its result.
 == tests/Lispish.Tests/ErrorCases/stm-cas-atom-inside.lsp
 both 2:10-2:26 warning dosync-effect: a retry does this again | Wrap it in after-commit, or move it out of the dosync.
+== tests/Lispish.Tests/ErrorCases/stm-commute-atom.lsp
+both 1:19-1:27 error wrong-type: this is an Atom | Give tref a value that fits, or change the declared type.
 == tests/Lispish.Tests/ErrorCases/stm-commute-not-function.lsp
 both 2:25-2:26 error wrong-type: this is an Integer | Give f a value that fits, or change its declared type.
 == tests/Lispish.Tests/ErrorCases/stm-commute-reads.lsp
@@ -1879,6 +1883,10 @@ both 1:8-1:9 error wrong-type: this is an Integer | Give coll a value that fits,
 both 1:6-1:7 error wrong-type: this is an Integer | Give f a value that fits, or change its declared type.
 == tests/Lispish.Tests/ErrorCases/type-map-notseq.lsp
 both 1:10-1:11 error wrong-type: this is an Integer | Give coll a value that fits, or change its declared type.
+== tests/Lispish.Tests/ErrorCases/type-names-chan.lsp
+both 1:4-1:10 error wrong-type: this is a Chan | Give numbers a value that fits, or change the declared type.
+== tests/Lispish.Tests/ErrorCases/type-names-pid.lsp
+both 1:4-1:27 error wrong-type: this is a Pid | Give numbers a value that fits, or change the declared type.
 == tests/Lispish.Tests/ErrorCases/type-names-set.lsp
 both 1:4-1:8 error wrong-type: this is a Set | Give numbers a value that fits, or change its declared type.
 == tests/Lispish.Tests/ErrorCases/type-plus.lsp
