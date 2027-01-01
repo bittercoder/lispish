@@ -71,7 +71,7 @@ time, 300 times in all:
 (def checking (tref 1000))
 (def savings (tref 0))
 
-(defn transfer [from to n]
+(defn transfer [(from :type (TRef Integer)) (to :type (TRef Integer)) (n :type Integer)]
   (dosync
     (swap! from - n)
     (swap! to + n)))
@@ -80,7 +80,7 @@ time, 300 times in all:
 
 (doseq [teller tellers]
   (dotimes [i 100]
-    (send teller (fn [count] (transfer checking savings 1) (inc count)))))
+    (send teller (fn [(count :type Integer)] (transfer checking savings 1) (inc count)))))
 
 (doseq [teller tellers]
   (await teller))
@@ -126,7 +126,7 @@ At least one doctor has to stay on call. Each doctor may go home only if both ar
 (def alice-on-call (tref true))
 (def bob-on-call (tref true))
 
-(defn go-home [me]
+(defn go-home [(me :type (TRef Boolean))] :returns Any
   (dosync
     (when (and @alice-on-call @bob-on-call)
       (reset! me false))))

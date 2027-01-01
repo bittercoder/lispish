@@ -79,7 +79,7 @@ Some errors add a hint:
 ```
 
 ```lisp
-(defn add [a b] (+ a b))
+(defn add [(a :type Number) (b :type Number)] (+ a b))
 (add 1)
 ;error> The function add takes 2 argument(s) but was given 1
 ```
@@ -149,6 +149,7 @@ The drawing is only for display. An error from Lispish has a one-line `.Message`
 `.Detail` without them.
 
 ```lisp
+(language :types :loose)   ; the message below is the one that + gives
 (defn add-one [x] (+ x 1))
 (add-one "a")
 ;error> +: expected a Number, but was given "a", a String

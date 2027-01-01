@@ -8,7 +8,7 @@ Some changes come out the same in any order, such as adding to a total. With `co
 (def coffee (tref 50))
 (def sold (tref 0))
 
-(defn sell [shelf n]
+(defn sell [(shelf :type (TRef Integer)) (n :type Integer)]
   (dosync
     (swap! shelf - n)
     (commute! sold + n)))

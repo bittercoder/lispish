@@ -5,7 +5,7 @@ parse errors. [`lispish check`](tools.md) reports the same errors and warnings i
 as unused names.
 
 ```lisp no-run
-(defn area [width height] (* width height))
+(defn area [(width :type Number) (height :type Number)] (* width height))
 (area 2)   ; warning: The function area takes 2 arguments but is given 1
 ```
 
@@ -50,7 +50,7 @@ Where the type of a value is known, `(.Member value ...)` is checked against it.
 `unknown-member`, and a number of arguments that no overload takes is `wrong-arity`:
 
 ```lisp no-run
-(defn shout [(name :type String)]
+(defn shout [(name :type String)] :returns String
   (.ToUper name))   ; warning: String has no public instance member named ToUper
 ```
 
@@ -144,9 +144,9 @@ A function defined with `defn-async` returns a task. The server warns when a sta
 `fn-async` body calls one without `await`, because nothing waits for the task. This is like CS4014 in C#.
 
 ```lisp
-(defn-async handle [name] name)
+(defn-async handle [(name :type String)] name)
 
-(defn-async run []
+(defn-async run [] :returns String
   (handle "a")            ; reported: nothing waits for this task
   (await (handle "b")))
 ```
