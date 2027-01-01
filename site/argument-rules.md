@@ -1,8 +1,11 @@
 # Rules between arguments
 
-Some arguments only make sense together, such as a `:path` that is needed when the `:source` is a file. `declare` states
-such rules at the start of a function's body, after its doc. A call that breaks one fails, and the editor and `lispish
-check` report it before the program runs.
+Some arguments only make sense together. A function that reads from a file or the network needs a `:path` only when the
+source is a file. Types check each argument on its own, so they can't say that.
+
+You can write these rules with `declare`, at the start of the function's body and after its docstring. A call that breaks
+a rule is an error. Here `require` says that `path` is needed when `source` is `:file`. `at-most-one` says that you can't pass both `path`
+and `url`:
 
 ```lisp
 (defn fetch [&key (source :net) path url]
@@ -19,6 +22,8 @@ check` report it before the program runs.
 
 ## The rules
 
+There are six rules. The names in them are the function's parameters.
+
 | Rule | What it says |
 | --- | --- |
 | `(only shape :when format :json)` | `shape` may be given only when `format` is `:json` |
@@ -28,22 +33,23 @@ check` report it before the program runs.
 | `(at-most-one path url)` | no more than one is given |
 | `(together user password)` | both are given, or neither |
 
-The value after `:when` can be a vector, such as `[:json :edn]`, to match any of them.
+To apply a rule for any of several values, write a vector after `:when`, such as `[:json :edn]`.
 
-Where a parameter takes only some keywords, such as a [`one-of`](type-names.md) or an enum, a value after
-`:when` has to be one of them.
+If the `:when` parameter is a [`one-of`](value-sets.md) or an enum, the value after `:when` has to be one of its
+values.
 
-The names are the function's own parameters, and except in `limit` each has to be one that can be left out.
+Except in `limit`, each parameter that a rule restricts has to be one that callers can leave out.
 
-## What is looked at
+## When rules are checked
 
-A rule looks at which arguments are written, and at their values. An argument that is written as `nil` counts as
-written. A `:when` parameter that isn't written has its default.
+A rule looks at which arguments the call passes, and at their values. Passing `nil` counts as passing the argument. If
+the call leaves out the `:when` parameter, its default value is used.
 
-Before running, only literal values are compared. A value that has to be worked out is checked when the call is made.
+Your editor and `lispish check` report a broken rule without running the program. They can only compare values written
+directly in the call. Other values are checked when the program runs.
 
-In an editor, completion stops offering an option once a rule excludes it: after `:format :csv`, `:shape` is gone.
-Where a `limit` applies, only the values it leaves are offered.
+Your editor also follows the rules when it suggests arguments. With `(only shape :when format :json)`, it stops
+suggesting `:shape` once you've typed `:format :csv`. Where a `limit` applies, it suggests only the allowed values.
 
-For a test that these rules can't say, use a [`where` type](type-names.md#bounds-and-tests). `signature` includes the rules under
-`:rules`.
+For a check that these rules can't express, use a [`where` type](type-names.md#constraints-and-tests). To read a
+function's rules from code, look at `:rules` in the result of `signature`.
