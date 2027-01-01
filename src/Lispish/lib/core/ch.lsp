@@ -439,7 +439,7 @@
 
 (defn ch/into
   "(ch/into coll in) gives a task for coll with every item of in added, in the order they came, once in has closed. A vector stays a vector, a list a list, and a set or map is added to."
-  [coll in] :returns Any
+  [coll in] :returns (Task Seq)
   (%ch-into coll (%ch-channel "into" in)))
 
 ; ---- the stage table: what a later interpreter calls for an op, with the node's arguments, options and input channel

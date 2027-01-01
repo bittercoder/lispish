@@ -92,7 +92,7 @@ and the exception. Without a handler, the error is written to standard error.
 ```lisp
 (def total (agent 0 :error-handler (fn [ag e] (println "failed"))))
 
-(send total (fn [n] (/ n 0)))
+(send total (fn [(n :type Integer)] (/ n 0)))
 (send total inc)
 (await total)
 ;out> failed

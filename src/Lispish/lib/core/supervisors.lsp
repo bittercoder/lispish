@@ -5,7 +5,7 @@
 ; crash, or (temporary child), which never is.
 (defn child
   "Says how a supervisor starts a child, and by what name it knows it. It is restarted whenever it ends, unless it is made transient or temporary."
-  [id function & args]
+  [id function & args] :returns List
   (check-arg function (%function? function) "a child's function")
   (list :child id function args :permanent))
 
