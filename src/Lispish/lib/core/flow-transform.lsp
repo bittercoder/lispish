@@ -9,7 +9,7 @@
 ; Ids as a phrase: "a", "a and b", "a, b and c".
 (defn %ft-phrase [(ids :type (or Seq nil))] :returns Any
   (let [names (map str ids)
-        n (%flow-count names)]
+        n (%assume Integer (%flow-count names))]
     (cond (= n 1) (first names)
           :else (str (join ", " (take (- n 1) names)) " and " (last names)))))
 
@@ -43,7 +43,7 @@
 
 ; The position of the first item that the predicate accepts, or nil.
 (defn %ft-index-where [pred xs]
-  (let [hits (filter (fn [i] (pred (nth i xs))) (range 0 (%flow-count xs)))]
+  (let [hits (filter (fn [i] (pred (nth i xs))) (range 0 (%assume Integer (%flow-count xs))))]
     (if (empty? hits) nil (first hits))))
 
 (defn %ft-same-ref? [edge ref] :returns Boolean
@@ -289,7 +289,7 @@
 
 (defn flow/outline
   "A compact summary of a graph for tests and printing: a vector, in node order, of [id kind inputs], where kind is the stage op for a stage, and an input is the id it reads, or [id port]."
-  [graph]
+  [graph] :returns Vector
   (check-arg graph (%flow-graph? graph) "a flow graph" :hint "flow and flow/graph make one.")
   (let [g (%assume %Graph graph)]
     (%flow-vec
