@@ -137,9 +137,9 @@ internal sealed partial class Server
 
         // An error that was made elsewhere says what it is by its title.
         public void Report(EvalException error) => Report(error,
-            NilQuestions.FirstOrDefault(q => error.Diagnostic.Title == Evaluator.TitleOf(q), Question.NeverFits));
+            ToldByTitle.FirstOrDefault(q => error.Diagnostic.Title == Evaluator.TitleOf(q), Question.NeverFits));
 
-        private static readonly Question[] NilQuestions = [Question.MayBeNil, Question.NilFromLookup];
+        private static readonly Question[] ToldByTitle = [Question.MayBeNil, Question.NilFromLookup, Question.OtherChoice];
 
         public void Report(EvalException error, Question raised) =>
             Emit(error.Diagnostic, error.Position, error.Detail, CodeOf(raised));
@@ -148,6 +148,7 @@ internal sealed partial class Server
         {
             Question.MayBeNil => "may-be-nil",
             Question.NilFromLookup => "nil-lookup",
+            Question.OtherChoice => "other-case",
             _ => "wrong-type"
         };
 

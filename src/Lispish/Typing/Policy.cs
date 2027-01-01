@@ -17,6 +17,9 @@ internal enum Question
     /// <summary>What first, get and the like give, which is nil where there is nothing to give.</summary>
     NilFromLookup,
 
+    /// <summary>A value of a declared (or ...) of which only some members are taken.</summary>
+    OtherChoice,
+
     /// <summary>A key read from a union of which some cases have none.</summary>
     SomeCasesLackKey,
 
@@ -49,7 +52,12 @@ internal sealed class Policy
     private static Question? RaisedBy(Verdict verdict) =>
         verdict.IsRefusal ? Question.NeverFits
         : verdict.Why is { } why && IsNil(why) ? Question.MayBeNil
+        : verdict.Why is { } other && IsOtherChoice(other) ? Question.OtherChoice
         : null;
+
+    private static bool IsOtherChoice(Reason why) => why.Given is UnionType
+        ? why.Kind == ReasonKind.SomeChoicesDoNot
+        : why.Because is { } below && IsOtherChoice(below);
 
     // The first union on the way down says what differs. A type that is merely unknown may be nil too, and lists no choices.
     private static bool IsNil(Reason why) => why.Given is UnionType union
@@ -57,12 +65,15 @@ internal sealed class Policy
         : why.Because is { } below && IsNil(below);
 
     /// <param name="fromLookup">Whether the value judged is what a lookup gave.</param>
-    public Question? Raised(Verdict verdict, bool fromLookup = false)
+    /// <param name="declared">Whether the type judged is one that was written for the value.</param>
+    public Question? Raised(Verdict verdict, bool fromLookup = false, bool declared = false)
     {
         var question = RaisedBy(verdict);
         if (question == Question.MayBeNil && fromLookup
             // A lookup does not account for nil among what the value holds.
             && verdict.Why!.Given is UnionType union && union.Choices.Contains(TypeExpr.Nil)) question = Question.NilFromLookup;
+        // The or that a library's result is typed as says less than one that was written.
+        if (question == Question.OtherChoice && !declared) return null;
         return question is { } asked && Asks(asked) ? asked : null;
     }
 }

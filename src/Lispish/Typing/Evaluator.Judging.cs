@@ -301,7 +301,8 @@ public sealed partial class Evaluator
         {
             // What a written collection holds has been judged item by item, so only its kind is left.
             VectorValue or SetValue or MapValue => judgements.Raised(given, Head(from.Type), Head(wanted), from.Lookup),
-            Symbol or List => judgements.Raised(given, from.Type, wanted, from.Lookup)
+            Symbol or List => judgements.Raised(given, from.Type, wanted, from.Lookup,
+                    declared: given is Symbol && from is { Why: null, Matched: false })
                 ?? (from.Type.Spelling.Because is not null && Relations.Refuses(Head(from.Type), Head(wanted)) ? Question.NeverFits : null),
             _ => null
         };
@@ -310,12 +311,39 @@ public sealed partial class Evaluator
         DeclaredParameter from) =>
         raised is Question.MayBeNil or Question.NilFromLookup
             ? MayBeNil(raised, function, declared, given, from)
-            : WrongKnown(function, declared, given, from);
+            : raised == Question.OtherChoice
+                ? OtherChoice(function, declared, given, from)
+                : WrongKnown(function, declared, given, from);
+
+    private static EvalException OtherChoice(string function, DeclaredParameter declared, SExprBase given,
+        DeclaredParameter from)
+    {
+        var expected = Description(declared.Type) ?? declared.Written;
+        var shown = Blame.ShownWithin(given, 60);
+        var result = declared.Name == TheResult;
+        var subject = result ? "the result" : declared.Name;
+        var message = $"{function}: {subject} must be {expected}, but {shown} may be another type";
+        var hint = "Test which it is first, with match or matches?"
+            + (!declared.At.IsKnown ? "."
+                : result ? $", or declare :returns {from.Type}."
+                : $", or declare {subject} as {from.Type}.");
+        return new EvalException(message, given.Position)
+        {
+            Explain = _ => new Diagnostic(TitleOf(Question.OtherChoice))
+            {
+                Primary = new Label(default, $"this may be another type, as it is {from.Type}"),
+                Secondary = from.At.IsKnown ? [new Label(from.At, $"{from.Name} is declared {from.Written}")] : [],
+                Text = message,
+                Hint = hint
+            }
+        };
+    }
 
     internal static string TitleOf(Question raised) => raised switch
     {
         Question.MayBeNil => "May be nil",
         Question.NilFromLookup => "Lookup may give nil",
+        Question.OtherChoice => "May be another type",
         _ => "Wrong type"
     };
 

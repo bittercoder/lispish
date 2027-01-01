@@ -106,13 +106,31 @@ These errors have the code `may-be-nil`. You can change how your editor shows th
 `lispish.diagnostics.severity`. The `nil` that `first`, `second`, `last`, `nth` and `get` give when there's nothing to give has its own
 code, `nil-lookup`, so you can turn it down by itself.
 
+## Another member of an or
+
+A value declared as an `(or ...)` can't be used where only some of its members are taken:
+
+```lisp no-run
+(defn label [(id :type (or String Integer))] :returns String
+  id)   ; error: id may be another type
+```
+
+Test which it is first, with [`match`](pattern-matching.md) or `matches?`:
+
+```lisp
+(defn label [(id :type (or String Integer))] :returns String
+  (if (matches? String id) id (str "#" id)))
+```
+
+These errors have the code `other-case`. Only a name whose type you declared is reported this way.
+
 ## What it doesn't find
 
-Strict mode asks whether a type is known, and whether a value may be `nil`. Any other known type that only might fit
+Strict mode asks whether a type is known, whether a value may be `nil` and whether a declared `(or ...)` fits. Any other known type that only might fit
 passes, and so do the mistakes below. A program with one of them can fail a type check when it runs, or give a wrong
 value.
 
-- A value that may be of another type, such as an `(or String Integer)` passed to a `String` parameter.
+- A function's result or a `let` name that may be of another type.
 - A misspelled key of a map shape, such as `(:nam o)`.
 - `set!` giving a `let` or `loop` name, or a method's parameter, a value of another type.
 - An `fn` with the wrong parameter type, written where `(fn [Integer] String)` is declared. A named function is reported.

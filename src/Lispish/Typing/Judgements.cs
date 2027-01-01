@@ -13,12 +13,13 @@ internal sealed class Judgements(Policy policy, Action<Judgement>? record = null
     public Policy Policy => policy;
 
     // The question to report, or null where there is nothing to say.
-    public Question? Raised(SExprBase site, TypeExpr given, TypeExpr wanted, bool fromLookup = false)
+    public Question? Raised(SExprBase site, TypeExpr given, TypeExpr wanted, bool fromLookup = false,
+        bool declared = false)
     {
         if (!Relations.Judges(given)) return null;
         var verdict = Relations.Relate(given, wanted);
         if (verdict.Answer != Answer.Yes && record is not null && _recorded.Add((site.Position, given, wanted)))
             record(new(site, given, wanted, verdict));
-        return policy.Raised(verdict, fromLookup);
+        return policy.Raised(verdict, fromLookup, declared);
     }
 }
