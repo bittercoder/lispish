@@ -37,8 +37,12 @@ internal sealed partial class Server
         return Examine(uri, text);
     }
 
-    public (TextRange Range, string Markdown)? HoverText(string uri, string text, int offset)
+    // Half-written code is read as it is for what is found in it.
+    public (TextRange Range, string Markdown)? HoverText(string uri, string written, int offset)
     {
+        var closed = AsWritten.Of(written);
+        var text = closed.Text;
+        offset = closed.Moved(offset);
         Take(uri, text);
         _documents[uri] = text;
         var index = new TextIndex(text);
@@ -50,7 +54,8 @@ internal sealed partial class Server
         });
         if (shown?["range"] is not { } range) return null;
         int At(string end) => index.Offset((int)range[end]!["line"]!, (int)range[end]!["character"]!);
-        return (new TextRange(At("start"), At("end")), (string)shown["contents"]!["value"]!);
+        return (new TextRange(closed.Written(At("start")), closed.Written(At("end"))),
+            (string)shown["contents"]!["value"]!);
     }
 
     // There is no client whose messages would say when what was worked out of the old text is to be dropped.

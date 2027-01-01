@@ -1,0 +1,7 @@
+error: Unknown member
+  ┌─ catch-no-such-property.lsp:3:46
+  │
+3 │   (catch (System.ArgumentOutOfRangeException :Nope 1) e 2))
+  │                                              ^^^^^ System.ArgumentOutOfRangeException has no Nope
+
+Name a property of the exception, such as :Message.

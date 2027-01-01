@@ -64,5 +64,17 @@ public class CheckTests
     }
 
     [Fact]
+    public void A_name_after_an_unfinished_definition_is_described()
+    {
+        var source = "(defn g [] (println \"a\"\n\n" + Takes + "(f 1)";
+
+        var hover = _checker.Hover(source, source.Length - 3);
+
+        Assert.NotNull(hover);
+        Assert.Contains("(defn f [(n :type Integer)] n)", hover.Markdown);
+        Assert.Equal("f", source.Substring(hover.Start, hover.Length));
+    }
+
+    [Fact]
     public void Nothing_is_said_of_a_bracket() => Assert.Null(_checker.Hover("(+ 1 2)", 0));
 }

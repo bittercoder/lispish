@@ -199,20 +199,8 @@
         (%match-record? pattern)
         (do (%match-case pattern)
           (%match-distinct (apply concat (map %match-names (rest (%assume (or Seq nil) pattern))))))
-        (and (%match-type? pattern) (keyword? (first pattern)))
-        (let [shown (%match-written pattern)
-              written (pr-str (cons 'list shown))]
-          (%syntax-error pattern "Unknown pattern"
-                         (str "a list is matched with " written ", got " (pr-str shown))
-                         "a list in a pattern starts with list"
-                         (str "To match a list that starts with " (pr-str (first (%assume (or Seq nil) shown))) ", write " written ".")))
-        (and (%match-type? pattern) (>= (count pattern) 2) (even? (count pattern)) (symbol? (first pattern))
-             (every? keyword? (%match-property-names pattern)))
-        (%match-distinct (apply concat (map %match-names (%assume (or Seq nil) (%match-type-parts pattern)))))
-        :else (%syntax-error pattern "Unknown pattern"
-                             (str "match: a type pattern is (Type name), got " (pr-str (%match-written pattern)))
-                             (str (pr-str (%match-written pattern)) " is not a pattern")
-                             "A type pattern is a type and one name, such as (String s).")))
+        :else (do (when (%pattern-refusal pattern) (%pattern-refusal pattern (%match-written pattern)))
+                (%match-distinct (apply concat (map %match-names (%assume (or Seq nil) (%match-type-parts pattern))))))))
 
 ;  The names that a pattern bound by the compiler, rather than rewritten from another pattern, binds.
 (defn %match-core-names [pattern] :returns Any
@@ -239,9 +227,6 @@
 ;  (Type pattern :Property pattern...): the patterns of what the type holds, then of each property.
 (defn %match-type-parts [pattern] :returns Any
   (cons (second (%assume (or Seq nil) pattern)) (%match-property-patterns pattern)))
-
-(defn %match-property-names [pattern]
-  (map first (%assume (or Seq nil) (%match-property-pairs pattern))))
 
 (defn %match-property-patterns [pattern]
   (map second (%assume (or Seq nil) (%match-property-pairs pattern))))
