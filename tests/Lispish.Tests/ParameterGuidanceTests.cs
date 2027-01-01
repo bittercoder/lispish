@@ -16,7 +16,7 @@ public partial class ParameterGuidanceTests
     private static readonly HashSet<string> Plain =
     [
         "body...", "[body...]", "[forms...]", "expr...", "argument...", "item...", "name...",
-        "& agents", "& append", "& args", "& arguments", "& bounds", "& colls", "& count", "& frames", "& fs", "& given",
+        "& agents", "& append", "& args", "& arguments", "& bounds", "& coll", "& colls", "& count", "& frames", "& fs", "& given",
         "& ids", "& items", "& keys", "& keys-and-values", "& more", "& numbers", "& others", "& prefix", "& topic",
         "& values", "& xs",
     ];

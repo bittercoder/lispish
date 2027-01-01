@@ -71,7 +71,7 @@ public class SignatureHelpTests
     public void ARestParameterStaysActive()
     {
         var help = Help("(reduce + 0 1 2 3 |)")!;
-        Assert.Equal("(reduce f x & more)", (string?)help["signatures"]![0]!["label"]);
+        Assert.Equal("(reduce f x & coll)", (string?)help["signatures"]![0]!["label"]);
         Assert.Equal(2, (int?)help["activeParameter"]); // "& more" is one parameter
     }
 
@@ -79,7 +79,7 @@ public class SignatureHelpTests
     public void ABuiltInFunctionShowsItsParameters()
     {
         var help = Help("(reduce |")!;
-        Assert.Equal("(reduce f x & more)", (string?)help["signatures"]![0]!["label"]);
+        Assert.Equal("(reduce f x & coll)", (string?)help["signatures"]![0]!["label"]);
     }
 
     [Fact]
