@@ -245,7 +245,7 @@ internal static class Relations
     {
         var each = parts.ToList();
         if (each.All(v => v.Answer == Answer.Yes)) return Verdict.Yes;
-        var worst = each.MinBy(v => v.Answer);
+        var worst = each.OrderBy(v => v.Answer).ThenBy(v => !IsRefusal(v)).First();
         return worst.Answer == Answer.No
             ? No(given, wanted, worst.Why)
             : Maybe(worst.Why!.Kind, given, wanted, worst.Why);
@@ -297,6 +297,10 @@ internal static class Relations
         }
     }
 
+    // Of two places that are not sure, the one that is reported says more of the whole.
+    private static Verdict Telling(Verdict? first, Verdict next) =>
+        first is { } kept && (IsRefusal(kept) || !IsRefusal(next)) ? kept : next;
+
     // Each place, with what is held there and what is wanted of it. An empty collection holds nothing that differs.
     private static Verdict Items(IEnumerable<(PathStep Step, TypeExpr Held, TypeExpr Asked)> places, TypeExpr given,
         TypeExpr wanted)
@@ -307,7 +311,7 @@ internal static class Relations
             var item = Relate(held, asked);
             if (item.Answer == Answer.No) return Maybe(ReasonKind.ItemsNeverFit, given, wanted, At(item.Why, step));
             if (item.Answer == Answer.Maybe)
-                unsure ??= Maybe(item.Why!.Kind, given, wanted, At(item.Why, step));
+                unsure = Telling(unsure, Maybe(item.Why!.Kind, given, wanted, At(item.Why, step)));
         }
 
         return unsure ?? Verdict.Yes;
@@ -418,9 +422,11 @@ internal static class Relations
             .ToList();
         foreach (var (step, verdict) in each)
             if (verdict.Answer == Answer.No) return No(given, wanted, At(verdict.Why, step));
+        Verdict? unsure = null;
         foreach (var (step, verdict) in each)
-            if (verdict.Answer == Answer.Maybe) return Maybe(verdict.Why!.Kind, given, wanted, At(verdict.Why, step));
-        return Verdict.Yes;
+            if (verdict.Answer == Answer.Maybe)
+                unsure = Telling(unsure, Maybe(verdict.Why!.Kind, given, wanted, At(verdict.Why, step)));
+        return unsure ?? Verdict.Yes;
     }
 
     // A dictionary may hold more than its type says, so a key that is not said may be there with any value.
@@ -441,7 +447,7 @@ internal static class Relations
                 if (verdict.Answer == Answer.No && !(has.Optional && entry.Optional))
                     return No(given, wanted, At(verdict.Why, at));
                 if (verdict.Answer != Answer.Yes)
-                    unsure ??= Maybe(verdict.Why!.Kind, given, wanted, At(verdict.Why, at));
+                    unsure = Telling(unsure, Maybe(verdict.Why!.Kind, given, wanted, At(verdict.Why, at)));
                 if (has.Optional && !entry.Optional) unsure ??= Missing(at);
                 continue;
             }
