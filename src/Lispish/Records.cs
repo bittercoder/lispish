@@ -24,6 +24,9 @@ public sealed class RecordType : LispType
 
     internal Environment? Scope { get; init; }
 
+    // The name of its test, made once as it is looked up on every check of a union that it is a case of.
+    internal string Predicate => field ??= Name + "?";
+
     // The record's own declaration, and that of the union it is a case of, where it is one.
     internal TypeDef? Declaration { get; set; }
 

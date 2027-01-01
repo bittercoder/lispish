@@ -75,6 +75,8 @@ public class CheapTypeCheckTests
     [InlineData("(defunion a (x) (y)) (defunion b (z) (w)) (defn f [(v :type a)] v) (f (z))")]
     [InlineData("(defunion a (x) (y)) (defn f [(v :type a)] v) (defunion a (x) (y) (z)) (f (z))")]
     [InlineData("(defunion a (x) (y)) (defn a? [v] false) (defn f [(v :type a)] v) (f (x))")]
+    [InlineData("(defunion a (x) (y)) (def c (x)) (defn x? [v] false) (defn f [(v :type a)] v) (f c)")]
+    [InlineData("(expect (match-arg x :a Integer) 1)")]
     [InlineData("(defrecord String [n]) (expect String \"a\")")]
     [InlineData("(expect Integer \"a\")")]
     public void AValueOfAnotherTypeIsRefused(string code)

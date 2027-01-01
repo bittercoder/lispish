@@ -9,6 +9,7 @@ public sealed partial class Evaluator
     {
         var asked = ReadType(type, env);
         // What a fault is said of is only made where it may be needed, unless making it can itself report one.
+        if (type is not Symbol) MatchArg.RequireResult(type, isResult: false);
         var declared = asked is MatchType ? Declare(TheValue, type, asked, type) : null;
         var value = Eval(written, env);
         if (declared is null && RunsNoTest(value, asked) && Admit.Accepts(value, asked)) return Converted(value, asked);

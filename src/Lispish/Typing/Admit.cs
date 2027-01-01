@@ -33,9 +33,11 @@ internal static partial class Admit
     };
 
     // Whether the value is a case that this very declaration of the union made, which its test need not be run to say.
+    // The test asks the case's own test by name, so that one has to be the record's still.
     internal static bool IsOfOwnUnion(SExprBase value, DeclaredType type) =>
-        type.Declared is { } use && value is RecordValue { Type.Sum: { } sum } && ReferenceEquals(sum, use.Definition)
-        && ReferenceEquals(type.Test, sum.OwnTest);
+        type.Declared is { } use && value is RecordValue { Type: { Sum: { } sum, Scope: { } scope } made }
+        && ReferenceEquals(sum, use.Definition) && ReferenceEquals(type.Test, sum.OwnTest)
+        && scope.TryLookup(made.Predicate, out var test) && test is BuiltinFunction builtin && builtin.Tests == made;
 
     // These are apart, here and below, as a lambda that reads a parameter is allocated for on every call of the method
     // that it is in, and most values are checked against a type that needs none.
