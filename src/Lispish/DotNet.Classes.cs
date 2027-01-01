@@ -11,8 +11,8 @@ internal static partial class DotNet
     // The namespace of a type that is not defined in a module, and the start of the names of the assemblies of all.
     private const string ClassNamespace = "LispishDefined";
 
-    // Whether the type is under the namespace that no program writes, so it is never listed or suggested by that name.
-    private static bool IsUnnamespaced(Type type) => type.Namespace == ClassNamespace;
+    // Enums and exceptions are found by the names they were given, and no program writes the namespace of the others.
+    private static bool IsListed(Type type) => !IsDefinedByName(type) && type.Namespace != ClassNamespace;
 
     /// <summary>Whether a program made the type.</summary>
     public static bool IsProgramMade(Type type) =>
