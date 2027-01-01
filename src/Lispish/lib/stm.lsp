@@ -50,7 +50,7 @@
         (retry))
       ; Turned round only when front runs out, so that each item is moved once.
       (let [ready (if (empty? front)
-                      (reduce (fn [(turned :type (Seq Any)) item] (cons item turned)) () back)
+                      (reverse back)
                       front)]
         (reset! items {:front (rest ready) :back (if (empty? front) () back) :n (dec n)})
         (first ready)))))
