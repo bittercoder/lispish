@@ -198,7 +198,7 @@
                               ~(if (nil? terminate)
                                    nil
                                    `(fn-async [~(second (%assume List terminate)) ~(nth 2 (%assume List terminate))]
-                                     ~@(rest (rest (rest (%assume List terminate))))))
+                                      ~@(rest (rest (rest (%assume List terminate))))))
                               ~state))))))
 
 ; The words of defendpoints, which is a form of the web host. They are here so that lispish check, which does not load
