@@ -63,6 +63,7 @@ public class MayBeNilTests
     [InlineData("(defn f [(p :type P)] :returns String (:nick p))", "may-be-nil")]
     [InlineData("(defn f [(p :type (or Q nil))] :returns String (:name p))", "may-be-nil")]
     [InlineData("(defn f [(xs :type (List Q))] :returns String (:name (first xs)))", "nil-lookup")]
+    [InlineData("(defrecord O [(id :type String)])\n(defn f [(xs :type (List O))] :returns String (:id (first xs)))", "nil-lookup")]
     [InlineData("(defn f [(xs :type (List String)) (b :type Boolean)] :returns String (if b (first xs) \"a\"))", "nil-lookup")]
     [InlineData("(defn f [(xs :type (List String)) (b :type Boolean)] :returns String (cond b (first xs) :else \"a\"))", "nil-lookup")]
     [InlineData("(defn f [(xs :type (List String)) (y :type (or String nil))] :returns String (?? y (first xs)))", "nil-lookup")]
@@ -82,5 +83,21 @@ public class MayBeNilTests
         var (start, end, written) = Assert.Single(fix.Edits);
         var whole = Takes + text;
         Assert.Empty(new Checker(() => new Evaluator(), strict: true).CheckText(whole[..start] + written + whole[end..]));
+    }
+
+    [Fact]
+    public void A_field_declared_in_another_file_is_not_rewritten_here()
+    {
+        var folder = Directory.CreateTempSubdirectory().FullName;
+        File.WriteAllText(Path.Combine(folder, "shapes.lsp"), "(defrecord R [(x :type String)])\n");
+        var main = Path.Combine(folder, "main.lsp");
+        // String is written here at the line and column where the record has it.
+        File.WriteAllText(main, "(def abcdefghijkl \"\") ;String\n(load \"shapes.lsp\")\n(defn f [(y :type (or String nil))] (R y))\n");
+        var checker = new Checker(() => new Evaluator(), strict: true);
+        checker.Folder(folder);
+
+        var found = checker.Check(main).Findings.Where(f => f.Code == "may-be-nil");
+
+        Assert.Empty(Assert.Single(found).Fixes);
     }
 }

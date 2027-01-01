@@ -337,7 +337,7 @@ public sealed partial class Evaluator
         return new EvalException(message, given.Position)
         {
             Widen = declared.At.IsKnown
-                ? (declared.At, result ? ":returns" : declared.Name, declared.Type.ToString()!, from.Type.ToString()!)
+                ? (declared.At, result ? ":returns" : declared.Name, declared.Type.ToString()!, TypeSubstitution.Union(declared.Type, from.Type).ToString()!)
                 : null,
             Explain = _ => new Diagnostic(TitleOf(Question.OtherChoice))
             {

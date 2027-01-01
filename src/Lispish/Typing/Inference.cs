@@ -745,7 +745,8 @@ internal sealed partial class Inference(ITypeSource source)
         if (joined.Equals(TypeExpr.Any)) return null;
         if (cases is [{ } single] && !absent) return new(joined, $"{single.Name}'s {key.Name} is declared {joined}", held[0].At);
         var read = Read(joined);
-        return new(read, $"{key.ToSyntax()} of {Said(written)} is {Unify.Show(read)}");
+        var found = new Inferred(read, $"{key.ToSyntax()} of {Said(written)} is {Unify.Show(read)}");
+        return absent && target.Lookup && !HoldsNil(joined) ? LookedUpNil(found) : found;
     }
 
     private sealed record Case(string Name, IReadOnlyList<(string Name, TypeExpr Type, SourcePosition At)> Fields);

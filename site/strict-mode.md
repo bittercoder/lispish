@@ -143,7 +143,7 @@ guards:
 ```
 
 A key marked `Optional`, such as `:nick`, may be missing, so `(:nick p)` may be `nil`. Check for it with
-`(has? p :nick)`. You can also stop early. After `(when (nil? x) (raise-error "no name"))`, strict mode knows that `x`
+`(has? p :nick)`. You can also stop early. Inside a function, after `(when (nil? x) (raise-error "no name"))`, strict mode knows that `x`
 is not `nil`.
 
 These errors have the code `may-be-nil`. Where the fix is to declare a type that takes `nil`, your editor offers it as a
