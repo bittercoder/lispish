@@ -1,0 +1,1 @@
+(defrecord cell<A> [value])

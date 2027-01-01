@@ -24,6 +24,8 @@ public sealed partial class Evaluator
                 form[1], "this is not a name");
         if (BuiltinType.TryFind(name.Name, out _))
             throw new EvalException($"defrecord: {name.Name} is the name of a built-in type", name.Position);
+        if (GenericName.Split(name.Name) is (var bare, { Count: > 0 } variables))
+            throw TakesNoTypeVariables(name, bare, variables);
 
         RequireBindable(name, env);
 
@@ -92,6 +94,20 @@ public sealed partial class Evaluator
         if (form.Count < 4 || form[2] is not StringValue doc) return (form, null);
         var items = form.ToArray();
         return (new([.. items[..2], .. items[3..]]) { Position = form.Position }, doc.Value);
+    }
+
+    private static EvalException TakesNoTypeVariables(Symbol name, string bare, IReadOnlyList<string> variables)
+    {
+        var message = $"defrecord: a record takes no type variables, got {name.Name}";
+        return new(message, name.Position)
+        {
+            Explain = _ => new Diagnostic("Type variables on a record")
+            {
+                Primary = new Label(default, "a record takes no type variables"),
+                Text = "A union takes type variables. A union with one case, named as the union is, holds fields as a record does.",
+                Hint = $"Write (defunion {name.Name} ({bare} (value :type {variables[0]}))), with your own fields in place of value."
+            }
+        };
     }
 
     // (defrecord name [field...]) binds a constructor (name) and a predicate (name?) in the current scope.
@@ -475,7 +491,7 @@ public sealed partial class Evaluator
                     new Blame(argumentOf?.Invoke(i) ?? i, type.Name, expected, values[i])
                     {
                         Fault = (TitleFor(said.Type, given), inside is null ? $"this is {kind}" : $"{where} is {kind}"),
-                        Wanted = ($"{type.Name} expects {where} to be:", expected, shown),
+                        Wanted = ($"{type.Name} expects {where} to be:", WithDefinition(said.Type, expected), shown),
                         Within = inside is null ? null : inside.PositionIn,
                         Hint = inside is null || said.Type is DeclaredProtocol ? Advice(said, given)
                             : given is NilValue ? $"To let it be nil, declare it as (or {said.Written} nil)."
