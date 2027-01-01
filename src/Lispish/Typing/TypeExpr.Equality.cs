@@ -40,8 +40,10 @@ public abstract partial class TypeExpr
     // A generic union is applied in its declaration where nothing else writes it.
     private IReadOnlyList<TypeExpr> Applied(IReadOnlyList<TypeExpr> own) => own.Count > 0 ? own : Declared?.Arguments ?? [];
 
+    private protected virtual TypeDefUse? Declaration => Declared;
+
     // The module that declares it, or null where nothing says which does.
-    private string? Module => Declared is { Definition: { Kind: not TypeDefKind.Choice } definition }
+    private string? Module => Declaration is { Definition: { Kind: not TypeDefKind.Choice } definition }
         ? definition.Module
         : null;
 

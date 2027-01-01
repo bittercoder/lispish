@@ -20,6 +20,15 @@ public sealed class TypeIdentityTests
     }
 
     [Fact]
+    public void GenericUnionsOfOneNameInTwoModulesAreTwoTypes()
+    {
+        static TypeExpr Tree(string module) => TypeDef.Sum(module, "Tree", ["A"], () => []).Reference();
+
+        Assert.NotEqual(Tree("m"), Tree("n"));
+        Assert.Equal(Tree("m"), Tree("m"));
+    }
+
+    [Fact]
     public void ANameThatDeftypeGivesIsEqualToWhatItNames()
     {
         var alias = Integer.Named("Id");

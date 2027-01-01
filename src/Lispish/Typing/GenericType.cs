@@ -12,6 +12,8 @@ internal sealed class GenericType(string name, IReadOnlyList<string> variables, 
     // A generic union is the union; a generic name of any other type is its variables and what it stands for.
     private protected override (string, IReadOnlyList<TypeExpr>)? Atom => body.Declared is null ? null : (name, []);
 
+    private protected override TypeDefUse? Declaration => body.Declared;
+
     private protected override bool SameParts(TypeExpr other) => other is GenericType generic
         && generic.Body.Declared is null && Variables.SequenceEqual(generic.Variables) && body.Equals(generic.Body);
 
