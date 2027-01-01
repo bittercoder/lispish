@@ -84,7 +84,7 @@ internal sealed partial class Server
             foreach (var (form, headIsLocal, isStep, span) in Judged)
                 if (!headIsLocal && !isStep && !Skipped.Holds(span) && !Thrown.Holds(span)
                     && TypeSource.DotNetCall(form) is var (member, taken))
-                    foreach (var wrong in Evaluator.UnfitArguments(member, taken, KnownAs, TypeSource.IsLanguage))
+                    foreach (var wrong in Evaluator.UnfitArguments(member, taken, KnownAs, TypeSource.IsLanguage, Context.Judgements))
                         Report(wrong);
         }
 
@@ -121,7 +121,7 @@ internal sealed partial class Server
                     && form.First is Symbol { Name: "match" } match && TypeSource.IsLanguage(match))
                     Context.Server.MatchRules(new MatchForm(Text, Index, form, Context.Records(), KnownAs(form[1])?.Type,
                         Context.ParameterDeclared(form[1]),
-                        protocol => Context.Server.Extended(File, Lists, protocol), Strict), Findings, Seen);
+                        protocol => Context.Server.Extended(File, Lists, protocol), Policy), Findings, Seen);
         }
     }
 }

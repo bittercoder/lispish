@@ -33,6 +33,23 @@ internal sealed class Checker
     public (TextRange Range, string Markdown)? Hover(string text, int offset) =>
         _server.HoverText("file:///check.lsp", text, offset);
 
+    /// <summary>What is judged of the types in a text that is not in any file and does not fit entirely.</summary>
+    public IReadOnlyList<Judgement> Judgements(string text)
+    {
+        var found = new System.Collections.Generic.List<Judgement>();
+        _server.OnJudged = found.Add;
+        try
+        {
+            CheckText(text);
+        }
+        finally
+        {
+            _server.OnJudged = null;
+        }
+
+        return found;
+    }
+
     public Inferred? TypeAt(string text, int offset,
         Func<SExprBase, string, Inference, Func<string, Inferred?>, Inferred?>? foreign = null) =>
         _server.TypeAt(text, offset, foreign);

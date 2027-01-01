@@ -21,10 +21,14 @@ internal sealed partial class Inference
         if (_probedBindings is null) source.Report(message, at, label, origin, hint);
     }
 
-    private void ReportStrict(string message, SourcePosition at, string label, Inferred origin, string hint)
+    private void MayLackKey(string message, SourcePosition at, string label, Inferred origin, string hint)
     {
-        if (_probedBindings is null) source.ReportStrict(message, at, label, origin, hint);
+        if (_probedBindings is null) source.MayLackKey(message, at, label, origin, hint);
     }
+
+    // What is judged on an assumption is not one of the check's judgements.
+    private bool Refuses(SExprBase site, TypeExpr given, TypeExpr wanted) =>
+        _probedBindings is null ? source.Refuses(site, given, wanted) : Relations.Refuses(given, wanted);
 
     private void UnknownColumn(string message, SourcePosition at, string label, string hint, string name,
         IReadOnlyList<string> near, Inferred origin)

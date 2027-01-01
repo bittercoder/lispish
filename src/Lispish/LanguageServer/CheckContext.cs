@@ -5,7 +5,7 @@ internal sealed partial class Server
     // One check of one text: what has been read of it, which the reading fills in and the rules are run against.
     private sealed partial class CheckContext(Server server, FileInfo file, string text, SourceLists lists, Syntax syntax,
         Dictionary<int, SymbolResolver.Use> byStart, SymbolResolver resolver, Spans opaque, ProgramNames names,
-        List<Finding> findings, HashSet<(TextRange, string, string)> seen, bool strict)
+        List<Finding> findings, HashSet<(TextRange, string, string)> seen, Judgements judgements)
     {
         // The names whose types say more than the value written beside them.
         private readonly HashSet<int> _obvious = [];
@@ -43,7 +43,8 @@ internal sealed partial class Server
         public List<Finding> Findings => findings;
         public HashSet<(TextRange, string, string)> Seen => seen;
         public Spans Opaque => opaque;
-        public bool Strict => strict;
+        public Judgements Judgements => judgements;
+        public Policy Policy => judgements.Policy;
         public TextIndex Index => _index;
         public HashSet<string> Reassigned => _reassigned;
         public TypeSource TypeSource => _typeSource;
@@ -61,7 +62,11 @@ internal sealed partial class Server
         public void Read()
         {
             _constraints = server.JudgingConstraints(file, text, lists);
-            Inference = new Inference(_typeSource) { Reassigned = _reassigned, Strict = strict };
+            Inference = new Inference(_typeSource)
+            {
+                Reassigned = _reassigned,
+                TakesExpectedAny = Policy.Asks(Question.UnknownValue)
+            };
             ReadDefinitions();
             SetUpTypeSource();
             Bind();
