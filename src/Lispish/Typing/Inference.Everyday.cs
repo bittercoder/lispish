@@ -175,11 +175,11 @@ internal sealed partial class Inference
     }
 
     // Binds an atom to what it is made of and what is written to it. The writes are every way that it changes.
-    public void BindCell(int at, Symbol name, SExprBase start, IReadOnlyList<List> writes) => _cells[at] = () =>
+    public void BindCell(int at, Symbol name, SExprBase start, string kind, IReadOnlyList<List> writes) => _cells[at] = () =>
         Assuming(() =>
         {
             if (TypeOf(start) is not { } first) return null;
-            var made = first with { Type = SumTypes.Widened(first.Type), Why = $"{name.Name} is an atom of {Said(start)}" };
+            var made = first with { Type = SumTypes.Widened(first.Type), Why = $"{name.Name} is {kind} of {Said(start)}" };
             var held = Widest(made, before =>
             {
                 Inferred? next = before;
@@ -189,13 +189,13 @@ internal sealed partial class Inference
                     _cellTypes[at] = next;
                     switch (((Symbol)write.First).Name)
                     {
-                        case "reset!" when write.Count == 3:
+                        case "reset!" or "restart-agent" when write.Count == 3:
                             next = Widen(next, write[2]);
                             break;
                         case "compare-and-set!" when write.Count == 4:
                             next = Widen(next, write[3]);
                             break;
-                        case "swap!" when write.Count > 2:
+                        case "swap!" or "send" or "send-off" when write.Count > 2:
                             next = Swapped(next, write);
                             break;
                     }
