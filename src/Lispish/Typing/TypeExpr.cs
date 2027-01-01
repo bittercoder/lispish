@@ -24,7 +24,7 @@ public abstract partial class TypeExpr : IEquatable<TypeExpr>
     // The type written out, whatever name it was given.
     internal string WorkedOut => Spelled();
 
-    internal virtual TypeExpr Named(string alias) => Respelled(Spelling with { Alias = alias });
+    internal TypeExpr Named(string alias) => Respelled(Spelling with { Alias = alias });
 
     // Whether nothing is said of the value. A union that deftype or defunion declares may be written as Any.
     internal bool IsUnknown => Declared is null && Equals(Any);
@@ -43,7 +43,7 @@ public abstract partial class TypeExpr : IEquatable<TypeExpr>
 
     private TypeExpr Respelled(TypeSpelling spelling) => With(copy => copy.Spelling = spelling);
 
-    private protected TypeExpr With(Action<TypeExpr> change)
+    private TypeExpr With(Action<TypeExpr> change)
     {
         var copy = (TypeExpr)MemberwiseClone();
         change(copy);
@@ -78,11 +78,11 @@ internal sealed record RecordField(string Name, TypeExpr Type, SourcePosition At
 /// </summary>
 internal sealed class DeclaredType : TypeExpr
 {
-    private readonly Lazy<IReadOnlyList<RecordField>>? _fields;
+    private readonly Lazy<IReadOnlyList<RecordField>>? _written;
+    private IReadOnlyList<RecordField>? _made;
 
     // What has run, or a union that is told apart by its test.
-    public DeclaredType(string name, RecordType? record, SExprBase? test) : this(name, record, test,
-        record is null ? null : new Lazy<IReadOnlyList<RecordField>>(() => FieldsOf(record)))
+    public DeclaredType(string name, RecordType? record, SExprBase? test) : this(name, record, test, null)
     {
     }
 
@@ -91,9 +91,9 @@ internal sealed class DeclaredType : TypeExpr
     {
     }
 
-    private DeclaredType(string name, RecordType? record, SExprBase? test, Lazy<IReadOnlyList<RecordField>>? fields)
+    private DeclaredType(string name, RecordType? record, SExprBase? test, Lazy<IReadOnlyList<RecordField>>? written)
     {
-        (Name, Record, Test, _fields) = (name, record, test, fields);
+        (Name, Record, Test, _written) = (name, record, test, written);
     }
 
     public string Name { get; }
@@ -102,7 +102,7 @@ internal sealed class DeclaredType : TypeExpr
     public IReadOnlyList<TypeExpr> Arguments { get; private init; } = [];
 
     public DeclaredType WithArguments(IReadOnlyList<TypeExpr> arguments) =>
-        new(Name, Record, Test, _fields) { Arguments = arguments, Protocol = Protocol };
+        new(Name, Record, Test, _written) { Arguments = arguments, Protocol = Protocol };
 
     // The protocol that this is, of which more may satisfy as methods are added.
     public string? Protocol { get; init; }
@@ -112,16 +112,16 @@ internal sealed class DeclaredType : TypeExpr
     /// <summary>The function that tells a union's values apart.</summary>
     public SExprBase? Test { get; }
 
-    public bool IsRecord => _fields is not null;
+    public bool IsRecord => Record is not null || _written is not null;
 
     // Read from the text alone, so there is no run-time record or test to tell its values by.
-    public bool IsOnlyWritten => Record is null && _fields is not null;
+    public bool IsOnlyWritten => Record is null && _written is not null;
 
     /// <summary>The module that declares it, or "" outside any.</summary>
     public string Module => Declared?.Definition.Module ?? "";
 
     /// <summary>The fields of a record; none for a union.</summary>
-    public IReadOnlyList<RecordField> Fields => _fields?.Value ?? [];
+    public IReadOnlyList<RecordField> Fields => _written?.Value ?? (Record is null ? [] : _made ??= FieldsOf(Record));
 
     private static List<RecordField> FieldsOf(RecordType record) =>
     [
@@ -243,18 +243,10 @@ public sealed class ValuesType(bool open, params TypeValue[] values) : TypeExpr
     /// <summary>The values, in the order written.</summary>
     public IReadOnlyList<TypeValue> Values { get; } = values;
 
-    // Whether these are the values of a defenum, read before it has run.
-    internal bool IsEnum { get; init; }
+    // The name of the defenum whose values these are, read before it has run; null for any other set.
+    internal string? EnumName { get; init; }
 
-    // Which enum, as an enum is a type of its own; null for one that is not named yet.
-    internal string? EnumName { get; private set; }
-
-    internal override TypeExpr Named(string alias)
-    {
-        var named = (ValuesType)base.Named(alias);
-        if (IsEnum) named.EnumName = alias;
-        return named;
-    }
+    internal bool IsEnum => EnumName is not null;
 
     // Whether this is one of the values. A value of an enum is found however it is spelled.
     internal bool Has(SExprBase value) =>
@@ -266,7 +258,7 @@ public sealed class ValuesType(bool open, params TypeValue[] values) : TypeExpr
 
     // An enum is a type of its own, which its name says.
     private protected override bool SameParts(TypeExpr other) => other is ValuesType values && Open == values.Open
-        && IsEnum == values.IsEnum && (!IsEnum || EnumName == values.EnumName)
+        && EnumName == values.EnumName
         && Values.Select(v => v.Value).SequenceEqual(values.Values.Select(v => v.Value));
 
     private protected override int Hash() => HashOf(Values.Select(v => v.Value));

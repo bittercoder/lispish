@@ -64,7 +64,7 @@ internal static class TypeArguments
         ShapeType shape => shape.Entries.Any(e => HoldsSum(e.Type)),
         BoundedType bounded => HoldsSum(bounded.Type),
         WhereType where => HoldsSum(where.Type),
-        DeclaredType { IsOnlyWritten: false } declared => declared.Arguments.Count > 0,
+        DeclaredType declared => declared.Arguments.Count > 0,
         _ => false
     };
 

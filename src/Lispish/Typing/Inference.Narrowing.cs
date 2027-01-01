@@ -261,7 +261,7 @@ internal sealed partial class Inference
     };
 
     private static TypeExpr OneOf(ValuesType set, Func<SExprBase, bool> keep) =>
-        new ValuesType(false, [.. set.Values.Where(v => keep(v.Value))]) { IsEnum = set.IsEnum };
+        new ValuesType(false, [.. set.Values.Where(v => keep(v.Value))]) { EnumName = set.EnumName };
 
     // A value of an enum is the same however it is spelled.
     private static bool Same(ValuesType set, SExprBase one, SExprBase other) =>

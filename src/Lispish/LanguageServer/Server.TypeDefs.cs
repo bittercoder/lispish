@@ -148,7 +148,7 @@ internal sealed partial class Server
                     case "defenum":
                         try
                         {
-                            var set = new ValuesType(open: false, Evaluator.ReadDefenum(form).Values) { IsEnum = true };
+                            var set = new ValuesType(open: false, Evaluator.ReadDefenum(form).Values) { EnumName = name };
                             types.TryAdd(name, set);
                         }
                         catch (EvalException)

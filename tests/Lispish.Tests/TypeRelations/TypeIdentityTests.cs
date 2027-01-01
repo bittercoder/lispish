@@ -58,10 +58,12 @@ public sealed class TypeIdentityTests
     public void AnEnumIsNotTheValuesThatItLists()
     {
         var values = new ValuesType(false, new TypeValue(new KeywordValue("a")));
-        var enumeration = new ValuesType(false, new TypeValue(new KeywordValue("a"))) { IsEnum = true };
+        var enumeration = new ValuesType(false, new TypeValue(new KeywordValue("a"))) { EnumName = "Color" };
+        var other = new ValuesType(false, new TypeValue(new KeywordValue("a"))) { EnumName = "Shade" };
 
         Assert.NotEqual(values, enumeration);
-        Assert.NotEqual(enumeration.Named("Color"), enumeration.Named("Shade"));
+        Assert.NotEqual(enumeration, other);
+        Assert.Equal(enumeration, enumeration.Named("Hue"));
     }
 
     [Theory]
