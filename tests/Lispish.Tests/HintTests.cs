@@ -103,6 +103,14 @@ public sealed class HintTests : IDisposable
         Assert.Equal("Did you mean System.Text.StringBuilder?", Explains("(new StringBuilder)").Hint);
 
     [Fact]
+    public void A_type_that_a_program_made_is_not_suggested_under_the_namespace_it_did_not_write()
+    {
+        using var other = new Evaluator();
+        other.EvalAll("(defclass Zzledger)");
+        Assert.Null(Explains("(zzledger:Total)").Hint);
+    }
+
+    [Fact]
     public void The_wrong_number_of_arguments_shows_the_signature_and_the_definition()
     {
         var error = Fails("(defn add [a b]\n  (+ a b))\n(add 1)");
