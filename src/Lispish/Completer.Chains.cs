@@ -189,7 +189,7 @@ public sealed partial class Completer
                 {
                     var name = ExpandAlias(type.Name, text);
                     return DotNet.TryFindType(name, out var made) ? Given(made)
-                        : word != "new" && BuiltInType.Converted(name) is { } own ? Given(own) : null;
+                        : BuiltInType.Converted(name) is { } own ? Given(own) : null;
                 }
                 if (word.Length > 1 && word[0] == '.' && arguments.Length > 0)
                     return inference.TypeOf(arguments[0]) is { } owner && ClrType(owner.Type) is { } held

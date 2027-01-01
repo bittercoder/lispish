@@ -33,6 +33,18 @@ public sealed partial class Evaluator
         static List Strings(IEnumerable<string> items) => new([.. items.Distinct().Select(i => new StringValue(i))]);
     });
 
+    // (%pattern-refusal pattern) is whether a pattern that should be a type's is not. With the pattern as it was written
+    // too, it refuses one that is not.
+    private void DefinePatternRefusal() => DefineBuiltin("%pattern-refusal", args =>
+    {
+        if (PatternRefusal.Of((List)args[^1]) is not var (label, message, hint)) return Boolean(false);
+        if (args.Count == 1) return Boolean(true);
+        throw new EvalException(message, args[0].Position)
+        {
+            Explain = _ => new Diagnostic("Unknown pattern") { Primary = new Label(default, label), Hint = hint }
+        };
+    });
+
     // (%pattern-types name) is for a type pattern whose head .NET has no type of, but Lispish does, such as Integer or
     // one that deftype made. It gives the .NET types whose values the pattern takes, and nil for any other head.
     private void DefinePatternTypes() => DefineBuiltin("%pattern-types", args =>

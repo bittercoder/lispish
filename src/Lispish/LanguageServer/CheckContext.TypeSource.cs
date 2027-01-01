@@ -122,9 +122,11 @@ internal sealed partial class Server
                     : call[1] is List { Count: > 1, First: Symbol { Name: "new" } } constructed ? constructed[1] as Symbol
                     : Inference.TypeOf(call[1])?.Type is NamedType { Arguments.Count: 0 } of ? new Symbol(of.Name)
                     : null;
-                if (written is null
-                    || Named(file, lists, quiet: true)(written) is not NamedType { Name: var typeName }
-                    || BuiltInType.All.ContainsKey(typeName) || !DotNet.TryFindType(typeName, out var type))
+                if (written is null || Named(file, lists, quiet: true)(written) is not NamedType { Name: var typeName })
+                    return null;
+                // new takes Lispish's name for a .NET type, such as String.
+                if ((made ? BuiltInType.Converted(typeName) : null) is not { } type
+                    && (BuiltInType.All.ContainsKey(typeName) || !DotNet.TryFindType(typeName, out type)))
                     return null;
                 var name = made ? $"new {DotNet.NameOf(type)}" : head.ToSyntax();
                 var member = made ? "new" : instance ? head.Name[1..] : head.Name;

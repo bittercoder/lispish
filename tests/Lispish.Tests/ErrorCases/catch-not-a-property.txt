@@ -1,0 +1,7 @@
+error: Not a property
+  ┌─ catch-not-a-property.lsp:3:46
+  │
+3 │   (catch (System.ArgumentOutOfRangeException "startIndex" 1) e 2))
+  │                                              ^^^^^^^^^^^^ this is not a keyword
+
+Write a property as a keyword, then the value it must have, as in (System.Exception :Message "boom").
