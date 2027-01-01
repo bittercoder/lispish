@@ -834,7 +834,7 @@ public sealed partial class Evaluator
     // A name that deftype gave says nothing of what fits, so the type it was given to follows it.
     private static string WithDefinition(TypeExpr type, string expected) =>
         type.Spelling.Alias == expected && type.WorkedOut != expected
-        && type.Declared?.Definition.Kind is not (TypeDefKind.Sum or TypeDefKind.Record)
+        && !expected.StartsWith('(')
             ? $"{expected}, which is {type.WorkedOut}"
             : expected;
 

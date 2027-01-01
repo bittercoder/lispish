@@ -638,10 +638,14 @@ internal static partial class DotNet
             return null;
         var (written, path) = (found.Groups[1].Value, found.Groups[2].Value);
         var at = path == "$" ? "" : $" at {path}";
-        // .NET does not say which union it was reading, so its cases are known only where the call names it.
-        var union = path == "$" && TypeNames.TrySplitGeneric(name, out _, out var arguments)
-            ? RecordClasses.Select(r => r.Value.Union).FirstOrDefault(u => u is not null && u.Name == arguments[0])
-            : null;
+        // .NET does not say which union it was reading, so its cases are known only where the call names it. Two of one
+        // name, as a redefinition leaves, are told apart by nothing, so neither is listed.
+        var asked = TypeNames.TrySplitGeneric(name, out _, out var arguments) ? GenericName.Bare(arguments[0]) : null;
+        var unions = RecordClasses.Select(r => r.Value.Union).OfType<RecordUnion>().Distinct().ToList();
+        var named = unions.Where(u => u.Name == asked).ToList();
+        // Nor whether it was a union at all, which another library's hierarchy is not.
+        if (unions.Count == 0 || path == "$" && asked is not null && named.Count == 0) return null;
+        var union = path == "$" && named is [var only] ? only : null;
         return new($"{name} failed: \"$type\"{at} is \"{written}\", which is no case of the union", default, e)
         {
             Details = new Diagnostic("Unknown union case")

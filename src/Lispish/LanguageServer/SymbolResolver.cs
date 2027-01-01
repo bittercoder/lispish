@@ -766,6 +766,8 @@ internal sealed class SymbolResolver
                     Reference(items[0], scope);
                     // Written inside a form at the top, as in (def g (flow x ...)), it is still defined for the document.
                     DeclareName(items[1], scope, top || scope.IsRoot);
+                    // A flow is often the value of the form it is in, so is not unused for want of its name.
+                    if (!top && !scope.IsRoot) Reference(items[1], scope);
                     if (head == "pipeline") Pipeline(items, 2, scope);
                     else
                     {
