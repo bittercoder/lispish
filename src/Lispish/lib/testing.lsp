@@ -5,16 +5,16 @@
 (def *tests* (atom ()))
 (def *names* (atom #{}))
 
-(defn %register [name body]
-  (swap! *names* (fn [names] (conj names name)))
-  (swap! *tests* (fn [tests] (cons (list name body) tests))))
+(defn %register [name body] :returns (Seq Any)
+  (swap! *names* (fn [(names :type (Set Any))] (conj names name)))
+  (swap! *tests* (fn [(tests :type (Seq Any))] (cons (list name body) tests))))
 
 (defn registered-tests
   "The tests that have been kept, each as its name and a function that runs it, in the order they were written."
-  []
-  (reverse (deref *tests*)))
+  [] :returns (Seq Any)
+  (reverse (expect (Seq Any) (deref *tests*))))
 
-(defn %named? [name]
+(defn %named? [name] :returns Boolean
   (has? (deref *names*) name))
 
 (defmacro deftest [name & body]
