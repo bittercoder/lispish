@@ -16,9 +16,10 @@ internal sealed partial class Inference
     // What has been worked out on an assumption, which is forgotten with it.
     private List<int>? _probedBindings;
 
-    private void Report(string message, SourcePosition at, string label, Inferred origin, string hint)
+    private void Report(string message, SourcePosition at, string label, Inferred origin, string hint,
+        Question raised = Question.NeverFits)
     {
-        if (_probedBindings is null) source.Report(message, at, label, origin, hint);
+        if (_probedBindings is null) source.Report(message, at, label, origin, hint, raised);
     }
 
     private void MayLackKey(string message, SourcePosition at, string label, Inferred origin, string hint)
@@ -27,8 +28,10 @@ internal sealed partial class Inference
     }
 
     // What is judged on an assumption is not one of the check's judgements.
-    private bool Refuses(SExprBase site, TypeExpr given, TypeExpr wanted) =>
-        _probedBindings is null ? source.Refuses(site, given, wanted) : Relations.Refuses(given, wanted);
+    private Question? Raises(SExprBase site, TypeExpr given, TypeExpr wanted, bool fromLookup = false) =>
+        _probedBindings is null ? source.Raises(site, given, wanted, fromLookup)
+        : Relations.Refuses(given, wanted) ? Question.NeverFits
+        : null;
 
     private void UnknownColumn(string message, SourcePosition at, string label, string hint, string name,
         IReadOnlyList<string> near, Inferred origin)
@@ -64,7 +67,10 @@ internal sealed partial class Inference
         if (held is null || TypeOf(next) is not { } found) return null;
         if (found.Type.Equals(Never)) return held;
         var joined = held.Type.Equals(Never) ? SumTypes.Widened(found.Type) : Unify.Join(held.Type, SumTypes.Widened(found.Type));
-        return joined.Equals(TypeExpr.Any) ? null : joined.Equals(held.Type) ? held : held with { Type = joined };
+        if (joined.Equals(TypeExpr.Any)) return null;
+        var kept = joined.Equals(held.Type) ? held : held with { Type = joined };
+        var nil = found.Type.Equals(TypeExpr.Nil) || found.Type is UnionType union && union.Choices.Contains(TypeExpr.Nil);
+        return kept.Lookup && nil && !found.Lookup ? kept with { LookedUp = null } : kept;
     }
 
     // Binds the names of a loop to what they start as and what every recur gives them. A name that is a pattern is null.

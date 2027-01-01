@@ -18,7 +18,7 @@ public sealed class EverydayInferenceTests
     [InlineData("(defn f [(m :type {:a Integer})] :returns Integer (let [{n :a :as all} m] (need n)))")]
     [InlineData("(defn f [(m :type (Map Keyword Integer))] :returns Integer (let [{:keys [a] :or {a 0}} m] (need a)))")]
     [InlineData("(defn f [& (xs :type Integer)] :returns Integer (reduce + 0 xs))")]
-    [InlineData("(defn f [(xs :type (Vector Integer)) (i :type Integer)] :returns Integer (need (nth xs i)))")]
+    [InlineData("(defn f [(xs :type (Vector Integer)) (i :type Integer)] :returns Integer (need (?? (nth xs i) 0)))")]
     [InlineData("(defn f [(xs :type (Vector Integer))] :returns Integer (need (nth 0 xs 1)))")]
     [InlineData("(def cell (atom 0))\n(swap! cell inc)\n(reset! cell 2)\n(defn f [] :returns Integer (need (deref cell)))")]
     [InlineData("(defn f [] :returns Integer (let [c (atom 0)] (swap! c + 1) (need @c)))")]

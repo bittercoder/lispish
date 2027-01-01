@@ -93,13 +93,51 @@ A key of a union has to be in every case that the value can be. Take the value a
   (:amount p))   ; error: refused has no key :amount
 ```
 
+## Values that may be nil
+
+A value that may be `nil` can't be used where `nil` isn't taken:
+
+```lisp no-run
+(defn greet [(name :type (or String nil))] :returns String
+  name)   ; error: name may be nil
+```
+
+Give a value for `nil` with `??`, test with `some?` or `if-let`, or declare `(or String nil)`:
+
+```lisp
+(defn greet [(name :type (or String nil))] :returns String
+  (?? name "friend"))
+```
+
+These errors have the code `may-be-nil`. You can change how your editor shows them with
+`lispish.diagnostics.severity`. The `nil` that `first`, `second`, `last`, `nth` and `get` give when there's nothing to give has its own
+code, `nil-lookup`, so you can turn it down by itself.
+
+## Another member of an or
+
+A value declared as an `(or ...)` can't be used where only some of its members are taken:
+
+```lisp no-run
+(defn label [(id :type (or String Integer))] :returns String
+  id)   ; error: id may be another type
+```
+
+Test which it is first, with [`match`](pattern-matching.md) or `matches?`:
+
+```lisp
+(defn label [(id :type (or String Integer))] :returns String
+  (if (matches? String id) id (str "#" id)))
+```
+
+These errors have the code `other-case`. Only a name whose type you declared is reported this way.
+
 ## What it doesn't find
 
-Strict mode asks whether a type is known. A known type that only might fit passes, and so do the mistakes below. A
-program with one of them can fail a type check when it runs, or give a wrong value.
+Strict mode asks whether a type is known, whether a value may be `nil` and whether a declared `(or ...)` fits. Any other known type that only might fit
+passes, and so do the mistakes below. A program with one of them can fail a type check when it runs, or give a wrong
+value.
 
-- A value that may be `nil`, or another type, such as an `(or String nil)` passed to a `String` parameter.
-- `(first xs)` of an empty list, which is `nil` even where the result is declared `Integer`.
+- A function's result or a `let` name that may be of another type.
 - A misspelled key of a map shape, such as `(:nam o)`.
 - `set!` giving a `defmethod` parameter or a setter's value another type. It fails when it runs for a `defmethod`.
 - A misspelled member of a .NET value whose type may have subclasses, such as a `System.IO.Stream`. See
