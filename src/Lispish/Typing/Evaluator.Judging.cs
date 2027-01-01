@@ -241,7 +241,7 @@ public sealed partial class Evaluator
     {
         NamedType { Arguments.Count: 0 } named => named.Name is "nil" or "Boolean" or "String" or "Char" or "Keyword"
                 or "Symbol" or "Integer" or "Number" or "List" or "Vector" or "Set" or "Map" or "LazySeq" or "Function"
-                or "Atom" or "Agent" or "TRef" or "Chan" or "Pid" or "Ref"
+            || Unify.HandleNames.Contains(named.Name)
             || numbers && named.Name is "Byte" or "Int16" or "Int32" or "Int64" or "BigInteger" or "Double" or "Decimal",
         UnionType union => union.Choices.All(c => IsUnconverted(c, numbers)),
         _ => false

@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 namespace Lispish.LanguageServer;
 
 // The values that declared types refuse, as far as that can be told from the text: a literal, a name of a declared type,
@@ -90,7 +89,7 @@ internal sealed partial class Server
         var variableResults = new System.Collections.Generic.List<(ClosureValue Closure, List Form, List Last)>();
         // Those that return a type variable, which only a value of it can be.
         var genericResults = new System.Collections.Generic.List<(ClosureValue Closure, SExprBase Last)>();
-        var definitions = new System.Collections.Generic.List<(Symbol Name, SExprBase Type, List Form)>();
+        var definitions = new System.Collections.Generic.List<(Symbol Name, List Form)>();
 
         // Each definition of the document, for the names of its types and its defaults.
         foreach (var (written, _, _, _) in resolver.Calls)
@@ -109,7 +108,7 @@ internal sealed partial class Server
                     Report(wrong);
                 // A value that is not written out is judged by what it is known to be.
                 else if (!TypeSyntax.IsLiteral(form[2]) && form[2] is Symbol or List)
-                    definitions.Add((name, type, form));
+                    definitions.Add((name, form));
                 if (resolver.Resolve(index.Offset(name.Position)) is not null
                     && Evaluator.ReadWithoutRunning(name.Name, BindingList.Build([annotated], default),
                         Named(file, lists), constraints: constraint) is { Types.Each: [{ } defined] })
@@ -634,7 +633,6 @@ internal sealed partial class Server
                 if (asked.Name == "fits?") Read(form[2], UnlessLocal);
             }
 
-        var typed = Forms(text, syntax.Top, w => MemberForms.Contains(w)).ToList();
         foreach (var (form, headIsLocal, _, span) in judged)
             if (!headIsLocal && form is { Count: 3, First: Symbol { Name: "cast" or "as" } conversion, Rest.First: Symbol { Package: null, Position.IsKnown: true } type }
                 && !skipped.Holds(span) && !thrown.Holds(span) && typeSource.IsLanguage(conversion)
@@ -660,8 +658,13 @@ internal sealed partial class Server
         // A class or a method may have type variables of its own, which .NET knows when it runs.
         bool IsTypeVariable(string name, TextRange at)
         {
-            var declares = new Regex($@"\((?:(?:def[\w-]*|method|static|override)\s+)?[^\s()\[\]<>]+<(?:[^<>]*,)?\s*{Regex.Escape(name)}\s*(?:,[^<>]*)?>");
-            return typed.Any(m => m.Start <= at.Start && at.End <= m.End && declares.IsMatch(text[m.Start..m.End]));
+            bool Declares(SExprBase code) => code is List { IsEmpty: false } list
+                && (list.First is not Symbol { Name: "cast" or "as" }
+                    && list.Take(2).OfType<Symbol>().Any(s => GenericName.Split(s.Name).Variables.Contains(name))
+                    || list.Any(Declares));
+
+            return Forms(text, syntax.Top, MemberForms.Contains)
+                .Any(m => m.Start <= at.Start && at.End <= m.End && lists.At(m.Start) is { } form && Declares(form));
         }
 
         foreach (var (written, _, _, _) in resolver.Calls)
@@ -816,7 +819,7 @@ internal sealed partial class Server
             Report(Evaluator.NotOfVariable(closure.Name ?? "the function", closure.Returns!, last, given));
         }
 
-        foreach (var (name, type, form) in definitions)
+        foreach (var (name, form) in definitions)
             if (form[2].Position.IsKnown && !thrown.Holds(new TextRange(index.Offset(form[2].Position), index.Offset(form[2].Position)))
                 // A name that is defined twice may be declared another type each time.
                 && declaredAt.GetValueOrDefault(index.Offset(name.Position)) is { } defined

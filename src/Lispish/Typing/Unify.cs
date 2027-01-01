@@ -98,7 +98,7 @@ internal static class Unify
     }
 
     // The values that are handles to something, which nothing converts.
-    private static readonly HashSet<string> HandleNames = ["Agent", "Atom", "Chan", "Pid", "Ref", "TRef"];
+    internal static readonly HashSet<string> HandleNames = ["Agent", "Atom", "Chan", "Pid", "Ref", "TRef"];
 
     // A built-in type that says what its values are.
     private static bool IsPlain(string name) =>
