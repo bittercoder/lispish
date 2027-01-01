@@ -137,7 +137,7 @@ internal sealed partial class Server
             var value = meant switch
             {
                 ValuesType { IsEnum: true } => true,
-                DeclaredType { IsRecord: true } record => IsStruct(record.Name),
+                DeclaredType { IsRecord: true } record => IsStruct(record.Name, record.Module),
                 NamedType { Arguments.Count: 0 } plain =>
                     plain.Name == "Integer" || BuiltInType.Named(plain.Name)?.Carrier is { IsValueType: true }
                     || DotNet.TryFindType(plain.Name, out var found) && found.IsValueType,
@@ -150,13 +150,14 @@ internal sealed partial class Server
         private static bool SaysSomething(TypeExpr type) => !type.Equals(TypeExpr.Any) || type.Declared is not null;
 
         // The file's own record of the name, or else one of a file that it reaches.
-        private bool IsStruct(string name)
+        private bool IsStruct(string name, string module)
         {
             var seen = new HashSet<string>(StringComparer.Ordinal) { file.Uri };
             var pending = new Queue<FileInfo>([file]);
             while (pending.TryDequeue(out var next))
             {
-                if (next.Named(name).Where(d => d.Form == "defrecord").ToList() is { Count: > 0 } records)
+                if ((next.ModuleName ?? "") == module
+                    && next.Named(name).Where(d => d.Form == "defrecord").ToList() is { Count: > 0 } records)
                 {
                     var source = next == file ? lists : new SourceLists(next.Text);
                     return records.Any(d => source.At(d.Start) is { } record && Evaluator.IsWrittenStruct(record));

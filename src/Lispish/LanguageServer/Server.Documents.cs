@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
 
 namespace Lispish.LanguageServer;
@@ -73,7 +74,7 @@ internal sealed partial class Server
             _clientUris.Remove(Workspace.Canonical(uri));
             PublishDiagnostics(uri, new JsonArray());
             RepublishDependents(uri);
-            RepublishSharers(uri);
+            RepublishSharers();
         };
     }
 
@@ -103,7 +104,7 @@ internal sealed partial class Server
         _definedNames[uri] = [.. Definitions.Find(text, FormsFor(uri)).Select(d => d.Name).Distinct()];
         Stale(uri);
         RepublishDependents(uri);
-        RepublishSharers(uri);
+        RepublishSharers();
     }
 
     // The documents whose diagnostics are out of date, those that have waited longest first.
@@ -145,31 +146,40 @@ internal sealed partial class Server
                 Stale(shown);
     }
 
-    // For each document, which globals of each open file that shares them it named, as of when they were last told.
-    private readonly Dictionary<string, Dictionary<string, string>> _sharedWrites = [];
+    // For each open file that has atoms or agents of its own, which of them the files loaded with it name, as of when it
+    // was last told.
+    private readonly Dictionary<string, string> _sharedWrites = [];
+
+    // The names written in each text that was asked about, which most changes leave as they were.
+    private readonly ConditionalWeakTable<string, HashSet<string>> _written = [];
 
     // A file with no module is not judged to know what an atom holds where a file loaded with it names the atom.
-    private void RepublishSharers(string uri)
+    private void RepublishSharers()
     {
-        if (_workspace.Find(uri) is not { } file) return;
-        HashSet<string>? written = null;
-        if (!_sharedWrites.TryGetValue(uri, out var told)) _sharedWrites[uri] = told = new(StringComparer.Ordinal);
-        foreach (var other in LoadedWith(file).Where(f => f.IsOpen && f.ModuleName is null))
+        foreach (var uri in _documents.Keys)
         {
-            if (DisplayUri(other.Uri) is not { } shown || !_documents.ContainsKey(shown)) continue;
-            written ??= Atoms(Syntax.Of(file.Text).Top, file.Text);
-            var named = string.Join('\n', other.Definitions.Where(d => d.Form == "def" && written.Contains(d.Name))
-                .Select(d => d.Name).Order(StringComparer.Ordinal));
-            if (told.GetValueOrDefault(shown, "") == named) continue;
-            told[shown] = named;
-            Stale(shown);
+            if (_workspace.Find(uri) is not { ModuleName: null } file) continue;
+            var cells = file.Definitions.Where(d => DefinitionHeads.IsDefine(d.Form) && HoldsCell(file.Text, d)).ToList();
+            if (cells.Count == 0) continue;
+            var others = LoadedWith(file).Select(other => _written.GetValue(other.Text, Atoms)).ToList();
+            var named = string.Join('\n', cells.Select(d => d.Name)
+                .Where(name => others.Any(written => written.Contains(name))).Order(StringComparer.Ordinal));
+            var told = _sharedWrites.TryGetValue(uri, out var before);
+            _sharedWrites[uri] = named;
+            if (told && before != named) Stale(uri);
         }
     }
 
-    private static HashSet<string> Atoms(IEnumerable<Node> nodes, string text)
+    private static bool HoldsCell(string text, Definition d)
+    {
+        var written = text.AsSpan(d.Start, d.End - d.Start);
+        return written.Contains("(atom", StringComparison.Ordinal) || written.Contains("(agent", StringComparison.Ordinal);
+    }
+
+    private static HashSet<string> Atoms(string text)
     {
         var found = new HashSet<string>(StringComparer.Ordinal);
-        var pending = new Stack<Node>(nodes);
+        var pending = new Stack<Node>(Syntax.Of(text).Top);
         while (pending.TryPop(out var node))
             if (node.Kind == NodeKind.Atom) found.Add(text[node.Start..node.End]);
             else
