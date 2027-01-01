@@ -157,6 +157,9 @@ both 1:17-1:19 warning bad-form: defclass has no () member | A class has no list
 both 1:15-1:46 warning bad-form: defclass has no :implments member here | Did you mean :implements?
 == tests/Lispish.Tests/ErrorCases/class-property-accessor.lsp
 both 1:29-1:43 warning bad-form: defclass has no gte member here | Did you mean get?
+== tests/Lispish.Tests/ErrorCases/cli-check-and-unknown-key.lsp
+strict 2:7-2:12 hint strict: greet returns String, as worked out | Write it, so that it is checked and stays so.
+both 3:21-3:26 error wrong-type: the type of person does not allow a :nmae key | Its keys are :name.
 == tests/Lispish.Tests/ErrorCases/cli-check-defunion-name/main.lsp
 both 1:1-1:32 warning bad-form: the macro defunion refused this
 == tests/Lispish.Tests/ErrorCases/cli-check-extend-type-capital.lsp
@@ -175,6 +178,8 @@ strict 2:7-2:11 hint strict: join returns String, as worked out | Write it, so t
 both 3:8-3:12 error wrong-type: join takes 2 arguments | Give a function that takes 1 argument, or change the type of f.
 == tests/Lispish.Tests/ErrorCases/cli-check-generic-result/main.lsp
 both 1:44-1:45 error wrong-type: this is an Integer, not A | Return a value of type A, or change :returns.
+== tests/Lispish.Tests/ErrorCases/cli-check-inherited-result.lsp
+both 4:18-4:19 error wrong-type: this is an Integer | Make Name give a value that Named allows.
 == tests/Lispish.Tests/ErrorCases/cli-check-key-a-case-lacks/main.lsp
 both 6:3-6:9 error strict: r may be an err, which has no :v | Take r apart with match, or ask with err? first.
 == tests/Lispish.Tests/ErrorCases/cli-check-key-no-case-has/main.lsp
@@ -262,6 +267,13 @@ both 3:9-3:22 error wrong-type: this is a b/Order | Give o a value that fits, or
 strict 3:7-3:8 hint strict: g returns String, as worked out | Write it, so that it is checked and stays so.
 strict 4:7-4:8 hint strict: f returns String, as worked out | Write it, so that it is checked and stays so.
 both 4:32-4:52 error wrong-type: this is (or a/Order b/Order) | Give s a value that fits, or change the declared type.
+== tests/Lispish.Tests/ErrorCases/cli-check-shape-key-differs.lsp
+strict 3:7-3:12 hint strict: greet returns Person, as worked out | Write it, so that it is checked and stays so.
+strict 4:7-4:11 hint strict: load returns Person, as worked out | Write it, so that it is checked and stays so.
+both 4:37-4:40 error wrong-type: this is declared Row | Give person a value that fits, or change one of the declared types.
+== tests/Lispish.Tests/ErrorCases/cli-check-shape-key-inferred.lsp
+strict 2:7-2:12 hint strict: greet returns Person, as worked out | Write it, so that it is checked and stays so.
+both 4:8-4:11 error wrong-type: this is (Map Keyword String) | Give person a value that fits, or change the declared type.
 == tests/Lispish.Tests/ErrorCases/cli-check-strict-inside/main.lsp
 strict 1:7-1:8 hint strict: f returns Integer, as worked out | Write it, so that it is checked and stays so.
 both 2:3-2:28 error bad-form: these are settings for a whole file | Write (language ...) by itself as the first form of its file, after (module ...) if there is one.
@@ -1677,10 +1689,16 @@ strict 1:13-1:14 error strict: what f returns is unknown | Write :returns and a 
 both 1:18-1:27 warning bad-form: there is nothing to wait for | Give a pattern and its result, as in (receive (list :done x) x).
 == tests/Lispish.Tests/ErrorCases/record-bad-def.lsp
 both 1:17-1:22 warning bad-form: this is not a vector of fields | For example: (defrecord book [title (pages :type Integer)])
+== tests/Lispish.Tests/ErrorCases/record-field-wrong-type.lsp
+both 3:7-3:12 error wrong-type: this is a String | Give pages a value that fits, or change the declared type.
 == tests/Lispish.Tests/ErrorCases/record-field.lsp
 both 3:1-3:11 error wrong-type: b is a book | Did you mean :title?
 == tests/Lispish.Tests/ErrorCases/record-names-alike.lsp
 both 1:26-1:35 warning bad-form: this is ReadWrite too | Rename one of them, so that .NET can tell them apart.
+== tests/Lispish.Tests/ErrorCases/record-shape-key-nil.lsp
+both 3:12-3:19 error wrong-type: this is nil | Give key :n of count a value that fits, or change the declared type.
+== tests/Lispish.Tests/ErrorCases/record-shape-key.lsp
+both 3:15-3:19 error wrong-type: this is an Integer | Give key :city of ship-to a value that fits, or change the declared type.
 == tests/Lispish.Tests/ErrorCases/record-wrong-type.lsp
 both 2:14-2:19 error wrong-type: this is a String | Give pages a value that fits, or change its declared type.
 == tests/Lispish.Tests/ErrorCases/recur-async-quasiquote.lsp

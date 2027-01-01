@@ -1,0 +1,15 @@
+error: Wrong type
+  ┌─ record-field-wrong-type.lsp:3:7
+  │
+3 │ (Book count)
+  │       ^^^^^ this is a String
+
+Book expects pages to be:
+
+    Integer
+
+But it was given:
+
+    "many"
+
+Give pages a value that fits, or change its declared type.

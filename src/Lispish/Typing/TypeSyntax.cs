@@ -52,6 +52,8 @@ internal static class TypeSyntax
         {
             case NilValue:
                 return TypeExpr.Nil;
+            case Symbol symbol when NullableOf(symbol) is { } held:
+                return TypeSubstitution.Union([Read(held, naming), TypeExpr.Nil]);
             case Symbol symbol:
                 return named(symbol) is var meant && meant is GenericType open ? open.Apply([]) : meant;
             case MapValue map:
@@ -109,6 +111,17 @@ internal static class TypeSyntax
                 throw Bad($"expected a type, got {written.ToSyntax()}", written.Position, "this is not a type",
                     "Write the name of a type, such as String or Integer.");
         }
+    }
+
+    // The T of T?, Nullable<T> or System.Nullable<T>, or null where the name is none of these.
+    internal static Symbol? NullableOf(Symbol written)
+    {
+        var name = written.Name;
+        var held = name.Length > 1 && name[^1] == '?' ? name[..^1]
+            : TypeNames.TrySplitGeneric(name, out var definition, out var arguments)
+              && definition is "Nullable<>" or "System.Nullable<>" ? arguments[0]
+            : null;
+        return held is null ? null : new Symbol(held) { Position = written.Position };
     }
 
     private static bool IsHolder(string head) => head is "Atom" or "TRef" or "Task";

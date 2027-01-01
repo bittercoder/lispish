@@ -25,7 +25,7 @@ public sealed partial class Evaluator
                     ActualIntro = "But it was given:",
                     Actual = shown,
                     Hint = wrong.Value is NilValue
-                        ? $"To let it be nil, declare it as (or {expected} nil)."
+                        ? $"To let it be nil, declare it as (or {leaf.Written} nil)."
                         : "Give a value that fits, or change the declared type."
                 }
             };

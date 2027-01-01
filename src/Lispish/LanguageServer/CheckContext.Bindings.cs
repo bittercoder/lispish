@@ -82,6 +82,16 @@ internal sealed partial class Server
                     var (returns, own) = server.ProtocolResult(file, lists, protocol.Name.Split('/')[^1], member.Name);
                     Bodies.Add(member with { Returns = returns, ReturnsElsewhere = !own });
                 }
+                else if (member is { Returns: null, Base: { } inherited }
+                         // A setter gives nothing, whatever its property holds.
+                         && (member.Property is null || member.Name == "get")
+                         && server.InheritedResult(file, lists, inherited, member.Property ?? member.Name,
+                             member.Property is null ? member.Parameters.Count - 1 : null,
+                             written => Read(written, quiet).Type is NamedType full ? full.Name : written.ToSyntax())
+                             is (var given, var own, var from))
+                {
+                    Bodies.Add(member with { Returns = given, ReturnsElsewhere = !own, Base = from });
+                }
                 else Bodies.Add(member);
                 var signature = word == "extend" && form is { Count: > 2 } && form[2] is Symbol extends
                     ? server.ProtocolFunction(file, lists, extends.Name.Split('/')[^1], member.Name)?.Signature?.Types
@@ -104,7 +114,7 @@ internal sealed partial class Server
                     }
                     var (meant, position) = type is not null ? Read(type, quiet)
                         : isSelf ? (self, default) : (TypeExpr.Any, default);
-                    if (!meant.Equals(TypeExpr.Any))
+                    if (SaysSomething(meant))
                         _declaredAt[at] = new DeclaredParameter(name.Name, meant, Unify.Show(meant), position);
                 }
             }
@@ -119,13 +129,25 @@ internal sealed partial class Server
             string name, SExprBase type, Func<Symbol, TypeExpr> named, bool ofDotNet)
         {
             var (meant, position) = Read(type, named);
-            if (meant.Equals(TypeExpr.Any)) return null;
+            if (!SaysSomething(meant)) return null;
             // .NET takes nil for a reference. A C# name such as double is not one of Lispish's own.
-            var value = meant is NamedType { Arguments.Count: 0 } plain
-                        && (plain.Name == "Integer" || BuiltInType.Named(plain.Name)?.Carrier is { IsValueType: true }
-                            || DotNet.TryFindType(plain.Name, out var found) && found.IsValueType);
+            var value = meant switch
+            {
+                ValuesType { IsEnum: true } => true,
+                DeclaredType { IsRecord: true } record => IsStruct(record.Name),
+                NamedType { Arguments.Count: 0 } plain =>
+                    plain.Name == "Integer" || BuiltInType.Named(plain.Name)?.Carrier is { IsValueType: true }
+                    || DotNet.TryFindType(plain.Name, out var found) && found.IsValueType,
+                _ => false
+            };
             return (new DeclaredParameter(name, meant, Unify.Show(meant), position), ofDotNet && !value);
         }
+
+        // A union without cases of its own reads as Any, and still holds its values to the cases.
+        private static bool SaysSomething(TypeExpr type) => !type.Equals(TypeExpr.Any) || type.Declared is not null;
+
+        private bool IsStruct(string name) => file.Named(name).Any(d => d.Form == "defrecord"
+            && lists.At(d.Start) is { } record && Evaluator.IsWrittenStruct(record));
 
         private void DeclareClass(string name, Members members, Func<Symbol, TypeExpr> named)
         {
@@ -242,6 +264,8 @@ internal sealed partial class Server
                 }
         }
 
+        private FileInfo[]? _loadedWith;
+
         private void BindEach(SExprBase name, SExprBase value)
         {
             if (Destructuring.IsPattern(name)) BindPattern(name, () => Inference.TypeOf(value));
@@ -307,9 +331,20 @@ internal sealed partial class Server
             // value can be one, so an agent that has them is left.
             if (value is List { Count: >= 2, First: Symbol { Name: "atom" or "agent" } cell } made && _typeSource.IsLanguage(cell)
                 && (cell.Name == "atom" || made.Count == 2)
-                && DeclarationOf(name) is { } at && (file.ModuleName is null || !file.Exports.Contains(name.Name)))
+                && DeclarationOf(name) is { } at
+                && (file.ModuleName is null ? !SharedWithAnotherFile(name.Name, at) : !file.Exports.Contains(name.Name)))
                 _cells[at] = (name, made[1], cell.Name == "agent");
         }
+
+        // A file with no module shares its globals with the files that are loaded with it, which may write to them.
+        private bool SharedWithAnotherFile(string name, int at) =>
+            file.Definitions.Any(d => d.NameStart == at)
+            && (_loadedWith ??= [.. LoadedWith()]).Any(other => Mentions(other.Text, Syntax.Of(other.Text).Top, name));
+
+        private static bool Mentions(string text, IEnumerable<Node> nodes, string name) =>
+            nodes.Any(n => n.Kind == NodeKind.Atom
+                ? text.AsSpan(n.Start, n.End - n.Start).SequenceEqual(name)
+                : Mentions(text, n.Children, name));
 
         private void BindCells()
         {
