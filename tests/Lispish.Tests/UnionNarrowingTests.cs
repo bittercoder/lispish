@@ -6,7 +6,7 @@ namespace Lispish.Tests;
 public sealed class UnionNarrowingTests
 {
     private const string Types = """
-        (strict)
+        (language :types :strict)
         (defunion Result<A> (ok (v :type A)) (err (why :type String)))
         (deftype Email (where String (fn [s] true) "an address"))
         (defenum Colour :red :green)
@@ -92,5 +92,5 @@ public sealed class UnionNarrowingTests
     [InlineData("(if (ok? r) 1 (:v r))", 1)]
     public void Without_strict_only_a_key_that_nothing_has_is_said(string body, int count) =>
         Assert.Equal(count, Server.ForCheck(() => new Evaluator())
-            .CheckText("file:///check.lsp", Types.Replace("(strict)", "") + In(R, body)).Count(f => f.Severity == 1));
+            .CheckText("file:///check.lsp", Types.Replace("(language :types :strict)", "") + In(R, body)).Count(f => f.Severity == 1));
 }

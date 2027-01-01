@@ -564,11 +564,11 @@ public sealed partial class Evaluator
             (:in (first (unknowns)))   ;=> answer
             (unknowns nope)            ;; an error: no module of that name
             """,
-        ["strict"] = """
-            (strict)
+        ["language"] = """
+            (language :types :strict)
             (defn double [(n :type Integer)] (* n 2))
             (double 2)         ;=> 4
-            (strict 1)         ;; an error: it takes nothing
+            (language :types :lax)   ;; an error: :types is :strict or :loose
             """,
         ["strict-check"] = """
             (defn id [x] x)

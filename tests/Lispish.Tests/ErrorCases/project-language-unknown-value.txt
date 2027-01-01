@@ -1,0 +1,12 @@
+error: Unknown value
+  ┌─ project.lsp:4:21
+  │
+4 │   (:language :types :lose))
+  │                     ^^^^^ :types does not take this
+
+Did you mean :loose?
+
+    (project p
+      (:lispish "0.1")
+      (:main "app.lsp")
+      (:language :types :loose))

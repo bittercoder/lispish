@@ -1,0 +1,11 @@
+error: Language settings out of place
+  ┌─ language-inside.lsp:2:4
+  │
+2 │    (language :types :strict)))
+  │    ^^^^^^^^^^^^^^^^^^^^^^^^^ these are settings for a whole file
+
+Write (language ...) by itself as the first form of its file, after (module ...) if there is one.
+
+Called from:
+
+    language-inside.lsp:1:1, calling a function

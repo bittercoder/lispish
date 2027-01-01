@@ -3,7 +3,7 @@
 ;; topic: Types
 ;; icon: types.svg
 
-(strict)
+(language :types :strict)
 
 (defenum Colour :red :green)
 

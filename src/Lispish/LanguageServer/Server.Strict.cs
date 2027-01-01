@@ -13,23 +13,30 @@ internal sealed partial class Server
         return this;
     }
 
-    private readonly Dictionary<string, (DateTime Written, bool Strict)> _strictProjects = [];
+    private readonly Dictionary<string, (DateTime Written, bool? Strict)> _strictProjects = [];
 
+    // The file's own (language ...) comes before its project's (:language ...), which comes before the default.
     private bool IsStrict(FileInfo file, SourceLists lists)
     {
         if (_allStrict) return true;
+        bool? own;
         try
         {
-            if (lists.Forms.Any(f => f is List { Count: 1, First: Symbol { Name: "strict" } })) return true;
+            own = LanguageClause.StrictIn(lists.Forms);
         }
         catch (ParseException)
         {
-            return false;
+            own = null;
         }
 
+        return own ?? ProjectStrict(file) ?? LanguageClause.DefaultTypes == "strict";
+    }
+
+    private bool? ProjectStrict(FileInfo file)
+    {
         if (!Uri.TryCreate(file.Uri, UriKind.Absolute, out var uri) || !uri.IsFile
             || Path.GetDirectoryName(uri.LocalPath) is not { } folder || Project.FindAbove(folder) is not { } project)
-            return false;
+            return null;
         try
         {
             var written = File.GetLastWriteTimeUtc(project);
@@ -40,8 +47,8 @@ internal sealed partial class Server
         catch (Exception e) when (e is EvalException or IOException or UnauthorizedAccessException)
         {
             // The project file says for itself what is wrong with it, and is not read again until it changes.
-            _strictProjects[project] = (File.GetLastWriteTimeUtc(project), false);
-            return false;
+            _strictProjects[project] = (File.GetLastWriteTimeUtc(project), null);
+            return null;
         }
     }
 

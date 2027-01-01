@@ -68,6 +68,6 @@ public sealed class MemberTypeCheckTests
 
     [Fact]
     public void Strict_mode_asks_the_same_of_a_member_body() =>
-        Assert.Contains(Found("(strict)\n" + Nap + "(defclass C (method M [this x] void (nap x)))"),
+        Assert.Contains(Found("(language :types :strict)\n" + Nap + "(defclass C (method M [this x] void (nap x)))"),
             m => m == "the type of x is unknown until it runs");
 }

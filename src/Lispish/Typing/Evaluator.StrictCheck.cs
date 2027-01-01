@@ -2,24 +2,18 @@ using Lispish.LanguageServer;
 
 namespace Lispish;
 
-// What (strict) and (strict-check module) need of the evaluator.
+// What (language ...) and (strict-check module) need of the evaluator.
 public sealed partial class Evaluator
 {
-    internal void RequireTopLevel(List form, Environment written)
+    internal void RequireLanguagePlace(List form, Environment written)
     {
         // A module's scope is not yet among those loaded while its own file runs, so it is told by its name.
-        if (ScopeAround(written) != written && written.ModuleName is null) throw StrictOutOfPlace(form);
+        if (ScopeAround(written) != written && written.ModuleName is null) throw LanguageClause.OutOfPlace(form);
+        // Code with no text was built rather than written, and is nowhere in a file.
+        if (SourceStore.TextFrom(form.Position) is var (source, offset)
+            && LanguageClause.Misplaced(form, source.Text, offset) is { } wrong)
+            throw wrong;
     }
-
-    internal static EvalException StrictOutOfPlace(List form) =>
-        new("strict: it goes at the top level of a file", form.Position)
-        {
-            Explain = _ => new Diagnostic("Strict mode out of place")
-            {
-                Primary = new Label(default, "strict mode is for a whole file"),
-                Hint = "Write (strict) by itself at the top of the file, after (module ...) if there is one."
-            }
-        };
 
     internal SExprBase StrictCheck(Symbol? module, Environment written, SourcePosition at)
     {

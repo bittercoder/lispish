@@ -25,7 +25,7 @@ public class CaseResultTypeTests
     [Fact]
     public void TheExpressionExampleRunsAndChecksWithNothingLeftUnknown()
     {
-        const string code = "(strict)\n" + Expr + Eval + "(ev (when-else (is-zero (lit 0)) (lit 1) (lit 2)))";
+        const string code = "(language :types :strict)\n" + Expr + Eval + "(ev (when-else (is-zero (lit 0)) (lit 1) (lit 2)))";
 
         Assert.Empty(Check(code));
         using var evaluator = new Evaluator();
@@ -50,7 +50,7 @@ public class CaseResultTypeTests
     public void ACaseThatCannotBeIsNotAskedFor(string code)
     {
         Assert.Empty(Check(Expr + code));
-        Assert.Empty(Check("(strict)\n" + Expr + code.Replace("[e]", "[(e :type (Expr Integer))]")));
+        Assert.Empty(Check("(language :types :strict)\n" + Expr + code.Replace("[e]", "[(e :type (Expr Integer))]")));
         using var evaluator = new Evaluator();
         evaluator.EvalAll(Expr + code);
     }
@@ -77,7 +77,7 @@ public class CaseResultTypeTests
     [InlineData("(lit n) n (is-zero x) 5 (when-else c a b) (ev a)", "Boolean")]
     public void InStrictModeABranchGivesWhatItsCaseSaysTheVariableIs(string clauses, string wanted)
     {
-        var found = Assert.Single(Check($"(strict)\n{Expr}(defn ev<T> [(e :type (Expr T))] :returns T (match e {clauses}))"));
+        var found = Assert.Single(Check($"(language :types :strict)\n{Expr}(defn ev<T> [(e :type (Expr T))] :returns T (match e {clauses}))"));
 
         Assert.Equal(wanted, found.Whole?.Expected);
     }
@@ -94,7 +94,7 @@ public class CaseResultTypeTests
     public void AFieldOfACaseThatSaysWhatItMakesIsOfWhatThatMakesTheParameter()
     {
         const string code = """
-            (strict)
+            (language :types :strict)
             (defunion E<T> (boxed (x :type T) :as (E (List T))))
             (defn f [(e :type (E (List Boolean)))] :returns Integer (match e (boxed true) 1 (boxed false) 2))
             """;

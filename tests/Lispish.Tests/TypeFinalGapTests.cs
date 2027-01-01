@@ -49,7 +49,7 @@ public sealed class TypeFinalGapTests
     [InlineData("(defunion S (A x) (B y))\n(defrecord R [(u :type S)] (:members (method M [this] Int32 (match (:u this) (A x) 1))))")]
     [InlineData("(defunion S (A x) (B y))\n(defclass C (method M [this (s S)] Int32 (match s (A x) 1)))")]
     public void Strict_check_covers_a_match_in_a_member(string source) =>
-        Assert.Equal("Match does not cover every case", Assert.Single(Found("(strict)\n" + source)).Title);
+        Assert.Equal("Match does not cover every case", Assert.Single(Found("(language :types :strict)\n" + source)).Title);
 
     [Fact]
     public void A_list_of_a_type_variable_is_shown_as_it_can_be_written()

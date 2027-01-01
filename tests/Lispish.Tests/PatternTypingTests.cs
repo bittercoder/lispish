@@ -6,7 +6,7 @@ namespace Lispish.Tests;
 public sealed class PatternTypingTests
 {
     private const string Types = """
-        (strict)
+        (language :types :strict)
         (defunion Option<A> (some (v :type A)) (none))
         (defunion Tree<A> (leaf) (node (left :type (Tree A)) (v :type A) (right :type (Tree A))))
         (defn takes [(o :type (Option Int32))] :returns Integer 1)

@@ -12,14 +12,14 @@ public sealed class StrictModeTests
     private static List<Finding> Found(string source) =>
         [.. Server.ForCheck(() => new Evaluator()).CheckText("file:///check.lsp", source).Where(f => f.Code is "strict" or "incomplete-match")];
 
-    private static List<Finding> Errors(string source) => [.. Found("(strict)\n" + source).Where(f => f.Severity == 1)];
+    private static List<Finding> Errors(string source) => [.. Found("(language :types :strict)\n" + source).Where(f => f.Severity == 1)];
 
     private static string Fixed(string source, Finding finding)
     {
-        var text = "(strict)\n" + source;
+        var text = "(language :types :strict)\n" + source;
         foreach (var (start, end, with) in finding.Fixes[0].Edits.OrderByDescending(e => e.Start))
             text = text[..start] + with + text[end..];
-        return text["(strict)\n".Length..];
+        return text["(language :types :strict)\n".Length..];
     }
 
     [Theory]
@@ -47,7 +47,7 @@ public sealed class StrictModeTests
     [InlineData("(def f (fn [] true))", "(def f (fn [] :returns Boolean true))")]
     public void An_inferred_result_is_shown_with_a_fix_that_writes_it(string source, string expected)
     {
-        var found = Assert.Single(Found("(strict)\n" + source));
+        var found = Assert.Single(Found("(language :types :strict)\n" + source));
         Assert.Equal(4, found.Severity);
         Assert.Equal(expected, Fixed(source, found));
     }
@@ -84,7 +84,7 @@ public sealed class StrictModeTests
     [Fact]
     public void The_type_that_expect_checks_is_held_to() =>
         Assert.Single(Server.ForCheck(() => new Evaluator())
-            .CheckText("file:///check.lsp", "(strict)\n" + Nap + "(defn g [x] :returns Integer (nap (expect String x)))")
+            .CheckText("file:///check.lsp", "(language :types :strict)\n" + Nap + "(defn g [x] :returns Integer (nap (expect String x)))")
             .ToList(), f => f.Code == "wrong-type");
 
     [Theory]
@@ -126,7 +126,7 @@ public sealed class StrictModeTests
     public void A_module_can_be_strict()
     {
         using var folder = new ScriptFolder();
-        folder.Write("orders.lsp", "(module my.orders (export id))\n(strict)\n(defn id [] 1)");
+        folder.Write("orders.lsp", "(module my.orders (export id))\n(language :types :strict)\n(defn id [] 1)");
         using var evaluator = new Evaluator();
         var path = System.IO.Path.Combine(folder.Path, "orders.lsp").Replace("\\", "/");
         Assert.Equal("1", evaluator.EvalAll($"(require \"{path}\" :as o)\n(o/id)").ToSyntax());
@@ -145,7 +145,7 @@ public sealed class StrictModeTests
     public void A_project_can_be_strict()
     {
         using var folder = new ScriptFolder();
-        folder.Write("project.lsp", $"(project p (:lispish \"{LispishVersion.Current}\") (:main \"main.lsp\") (:strict))");
+        folder.Write("project.lsp", $"(project p (:lispish \"{LispishVersion.Current}\") (:main \"main.lsp\") (:language :types :strict))");
         folder.Write("main.lsp", "(defn id [x] x)");
         var output = new StringWriter();
         var errors = new StringWriter();
@@ -157,9 +157,9 @@ public sealed class StrictModeTests
     public void Strict_takes_nothing_and_stands_at_the_top()
     {
         using var evaluator = new Evaluator();
-        Assert.Equal("nil", evaluator.EvalAll("(strict)").ToSyntax());
+        Assert.Equal("nil", evaluator.EvalAll("(language :types :strict)").ToSyntax());
         Assert.Throws<EvalException>(() => evaluator.EvalAll("(strict 1)"));
-        Assert.Throws<EvalException>(() => evaluator.EvalAll("((fn [] (strict)))"));
+        Assert.Throws<EvalException>(() => evaluator.EvalAll("((fn [] (language :types :strict)))"));
     }
 
     [Fact]
@@ -178,5 +178,40 @@ public sealed class StrictModeTests
         using var evaluator = new Evaluator();
         evaluator.EvalAll($"(require \"{System.IO.Path.Combine(folder.Path, "orders.lsp").Replace("\\", "/")}\")");
         Assert.Equal("2", evaluator.EvalAll("(:line (first (strict-check my.orders)))").ToSyntax());
+    }
+
+    [Theory]
+    [InlineData("(:language :types :strict)", "(language :types :loose)\n", 0)]
+    [InlineData("(:language :types :strict)", "", 1)]
+    [InlineData("(:language :types :loose)", "(language :types :strict)\n", 1)]
+    [InlineData("(:language :types :loose)", "", 0)]
+    [InlineData("", "", 0)]
+    public void A_files_settings_come_before_its_projects(string clause, string settings, int status)
+    {
+        using var folder = new ScriptFolder();
+        folder.Write("project.lsp", $"(project p (:lispish \"{LispishVersion.Current}\") (:main \"main.lsp\") {clause})");
+        folder.Write("main.lsp", settings + "(defn id [x] x)");
+        Assert.Equal(status, Check.Run(folder.Path, new StringWriter(), new StringWriter()));
+    }
+
+    [Theory]
+    [InlineData("(:language :types :lose)", "Unknown value")]
+    [InlineData("(:strict)", "Old clause")]
+    public void An_editor_reports_what_is_wrong_in_a_project_file(string clause, string title)
+    {
+        var text = $"(project p (:lispish \"{LispishVersion.Current}\") (:main \"main.lsp\") {clause})";
+        var found = Server.ForCheck(() => new Evaluator()).CheckText("file:///project.lsp", text);
+        Assert.Equal(title, Assert.Single(found).Whole!.Title);
+    }
+
+    [Theory]
+    [InlineData("(language :|", ":types")]
+    [InlineData("(language :types |", ":loose")]
+    public void Settings_are_completed(string source, string offered)
+    {
+        var cursor = source.IndexOf('|');
+        using var evaluator = new Evaluator();
+        var found = new Completer(evaluator).Complete(source.Remove(cursor, 1), cursor);
+        Assert.Contains(offered, found.Items);
     }
 }

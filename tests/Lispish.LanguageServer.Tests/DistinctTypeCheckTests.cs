@@ -34,7 +34,7 @@ public class DistinctTypeCheckTests
 
     [Theory]
     [InlineData("(defn f [(x :type Meters)] (:value x))\n(println (f (Meters 1.0)) (Meters? 1))")]
-    [InlineData("(strict)\n(defn f [(x :type Meters)] :returns Double (:value x))\n(println (f (Meters 1.0)))")]
+    [InlineData("(language :types :strict)\n(defn f [(x :type Meters)] :returns Double (:value x))\n(println (f (Meters 1.0)))")]
     public void RightUseIsNotReported(string source) => Assert.Empty(Check(Lengths + source));
 
     [Fact]

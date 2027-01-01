@@ -16,6 +16,7 @@ internal static class ValueHelp
         [("dosync-async", "isolation")] = Choices.IsolationLevels,
         [("raise-error", "confidence")] = Choices.Confidences,
         [("check-arg", "confidence")] = Choices.Confidences,
+        [("language", "types")] = Choices.TypeModes,
     };
 
     public static IEnumerable<ValuesType> OptionSets => Options.Values;

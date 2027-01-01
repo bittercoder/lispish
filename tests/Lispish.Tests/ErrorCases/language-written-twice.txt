@@ -1,0 +1,9 @@
+error: Language settings written twice
+  ┌─ language-written-twice.lsp:2:1
+  │
+1 │ (language :types :strict)
+  │ ------------------------- the first one
+2 │ (language :types :loose)
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^ a second (language ...)
+
+Write every setting in one (language ...).
