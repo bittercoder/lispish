@@ -223,8 +223,16 @@ internal static partial class DotNet
     public static Type? GenericOf(string written, string name, Type self)
     {
         var used = false;
-        var made = Find(written);
-        return used ? made : null;
+        try
+        {
+            var made = Find(written);
+            return used ? made : null;
+        }
+        // A constraint of the definition that the argument does not meet.
+        catch (ArgumentException)
+        {
+            return null;
+        }
 
         Type? Find(string part)
         {

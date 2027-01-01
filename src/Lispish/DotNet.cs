@@ -28,7 +28,8 @@ public sealed record DotNetObject(object Value) : AtomBase
             var written = System.Text.Json.JsonSerializer.SerializeToElement(Value, Value.GetType(), options);
             return written.ValueKind == System.Text.Json.JsonValueKind.String ? written.GetString() : null;
         }
-        catch (NotSupportedException)
+        // Any failure, such as a cycle or a property that throws, leaves the key as it prints.
+        catch (Exception)
         {
             return null;
         }

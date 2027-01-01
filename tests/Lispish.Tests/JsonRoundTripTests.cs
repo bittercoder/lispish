@@ -93,6 +93,11 @@ public class JsonRoundTripTests
         AssemblyLoadContextKind.Collectible));
 
     [Fact]
+    public void AKeyThatJsonCannotWriteIsWrittenAsItPrints() => Assert.Equal("\"{\\\"#\\\\u003CSystem.IO.DirectoryInfo\\\\u003E\\\":1}\"", Eval(
+        "(System.Text.Json.JsonSerializer:Serialize {(new System.IO.DirectoryInfo \".\") 1})",
+        AssemblyLoadContextKind.Collectible));
+
+    [Fact]
     public void ARedefinedExceptionKeepsItsName() => Assert.Equal("\"Gone\"", Eval(
         "(defexception Gone []) (defexception Gone []) (.Name (.GetType (new Gone)))",
         AssemblyLoadContextKind.Collectible));

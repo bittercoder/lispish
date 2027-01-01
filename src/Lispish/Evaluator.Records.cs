@@ -193,8 +193,7 @@ public sealed partial class Evaluator
         var name = ExpandTypeName(written, env);
         if (DotNet.GenericOf(name, record.Name, typeof(object)) is null) return null;
         return new DeclaredType(name, null, new BuiltinFunction(name, (args, _) => Boolean(
-            args[0] is DotNetObject { Value: { } held }
-            && DotNet.GenericOf(name, record.Name, record.ClrType())!.IsInstanceOfType(held))));
+            DotNet.TryConvert(args[0], DotNet.GenericOf(name, record.Name, record.ClrType())!, out DotNet.Converted _))));
     }
 
     private readonly ConcurrentDictionary<(string Space, string Name), bool> _pendingUnions = new();
