@@ -121,7 +121,11 @@ internal sealed partial class Server
                 foreach (var parameter in parameters.OfType<List>().Where(TypeSyntax.IsAnnotated))
                 {
                     var (bare, written_) = TypeSyntax.Split(parameter);
-                    NoteWritten((bare is List { IsEmpty: false } pair ? pair.First : bare) as Symbol, written_);
+                    var named = (bare is List { IsEmpty: false } pair ? pair.First : bare) as Symbol;
+                    // What gathers the arguments after & is a list, whatever its items are.
+                    if (!(closure.IsVariadic && named is not null
+                          && closure.Parameters.IndexOf(named.Name) == closure.Required + closure.OptionalCount))
+                        NoteWritten(named, written_);
                 }
 
                 if (closure.Types is null) continue;

@@ -65,6 +65,8 @@ public class BodiesAndValuesCheckTests
     [InlineData("(defn f [(c :type C)] (set! (.D c) 1))")]
     [InlineData("(defn f [(c :type C)] (set! (.S c) nil))")]
     [InlineData("(defn f [(c :type C) x] (set! c x) (set! (.D c) \"x\"))")]
+    [InlineData("(defn f [& (cs :type C)] (set! (.D cs) \"x\"))")]
+    [InlineData("(defclass E (:extends C) (property D string)) (defn f [(c :type C)] (set! (.D c) \"x\"))")]
     public void A_parameter_of_a_class_given_a_value_that_may_fit_is_not_reported(string code) =>
         Assert.Single(Found(Classes + code));
 
