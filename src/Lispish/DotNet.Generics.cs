@@ -11,7 +11,7 @@ internal static partial class DotNet
         if (!TypeNames.TrySplitGeneric(written, out var definition, out var arguments)) return (written, null);
 
         var types = arguments
-            .Select(a => TryFindType(a, out var type) ? type : throw UnknownType(a, default))
+            .Select(a => TryFindArgument(a, out var type) ? type : throw UnknownType(a, default))
             .ToArray();
         return (definition[..definition.IndexOf('<')], types);
     }

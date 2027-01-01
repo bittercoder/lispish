@@ -17,6 +17,14 @@ public class BodiesAndValuesCheckTests
     [InlineData("(defmethod area [(s String)] (twice s))")]
     [InlineData("(defmethod area [(s String)] (set! s 1) s)")]
     [InlineData("(defmethod area [(s int)] (set! s \"a\") s)")]
+    [InlineData("(defmethod area [(k keyword)] (set! k 5) k)")]
+    [InlineData("(defunion U (a) (b)) (defclass E (method m [this (u U)] void (set! u 5)))")]
+    [InlineData("(defunion U (a) (b)) (defclass E (property P U)) (def e (new E)) (set! (.P e) 5)")]
+    [InlineData("(defenum color :red) (defclass E (property P color)) (def e (new E)) (set! (.P e) nil)")]
+    [InlineData("(defrecord R :struct [(x :type Integer)]) (defclass E (property P R)) (def e (new E)) (set! (.P e) nil)")]
+    [InlineData("(defserver s (init [(n :type Integer)] (set! n \"a\") n))")]
+    [InlineData("(defserver s (init [n] n) (tell :a state (twice \"a\") state))")]
+    [InlineData("(defserver s (init [&optional (n \"a\" :type Integer)] n))")]
     public void The_body_of_a_method_is_checked(string method) => Assert.Single(Found(Takes + method));
 
     [Theory]
@@ -24,7 +32,19 @@ public class BodiesAndValuesCheckTests
     [InlineData("(defmethod area [(n nil)] n)")]
     [InlineData("(defmethod area [(s int)] (set! s 2) (twice s))")]
     [InlineData("(defrecord R [(x :type Integer)]) (defmethod area [(r R)] (:x r))")]
+    [InlineData("(defunion U (a) (b)) (defclass E (property P U)) (def e (new E)) (set! (.P e) nil)")]
+    [InlineData("(defrecord R [(x :type Integer)]) (defclass E (property P R)) (def e (new E)) (set! (.P e) nil)")]
+    [InlineData("(defserver s (init [n] n) (call [:add a] state :when (> a 0) (reply a state)) (terminate why state (println why)))")]
+    [InlineData("(language :types :strict) (defserver s (init [n] n) (call [:add x] state (reply (twice x) state)))")]
     public void A_method_that_may_run_is_not_reported(string method) => Assert.Empty(Found(Takes + method));
+
+    [Theory]
+    [InlineData("(init [n] (.Nope \"s\"))")]
+    [InlineData("(init [n] n) (call [:add a] state (.Nope \"s\") state)")]
+    [InlineData("(init [n] n) (tell :a state (let [m \"q\"] (.Nope m)) state)")]
+    public void The_members_used_in_a_server_are_checked(string clauses) =>
+        Assert.Single(Server.ForCheck(() => new Evaluator()).CheckText("file:///check.lsp", $"(defserver s {clauses})"),
+            f => f.Message.Contains("Nope"));
 
     private const string Classes = """
         (defclass C
@@ -52,6 +72,25 @@ public class BodiesAndValuesCheckTests
     [InlineData("(def c (new C))\n(set! (.Other c) \"x\")")]
     [InlineData("(defn f [c] (set! (.D c) \"x\"))")]
     public void A_value_that_the_property_may_take_is_not_reported(string code) => Assert.Single(Found(Classes + code));
+
+    [Theory]
+    [InlineData("(defn f [(c :type C)] (set! (.D c) \"x\"))")]
+    [InlineData("(defn f [(c :type C)] (set! c.D \"x\"))")]
+    [InlineData("(def f (fn [(c :type C)] (set! (.D c) \"x\")))")]
+    [InlineData("(defclass E (method Go [this (c C)] void (set! (.D c) \"x\")))")]
+    [InlineData("(defserver s (init [(c :type C)] (set! (.D c) \"x\") 1))")]
+    public void A_property_of_a_parameter_of_a_class_is_held_to_its_type(string code) =>
+        Assert.Equal(2, Found(Classes + code).Count);
+
+    [Theory]
+    [InlineData("(defn f [(c :type C)] (set! (.D c) 1))")]
+    [InlineData("(defn f [(c :type C)] (set! (.S c) nil))")]
+    [InlineData("(defn f [(c :type C) x] (set! c x) (set! (.D c) \"x\"))")]
+    [InlineData("(defn f [& (cs :type C)] (set! (.D cs) \"x\"))")]
+    [InlineData("(defclass E (:extends C) (property D string)) (defn f [(c :type C)] (set! (.D c) \"x\"))")]
+    [InlineData("(defserver s (init [&key (kind :type)] (set! (.D kind) \"x\") 1))")]
+    public void A_parameter_of_a_class_given_a_value_that_may_fit_is_not_reported(string code) =>
+        Assert.Single(Found(Classes + code));
 
     [Theory]
     [InlineData("(defn once [(f :type (fn [Integer] Integer))] :returns Integer (f 1))\n(once (fn [(s :type String)] 1))", false)]

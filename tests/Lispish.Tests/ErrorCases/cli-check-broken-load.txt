@@ -1,0 +1,18 @@
+error: Parse error
+  ┌─ broken.lsp:1:1
+  │
+1 │ (defn total [items]
+  │ ^ Unterminated list, missing ')'
+2 │   (count items)
+  │                - a ) is probably missing here
+
+Add the missing )
+
+    (defn total [items]
+      (count items))
+warning: load: broken.lsp does not parse: Unterminated list, missing ')' on line 1
+  ┌─ main.lsp:1:7
+  │
+1 │ (load "broken.lsp")
+  │       ^^^^^^^^^^^^
+Checked 2 files: 1 error, 1 warning.

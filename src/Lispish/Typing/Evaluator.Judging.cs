@@ -496,10 +496,33 @@ public sealed partial class Evaluator
     private static TypeExpr Head(TypeExpr type) =>
         type is NamedType { Arguments.Count: > 0 } named ? new NamedType(named.Name) : type;
 
+    // The key at which two shapes part, as a sentence to add to a message, or nothing where it is not at a key.
+    private static string Differs(TypeExpr given, TypeExpr wanted)
+    {
+        var steps = new System.Collections.Generic.List<PathStep>();
+        var why = Relations.Relate(given, wanted).Why;
+        for (var next = why; next is not null; next = next.Because)
+        {
+            steps.AddRange(next.Path);
+            why = next;
+            // Which of several types was meant cannot be told.
+            if (TypeSubstitution.WithoutNil(next.Wanted) is UnionType) return "";
+        }
+
+        // A step with neither is the place of a type argument, which is no item of the value.
+        if (why is null || steps.Count == 0 || !steps.All(s => s.Key is not null || s.Field is not null)) return "";
+        steps.Reverse();
+        var where = string.Join(" of ", Nearest(steps.Select(s => s.ToString()).ToList()));
+        return why.Kind == ReasonKind.MissingKey
+            ? $". The value given may have no {where}"
+            : $". The {where} is {why.Given} in the value given, but must be {why.Wanted}";
+    }
+
     private static EvalException WrongInferred(string function, DeclaredParameter declared, SExprBase given, DeclaredParameter from)
     {
         var expected = Description(declared.Type) ?? Unify.Show(declared.Type);
-        var message = $"{function}: {declared.Name} must be {expected}, but was given {Blame.ShownWithin(given, 60)}, which is {Inference.Article(from.Written)}";
+        var message = $"{function}: {declared.Name} must be {expected}, but was given {Blame.ShownWithin(given, 60)}, which is {Inference.Article(from.Written)}"
+            + Differs(from.Type, declared.Type);
         return new EvalException(message, given.Position)
         {
             Explain = _ => new Diagnostic("Wrong type")
@@ -518,7 +541,8 @@ public sealed partial class Evaluator
         var source = from.Type.Spelling.Because is { } because
             ? $"which gives {from.Type}, as {because}"
             : $"which {(from.Matched ? "matches? has found to be" : "is declared")} {from.Written}";
-        var message = $"{function}: {declared.Name} must be {expected}, but was given {Blame.ShownWithin(given, 60)}, {source}";
+        var message = $"{function}: {declared.Name} must be {expected}, but was given {Blame.ShownWithin(given, 60)}, {source}"
+            + Differs(from.Type, declared.Type);
         return new EvalException(message, given.Position)
         {
             Explain = _ => new Diagnostic("Wrong type")

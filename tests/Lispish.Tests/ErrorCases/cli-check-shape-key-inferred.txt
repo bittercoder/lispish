@@ -1,0 +1,10 @@
+error: Wrong type
+  ┌─ cli-check-shape-key-inferred.lsp:4:8
+  │
+4 │ (greet row)
+  │        ^^^ this is (Map Keyword String)
+
+greet: person must be {:age Integer}, but was given row, which is (Map Keyword String). The key :age is String in the value given, but must be Integer
+
+Give person a value that fits, or change the declared type.
+Checked 1 file: 1 error.

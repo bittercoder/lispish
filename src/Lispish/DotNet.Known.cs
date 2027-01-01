@@ -28,6 +28,8 @@ internal static partial class DotNet
             case "Decimal": return [typeof(decimal)];
             case "Boolean": return [typeof(bool)];
             case "Char": return [typeof(char), typeof(System.Text.Rune)];
+            case "DateTime": return [typeof(DateTime)];
+            case "Guid": return [typeof(Guid)];
         }
 
         // Only the runtime's own types are sure to be loaded, and a subclass of an open one may have more.
@@ -88,6 +90,20 @@ internal static partial class DotNet
 
         return agreed;
     }
+
+    // What Type.Member gives, for the links of a chain that follow it; null if that cannot be told.
+    internal static TypeExpr? StaticValueResult(Type type, string name, int count) =>
+        StaticMembers(type, name) switch
+        {
+            [PropertyInfo { GetMethod: { } get }] => count == 0 ? ResultType(get) ?? ExactResult(get.ReturnType) : null,
+            _ => StaticResult(type, name, count)
+        };
+
+    // A struct, such as the DateTime of DateTime.Now, is just what it says, so its members can be checked.
+    private static NamedType? ExactResult(Type type) =>
+        type is { IsValueType: true, IsEnum: false, IsGenericType: false }
+            ? new NamedType(BuiltInType.All.Values.FirstOrDefault(b => b.Carrier == type)?.Name ?? type.FullName!)
+            : null;
 
     private static TypeExpr? MemberResult(Type type, string name, int count)
     {

@@ -97,7 +97,7 @@ public class EvaluatorTests
     [InlineData("undefined-name", "Unbound symbol")]
     [InlineData("(1 2)", "Not a function")]
     [InlineData("(/ 1 0)", "Division by zero")]
-    [InlineData("(+ 1 \"a\")", "not a number")]
+    [InlineData("(+ 1 \"a\")", "expected a Number")]
     [InlineData("(byte 256)", "out of range")]
     [InlineData("(byte -1)", "out of range")]
     [InlineData("(double)", "exactly one argument")]

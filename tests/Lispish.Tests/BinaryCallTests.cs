@@ -14,8 +14,8 @@ public class BinaryCallTests
     }
 
     [Theory]
-    [InlineData("(+ 1 \"a\")", "+: not a number: \"a\"", 1, 6)]
-    [InlineData("\n  (- \"a\" 1)", "-: not a number: \"a\"", 2, 6)]
+    [InlineData("(+ 1 \"a\")", "+: expected a Number, but was given \"a\", a String", 1, 6)]
+    [InlineData("\n  (- \"a\" 1)", "-: expected a Number, but was given \"a\", a String", 2, 6)]
     [InlineData("(/ 1 0)", "Division by zero", 1, 1)]
     [InlineData("(< 1 :a)", "<: cannot compare 1 with :a", 1, 6)]
     [InlineData("(+ 9223372036854775807 1.0 (/ 1 0))", "Division by zero", 1, 28)]

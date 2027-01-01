@@ -74,6 +74,10 @@ internal static class Blamed
                 {
                     Primary = mapped ? new Label(default, note)
                         : blame.LabelsCall ? new Label(default, $"{blame.Function} is given {Blame.Shown(blame.Actual)}: {note}") : null,
+                    ExpectedIntro = blame.Wanted?.Intro ?? "Expected:",
+                    Expected = blame.Wanted?.Expected,
+                    ActualIntro = "But it was given:",
+                    Actual = blame.Wanted?.Given,
                     Hint = blame.Hint
                 };
 

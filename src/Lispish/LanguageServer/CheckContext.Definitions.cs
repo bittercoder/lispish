@@ -32,6 +32,12 @@ internal sealed partial class Server
             }
         }
 
+        private void NoteWritten(Symbol? parameter, SExprBase type)
+        {
+            if (parameter is { Position.IsKnown: true } && type is Symbol written)
+                _writtenAt[_index.Offset(parameter.Position)] = written.Name;
+        }
+
         // Each definition of the document, for the names of its types and its defaults.
         private void ReadDefinitions(IReadOnlyList<SymbolResolver.Call> calls)
         {
@@ -94,6 +100,17 @@ internal sealed partial class Server
                 if (form is { Count: >= 4, First: Symbol { Name: "defmethod" } } && BindingList.Items(form[2]) is { } specialised)
                     DeclareSpecialised(specialised);
 
+                // The parameters of a server's init are those of a function.
+                if (form is { First: Symbol { Name: "defserver" } }
+                    && form.Skip(2).OfType<List>().FirstOrDefault(c => c is { Count: > 1, First: Symbol { Name: "init" } })
+                        is { } init
+                    && Function(file, lists, BindingList.Build([new Symbol("fn"), .. init.Skip(1)], init.Position), unknown: true)
+                        is var (started, typed))
+                {
+                    DeclareTyped(started, typed);
+                    foreach (var wrong in Evaluator.UnfitDefaults(started)) Report(wrong);
+                }
+
                 if (Function(file, lists, form, unknown: true) is not var (closure, parameters)) continue;
                 // A macro's body is what makes the code, not what a call of it gives.
                 if (form.First is Symbol { Name: var definer } && Evaluator.Unprefixed(definer) != "defmacro"
@@ -112,19 +129,27 @@ internal sealed partial class Server
                     GenericResults.Add((closure, body.Last()));
                 if (closure is { Returns.Type: TypeVariable } && body.Last() is List branching)
                     VariableResults.Add((closure, body, branching));
-                if (closure.Types is null) continue;
-                foreach (var parameter in parameters.OfType<List>().Where(TypeSyntax.IsAnnotated))
-                {
-                    var bare = TypeSyntax.Split(parameter).Parameter;
-                    if ((bare is List { IsEmpty: false } pair ? pair.First : bare) is Symbol symbol && symbol.Position.IsKnown
-                        && closure.Parameters.IndexOf(symbol.Name) is >= 0 and var at && closure.Types?.Each[at] is { } declared
-                        // Within the body the rest parameter is a sequence, and its type is that of each item.
-                        && !(closure.IsVariadic && at == closure.Required + closure.OptionalCount))
-                    {
-                        _declaredAt[_index.Offset(symbol.Position)] = declared;
-                        _parametersAt[_index.Offset(symbol.Position)] = declared.Type;
-                    }
-                }
+                DeclareTyped(closure, parameters);
+            }
+        }
+
+        private void DeclareTyped(ClosureValue closure, List parameters)
+        {
+            var defaulted = false;
+            foreach (var item in parameters)
+            {
+                defaulted |= item is Symbol { Name: "&optional" or "&key" };
+                if (item is not List parameter || !Evaluator.IsAnnotated(parameter, defaulted)) continue;
+                var (bare, written) = TypeSyntax.Split(parameter);
+                if ((bare is List { IsEmpty: false } pair ? pair.First : bare) is not Symbol { Position.IsKnown: true } symbol)
+                    continue;
+                var at = closure.Parameters.IndexOf(symbol.Name);
+                // Within the body the rest parameter is a sequence, and its type is that of each item.
+                if (closure.IsVariadic && at == closure.Required + closure.OptionalCount) continue;
+                NoteWritten(symbol, written);
+                if (at < 0 || closure.Types?.Each[at] is not { } declared) continue;
+                _declaredAt[_index.Offset(symbol.Position)] = declared;
+                _parametersAt[_index.Offset(symbol.Position)] = declared.Type;
             }
         }
     }

@@ -15,6 +15,11 @@ internal sealed partial class Server
     {
         // Whether Returns is written in another file, where its place says nothing in this one.
         public bool ReturnsElsewhere { get; init; }
+
+        // The class or interface whose :implements or :extends clause the member is written in, and for an accessor the
+        // property that it is part of.
+        public SExprBase? Base { get; init; }
+        public string? Property { get; init; }
     }
 
     /// <summary>The members of one form.</summary>
@@ -43,7 +48,8 @@ internal sealed partial class Server
 
         return members;
 
-        void Add(List written, int parameters, int body, SExprBase? returns = null, bool self = true, SExprBase? value = null)
+        void Add(List written, int parameters, int body, SExprBase? returns = null, bool self = true, SExprBase? value = null,
+            SExprBase? inherits = null, string? property = null)
         {
             var items = written.ToArray();
             var declared = new System.Collections.Generic.List<(Symbol, SExprBase?)>();
@@ -60,10 +66,11 @@ internal sealed partial class Server
 
             if (value is not null && declared is [_, .., (var given, null)]) declared[^1] = (given, value);
             members.All.Add(new(written, declared, returns, [.. items.Skip(body).Where(i => !MetaClause.Is(i))], self,
-                (items[0] is Symbol { Name: "method" or "static" } && items.Length > 1 ? items[1] : items[0]).ToSyntax()));
+                (items[0] is Symbol { Name: "method" or "static" } && items.Length > 1 ? items[1] : items[0]).ToSyntax())
+                { Base = inherits, Property = property });
         }
 
-        void Visit(List member)
+        void Visit(List member, SExprBase? inherits = null)
         {
             if (MetaClause.Is(member))
             {
@@ -93,24 +100,28 @@ internal sealed partial class Server
                     members.All.Add(new(member, [], null, [], false, ""));
                     if (items[0] is Symbol { Name: not "event" } && items.Length >= 3 && items[1] is Symbol name)
                         members.Properties[name.Name] = items[2];
-                    var type = items[0] is Symbol { Name: "property" } ? At(2) : null;
+                    var type = items[0] is Symbol { Name: "property" } && At(2) is not List { First: Symbol { Name: "get" or "set" or "init" } }
+                        ? At(2)
+                        : null;
                     foreach (var accessor in items.Skip(2).OfType<List>()
                                  .Where(a => a is { Count: >= 2, First: Symbol { Name: "get" or "set" or "init" or "add" or "remove" } }))
                         Add(accessor, 1, 2, ((Symbol)accessor.First).Name == "get" ? type : null,
-                            value: ((Symbol)accessor.First).Name is "set" or "init" ? type : null);
+                            value: ((Symbol)accessor.First).Name is "set" or "init" ? type : null,
+                            inherits: inherits, property: (At(1) as Symbol)?.Name);
                     break;
                 default:
                     if (items[0] is KeywordValue key)
                     {
                         if (key.Name == "args") return;
                         members.All.Add(new(member, [], null, [], false, ""));
-                        foreach (var inner in member.Rest.OfType<List>()) Visit(inner);
+                        var named = key.Name is "implements" or "extends" && items.Length > 1 ? items[1] : null;
+                        foreach (var inner in member.Rest.OfType<List>()) Visit(inner, named);
                     }
                     else if (items.Length >= 2 && BindingList.Items(items[1]) is not null)
                     {
                         // An interface's member has its type before its body.
                         if (word == "definterface") Add(member, 1, 3, At(2));
-                        else Add(member, 1, 2);
+                        else Add(member, 1, 2, inherits: inherits);
                     }
 
                     break;

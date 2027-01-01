@@ -151,7 +151,7 @@ The drawing is only for display. An error from Lispish has a one-line `.Message`
 ```lisp
 (defn add-one [x] (+ x 1))
 (add-one "a")
-;error> +: not a number: "a"
+;error> +: expected a Number, but was given "a", a String
 ```
 
 The position is the underlined argument's, except for a division by zero, which has the call's. When a .NET method throws, the printed message names the method. A `catch`

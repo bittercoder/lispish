@@ -4,4 +4,12 @@ error: Wrong type
 2 │ (Order (list "a" 2))
   │        ^^^^^^^^^^^^ item 2 of lines is an Integer
 
-Give lines a value that fits, or change its declared type.
+Order expects item 2 of lines to be:
+
+    String
+
+But it was given:
+
+    2
+
+Give a value that fits, or change the declared type.

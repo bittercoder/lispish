@@ -1,0 +1,7 @@
+error: Unknown .NET type
+  ┌─ dotnet-unknown-specialised-argument.lsp:2:2
+  │
+2 │ (parse<DayOfWeek> "Monday")
+  │  ^^^^^^^^^^^^^^^^ no type is named DayOfWeek
+
+Did you mean System.DayOfWeek?

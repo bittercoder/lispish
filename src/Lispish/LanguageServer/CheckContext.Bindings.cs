@@ -82,6 +82,16 @@ internal sealed partial class Server
                     var (returns, own) = server.ProtocolResult(file, lists, protocol.Name.Split('/')[^1], member.Name);
                     Bodies.Add(member with { Returns = returns, ReturnsElsewhere = !own });
                 }
+                else if (member is { Returns: null, Base: { } inherited }
+                         // A setter gives nothing, whatever its property holds.
+                         && (member.Property is null || member.Name == "get")
+                         && server.InheritedResult(file, lists, inherited, member.Property ?? member.Name,
+                             member.Property is null ? member.Parameters.Count - 1 : null,
+                             written => Read(written, quiet).Type is NamedType full ? full.Name : written.ToSyntax())
+                             is (var given, var own, var from))
+                {
+                    Bodies.Add(member with { Returns = given, ReturnsElsewhere = !own, Base = from });
+                }
                 else Bodies.Add(member);
                 var signature = word == "extend" && form is { Count: > 2 } && form[2] is Symbol extends
                     ? server.ProtocolFunction(file, lists, extends.Name.Split('/')[^1], member.Name)?.Signature?.Types
@@ -94,6 +104,9 @@ internal sealed partial class Server
                         && name.Position.IsKnown)
                         Assigned(_index.Offset(name.Position), AssignedType(name.Name, written, quiet, ofDotNet: type is not null));
                     if (DeclarationOf(name) is not { } at) continue;
+                    // What gathers the arguments after & is a list, whatever its items are.
+                    if (type is not null && !(i > 0 && Evaluator.IsRestMarker(member.Parameters[i - 1].Name)))
+                        NoteWritten(name, type);
                     var isSelf = i == 0 && member.HasSelf;
                     if (isSelf && properties.Count > 0 && member.Written.Position.IsKnown)
                     {
@@ -104,7 +117,7 @@ internal sealed partial class Server
                     }
                     var (meant, position) = type is not null ? Read(type, quiet)
                         : isSelf ? (self, default) : (TypeExpr.Any, default);
-                    if (!meant.Equals(TypeExpr.Any))
+                    if (SaysSomething(meant))
                         _declaredAt[at] = new DeclaredParameter(name.Name, meant, Unify.Show(meant), position);
                 }
             }
@@ -119,13 +132,25 @@ internal sealed partial class Server
             string name, SExprBase type, Func<Symbol, TypeExpr> named, bool ofDotNet)
         {
             var (meant, position) = Read(type, named);
-            if (meant.Equals(TypeExpr.Any)) return null;
+            if (!SaysSomething(meant)) return null;
             // .NET takes nil for a reference. A C# name such as double is not one of Lispish's own.
-            var value = meant is NamedType { Arguments.Count: 0 } plain
-                        && (plain.Name == "Integer" || BuiltInType.Named(plain.Name)?.Carrier is { IsValueType: true }
-                            || DotNet.TryFindType(plain.Name, out var found) && found.IsValueType);
+            var value = meant switch
+            {
+                ValuesType { IsEnum: true } => true,
+                DeclaredType { IsRecord: true } record => IsStruct(record.Name),
+                NamedType { Arguments.Count: 0 } plain =>
+                    plain.Name == "Integer" || BuiltInType.Named(plain.Name)?.Carrier is { IsValueType: true }
+                    || DotNet.TryFindType(plain.Name, out var found) && found.IsValueType,
+                _ => false
+            };
             return (new DeclaredParameter(name, meant, Unify.Show(meant), position), ofDotNet && !value);
         }
+
+        // A union without cases of its own reads as Any, and still holds its values to the cases.
+        private static bool SaysSomething(TypeExpr type) => !type.Equals(TypeExpr.Any) || type.Declared is not null;
+
+        private bool IsStruct(string name) => file.Named(name).Any(d => d.Form == "defrecord"
+            && lists.At(d.Start) is { } record && Evaluator.IsWrittenStruct(record));
 
         private void DeclareClass(string name, Members members, Func<Symbol, TypeExpr> named)
         {
@@ -135,6 +160,13 @@ internal sealed partial class Server
                 _classes[name] = [];
                 return;
             }
+
+            var bases = members.Form.Skip(2).OfType<List>()
+                .Where(m => m is { IsEmpty: false, First: KeywordValue { Name: "extends" } })
+                .SelectMany(m => m.Rest.OfType<Symbol>());
+            foreach (var extended in bases)
+            foreach (var property in members.Properties.Keys)
+                _redeclared.Add((extended.Name, property));
 
             var properties = _classes[name] = new(StringComparer.Ordinal);
             foreach (var (property, type) in members.Properties)
@@ -148,12 +180,17 @@ internal sealed partial class Server
             if (!owner.Position.IsKnown || (DeclarationOf(owner) ?? SelfBefore(owner)) is not { } at) return null;
             var made = _selfClasses.GetValueOrDefault(at)
                        ?? (_reassigned.Contains(owner.Name) ? null
-                           : _instances.GetValueOrDefault(at) ?? (KnownAs(owner)?.Type as NamedType)?.Name);
+                           : _instances.GetValueOrDefault(at) ?? ClassWritten(at, property)
+                             ?? (KnownAs(owner)?.Type as NamedType)?.Name);
             return made is not null && _classes.TryGetValue(made, out var properties)
                    && properties.TryGetValue(property, out var held)
                 ? held
                 : null;
         }
+
+        // A parameter may be given a subclass, which can declare the property again with another type.
+        private string? ClassWritten(int at, string property) =>
+            _writtenAt.GetValueOrDefault(at) is { } name && !_redeclared.Contains((name, property)) ? name : null;
 
         public (TypeExpr Type, SourcePosition At) Read(SExprBase written, Func<Symbol, TypeExpr> named)
         {
