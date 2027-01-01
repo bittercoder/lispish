@@ -6,14 +6,14 @@
 (def words (list "fig" "apple" "kiwi" "banana" "cherry" "date"))
 
 ; A function works wherever .NET expects a delegate
-(def long-words (.Where words (fn [w] (> (count w) 3))))
-(map identity long-words)
+(def long-words (.Where words (fn [(w :type String)] (> (count w) 3))))
+(map identity (expect (Seq String) long-words))
 
-(map identity (.OrderBy words (fn [w] (count w))))
+(map identity (.OrderBy words (fn [(w :type String)] (count w))))
 
 ; Each group has a Key, and holds its items
-(doseq [group (.GroupBy words (fn [w] (count w)))]
+(doseq [group (.GroupBy words (fn [(w :type String)] (count w)))]
   (println (.Key group) "letters:" (join ", " group)))
 
-(.First words (fn [w] (> (count w) 4)))
-(.Sum words (fn [w] (count w)))
+(.First words (fn [(w :type String)] (> (count w) 4)))
+(.Sum words (fn [(w :type String)] (count w)))

@@ -1,5 +1,5 @@
 ; A loop over local variables: lookups, set! and arithmetic, with no calls of the program's own functions.
-(defn run [n]
+(defn run [(n :type Integer)] :returns Integer
   (let [total 0 i 0]
     (while (< i n)
       (let [x (* i 3) y (+ i 1)]
@@ -7,4 +7,4 @@
       (set! i (+ i 1)))
     total))
 
-(defn main [] (run 100000))
+(defn main [] :returns Integer (run 100000))

@@ -3,13 +3,13 @@
 ;; topic: Types
 ;; icon: types.svg
 
-(defn fetch [&key (source :net) path url]
+(defn fetch [&key (source :net) path url] :returns String
   (declare (require path :when source :file)
            (at-most-one path url))
-  (?? path url "nowhere"))
+  (expect String (?? path url "nowhere")))
 
 (println (fetch :url "example.com"))
 (println (fetch :source :file :path "notes.txt"))
 
 ; The same message is given as it runs and by check
-(println (:message (first (check (fetch :source :file)))))
+(println (check (fetch :source :file)))
