@@ -259,7 +259,7 @@ public sealed partial class Evaluator
         // calls follow, so it can be checked on the way out without nesting.
         SourcePosition? restMethod = null;
         SExprBase? returned = null; // the result, for the debugger
-        System.Collections.Generic.List<Pending>? expected = null;
+        Pending? expected = null;
         SExprBase Result(SExprBase result)
         {
             if (expected is not null) result = CheckResults(expected, result);
@@ -338,7 +338,7 @@ public sealed partial class Evaluator
 
                     expr = Expand(macro, list, env);
                     if (macro.Returns is { } returns)
-                        Expect(ref expected, new Pending(macro.Name, returns, macro.Environment, list.Position));
+                        Expect(ref expected, macro.Name, returns, macro.Environment, list.Position);
                     expanded ??= (macro.Name, list.Position, IsBuiltInMacro(macro));
                     continue;
                 }
@@ -425,7 +425,7 @@ public sealed partial class Evaluator
                 if (closure.Returns is not null) Expect(ref expected, closure, env, list.Position);
                 // Added after the method's own, so that it is asked first, as the protocol's caller relies on it.
                 if (signature is { Returns: { } promised })
-                    Expect(ref expected, new Pending(chosenBy!, promised, signature.Scope, list.Position));
+                    Expect(ref expected, chosenBy!, promised, signature.Scope, list.Position);
 
                 expandingOutside ??= _nestedExpansions;
                 _nestedExpansions = 0;

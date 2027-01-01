@@ -16,24 +16,57 @@ internal static partial class Admit
         NamedType named => AcceptsNamed(value, named, passes),
         DeclaredType declared => (declared.Record is { } own
             ? value is RecordValue made && made.Type == own
-            : passes?.Invoke(declared.Test!, value) ?? true)
+            : IsOfOwnUnion(value, declared) || (passes?.Invoke(declared.Test!, value) ?? true))
             && (declared.Arguments.Count == 0 || value is not RecordValue { Type.Sum: not null } applied
                 || AcceptsArguments(applied, declared.Arguments, passes)),
-        UnionType union => union.Choices.Any(c => Accepts(value, c, passes)),
-        IntersectionType all => all.All.All(c => Accepts(value, c, passes)),
+        UnionType union => AnyAccepts(value, union.Choices, passes),
+        IntersectionType all => AllAccept(value, all.All, passes),
         ValuesType values => values.Open || values.Has(value),
         BoundedType bounded => Accepts(value, bounded.Type, passes) && AcceptsOwn(value, bounded, passes),
         WhereType where => Accepts(value, where.Type, passes) && AcceptsOwn(value, where, passes),
-        ShapeType shape => value is MapValue map && shape.Entries.All(e =>
-            map.Items.TryGetValue(new KeywordValue(e.Key), out var held) ? Accepts(held, e.Type, passes) : e.Optional),
-        TupleType tuple => TypeRules.Items(value) is { } items && items.Count() == tuple.Items.Count
-            && items.Zip(tuple.Items).All(p => Accepts(p.First, p.Second, passes)),
+        ShapeType shape => value is MapValue map && AcceptsShape(map, shape, passes),
+        TupleType tuple => AcceptsTuple(value, tuple, passes),
         FunctionType => Evaluator.IsCallable(value),
         RecordStaticType known => value is RecordValue made && made.Type.Name == known.Name,
-        TypeVariable variable => variable.Constraints.Count == 0
-            || value is not NilValue && variable.Constraints.All(c => TypeRules.Meets(TypeRules.CarrierOf(value), c)),
+        TypeVariable variable => variable.Constraints.Count == 0 || MeetsAll(value, variable),
         _ => true
     };
+
+    // Whether the value is a case that this very declaration of the union made, which its test need not be run to say.
+    // The union's test looks up each case's name?, which therefore has to be the one that defrecord made.
+    internal static bool IsOfOwnUnion(SExprBase value, DeclaredType type) =>
+        type.Declared is { } use && value is RecordValue { Type: { Sum: { } sum, Scope: { } scope } made }
+        && ReferenceEquals(sum, use.Definition) && ReferenceEquals(type.Test, sum.OwnTest)
+        && scope.TryLookup(made.Predicate, out var test) && test is BuiltinFunction builtin && builtin.Tests == made;
+
+    // Lambdas are kept in methods of their own: what one reads is allocated on entry to the method that declares it,
+    // whether or not it is reached.
+    private static bool AnyAccepts(SExprBase value, IReadOnlyList<TypeExpr> choices, Func<SExprBase, SExprBase, bool>? passes)
+    {
+        for (var i = 0; i < choices.Count; i++)
+            if (Accepts(value, choices[i], passes))
+                return true;
+        return false;
+    }
+
+    private static bool AllAccept(SExprBase value, IReadOnlyList<TypeExpr> types, Func<SExprBase, SExprBase, bool>? passes)
+    {
+        for (var i = 0; i < types.Count; i++)
+            if (!Accepts(value, types[i], passes))
+                return false;
+        return true;
+    }
+
+    private static bool AcceptsShape(MapValue map, ShapeType shape, Func<SExprBase, SExprBase, bool>? passes) =>
+        shape.Entries.All(e =>
+            map.Items.TryGetValue(new KeywordValue(e.Key), out var held) ? Accepts(held, e.Type, passes) : e.Optional);
+
+    private static bool AcceptsTuple(SExprBase value, TupleType tuple, Func<SExprBase, SExprBase, bool>? passes) =>
+        TypeRules.Items(value) is { } items && items.Count() == tuple.Items.Count
+        && items.Zip(tuple.Items).All(p => Accepts(p.First, p.Second, passes));
+
+    private static bool MeetsAll(SExprBase value, TypeVariable variable) =>
+        value is not NilValue && variable.Constraints.All(c => TypeRules.Meets(TypeRules.CarrierOf(value), c));
 
     // The bounds or the test of a type, for a value already found to be of what they are put on.
     internal static bool AcceptsOwn(SExprBase value, TypeExpr type, Func<SExprBase, SExprBase, bool>? passes) => type switch
@@ -58,8 +91,7 @@ internal static partial class Admit
         "List" => value is List list && (type.Arguments is not [var item] || Remembered.Cells(list, item, passes)),
         "Vector" => value is VectorValue vector && (type.Arguments is not [var item] || Remembered.Array(vector.Items, 0, item, passes)),
         "Array" when type.Arguments.Count > 0 => value is DotNetObject { Value: System.Array } && AllOf(TypeRules.Items(value)!, type, passes),
-        "Set" => value is SetValue set && (type.Arguments is not [var item]
-            || Remembered.Whole(set.Items, set.Count, type, passes, () => AllOf(set.Items, type, passes))),
+        "Set" => value is SetValue set && (type.Arguments is not [_] || AcceptsSet(set, type, passes)),
         // A lazy sequence is not run to see what is in it.
         "LazySeq" => value is LazySeq,
         // What is walked without a list of its items is not run to see what is in it.
@@ -68,8 +100,7 @@ internal static partial class Admit
             : TypeRules.Items(value) is { } items ? AllOf(items, type, passes)
             : TypeRules.IsWalkedOnce(value) || type.Arguments.Count == 0 && Evaluator.IsSeqable(value),
         "Map" => value is MapValue map && (type.Arguments is not [var key, var held]
-            || Remembered.Whole(map.Items, map.Count, type, passes,
-                () => map.Items.All(e => Accepts(e.Key, key, passes) && Accepts(e.Value, held, passes)))),
+            || AcceptsMap(map, type, key, held, passes)),
         "Function" => Evaluator.IsCallable(value),
         "Atom" => value is AtomCell,
         "TRef" => value is TRefCell,
@@ -88,6 +119,14 @@ internal static partial class Admit
         _ => AcceptsFound(value, type.Name)
     };
 
+    private static bool AcceptsSet(SetValue set, NamedType type, Func<SExprBase, SExprBase, bool>? passes) =>
+        Remembered.Whole(set.Items, set.Count, type, passes, () => AllOf(set.Items, type, passes));
+
+    private static bool AcceptsMap(MapValue map, NamedType type, TypeExpr key, TypeExpr held,
+        Func<SExprBase, SExprBase, bool>? passes) =>
+        Remembered.Whole(map.Items, map.Count, type, passes,
+            () => map.Items.All(e => Accepts(e.Key, key, passes) && Accepts(e.Value, held, passes)));
+
     // A .NET type, or else the name of a record.
     private static bool AcceptsFound(SExprBase value, string name) => TypeRules.Find(name) switch
     {
@@ -97,7 +136,10 @@ internal static partial class Admit
     };
 
     private static bool AllOf(IEnumerable<SExprBase> items, NamedType type, Func<SExprBase, SExprBase, bool>? passes) =>
-        type.Arguments is not [var item] || items.All(i => Accepts(i, item, passes));
+        type.Arguments is not [var item] || AllOfType(items, item, passes);
+
+    private static bool AllOfType(IEnumerable<SExprBase> items, TypeExpr item, Func<SExprBase, SExprBase, bool>? passes) =>
+        items.All(i => Accepts(i, item, passes));
 
     private static bool Within(SExprBase value, Bound bound, Func<SExprBase, SExprBase, bool>? passes) =>
         (bound.Constraint?.Native ?? (EditorLimits.IsReading ? bound.Constraint?.Proven : null)) is { } holds
