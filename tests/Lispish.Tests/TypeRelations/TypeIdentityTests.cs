@@ -43,8 +43,8 @@ public sealed class TypeIdentityTests
         const string Program = "(defrecord Order [(id :type Integer) note])";
         using var evaluator = new Evaluator();
         evaluator.EvalAll(Program);
-        var run = Assert.IsType<DeclaredType>(evaluator.TypeInSession("Order"));
-        var written = Assert.IsType<DeclaredType>(TextTypes.Named(Program)(new Symbol("Order")));
+        var run = Assert.IsType<RunRecord>(evaluator.TypeInSession("Order"));
+        var written = Assert.IsType<WrittenRecord>(TextTypes.Named(Program)(new Symbol("Order")));
 
         static IEnumerable<(string, TypeExpr)> Fields(DeclaredType record) => record.Fields.Select(f => (f.Name, f.Type));
 
@@ -81,6 +81,6 @@ public sealed class TypeIdentityTests
     public void AUnionGivenOnlyByNameTakesItsCases()
     {
         Assert.Equal(Answer.Yes, Relations.Relate(Shape(), new NamedType("Shape")).Answer);
-        Assert.Equal(Answer.Yes, Relations.Relate(Shape(), new DeclaredType("Shape", null, null)).Answer);
+        Assert.Equal(Answer.Yes, Relations.Relate(Shape(), new DeclaredUnion("Shape", new Symbol("Shape?"))).Answer);
     }
 }

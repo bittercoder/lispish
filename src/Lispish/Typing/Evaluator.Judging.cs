@@ -336,6 +336,9 @@ public sealed partial class Evaluator
                 : $", or declare {subject} as {from.Type}.");
         return new EvalException(message, given.Position)
         {
+            Widen = declared.At.IsKnown
+                ? (declared.At, result ? ":returns" : declared.Name, declared.Type.ToString()!, TypeSubstitution.Union(declared.Type, from.Type).ToString()!)
+                : null,
             Explain = _ => new Diagnostic(TitleOf(Question.OtherChoice))
             {
                 Primary = new Label(default, $"this may be another type, as it is {from.Type}"),
@@ -376,6 +379,7 @@ public sealed partial class Evaluator
         var source = from.At.IsKnown ? from.Why ?? $"{from.Name} is declared {from.Written}" : null;
         return new EvalException(message, given.Position)
         {
+            Widen = theirs && itself ? (declared.At, result ? ":returns" : declared.Name, declared.Type.ToString()!, wider.ToString()!) : null,
             Explain = _ => new Diagnostic(TitleOf(raised))
             {
                 Primary = new Label(default, $"this {nil}, as it is {from.Type}"),
