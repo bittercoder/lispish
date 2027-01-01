@@ -55,7 +55,7 @@
   "Does each step to x, as -> would, and gives back x. Useful for setting up a .NET object."
   (let [target (gensym "doto")]
     `(let [~target ~x]
-       ~@(map (fn [step]
+       ~@(map (fn [(step :type Any)]
                 (if (list? step) `(~(first step) ~target ~@(rest step)) (list step target)))
               steps)
        ~target)))
@@ -72,7 +72,7 @@
                   (:example (dotimes [i 10] (println i)))))
   (let [async? (awaits? `(let [~i nil] ~@body))
         limit# (gensym "limit")
-        finish (if (empty? result) nil `((let [~i ~limit#] ~@result)))]
+        finish (if (empty? (expect (Seq Any) result)) nil `((let [~i ~limit#] ~@result)))]
     `(let [~limit# (%count-of ~n "dotimes")]
        ~(if async?
             `(let [loop# (fn-async [~i] "%helper"
