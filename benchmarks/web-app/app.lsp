@@ -14,21 +14,21 @@
   (.Add (.Items store) (new Todo i (str "todo " i) (= 0 (mod i 3)))))
 (service TodoStore store)
 
-(defn greeting [who]
+(defn greeting [(who :type String)] :returns String
   (str "Hello, " who "!"))
 
-(defn find-todo [store id]
-  (first (filter (fn [todo] (= (.Id todo) id)) (.Items store))))
+(defn find-todo [(store :type TodoStore) (id :type Integer)] :returns (or Todo nil)
+  (first (filter (fn [(todo :type Todo)] (= (.Id todo) id)) (.Items store))))
 
 (defendpoints BenchEndpoints
   (get "/hello/{name}" [(name string)] string
-    (greeting name))
+    (greeting (expect String name)))
 
   (get "/todos/{id}" [(id int) (store TodoStore)] Todo
-    (find-todo store id))
+    (find-todo store (expect Integer id)))
 
   (get "/summary" [(store TodoStore)] string
-    (let [items (.Items store)
-          done (filter (fn [todo] (.Done todo)) items)]
+    (let [items (expect (Seq Todo) (.Items store))
+          done (filter (fn [(todo :type Todo)] (.Done todo)) items)]
       (str (count done) " of " (.Count items) ": "
-           (join ", " (map (fn [todo] (.Title todo)) (take 10 done)))))))
+           (join ", " (map (fn [(todo :type Todo)] (.Title todo)) (take 10 done)))))))
