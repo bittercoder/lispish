@@ -1,0 +1,9 @@
+error: Not a running flow
+  ┌─ flow-watch-not-a-flow.lsp:1:1
+  │
+1 │ (watch 5)
+  │ ^^^^^^^^^ this is not given a running flow
+
+watch: expected a running flow, from flow/start, got 5
+
+flow/start gives one, as in (flow/start graph).
