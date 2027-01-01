@@ -49,7 +49,7 @@ The check happens each time the `match` runs, against the union it was given. On
 ```lisp
 (defunion shape (circle r) (dot))
 
-(defn radius [(s :type (or shape nil))]
+(defn radius [(s :type (or shape nil))] :returns Any
   (match s
     (circle r) r
     (dot) 0
