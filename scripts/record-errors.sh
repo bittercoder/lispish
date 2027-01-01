@@ -23,3 +23,5 @@ LISPISH_ERRORS=$mode dotnet test --project tests/Lispish.Tests --filter-class Li
 
 # The errors that need DuckDB loaded have cases of their own.
 LISPISH_ERRORS=$mode dotnet test --project tests/Lispish.Duck.Tests --filter-class Lispish.Tests.DuckErrorCaseTests
+
+echo "A new or changed case can change the golden findings too: scripts/record-goldens.sh re-records them."
