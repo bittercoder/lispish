@@ -154,9 +154,9 @@ error](#closing). Takers get the values before it, and then the error. With `:ke
 can't add a string to a number, and `ch/into` throws that error.
 
 ```lisp
-(defn check [(n :type Integer)] (if (= n 3) (+ n "three") n))
+(defn label [(n :type Integer)] (if (= n 3) (+ n "three") n))
 
-(await (ch/into [] (to-chan (map check (range 6)))))
+(await (ch/into [] (to-chan (map label (range 6)))))
 ;error> +:
 ```
 

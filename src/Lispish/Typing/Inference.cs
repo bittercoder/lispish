@@ -10,6 +10,11 @@ internal sealed record Inferred(TypeExpr Type, string? Why = null, SourcePositio
     public TypeExpr? LookedUp { get; init; }
 
     public bool Lookup => ReferenceEquals(LookedUp, Type);
+
+    // The map that was written, for as long as the value is that map: a copy with another type is another value.
+    public (MapValue Map, TypeExpr Type)? Literal { get; init; }
+
+    public MapValue? Written => Literal is var (map, type) && ReferenceEquals(type, Type) ? map : null;
 }
 
 // What a name calls, as far as the types of a call are worked out from it.
@@ -209,14 +214,17 @@ internal sealed partial class Inference(ITypeSource source)
         var entries = map.Items.OrderBy(e => e.Key.ToSyntax(), StringComparer.Ordinal).ToList();
         var keys = Items("Map", entries.Select(e => e.Key))!.Type as NamedType;
         var values = Items("Map", entries.Select(e => e.Value))!.Type as NamedType;
-        return new(new NamedType("Map", keys!.Arguments[0], values!.Arguments[0]));
+        var type = new NamedType("Map", keys!.Arguments[0], values!.Arguments[0]);
+        return new(type) { Literal = (map, type) };
     }
 
     private Inferred? Call(List call)
     {
         if (_calls.TryGetValue(call, out var known)) return known;
         _calls[call] = null;
+        // What a call gives is not the map that any part of it wrote.
         var worked = Worked(call);
+        if (worked?.Literal is not null) worked = worked with { Literal = null };
         if (worked is not null && call.First is Symbol { Name: "first" or "second" or "last" or "nth" or "get" } lookup
             && source.IsLanguage(lookup))
             worked = worked with { LookedUp = worked.Type };
@@ -227,7 +235,9 @@ internal sealed partial class Inference(ITypeSource source)
     {
         var arguments = call.Rest.ToArray();
         if (call.First is KeywordValue key)
-            return arguments is [var target] && TypeOf(target) is { } record ? Field(key, record, target, call.Position) : null;
+            return arguments is [var target] && TypeOf(target) is { } record
+                ? Entry(record, key) ?? Field(key, record, target, call.Position)
+                : null;
         if (call.First is not Symbol head) return null;
         if (source.DotNetCall(call) is { Signature: { Result: { } given } dotNet })
             return new(given, $"{dotNet.Name} returns {Unify.Show(given)}");
@@ -377,6 +387,7 @@ internal sealed partial class Inference(ITypeSource source)
                 return Nth(arguments);
             case "get" when arguments.Length >= 2:
                 if (TypeOf(arguments[0]) is not { } target) return null;
+                if (Entry(target, arguments[1]) is { } entry) return entry;
                 if (arguments is [_, KeywordValue key, ..] && arguments.Length <= 3
                     && Intersection.ShapeIn(TypeSubstitution.WithoutNil(target.Type)) is not null)
                     return Got(key, target, arguments);
@@ -392,6 +403,12 @@ internal sealed partial class Inference(ITypeSource source)
                 return null;
         }
     }
+
+    // What a written map holds under a key that is written too.
+    private Inferred? Entry(Inferred target, SExprBase key) =>
+        key is KeywordValue or StringValue && target.Written?.Items.TryGetValue(key, out var held) == true
+            ? TypeOf(held)
+            : null;
 
     // (get m :k) of a shape is (:k m), or with a default one or the other.
     private Inferred? Got(KeywordValue key, Inferred target, SExprBase[] arguments)
