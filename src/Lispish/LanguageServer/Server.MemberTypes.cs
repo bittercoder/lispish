@@ -19,6 +19,9 @@ internal sealed partial class Server
         // The class or interface whose :implements or :extends clause the member is written in, and for an accessor the
         // property that it is part of.
         public SExprBase? Base { get; init; }
+
+        // The clause that the member is written in, where Base has become the type that a result was found on.
+        public SExprBase? Clause { get; init; }
         public string? Property { get; init; }
     }
 

@@ -530,7 +530,7 @@ public sealed partial class Evaluator
                 Primary = new Label(default, $"this is {Inference.Article(from.Written)}"),
                 Secondary = from.At.IsKnown ? [new Label(from.At, from.Why!)] : [],
                 Text = message,
-                Hint = $"Give {declared.Name} a value that fits, or change the declared type."
+                Hint = declared.BuiltIn ? BuiltInAdvice(declared) : $"Give {declared.Name} a value that fits, or change the declared type."
             }
         };
     }

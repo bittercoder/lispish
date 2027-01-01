@@ -34,7 +34,10 @@ internal sealed partial class Server
 
             foreach (var member in Context.Bodies)
             {
-                if (member is not { Base: { } from, Property: null, HasSelf: true }) continue;
+                if (member is not { Base: { } based, Property: null, HasSelf: true }
+                    || !member.Written.Position.IsKnown || IsPassedOver(Index.Offset(member.Written.Position)))
+                    continue;
+                var from = member.Clause ?? based;
                 var written = member.Parameters.Skip(1).ToList();
                 if (Context.Server.InheritedParameters(File, Lists, from, member.Name, written.Count, Resolve)
                     is not { Count: > 0 } inherited)
@@ -46,7 +49,8 @@ internal sealed partial class Server
                 var position = written[at].Type!.Position;
                 if (!position.IsKnown) continue;
                 var owner = from.ToSyntax();
-                var message = $"{owner}.{member.Name} takes {DotNet.NameOf(inherited[0][at])} here";
+                var taken = inherited.Select(t => DotNet.NameOf(t[at])).Distinct();
+                var message = $"{owner}.{member.Name} takes {string.Join(" or ", taken)} here";
                 Emit(new Diagnostic("Wrong parameter type")
                 {
                     Primary = new Label(position, message),

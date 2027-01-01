@@ -24,7 +24,9 @@ public sealed partial class Evaluator
                     Expected = expected,
                     ActualIntro = "But it was given:",
                     Actual = shown,
-                    Hint = wrong.Value is NilValue
+                    Hint = declared.BuiltIn
+                        ? $"Pass a value of type {leaf.Written} in its place."
+                        : wrong.Value is NilValue
                         ? $"To let it be nil, declare it as (or {leaf.Written} nil)."
                         : "Give a value that fits, or change the declared type."
                 }
@@ -93,7 +95,9 @@ public sealed partial class Evaluator
             Trouble.ColumnType => ("Wrong column type",
                 $"{name}: column {column} of {subject} must be {wrong.Type}, but is {((KeywordValue)wrong.Value).Name}",
                 $"column {column} is of {((KeywordValue)wrong.Value).Name}",
-                "Make the column that type with f/with, or change the declared type."),
+                declared.BuiltIn
+                    ? "Make the column that type with f/with."
+                    : "Make the column that type with f/with, or change the declared type."),
             _ => ("Missing values",
                 $"{name}: column {column} of {subject} must have no missing values, but row {wrong.Path[^1].Index + 1} has none",
                 $"column {column} has a missing value",
@@ -140,13 +144,12 @@ public sealed partial class Evaluator
     // is kept alive by this.
     private static readonly ConditionalWeakTable<SExprBase, WeakReference<SExprBase>> LastRefusals = new();
 
-    // The items of a .NET collection are made again on each walk, so a value with no items of its own is also found by
-    // being equal to the last one that the test refused.
-    private static readonly ConditionalWeakTable<SExprBase, SExprBase> RefusedLast = new();
-
     private static bool Refused(SExprBase test, SExprBase value) =>
-        LastRefusals.TryGetValue(value, out var by) && by.TryGetTarget(out var refusing) && ReferenceEquals(refusing, test)
-        || RefusedLast.TryGetValue(test, out var last) && last.Equals(value);
+        LastRefusals.TryGetValue(value, out var by) && by.TryGetTarget(out var refusing) && ReferenceEquals(refusing, test);
+
+    // The items of a .NET collection are made again on each walk, so what the check under way has just refused is also
+    // found by an equal value. It is held only until that refusal is explained, or the next check starts.
+    [ThreadStatic] private static (SExprBase Test, SExprBase Value)? _justRefused;
 
     private static bool ComparesByValue(SExprBase value) => value is not (List or VectorValue or SetValue or MapValue or LazySeq);
 
@@ -162,13 +165,9 @@ public sealed partial class Evaluator
             if (!passed)
             {
                 LastRefusals.AddOrUpdate(given, new(test));
-                if (ComparesByValue(given)) RefusedLast.AddOrUpdate(test, given);
+                if (ComparesByValue(given)) _justRefused = (test, given);
             }
-            else if (Refused(test, given))
-            {
-                LastRefusals.Remove(given);
-                RefusedLast.Remove(test);
-            }
+            else if (Refused(test, given)) LastRefusals.Remove(given);
             return passed;
         };
 
@@ -176,7 +175,12 @@ public sealed partial class Evaluator
     private EvalException? WrongInside(string name, string subject, DeclaredParameter declared, SExprBase value,
         Environment scope, SExprBase? written, SourcePosition at)
     {
-        var found = Admit.FirstRefusal(value, declared.Type, written: false, Passes(scope, at));
+        var just = _justRefused;
+        _justRefused = null;
+        var passes = Passes(scope, at);
+        var found = Admit.FirstRefusal(value, declared.Type, written: false, (test, given) =>
+            !(just is var (refusing, refused) && ReferenceEquals(refusing, test) && refused.Equals(given))
+            && passes(test, given));
         if (found is null || found is { Trouble: Trouble.Wrong, Path.Count: 0 }) return null;
         var reached = false;
         var position = written is null ? default : found.PositionIn(written, out reached);

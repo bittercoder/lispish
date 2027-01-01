@@ -189,7 +189,14 @@ internal static partial class DotNet
                     continue;
                 throw new EvalException(
                     $"{what}: {NameOf(clause)} has no member {property?.Name ?? member.Name} that takes these",
-                    member.At);
+                    member.At)
+                {
+                    Explain = _ => new Diagnostic("No inherited member takes these")
+                    {
+                        Primary = new Label(default, $"{NameOf(clause)} has no {property?.Name ?? member.Name} with these parameters"),
+                        Hint = $"Write the parameter types that {NameOf(clause)} gives it, or leave them out."
+                    }
+                };
             }
 
             var types = TypesOf(what, member);
