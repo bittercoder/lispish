@@ -127,12 +127,12 @@ public sealed partial class Evaluator
     /// <paramref name="declaredAs"/> knows the type of.
     /// </summary>
     internal IEnumerable<EvalException> UnfitArguments(ClosureValue closure, List call,
-        Func<SExprBase, DeclaredParameter?> declaredAs, Func<Symbol, bool> isLanguage)
+        Func<SExprBase, DeclaredParameter?> declaredAs, Func<Symbol, bool> isLanguage, Judgements judgements)
     {
         if (closure.Types is not { } types) yield break;
         var name = CalledName(closure, call);
         foreach (var (index, argument) in Placed(closure, call))
-            if (types.Each[index] is { } declared && Unfit(name, declared, argument, call, declaredAs, isLanguage) is { } wrong)
+            if (types.Each[index] is { } declared && Unfit(name, declared, argument, call, declaredAs, isLanguage, judgements) is { } wrong)
                 yield return wrong;
     }
 
@@ -241,12 +241,12 @@ public sealed partial class Evaluator
 
     /// <summary>As <see cref="UnfitArguments(ClosureValue, List, Func{SExprBase, DeclaredParameter}, Func{Symbol, bool})"/>, of a library function.</summary>
     internal IEnumerable<EvalException> UnfitArguments(CallSignature signature, List call,
-        Func<SExprBase, DeclaredParameter?> declaredAs, Func<Symbol, bool> isLanguage)
+        Func<SExprBase, DeclaredParameter?> declaredAs, Func<Symbol, bool> isLanguage, Judgements judgements)
     {
         foreach (var (name, written, argument) in Placed(signature, call))
         {
             var declared = new DeclaredParameter(name, written, written.ToString(), default);
-            if (Unfit(signature.Name, declared, argument, call, declaredAs, isLanguage) is { } wrong) yield return wrong;
+            if (Unfit(signature.Name, declared, argument, call, declaredAs, isLanguage, judgements) is { } wrong) yield return wrong;
         }
     }
 
@@ -288,17 +288,16 @@ public sealed partial class Evaluator
     };
 
     internal EvalException? Unfit(string function, DeclaredParameter declared, SExprBase given, List call,
-        Func<SExprBase, DeclaredParameter?> declaredAs, Func<Symbol, bool> isLanguage) =>
+        Func<SExprBase, DeclaredParameter?> declaredAs, Func<Symbol, bool> isLanguage, Judgements judgements) =>
         Judged(function, declared.Name, declared, given, call.Position,
             () => WrongType(function, declared, given, given.Position, call.Position)) is { } wrong ? wrong
-        : JudgedItems(function, declared, given, declaredAs, isLanguage) is { } item ? item
+        : JudgedItems(function, declared, given, declaredAs, isLanguage, judgements) is { } item ? item
         : declaredAs(given) is { } from
           && (given is VectorValue or SetValue or MapValue
               // What a written collection holds has been judged item by item, so only its kind is left.
-              ? Relations.Refuses(Head(from.Type), Head(declared.Type))
-              : given is Symbol or List && Relations.Refuses(from.Type, declared.Type)
-              || given is Symbol or List && from.Type.Spelling.Because is not null
-                  && Relations.Refuses(Head(from.Type), Head(declared.Type)))
+              ? judgements.Reports(given, Head(from.Type), Head(declared.Type))
+              : given is Symbol or List && (judgements.Reports(given, from.Type, declared.Type)
+                  || from.Type.Spelling.Because is not null && Relations.Refuses(Head(from.Type), Head(declared.Type))))
             ? WrongKnown(function, declared, given, from)
             : null;
 
@@ -365,13 +364,13 @@ public sealed partial class Evaluator
     // An item of a collection that is written out, or made by one of the language's functions, that no value of its
     // type can be. Literals in [..] and {..} are Judged's to find, which leaves sets, calls and what is worked out.
     private EvalException? JudgedItems(string function, DeclaredParameter declared, SExprBase given,
-        Func<SExprBase, DeclaredParameter?> declaredAs, Func<Symbol, bool> isLanguage)
+        Func<SExprBase, DeclaredParameter?> declaredAs, Func<Symbol, bool> isLanguage, Judgements judgements)
     {
         DeclaredParameter Expected(TypeExpr type) => declared with { Type = type, Written = type.ToString() };
 
         if (Admit.WrittenRefusals(given, declared.Type, isLanguage, (item, type) => TypeSyntax.IsLiteral(item)
                 ? IsRefused(item, Expected(type))
-                : item is Symbol or List && declaredAs(item) is { } known && Relations.Refuses(known.Type, type))
+                : item is Symbol or List && declaredAs(item) is { } known && judgements.Reports(item, known.Type, type))
             .FirstOrDefault() is not { } found)
             return null;
 

@@ -7,6 +7,9 @@ internal sealed partial class Server
     /// <summary>The scope of a session whose definitions the text may use, as (check ...) at a REPL asks of.</summary>
     private Environment? Session { get; init; }
 
+    // Told of each Judgement that a check makes.
+    public Action<Judgement>? OnJudged { get; set; }
+
     // With a question, nothing is judged: it is put to what was read, and its answer given.
     private Inferred? WrongTypes(FileInfo file, string text, SourceLists lists, Syntax syntax,
         Dictionary<int, SymbolResolver.Use> byStart, SymbolResolver resolver, Spans opaque, ProgramNames names,
@@ -14,8 +17,11 @@ internal sealed partial class Server
         Func<Inference, SourceLists, Inferred?>? question = null)
     {
         // A question is of the types alone, whatever mode its file is in.
+        var policy = question is null && SeverityOf("strict", Error) > 0 && IsStrict(file, text, lists)
+            ? Policy.Strict
+            : Policy.Loose;
         var context = new CheckContext(this, file, text, lists, syntax, byStart, resolver, opaque, names, findings, seen,
-            strict: question is null && SeverityOf("strict", Error) > 0 && IsStrict(file, text, lists));
+            new Judgements(policy, OnJudged));
         context.Read();
         if (question is not null) return question(context.Inference, lists);
 

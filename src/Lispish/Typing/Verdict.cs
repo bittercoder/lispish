@@ -45,4 +45,7 @@ internal sealed record Reason(ReasonKind Kind, TypeExpr Given, TypeExpr Wanted, 
 internal readonly record struct Verdict(Answer Answer, Reason? Why = null)
 {
     public static readonly Verdict Yes = new(Answer.Yes);
+
+    // No value of the one is of the other, or only one that holds nothing of what differs, such as the empty list.
+    public bool IsRefusal => Answer == Answer.No || Why?.Kind == ReasonKind.ItemsNeverFit;
 }
