@@ -38,6 +38,7 @@ public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, 
     private int _cursorRow; // how far below the prompt's first row the terminal's cursor was left
     private string _seen = ""; // the text and cursor before the edit that is being dealt with, which Smart Mode needs
     private int _seenCursor;
+    private string _held = ""; // the closing brackets that inference put after the cursor, while editing carries on in front of them
 
     /// <summary>Reads a line, or null at the end of input.</summary>
     /// <param name="prompt">Shown before the line.</param>
@@ -46,7 +47,7 @@ public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, 
     {
         _line.Clear();
         _cursor = _cursorRow = 0;
-        (_seen, _seenCursor) = ("", 0);
+        (_seen, _seenCursor, _held) = ("", 0, "");
         Close();
         if (parinfer && before.Length > 0)
         {
@@ -55,6 +56,7 @@ public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, 
             _line.Append(indent);
             _cursor = indent.Length;
             Infer(before);
+            (_seen, _seenCursor) = (_line.ToString(), _cursor);
         }
 
         var recalled = _history.Count; // which line of the history is shown; the count means the new one
@@ -174,6 +176,7 @@ public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, 
                 }
                 else continue;
 
+                _held = ""; // the same closers at another place may be ones that were typed
                 Close();
             }
 
@@ -189,27 +192,54 @@ public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, 
     // what they leave open is closed here, after the cursor.
     private void Infer(string before)
     {
+        var typed = _line.ToString();
+        var from = Math.Min(_cursor, _seenCursor);
+        var atCursor = typed.AsSpan(_cursor).StartsWith(_held) && typed.AsSpan(0, from).SequenceEqual(_seen.AsSpan(0, from))
+            && typed.AsSpan(_cursor).SequenceEqual(_seen.AsSpan(_seenCursor));
+        if (!atCursor) _held = "";
+
+        // A comment would take in the brackets that are waiting after the cursor, so they are inferred afresh, before it.
+        // A ';' in a string is taken for one too, which does no harm.
+        var rowBefore = typed.AsSpan(0, _cursor);
+        var dropped = rowBefore[(rowBefore.LastIndexOf('\n') + 1)..].Contains(';') ? _held.Length : 0;
+        var text = typed.Remove(_cursor, dropped);
+        var existing = ClosersAt(text, _cursor);
+
         if (before.Length == 0)
         {
             // All of the input can be changed, so the whole of Smart Mode applies.
-            var done = Parinfer.Apply(Parinfer.Mode.Smart, _seen, _line.ToString(), _cursor, _seenCursor);
-            if (done.Success)
-            {
-                _line.Clear().Append(done.Text);
-                _cursor = done.Cursor;
-            }
-
-            return;
+            var done = Parinfer.Apply(Parinfer.Mode.Smart, _seen.Remove(_seenCursor, dropped), text, _cursor, _seenCursor);
+            if (!done.Success) return;
+            _line.Clear().Append(done.Text);
+            _cursor = done.Cursor;
+        }
+        else
+        {
+            var earlier = before + "\n"; // not empty, which was dealt with above
+            var (result, at) = Parinfer.IndentMode(earlier + text, earlier.Length + _cursor);
+            var rowStart = result.LastIndexOf('\n') + 1;
+            var row = result[rowStart..];
+            var cursor = Math.Clamp(at - rowStart, 0, row.Length);
+            // A line that is only a comment would take them in.
+            if (!row.TrimStart().StartsWith(';')
+                && Brackets.Closers(earlier + row, earlier.Length + row.Length) is { Length: > 0 } rest) row += rest;
+            _line.Clear().Append(row);
+            _cursor = cursor;
         }
 
-        var earlier = before + "\n"; // not empty, which was dealt with above
-        var (result, at) = Parinfer.IndentMode(earlier + _line, earlier.Length + _cursor);
-        var rowStart = result.LastIndexOf('\n') + 1;
-        var row = result[rowStart..];
-        var cursor = Math.Clamp(at - rowStart, 0, row.Length);
-        if (Brackets.Closers(earlier + row, earlier.Length + row.Length) is { Length: > 0 } rest) row += rest;
-        _line.Clear().Append(row);
-        _cursor = cursor;
+        var now = ClosersAt(_line.ToString(), _cursor);
+        var kept = dropped == 0 && existing.StartsWith(_held, StringComparison.Ordinal) ? _held.Length : 0;
+        // Fewer than there were, as one was typed over or its opener deleted: those still waiting are at the end.
+        _held = now.EndsWith(existing, StringComparison.Ordinal) ? now[..(now.Length - existing.Length + kept)]
+            : now[^Math.Min(now.Length, _held.Length)..];
+    }
+
+    // The closing brackets that follow the position.
+    private static string ClosersAt(string text, int position)
+    {
+        var end = position;
+        while (end < text.Length && text[end] is ')' or ']' or '}') end++;
+        return text[position..end];
     }
 
     // The input before the line being edited, with the new line that ends it, or nothing if there is none.
@@ -285,6 +315,7 @@ public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, 
     {
         _line.Clear().Append(text);
         _cursor = text.Length;
+        _held = "";
     }
 
     // A character outside the Basic Multilingual Plane is two chars, which are moved over and deleted together.

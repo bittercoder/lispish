@@ -18,7 +18,8 @@ public class FlowRunTests : IDisposable
 
     private static readonly TimeSpan Limit = TimeSpan.FromSeconds(20);
 
-    private async Task<string> Run(string source) => (await _evaluator.EvalAllAsync(source).WaitAsync(Limit)).ToSyntax();
+    private async Task<string> Run(string source, TimeSpan? limit = null) =>
+        (await _evaluator.EvalAllAsync(source).WaitAsync(limit ?? Limit)).ToSyntax();
 
     // Drains a closed channel into a vector, and waits for a flow, as the tests need them.
     private const string Helpers = """
@@ -28,7 +29,7 @@ public class FlowRunTests : IDisposable
         (defn-async settle! [pred] (while (not (pred)) (<! (timeout 2))))
         """;
 
-    private Task<string> Go(string body) => Run(Helpers + body);
+    private Task<string> Go(string body, TimeSpan? limit = null) => Run(Helpers + body, limit);
 
     // ---- end to end
 
@@ -219,6 +220,7 @@ public class FlowRunTests : IDisposable
     [Fact]
     public async Task Ten_thousand_items_arrive_in_order_through_parallel_stages()
     {
+        // This one has seconds of work to do, so its limit is there only to catch a hang.
         Assert.Equal("(:completed 10000 true)", await Go("""
             (def out (chan 100))
             (def g (flow big
@@ -231,7 +233,7 @@ public class FlowRunTests : IDisposable
             (def status (await (flow/wait fl)))
             (def xs (await got))
             (list status (count xs) (= xs (apply vector (range 1 10001))))
-            """));
+            """, TimeSpan.FromMinutes(2)));
     }
 
     // ---- source kinds

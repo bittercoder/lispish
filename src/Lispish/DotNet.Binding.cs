@@ -295,9 +295,13 @@ internal static partial class DotNet
         Type[]? typeArguments = null)
     {
         var all = methods as MethodBase[] ?? methods.ToArray();
+        var written = args;
+        if (typeArguments is null && all is [{ DeclaringType: var declaring } method, ..]
+            && declaring == typeof(System.Text.Json.JsonSerializer) && method.Name.StartsWith("Serialize", StringComparison.Ordinal))
+            args = AsLispishWrites(args);
         return Call(TryResolve(all, args, typeArguments, name, out var chosen)
             ? chosen
-            : Choose([], args, name, all), receiver, name, args);
+            : Choose([], written, name, all), receiver, name, args);
     }
 
     // The first of the arguments that the member's parameters take is after those skipped, such as a receiver.

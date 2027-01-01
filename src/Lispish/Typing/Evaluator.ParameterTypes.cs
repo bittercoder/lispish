@@ -514,7 +514,7 @@ public sealed partial class Evaluator
     private static bool RunsNoTest(SExprBase value, TypeExpr type) => type switch
     {
         DeclaredType { Record: not null } declared => declared.Arguments.Count == 0,
-        DeclaredType declared => Admit.IsOfOwnUnion(value, declared) && IsMarked(value, declared.Arguments),
+        DeclaredType { IsOnlyWritten: false } declared => Admit.IsOfOwnUnion(value, declared) && IsMarked(value, declared.Arguments),
         _ when TypeArguments.SumOf(type) is { } use => TypeArguments.IsOf(value, use) && IsMarked(value, use.Arguments),
         NamedType named => named.Arguments.Count == 0,
         UnionType union => NoneRunsTest(value, union.Choices),
@@ -605,7 +605,7 @@ public sealed partial class Evaluator
             return WrongChoice(name, declared, choices, given, written, at);
 
         var (shown, kind, expected, must) = Said(declared, given);
-        var because = declared.Type.Because is { } why ? $". {why}" : "";
+        var because = declared.Type.Spelling.Because is { } why ? $". {why}" : "";
         // Only what is read and not run has a result judged as a value that was given.
         if (declared.Name == TheResult)
             return WrongWrittenResult(name, declared, (shown, kind, expected, must), written.IsKnown ? written : at);
@@ -615,7 +615,7 @@ public sealed partial class Evaluator
             Explain = _ => new Diagnostic("Wrong type")
             {
                 Primary = new Label(default, written.IsKnown ? $"this is {kind}" : $"{name} is given {shown}, {kind}"),
-                Text = declared.Type.Because is { } reason ? $"{reason}." : null,
+                Text = declared.Type.Spelling.Because is { } reason ? $"{reason}." : null,
                 Secondary = declared.At.IsKnown ? [new Label(declared.At, $"{declared.Name} is declared here")] : [],
                 ExpectedIntro = $"{name} expects {declared.Name} to be:",
                 Expected = expected,
@@ -629,12 +629,12 @@ public sealed partial class Evaluator
     private static EvalException WrongWrittenResult(string name, DeclaredParameter returns,
         (string Shown, string Kind, string Expected, string Must) said, SourcePosition at) =>
         new($"{name}: the result {said.Must}, but is {said.Shown}, {said.Kind}"
-            + (returns.Type.Because is { } because ? $". {because}" : ""), at)
+            + (returns.Type.Spelling.Because is { } because ? $". {because}" : ""), at)
         {
             Explain = _ => new Diagnostic("Wrong result")
             {
                 Primary = new Label(default, $"this is {said.Kind}"),
-                Text = returns.Type.Because is { } reason ? $"{reason}, so the result is {returns.Type}." : null,
+                Text = returns.Type.Spelling.Because is { } reason ? $"{reason}, so the result is {returns.Type}." : null,
                 Secondary = returns.At.IsKnown ? [new Label(returns.At, "the result is declared here")] : [],
                 ExpectedIntro = $"{name} declares that it returns:",
                 Expected = said.Expected,
@@ -759,7 +759,7 @@ public sealed partial class Evaluator
 
     // The declared result of one call, which the value of an argument may pick.
     private static DeclaredParameter ResultFor(ClosureValue closure, Environment call) =>
-        closure.Returns!.Type.Match is { } match && call.TryLookup(match.Parameter, out var given)
+        closure.Returns!.Type.Spelling.Match is { } match && call.TryLookup(match.Parameter, out var given)
             && match.For(closure.Returns.Type, given) is var chosen && !ReferenceEquals(chosen, closure.Returns.Type)
             ? closure.Returns with { Type = chosen, Written = chosen.ToString() }
             : closure.Returns!;
@@ -810,13 +810,13 @@ public sealed partial class Evaluator
     private static EvalException WrongResult(string name, DeclaredParameter returns, SExprBase given, SourcePosition at)
     {
         var (shown, kind, expected, must) = Said(returns, given);
-        var because = returns.Type.Because is { } why ? $". {why}" : "";
+        var because = returns.Type.Spelling.Because is { } why ? $". {why}" : "";
         return new EvalException($"{name}: the result {must}, but is {shown}, {kind}{because}", at)
         {
             Explain = _ => new Diagnostic("Wrong result")
             {
                 Primary = new Label(default, $"this call of {name} gives {kind}"),
-                Text = returns.Type.Because is { } reason ? $"{reason}, so the result is {returns.Type}." : null,
+                Text = returns.Type.Spelling.Because is { } reason ? $"{reason}, so the result is {returns.Type}." : null,
                 Secondary = returns.At.IsKnown
                     ? [new Label(returns.At, returns.Protocol is { } owner
                         ? $"the protocol {owner} declares the result here" : "the result is declared here")]

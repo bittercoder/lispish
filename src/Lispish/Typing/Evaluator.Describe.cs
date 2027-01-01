@@ -117,7 +117,7 @@ public sealed partial class Evaluator
                 {
                     Result = new NamedType(DotNet.NameOf(m.ReturnType)), Effect = effect, Knowledge = Knowledge.Known
                 })
-                .DistinctBy(s => string.Join(' ', s.Parameters.Select(p => p.Type!.ToString())))
+                .DistinctBy(s => new TupleType([.. s.Parameters.Select(p => p.Type!)]))
         ];
     }
 

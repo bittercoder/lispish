@@ -204,7 +204,7 @@ internal static partial class DotNet
             case DeclaredType declared when GenericOf(declared.Name, record.Name, builder) is { } ofItself:
                 return ofItself;
             case DeclaredType declared:
-                return union?.Name == declared.ToString() ? @base! : record.UnionClass(declared.ToString()) ?? typeof(object);
+                return declared.Arguments.Count == 0 && union?.Name == declared.Name ? @base! : record.UnionClass(declared.ToString()) ?? typeof(object);
             case UnionType { Choices: var choices } when choices.Where(c => !c.Equals(TypeExpr.Nil)).ToList() is [var one]:
                 var carrier = CarrierOfField(one, record, builder, union, @base, together, builders);
                 return carrier.IsValueType && !ContainsBuilder(carrier) && Nullable.GetUnderlyingType(carrier) is null

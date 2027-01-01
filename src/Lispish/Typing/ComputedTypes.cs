@@ -12,6 +12,11 @@ internal static class ComputedTypes
         public SExprBase Written { get; } = written;
 
         private protected override string Spelled() => Written.ToSyntax();
+
+        private protected override bool SameParts(TypeExpr other) =>
+            other is Uncomputed uncomputed && Written.Equals(uncomputed.Written);
+
+        private protected override int Hash() => Written.ToSyntax().GetHashCode(StringComparison.Ordinal);
     }
 
     /// <summary>Whether a computed type is written anywhere in the type.</summary>
@@ -29,7 +34,7 @@ internal static class ComputedTypes
 
     private static bool Waits(TypeExpr? type) => type switch
     {
-        Uncomputed or RecordStaticType => true,
+        Uncomputed or DeclaredType { IsOnlyWritten: true } => true,
         NamedType named => IsApplied(named) || named.Arguments.Any(Waits),
         UnionType union => union.Choices.Any(Waits),
         IntersectionType all => all.All.Any(Waits),
@@ -104,14 +109,12 @@ internal static class ComputedTypes
     public static ShapeType? ShapeOf(TypeExpr type) => type switch
     {
         ShapeType shape => shape,
-        RecordStaticType record => FieldsOf(record),
-        DeclaredType { Record: { } record } => new ShapeType([.. record.Fields.Select((field, i) =>
-            new ShapeEntry(field, i < record.Types.Length && record.Types[i] is { } declared ? declared.Type : TypeExpr.Any))]),
+        DeclaredType { IsRecord: true } record => FieldsOf(record),
         _ => null
     };
 
     // A record whose fields are computed from itself has none yet while they are being read.
-    private static ShapeType? FieldsOf(RecordStaticType record)
+    private static ShapeType? FieldsOf(DeclaredType record)
     {
         try
         {

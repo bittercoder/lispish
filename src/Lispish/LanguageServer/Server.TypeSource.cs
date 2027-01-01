@@ -1,0 +1,82 @@
+namespace Lispish.LanguageServer;
+
+internal sealed partial class Server
+{
+    // What inference is told by the check that asks it, which is set up once the file has been read.
+    private sealed class TypeSource : ITypeSource
+    {
+        public Func<Symbol, Inferred?> Declared { get; set; } = static _ => null;
+
+        public Func<Symbol, int?> BindingOf { get; set; } = static _ => null;
+
+        public Func<Symbol, bool> IsMacro { get; set; } = static _ => false;
+
+        public Func<List, Inferred?> StaticResult { get; set; } = static _ => null;
+
+        public Func<List, Inferred?> MemberResult { get; set; } = static _ => null;
+
+        public Func<Symbol, Callable?> CalleeOf { get; set; } = static _ => null;
+        public Func<List, (CallSignature, List)?> DotNetCall { get; set; } = static _ => null;
+
+        public Func<Symbol, bool> IsLanguage { get; set; } = static _ => false;
+
+        public Func<Symbol, Inferred?> ResultOf { get; set; } = static _ => null;
+
+        public Func<Symbol, string, Inferred?> Property { get; set; } = static (_, _) => null;
+
+        public Func<SExprBase, IReadOnlyList<string>, TypeExpr?> ReadType { get; set; } = static (_, _) => null;
+
+        public Func<Symbol, Evaluator.SpecialForm?> ShapeOf { get; set; } = static _ => null;
+
+        public Func<Symbol, string?> FrameVerb { get; set; } = static _ => null;
+
+        public Action<string, SourcePosition, string, string, string, IReadOnlyList<string>, Inferred> UnknownColumn
+        {
+            get;
+            set;
+        } = static (_, _, _, _, _, _, _) => { };
+
+        public Action<string, SourcePosition, string, Inferred, string> Report { get; set; } = static (_, _, _, _, _) => { };
+
+        public Action<string, SourcePosition, string, Inferred, string> MayLackKey { get; set; } = static (_, _, _, _, _) => { };
+
+        Inferred? ITypeSource.Declared(Symbol name) => Declared(name);
+
+        int? ITypeSource.BindingOf(Symbol name) => BindingOf(name);
+
+        bool ITypeSource.IsMacro(Symbol head) => IsMacro(head);
+
+        Inferred? ITypeSource.StaticResult(List call) => StaticResult(call);
+
+        Inferred? ITypeSource.MemberResult(List call) => MemberResult(call);
+
+        Callable? ITypeSource.CalleeOf(Symbol head) => CalleeOf(head);
+        (CallSignature, List)? ITypeSource.DotNetCall(List call) => DotNetCall(call);
+
+        bool ITypeSource.IsLanguage(Symbol head) => IsLanguage(head);
+
+        Inferred? ITypeSource.ResultOf(Symbol head) => ResultOf(head);
+
+        Inferred? ITypeSource.Property(Symbol target, string name) => Property(target, name);
+
+        TypeExpr? ITypeSource.ReadType(SExprBase type, IReadOnlyList<string> variables) => ReadType(type, variables);
+
+        Evaluator.SpecialForm? ITypeSource.ShapeOf(Symbol head) => ShapeOf(head);
+
+        string? ITypeSource.FrameVerb(Symbol head) => FrameVerb(head);
+
+        void ITypeSource.UnknownColumn(string message, SourcePosition at, string label, string hint, string name,
+            IReadOnlyList<string> near, Inferred origin) => UnknownColumn(message, at, label, hint, name, near, origin);
+
+        void ITypeSource.Report(string message, SourcePosition at, string label, Inferred origin, string hint) =>
+            Report(message, at, label, origin, hint);
+
+        void ITypeSource.MayLackKey(string message, SourcePosition at, string label, Inferred origin, string hint) =>
+            MayLackKey(message, at, label, origin, hint);
+
+        public Func<SExprBase, TypeExpr, TypeExpr, bool> Refuses { get; set; } =
+            static (_, given, wanted) => Relations.Refuses(given, wanted);
+
+        bool ITypeSource.Refuses(SExprBase site, TypeExpr given, TypeExpr wanted) => Refuses(site, given, wanted);
+    }
+}

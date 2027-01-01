@@ -15,7 +15,7 @@ internal abstract record Callable
 
     internal sealed record Library(CallSignature Signature) : Callable;
 
-    internal sealed record Constructor(RecordStaticType Record) : Callable;
+    internal sealed record Constructor(DeclaredType Record) : Callable;
 }
 
 // What inference asks of whatever reads the program: what names are declared as, bound to and call.
@@ -52,6 +52,9 @@ internal interface ITypeSource
     // What .NET says that a call of a static method gives, or null.
     Inferred? StaticResult(List call);
 
+    // What .NET says that .Member of a value gives, where the value's type is known, or null.
+    Inferred? MemberResult(List call);
+
     // The function of lispish.frames that a name calls here, by its own name, or null.
     string? FrameVerb(Symbol head);
 
@@ -60,8 +63,11 @@ internal interface ITypeSource
 
     void Report(string message, SourcePosition at, string label, Inferred origin, string hint);
 
-    // What only strict mode asks.
-    void ReportStrict(string message, SourcePosition at, string label, Inferred origin, string hint);
+    // Whether a type given where another is taken is to be reported.
+    bool Refuses(SExprBase site, TypeExpr given, TypeExpr wanted);
+
+    // A key that some cases of a union do not have.
+    void MayLackKey(string message, SourcePosition at, string label, Inferred origin, string hint);
 }
 
 // The types of code that declares none, worked out on demand: from literals, what is declared, what functions return and
@@ -190,6 +196,7 @@ internal sealed partial class Inference(ITypeSource source)
         if (head.Package is not null && source.StaticResult(call) is { } stated) return stated;
         if (head.Name is ['.', .. var member] && arguments is [Symbol self] && source.Property(self, member) is { } property)
             return property;
+        if (DotNet.IsMemberName(head.Name) && source.MemberResult(call) is { } read) return read;
         if (source.IsLanguage(head) && Form(head.Name, call, out var formed)) return formed;
         if (source.FrameVerb(head) is { } verb)
         {
@@ -210,8 +217,8 @@ internal sealed partial class Inference(ITypeSource source)
                 if (closure.TypeVariables.Count > 0 || closure.Types?.Each.Any(t => t?.Type is FunctionType) == true)
                     return Generically(head.Name, ParametersOf(closure), closure.Returns?.Type, arguments, call)
                         ?? (closure.Returns is null ? source.ResultOf(head) : null);
-                if (closure.Returns is { Type.Match: { } match } all && match.ResultOf(closure, all.Type, call) is { } chosen)
-                    return new(chosen, $"{head.Name} returns {Unify.Show(chosen)}, as {chosen.Because}", all.At);
+                if (closure.Returns is { Type.Spelling.Match: { } match } all && match.ResultOf(closure, all.Type, call) is { } chosen)
+                    return new(chosen, $"{head.Name} returns {Unify.Show(chosen)}, as {chosen.Spelling.Because}", all.At);
                 return closure.Returns is { } returns
                     ? new(returns.Type, $"{head.Name} returns {Unify.Show(returns.Type)}", returns.At)
                     : source.ResultOf(head);
@@ -231,7 +238,7 @@ internal sealed partial class Inference(ITypeSource source)
 
     // The case of a generic sum is of what its arguments are. A variable that no field of the case mentions stands for
     // no value at all, so that (none) is an Option of anything.
-    private TypeExpr Made(RecordStaticType record, SExprBase[] arguments)
+    private TypeExpr Made(DeclaredType record, SExprBase[] arguments)
     {
         if (record.Declared is not { Definition: { Parameters.Count: > 0 } sum } use
             || sum.Case(use.CaseName ?? sum.Name) is not { } made || made.Fields.Count != arguments.Length)
@@ -293,6 +300,15 @@ internal sealed partial class Inference(ITypeSource source)
     {
         switch (name)
         {
+            // What is assoc'd is of the kind that it was, and with nil it is a map.
+            case "assoc" when arguments.Length >= 3:
+                if (TypeOf(arguments[0]) is not { } whole) return null;
+                return TypeSubstitution.WithoutNil(whole.Type) switch
+                {
+                    var kind when kind.Equals(TypeExpr.Nil) || kind is NamedType { Name: "Map" } => whole with { Type = new NamedType("Map", TypeExpr.Any, TypeExpr.Any) },
+                    NamedType { Name: "Vector" } => whole with { Type = new NamedType("Vector", TypeExpr.Any) },
+                    _ => null
+                };
             case "send" when arguments is [var to, var message, ..]:
                 return TypeOf(to) is { } receiver ? Sent(receiver.Type, message) : null;
             // Its signature has one parameter, but one collection gives a set of its items, and so do several arguments.
@@ -467,11 +483,11 @@ internal sealed partial class Inference(ITypeSource source)
             }
 
             var asked = bindings.Apply(function.Result);
-            if (!Unify.HasVariables(function.Result) && Relations.Refuses(gave.Type, function.Result))
+            if (!Unify.HasVariables(function.Result) && Refuses(arguments[i], gave.Type, function.Result))
                 Report(
                     $"{name}: {parameters[i].Name} must give {Unify.Show(asked)}, but {Said(arguments[i])} gives {Unify.Show(gave.Type)}",
                     PositionOf(arguments[i], call), $"this gives {Unify.Show(gave.Type)}", gave,
-                    asked.ToString() == "Boolean"
+                    asked.Equals(new NamedType("Boolean"))
                         ? "To ask whether there is a value, use some?."
                         : $"Give {name} a function that gives {Unify.Show(asked)}.");
             else bindings.Match(function.Result, gave.Type, gave);
@@ -523,7 +539,8 @@ internal sealed partial class Inference(ITypeSource source)
             _ => null
         };
         // What reduce has so far may be what the function gave last, which is not known yet.
-        if (head.Name == "reduce" && parameter == 0) return null;
+        if (head.Name == "reduce" && parameter == 0)
+            return callee is Callable.Library ? Accumulated(call, argument) : null;
         if (parameters is null || argument >= parameters.Count || parameters[argument].Type is not { } type
             || FunctionOf(type) is not { } function)
             return null;
@@ -576,7 +593,7 @@ internal sealed partial class Inference(ITypeSource source)
             var parameter = i < parameters.Count && !parameters[i].IsRest ? parameters[i] : parameters.LastOrDefault(p => p.IsRest);
             if (parameter?.Type is not { } type) continue;
             var from = new Inferred(given[i], origin?.Why, origin?.At ?? default);
-            if (callee is Callable.Program && !Unify.HasVariables(type) && Relations.Refuses(given[i], type))
+            if (callee is Callable.Program && !Unify.HasVariables(type) && Refuses(name, given[i], type))
                 Report(
                     $"{caller}: {name.Name} takes {Article(Unify.Show(type))}, but is given {Article(Unify.Show(given[i]))}",
                     PositionOf(name, call), $"this is called with each item", from,
@@ -621,7 +638,7 @@ internal sealed partial class Inference(ITypeSource source)
                             ? "None of its cases has keys."
                             : $"Its cases have {Suggest.Join([.. all.Select(f => ":" + f)], "and")}."));
                 else
-                    ReportStrict(message, at, $"{said} may be {Article(lacking[0].Name)}, which has no :{key.Name}",
+                    MayLackKey(message, at, $"{said} may be {Article(lacking[0].Name)}, which has no :{key.Name}",
                         target, hint ?? $"Take {said} apart with match, or ask with {lacking[0].Name}? first.");
             }
 
@@ -642,7 +659,7 @@ internal sealed partial class Inference(ITypeSource source)
     // The one constructor that a type is of, with what its fields hold, or null where it is of none.
     private static Case? CaseOf(TypeExpr type)
     {
-        if (type is RecordStaticType record)
+        if (type is DeclaredType { IsRecord: true } record)
             return new(record.Name,
                 [.. record.Fields.Select(f => (f.Name, DeclaredIn(record, f, ArgumentsOf(type, record)), f.At))]);
         if (type.Declared is not { Definition: { Kind: not TypeDefKind.Choice } definition } use
@@ -652,11 +669,11 @@ internal sealed partial class Inference(ITypeSource source)
             [.. made.Fields.Select(f => (f.Name, FieldType(f.Type, definition, made, use.Arguments), default(SourcePosition)))]);
     }
 
-    private static IReadOnlyList<TypeExpr> ArgumentsOf(TypeExpr type, RecordStaticType record) =>
+    private static IReadOnlyList<TypeExpr> ArgumentsOf(TypeExpr type, DeclaredType record) =>
         record.Declared is { } use ? ArgumentsOf(type, use.Definition) : [];
 
     // A case of a sum is read with its fields untyped, so their types come from the declaration.
-    private static TypeExpr DeclaredIn(RecordStaticType record, RecordStaticType.Field field, IReadOnlyList<TypeExpr> arguments) =>
+    private static TypeExpr DeclaredIn(DeclaredType record, RecordField field, IReadOnlyList<TypeExpr> arguments) =>
         record.Declared is { Definition: { Kind: TypeDefKind.Sum } sum } use
         && sum.Case(use.CaseName ?? sum.Name) is { } made
         && made.Fields.FirstOrDefault(f => f.Name == field.Name) is { } declared

@@ -1,0 +1,7 @@
+error: Wrong record
+  ┌─ record-json-key.lsp:2:1
+  │
+2 │ (System.Text.Json.JsonSerializer:Deserialize<r> "{\"M\":{\"1 2\":\"a\"}}")
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ an item in the JSON for m is of another type
+
+Give M JSON that reads as (Map Integer String), or change the type of m.

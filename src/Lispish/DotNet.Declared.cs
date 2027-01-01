@@ -119,31 +119,36 @@ internal static partial class DotNet
             .Where(m => !m.IsGenericMethod
                 && DotNetDeclarations.Takes([.. m.GetParameters().Where(p => !IsOutOnly(p))], count))
             .ToArray();
+        return AgreedResult(fitting);
+    }
+
+    private static TypeExpr? AgreedResult(MethodInfo[] fitting)
+    {
         // What is passed by reference is given back beside the result.
         if (fitting.Any(m => m.GetParameters().Any(p => p.ParameterType.IsByRef && !p.IsIn))) return null;
         var results = fitting.Select(ResultType).Distinct().ToArray();
         return results is [var one] ? one : null;
+    }
 
-        static TypeExpr? ResultType(MethodInfo method)
+    private static TypeExpr? ResultType(MethodInfo method)
+    {
+        var returned = method.ReturnType;
+        var valued = Nullable.GetUnderlyingType(returned);
+        var name = Type.GetTypeCode(valued ?? returned) switch
         {
-            var returned = method.ReturnType;
-            var valued = Nullable.GetUnderlyingType(returned);
-            var name = Type.GetTypeCode(valued ?? returned) switch
-            {
-                _ when (valued ?? returned).IsEnum => null,
-                TypeCode.Boolean => "Boolean",
-                TypeCode.Int16 or TypeCode.Int32 or TypeCode.Int64 => "Integer",
-                TypeCode.Double => "Double",
-                TypeCode.Decimal => "Decimal",
-                TypeCode.Char => "Char",
-                TypeCode.String => "String",
-                _ => returned == typeof(System.Numerics.BigInteger) ? "Integer" : null
-            };
-            if (name is null) return null;
-            TypeExpr result = new NamedType(name);
-            var nullable = valued is not null || returned == typeof(string) && !GivesValue(method);
-            return nullable ? TypeSubstitution.Union(result, TypeExpr.Nil) : result;
-        }
+            _ when (valued ?? returned).IsEnum => null,
+            TypeCode.Boolean => "Boolean",
+            TypeCode.Int16 or TypeCode.Int32 or TypeCode.Int64 => "Integer",
+            TypeCode.Double => "Double",
+            TypeCode.Decimal => "Decimal",
+            TypeCode.Char => "Char",
+            TypeCode.String => "String",
+            _ => returned == typeof(System.Numerics.BigInteger) ? "Integer" : null
+        };
+        if (name is null) return null;
+        TypeExpr result = new NamedType(name);
+        var nullable = valued is not null || returned == typeof(string) && !GivesValue(method);
+        return nullable ? TypeSubstitution.Union(result, TypeExpr.Nil) : result;
     }
 
     /// <summary>

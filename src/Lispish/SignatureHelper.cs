@@ -269,7 +269,7 @@ public sealed partial class SignatureHelper(Evaluator evaluator)
 
     // The way of calling with the result that what is written picks, where a match-arg says it.
     private static CallSignature ForCall(CallSignature way, string text, Node list) =>
-        way.Result is { Match: { } match } all
+        way.Result is { Spelling.Match: { } match } all
         && RuleCheck.ValueOf(way, WrittenBefore(way, text, list, list.End), match.Parameter, complete: false) is { } given
             ? way.Returning(match.For(all, given))
             : way;

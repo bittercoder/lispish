@@ -77,7 +77,7 @@ public sealed partial class Completer
         if (depth > MaxTypeDepth) return null;
         var held = Mismatch.Held(type);
         var keys = new Dictionary<string, string>();
-        if (held is RecordStaticType record)
+        if (held is DeclaredType { IsRecord: true } record)
         {
             foreach (var entry in ComputedTypes.ShapeOf(record)?.Entries ?? []) keys.TryAdd(":" + entry.Key, "field of " + record.Name);
             return keys;
@@ -105,7 +105,7 @@ public sealed partial class Completer
                 }
 
                 return keys;
-            case RecordStaticType or { Declared: not null } when !ReferenceEquals(expanded, held):
+            case DeclaredType { IsRecord: true } or { Declared: not null } when !ReferenceEquals(expanded, held):
                 return KeysOf(text, expanded, depth + 1);
             default:
                 return null;
@@ -210,7 +210,7 @@ public sealed partial class Completer
         if (CompletionScope.Around(Syntax.Of(text), cursor) is not [.., { Kind: NodeKind.List } list]
             || list.Start == start - 1
             || Signatures.ParameterTypeAt(text, cursor) is not { } wanted
-            || wanted is TypeVariable || wanted.IsUnknown || wanted.ToString() == "Object")
+            || wanted is TypeVariable || wanted.IsUnknown || wanted.Equals(new NamedType("Object")))
             return [];
 
         var names = NearestLocals(text, cursor, start).Select(l => l.Name)
@@ -223,10 +223,10 @@ public sealed partial class Completer
 
     private static bool Fits(TypeExpr held, TypeExpr wanted)
     {
-        if (wanted.Declared is { } sum) return held.Declared?.Definition.Name == sum.Definition.Name;
+        if (wanted.Declared is { } sum) return held.Declared?.Definition is { } own && SumTypes.SameDefinition(own, sum.Definition);
         if (held.IsUnknown) return false;
-        return held.ToString() == wanted.ToString()
-               || held.Declared?.Definition.Name == wanted.ToString()
+        return held.Equals(wanted)
+               || held.Declared?.Definition is { } declared && wanted.Equals(new NamedType(declared.Name))
                || Relations.Fits(held, wanted);
     }
 }

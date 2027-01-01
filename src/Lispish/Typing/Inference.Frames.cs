@@ -264,7 +264,7 @@ internal sealed partial class Inference
     {
         var type = ExpressionType(verb, test, columns, from);
         if (type is null || !(ReadsRow(test) || TypeSyntax.IsLiteral(test))) return;
-        if (Relations.Refuses(NotNil(type), new NamedType("Boolean")))
+        if (Refuses(test, NotNil(type), new NamedType("Boolean")))
             Report($"{verb}: the test must be Boolean, but {Said(test)} is {Article(Unify.Show(type))}",
                 PositionOf(test, call), $"the test must be Boolean, but this is {Article(Unify.Show(type))}", from,
                 "Compare it with something, as in (> :units 0).");
@@ -343,7 +343,7 @@ internal sealed partial class Inference
             // What and or or gives is the value that decides it, and not only true or false.
             case "and" or "or":
                 var decided = args.Select(Of).ToList();
-                return decided.Count > 0 && decided.All(t => t?.ToString() == "Boolean") ? new NamedType("Boolean") : null;
+                return decided.Count > 0 && decided.All(new NamedType("Boolean").Equals) ? new NamedType("Boolean") : null;
             // Of one column these are summaries of it, whatever it holds.
             case "min" or "max" when args is [var only]:
                 return Of(only);
@@ -484,7 +484,7 @@ internal sealed partial class Inference
         if (TypeOf(items) is not { } found || ItemsOf(found.Type, "Seq") is not { } item) return null;
         return NotNil(item) switch
         {
-            RecordStaticType record => FrameSchema.Columns(record),
+            DeclaredType { IsRecord: true } record => FrameSchema.Columns(record),
             // A map of a shape may have more keys than the shape says.
             ShapeType shape => Opened(With(shape, e => e.Optional ? new(e.Key, OrNil(e.Type)) : e)),
             _ => null

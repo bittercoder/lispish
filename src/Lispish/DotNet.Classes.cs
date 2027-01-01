@@ -11,6 +11,9 @@ internal static partial class DotNet
     // The namespace of a type that is not defined in a module, and the start of the names of the assemblies of all.
     private const string ClassNamespace = "LispishDefined";
 
+    // Enums and exceptions are found by the names they were given, and no program writes the namespace of the others.
+    private static bool IsListed(Type type) => !IsDefinedByName(type) && type.Namespace != ClassNamespace;
+
     /// <summary>Whether a program made the type.</summary>
     public static bool IsProgramMade(Type type) =>
         type.Assembly.FullName?.StartsWith(ClassAssemblyPrefix, StringComparison.Ordinal) == true;
@@ -146,7 +149,15 @@ internal static partial class DotNet
 
         var given = arguments.Where((_, i) => !entry.Outputs.Contains(i)).Select(ToLispish);
         if (self is not null) given = given.Prepend(ToLispish(self));
-        var result = evaluator.CallFromDotNet(entry.Function, given.ToArray());
+        SExprBase result;
+        try
+        {
+            result = evaluator.CallFromDotNet(entry.Function, given.ToArray());
+        }
+        catch (Exception e) when (returns == typeof(void) && StoppedByDisposal(e, evaluator))
+        {
+            return null;
+        }
 
         // What the function gave may still have to be made into a delegate, which needs to know whose it is.
         var outer = Evaluator.Current;

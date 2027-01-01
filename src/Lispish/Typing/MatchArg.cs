@@ -30,7 +30,7 @@ internal sealed record MatchArg(string Parameter, IReadOnlyList<(SExprBase Value
 
     /// <summary>The type that a call, as it is written, gets from the case its argument picks; null if it cannot be told.</summary>
     public TypeExpr? ResultOf(ClosureValue closure, TypeExpr all, List call) =>
-        ArgumentOf(closure, call) is { } given && For(all, given) is { Because: not null } chosen ? chosen : null;
+        ArgumentOf(closure, call) is { } given && For(all, given) is { Spelling.Because: not null } chosen ? chosen : null;
 
     /// <summary>The argument that a call, as it is written, gives the parameter, or its default; null if it cannot be told.</summary>
     private SExprBase? ArgumentOf(ClosureValue closure, List call)

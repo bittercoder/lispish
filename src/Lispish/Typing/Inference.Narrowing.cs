@@ -31,7 +31,7 @@ internal sealed partial class Inference
         ["symbol?"] = (new NamedType("Symbol"), false),
         ["list?"] = (new NamedType("List"), false),
         ["vector?"] = (new NamedType("Vector"), false),
-        ["hash-map?"] = (new NamedType("Map"), false),
+        ["hash-map?"] = (new NamedType("Map"), true),
         ["set?"] = (new NamedType("Set"), false)
     };
 
@@ -101,7 +101,7 @@ internal sealed partial class Inference
     {
         if (!head.Name.EndsWith('?') || source.ReadType(new Symbol(head.Name[..^1]), []) is not { } read) return null;
         var type = read is GenericType open ? open.Body : read;
-        return type is RecordStaticType || type.Declared is { Definition.Kind: not TypeDefKind.Choice } ? type : null;
+        return type is DeclaredType { IsRecord: true } || type.Declared is { Definition.Kind: not TypeDefKind.Choice } ? type : null;
     }
 
     private void Say(IEnumerable<(Symbol Name, Fact Fact)> facts, SExprBase code)
@@ -261,7 +261,7 @@ internal sealed partial class Inference
     };
 
     private static TypeExpr OneOf(ValuesType set, Func<SExprBase, bool> keep) =>
-        new ValuesType(false, [.. set.Values.Where(v => keep(v.Value))]) { IsEnum = set.IsEnum };
+        new ValuesType(false, [.. set.Values.Where(v => keep(v.Value))]) { EnumName = set.EnumName };
 
     // A value of an enum is the same however it is spelled.
     private static bool Same(ValuesType set, SExprBase one, SExprBase other) =>
