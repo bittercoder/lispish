@@ -272,9 +272,9 @@
                         (apply concat
                                (map (fn [id]
                                       (let [keys-changed (get changed id)]
-                               (map (fn [k] (let [pair (get keys-changed k)]
-                                              (str "changed node " id ": " k " " (pr-str (nth 0 pair)) " -> " (pr-str (nth 1 pair)))))
-                                    (keys keys-changed))))
+                                        (map (fn [k] (let [pair (get keys-changed k)]
+                                                       (str "changed node " id ": " k " " (pr-str (nth 0 pair)) " -> " (pr-str (nth 1 pair)))))
+                                             (keys keys-changed))))
                                     (keys changed))))
                (map (fn [t] (str "added edge " (%ft-triple-text t))) (%assume (Seq Any) (?? (get edges :added) '())))
                (map (fn [t] (str "removed edge " (%ft-triple-text t))) (%assume (Seq Any) (?? (get edges :removed) '())))
