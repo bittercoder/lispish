@@ -16,6 +16,8 @@ type accepts. [Types on parameters](typed-parameters.md) explains where types go
 | `List`, `Vector`, `Set`, `Map`, `LazySeq`, `Array`, `Seq` | A collection. `(List Int32)` checks [the items](shapes.md) too |
 | `{:street String}`, `(Tuple A B)`, `(fn [A] B)` | A [shape](shapes.md), a fixed list, or a function |
 | `Pid`, `Ref`, `Atom`, `TRef`, `Agent`, `Chan` | A process's id, a reference, an atom, a tref, an agent or a channel |
+| `(Atom T)`, `(TRef T)` | An atom or a tref that [holds a `T`](#atoms-trefs-and-tasks) |
+| `Task`, `(Task T)` | A .NET task, and one whose result is a `T` |
 | `Frame`, `GroupedFrame`, `Plan` | A [data frame](data-frames.md), its groups, or a lazy plan. See [column types](frames-types.md) |
 | `Any`, `Object` | Anything, or anything but `nil` |
 | `(one-of :a :b)`, `(suggest :a :b)` | [One of the values](value-sets.md), or any value with those offered |
@@ -38,6 +40,33 @@ If two imports bring in different types with the same name, that's an error. Ren
 
 C#'s `int`, `long`, `string` and `bool` work as types, and the editor offers to write `Int32`, `Int64`, `String` or
 `Boolean` in their place.
+
+## Atoms, trefs and tasks
+
+An atom holds a value that can change. Declaring a parameter as `Atom` doesn't say what's inside, so `lispish check`
+doesn't know what you get when you read it. Write `(Atom T)` to say that it holds a `T`. `(TRef T)` does the same for a
+[tref](transactions.md). `lispish check` then knows the type that `deref` returns, written `@` for short:
+
+```lisp
+(def (total :type (Atom Integer)) (atom 0))
+
+(defn next-total [] :returns Integer
+  (+ @total 1))
+
+(next-total)
+;=> 1
+```
+
+When the program runs, the value that the atom holds at that moment is checked. Later writes with `reset!` or `swap!`
+aren't checked while the program runs. `lispish check` reports a write of the wrong type.
+
+`(Task T)` is a .NET task whose result is a `T`, so `await` returns a `T`. The result isn't checked when the program
+runs, because the task may not have finished.
+
+```lisp
+(defn-async twice [(work :type (Task Integer))] :returns Integer
+  (* 2 (await work)))
+```
 
 ## Constraints and tests
 
