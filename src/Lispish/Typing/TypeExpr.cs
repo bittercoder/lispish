@@ -178,6 +178,11 @@ public sealed class ShapeType(params ShapeEntry[] entries) : TypeExpr
     /// <summary>The keys, in the order written.</summary>
     public IReadOnlyList<ShapeEntry> Entries { get; } = entries;
 
+    private KeywordValue[]? _keys;
+
+    // Each entry's key as a map holds it, made once, as every check of a value looks them up.
+    internal KeywordValue[] Keys => _keys ??= [.. Entries.Select(e => new KeywordValue(e.Key))];
+
     /// <summary>Whether there may be more than these, as the <c>(open {...})</c> columns of a frame say.</summary>
     public bool Open { get; init; }
 
@@ -207,7 +212,7 @@ public sealed class UnionType(params TypeExpr[] choices) : TypeExpr
     public IReadOnlyList<TypeExpr> Choices { get; } = choices;
 
     /// <inheritdoc/>
-    private protected override string Spelled() => Applied("or", Choices);
+    private protected override string Spelled() => Applied("or", Distinguished(Choices));
 
     private protected override bool SameParts(TypeExpr other) => other is UnionType union && Choices.SequenceEqual(union.Choices);
 

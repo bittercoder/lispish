@@ -101,7 +101,7 @@
         ; The descriptor is made from the stage, as flow/map and the rest make it, so a program's own flow/map is not used.
         (hash-map :desc `(%flow-describe (flow/stage ~(get entry :op)) (list ~@positional ~@(second taken-id)))
                   :explicit (first taken-id)
-                  :base (if (symbol? fn-form) (%flow-symbol-id fn-form) (symbol op))
+                  :base (if (symbol? fn-form) (%flow-symbol-id fn-form) (symbol (expect String op)))
                   :step step
                   :loc loc :form (cons (symbol (str "flow/" op)) (concat positional (second taken-id))))))))
 

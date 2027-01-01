@@ -94,7 +94,6 @@ src/Lispish/DotNet.Events.cs | throw new EvalException($"{symbol.Package} has no
 src/Lispish/DotNet.Exceptions.cs | throw CollectibleTypes.CannotUse(used.Name)
 src/Lispish/DotNet.Exceptions.cs | throw Lacks(baseType, "a message and an inner exception")
 src/Lispish/DotNet.Exceptions.cs | throw Lacks(baseType, "a message")
-src/Lispish/DotNet.Generics.cs | throw new EvalException($"Unknown .NET type: {a}", default)
 src/Lispish/DotNet.Members.cs | throw new EvalException( $"{what} can only be used on an object of {NameOf(type)}, not {written.ToSyntax()}", default)
 src/Lispish/DotNet.Members.cs | throw new EvalException($"{NameOf(type)} has no base member named {name} to call", default)
 src/Lispish/DotNet.Members.cs | throw new EvalException($"{NameOf(type)} has no event named {name} that can be raised", default)
@@ -171,7 +170,6 @@ src/Lispish/Evaluator.DefException.cs | throw new EvalException( $"defexception:
 src/Lispish/Evaluator.DefException.cs | throw new EvalException( $"defexception: {DotNet.NameOf(baseType)} has abstract members", form[3].Position)
 src/Lispish/Evaluator.DefException.cs | throw new EvalException( typeof(Exception).IsAssignableFrom(baseType) ? $"defexception: {DotNet.NameOf(baseType)} is sealed" : $"{DotNet.NameOf(baseType)} is no
 src/Lispish/Evaluator.DefException.cs | throw new EvalException($"defexception: duplicate field: {written.Name}", written.Position)
-src/Lispish/Evaluator.DefException.cs | throw new EvalException($"{form}: {symbol.Name} is not a valid C# name", symbol.Position)
 src/Lispish/Evaluator.Display.cs | throw new EvalException("display-bundle: expected media types and their data as strings", default)
 src/Lispish/Evaluator.DotNet.cs | throw CopyOfStruct("." + last.Name, default)
 src/Lispish/Evaluator.DotNet.cs | throw NeedsCalling(chain, -1, methods, call, at)

@@ -23,7 +23,7 @@ It's cautious, so a file with no warnings can still use a name that isn't define
 | `dosync-effect` | An effect in `dosync` that [a retry repeats](effects.md#in-a-transaction) | warning |
 | `declarations-differ` | Two packages [declare different effects](dotnet-effects.md#type-packages) for a .NET member | warning |
 | `unknown-type` | A type that doesn't exist | error for a parameter's type, otherwise warning |
-| `unknown-member` | A static member that doesn't exist | warning |
+| `unknown-member` | A [.NET member](#net-members) or static member that doesn't exist | warning |
 | `bad-form` | A [form that would fail](#forms-and-modules) when it runs | warning, or error for an [old form](upgrading.md#from-05) |
 | `strict` | What [strict mode](strict-mode.md) asks of a file that is in it | error |
 | `shadowed-form` | A definition that hides a [built-in form](names.md#built-in-forms) | warning |
@@ -41,6 +41,22 @@ You can change a severity, or turn one `off`, in the [settings](editor-setup.md#
 with codes that start `flow-`, such as `flow-unbound-input`. A merge of one input is only a warning.
 
 Some warnings come with a quick fix, such as the name you probably meant. Parse errors have them too.
+
+## .NET members
+
+Where the type of a value is known, `(.Member value ...)` is checked against it. A member that doesn't exist is
+`unknown-member`, and a number of arguments that no overload takes is `wrong-arity`:
+
+```lisp no-run
+(defn shout [(name :type String)]
+  (.ToUper name))   ; warning: String has no public instance member named ToUper
+```
+
+What a member returns is known too, so `(.Length name)` can't be given where a `String` is wanted.
+
+This covers strings, numbers, Booleans, characters, and .NET structs and sealed classes from `System` namespaces. Other
+types may have subclasses with more members, so they're left until the program runs. So is a file that imports a
+namespace from outside `System`, which may add extension methods.
 
 ## Names
 

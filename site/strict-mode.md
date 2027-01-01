@@ -116,7 +116,8 @@ value.
 - A misspelled key of a map shape, such as `(:nam o)`.
 - `set!` giving a `let` or `loop` name, or a method's parameter, a value of another type.
 - An `fn` with the wrong parameter type, written where `(fn [Integer] String)` is declared. A named function is reported.
-- A misspelled or missing .NET member, such as `(.ToUper s)`, or a .NET result of the wrong type.
+- A misspelled member of a .NET value whose type may have subclasses, such as a `System.IO.Stream`. See
+  [.NET members](editor-warnings.md#net-members).
 - A function declared to return a type variable, such as `A`, that returns a call's result or a `let` name of another
   type, or does so inside `if`, `do` or `let`. A literal or a parameter of another type written as the last form is reported.
 
