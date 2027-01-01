@@ -73,9 +73,9 @@ internal sealed record BuiltInType(string Name, Type? Carrier, BuiltinType?[]? K
     {
         if (!TypeNames.TrySplitGeneric(written, out var definition, out var arguments)) return null;
         var name = definition[..definition.IndexOf('<')];
-        if (Named(name) is null) return arguments.Select(WrongArguments).FirstOrDefault(w => w is not null);
         var wanted = ArgumentCount(name);
-        if (arguments.Count == wanted) return arguments.Select(WrongArguments).FirstOrDefault(w => w is not null);
+        if (Named(name) is null || arguments.Count == wanted)
+            return arguments.Select(WrongArguments).FirstOrDefault(w => w is not null);
         return wanted switch
         {
             2 => $"{name} takes a key type and a value type, as in {name}<String,Integer>.",

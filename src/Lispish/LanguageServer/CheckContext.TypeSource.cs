@@ -158,7 +158,7 @@ internal sealed partial class Server
             var imported = new System.Collections.Generic.List<string>(server.Session?.Imports() ?? []);
             var loaded = LoadedWith().ToList();
             // A file that does not parse may import anything. It is reported where it is asked for.
-            if (loaded.Any(f => Diagnostics.Of(f.Text).Any(d => d.Severity == Error))) return;
+            if (loaded.Any(f => Diagnostics.FirstError(f.Text) is not null)) return;
             foreach (var space in lists.Forms.Concat(loaded.SelectMany(f => new SourceLists(f.Text).Forms))
                          .SelectMany(ImportedAlone).Distinct())
             {

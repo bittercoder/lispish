@@ -222,7 +222,7 @@ internal static partial class DotNet
     /// The generic type that a name such as <c>List&lt;node&gt;</c> writes, with <paramref name="self"/> as the argument
     /// of that name; null if no argument, at any depth, is the name.
     /// </summary>
-    public static Type? GenericOf(string written, string name, Type self)
+    public static Type? GenericOf(string written, string name, Type self, Func<string, bool>? argument = null)
     {
         var used = false;
         try
@@ -249,6 +249,8 @@ internal static partial class DotNet
             // A generic union names itself with its variables, as Tree<A> does, and has one class for all of them.
             if (definition[..definition.IndexOf('<')] == name)
             {
+                if (argument is not null && !arguments.All(a => argument(a) || Find(a) is not null)) return null;
+
                 used = true;
                 return self;
             }

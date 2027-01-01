@@ -207,7 +207,7 @@ internal sealed partial class Server
     // A file that does not parse, which stops the program that asks for it before it starts.
     private static void Unreadable(string form, string target, FileInfo found, TextRange at, Report add)
     {
-        if (Diagnostics.Of(found.Text).FirstOrDefault(f => f.Severity == Error) is not { } wrong) return;
+        if (Diagnostics.FirstError(found.Text) is not { } wrong) return;
         var line = new TextIndex(found.Text).PositionOf(wrong.Range.Start).Line + 1;
         add(at, $"{form}: {target} does not parse: {wrong.Message} on line {line}", Warning, "module");
     }

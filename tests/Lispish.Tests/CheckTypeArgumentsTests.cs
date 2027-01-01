@@ -16,12 +16,16 @@ public class CheckTypeArgumentsTests
     [InlineData("(def x (System.Array:Empty<Nope>))")]
     [InlineData("(defn f [] (new System.Collections.Generic.List<Nope>))")]
     [InlineData("(defn f [] (new System.Collections.Generic.List<Map<String>>))")]
+    [InlineData("(defn f [] (new System.Collections.Generic.List<Keyword>))")]
+    [InlineData("(defn f [] (new System.Collections.Generic.List<Map<String,Integer>>))")]
+    [InlineData("(defn f [] (new System.String.Empty))")]
     public void What_is_not_there_is_reported(string code) => Assert.Single(Found(code));
 
     [Theory]
     [InlineData("(println System.Environment.CurrentDirectory.Length System.DateTime.Now.Year)")]
     [InlineData("(println (System.Environment.CurrentDirectory.Substring 1) System.DateTime.Now.TimeOfDay.Days)")]
-    [InlineData("(defn f [] (new System.Collections.Generic.List<Map<String,Integer>>))")]
+    [InlineData("(defunion Box<A> (box (v :type A))) (defn f [] (new System.Collections.Generic.List<Box<Map<String,Integer>>>))")]
+    [InlineData("(defclass Ref<T> (property V T)) (defn f [] (new Ref<Integer>))")]
     public void What_is_there_is_not_reported(string code) => Assert.Empty(Found(code));
 
     [Theory]
@@ -37,6 +41,11 @@ public class CheckTypeArgumentsTests
 
         Assert.Equal(value, evaluator.EvalAll(code).ToSyntax());
     }
+
+    [Theory]
+    [InlineData("(left :type Tree<A>)")]
+    public void A_union_that_names_itself_wrongly_is_refused(string field) =>
+        Assert.Throws<EvalException>(() => new Evaluator().EvalAll($"(defunion Tree<A> (leaf) (node {field} (v :type A)))"));
 
     [Fact]
     public void A_required_file_that_does_not_parse_is_reported()

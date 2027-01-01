@@ -17,7 +17,8 @@ internal sealed partial class Server
         {
             if (Hidden(use.Range) || DefinedHere(file, use.Name) || FrameworkType(use.Name, out _)) continue;
             // Type.Member is read as a static member, and what follows it is checked with the other chains.
-            if (Evaluator.DotParts(use.Name) is { } parts && StaticStart(parts) is var (owner, member))
+            if (Evaluator.DotParts(use.Name) is { } parts && StaticStart(parts) is var (owner, member)
+                && !WrittenAsType(file.Text, use.Range.Start))
             {
                 var name = parts[member].Text;
                 if (DotNet.StaticMembers(owner, name).Length == 0)
@@ -46,6 +47,12 @@ internal sealed partial class Server
                 add(qualified.Range, $"'{qualified.Type}' has no static member '{member}'", Warning, "unknown-member",
                     advice: Advice.Near(member, Suggest.Similar(member, statics)));
         }
+    }
+
+    private static bool WrittenAsType(string text, int at)
+    {
+        var before = text.AsSpan(0, Math.Min(at, text.Length)).TrimEnd();
+        return before.EndsWith("(new") || before.EndsWith(":type") || before.EndsWith(":returns");
     }
 
     // The type that the longest start of a dotted name is, and the part after it, which names its static member.

@@ -112,7 +112,11 @@ internal sealed partial class Server
         // Only what is inside angle brackets is judged here: a type that has none is reported by what reads it.
         private void TypeArgument(string written, SourcePosition position, TextRange at)
         {
-            if (!TypeNames.TrySplitGeneric(written, out _, out var arguments)) return;
+            if (!TypeNames.TrySplitGeneric(written, out var definition, out var arguments)) return;
+            // A generic type of the program's may have the name of one of Lispish's, such as Ref.
+            var own = definition[..definition.IndexOf('<')];
+            if (Context.Server._workspace.Files.Any(f => f.Definitions.Any(d => d.Name == own
+                    || d.Name.StartsWith(own, StringComparison.Ordinal) && d.Name[own.Length..].StartsWith('<')))) return;
             if (BuiltInType.WrongArguments(written) is { } miscounted)
             {
                 Emit(new Diagnostic("Wrong type arguments")
@@ -123,14 +127,21 @@ internal sealed partial class Server
                 return;
             }
 
-            foreach (var argument in arguments) Argument(argument, position, at);
+            // A union of the program's takes any type of Lispish's, and .NET only those it has a type for.
+            var ofDotNet = DotNet.TryFindType(definition, out _);
+            foreach (var argument in arguments) Argument(argument, position, at, ofDotNet);
         }
 
-        private void Argument(string written, SourcePosition position, TextRange at)
+        private void Argument(string written, SourcePosition position, TextRange at, bool ofDotNet = false)
         {
             var name = written.EndsWith("[]", StringComparison.Ordinal) ? written[..^2] : written;
-            if (TypeNames.TrySplitGeneric(name, out _, out _)) TypeArgument(name, position, at);
-            else if (BuiltInType.Named(name) is null && NoSuchType(name, at))
+            var builtIn = BuiltInType.Named(TypeNames.TrySplitGeneric(name, out var definition, out _)
+                ? definition[..definition.IndexOf('<')]
+                : name) is not null;
+            if (ofDotNet && builtIn && !DotNet.TryFindArgument(written, out _))
+                Emit(DotNet.UnknownType(written, position).Diagnostic, position, $"unknown type {written}", "unknown-type");
+            else if (TypeNames.TrySplitGeneric(name, out _, out _)) TypeArgument(name, position, at);
+            else if (!builtIn && NoSuchType(name, at))
                 Emit(DotNet.UnknownType(name, position).Diagnostic, position, $"unknown type {name}", "unknown-type");
         }
 
