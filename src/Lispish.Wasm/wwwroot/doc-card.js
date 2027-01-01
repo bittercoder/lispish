@@ -22,9 +22,10 @@ export function coded(highlight, tag, cls, source) {
 }
 
 /**
- * The nodes of the doc card. highlight is the runtime's, so that code has the colours that it has in the editor.
+ * The nodes of the doc card. highlight is the runtime's, so that code has the colours that it has in the editor. With
+ * said, how the name is written is shown beside the card, and is left out of it.
  */
-export function docCardOf(name, { signature, kind, doc, example, line, retired, types }, highlight) {
+export function docCardOf(name, { signature, kind, doc, example, line, retired, types }, highlight, { said = false } = {}) {
     const code = (tag, cls, source) => coded(highlight, tag, cls, source);
     const prose = (cls, text) => element('p', cls, ...codeParts(text).map(([part, found]) => {
         if (!found) return part;
@@ -51,7 +52,7 @@ export function docCardOf(name, { signature, kind, doc, example, line, retired, 
         ...retired ? [prose(`lispish-doc-card-advice lispish-retired-badge-${retired.status}`, retired.advice)] : [],
         // With no example to label, the line is said of the definition.
         ...line && !example ? [element('div', 'lispish-doc-card-example-label', `Defined on line ${line}`)] : [],
-        ...signature ? [code('pre', 'lispish-doc-card-signature', signature)] : [],
+        ...signature && !said ? [code('pre', 'lispish-doc-card-signature', signature)] : [],
         ...rest.map(paragraph => prose('lispish-doc-card-details', paragraph)),
         ...types ? [prose('lispish-doc-card-details', types)] : [],
         ...example ? [element('div', 'lispish-doc-card-example-label', line ? `Declared on line ${line}` : 'Example'), code('pre', 'lispish-doc-card-example', example)] : [],

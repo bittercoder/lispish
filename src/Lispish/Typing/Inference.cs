@@ -351,6 +351,14 @@ internal sealed partial class Inference(ITypeSource source)
         return parameters;
     }
 
+    // What the types of the arguments settle of the variables in what is wanted of them.
+    public static Func<TypeVariable, TypeExpr?> Settled(IEnumerable<(TypeExpr Wanted, TypeExpr Given)> arguments)
+    {
+        var bindings = new Bindings();
+        foreach (var (wanted, given) in arguments) bindings.Match(wanted, given, new(given));
+        return variable => bindings[variable.Name]?.Type;
+    }
+
     private sealed class Bindings
     {
         private readonly Dictionary<string, Inferred> _found = new(StringComparer.Ordinal);

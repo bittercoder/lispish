@@ -198,7 +198,11 @@ public sealed partial class SignatureHelper(Evaluator evaluator)
                 continue;
             }
 
-            if (locals.Contains(name)) continue;
+            if (locals.Contains(name))
+            {
+                if (LocalFunctionLine(text, list, name, cursor) is { } local) yield return ([local], 0);
+                continue;
+            }
 
             // A function of the program's own, in this file or another.
             var own = DefinedIn(text, syntax, name) ?? Elsewhere?.Invoke(name, head.Start);
@@ -223,6 +227,7 @@ public sealed partial class SignatureHelper(Evaluator evaluator)
                     ? DefinedIn(text, syntax, target) ?? Elsewhere?.Invoke(target, function.Start) ?? RequiredOrSession(text, target)
                     : null);
             if (forwarded is { } passed) (ways, chosenWay) = ([passed.Signature], 0);
+            ways = [.. ways.Select(way => Filled(way, text, list, cursor))];
             var excluded = ExcludedAt(ways[chosenWay], text, list, cursor);
             var shownWays = ways.Select(w => (w.Name, Parameters: FormHelp.ShownOptions([.. w.Words]))).ToList();
             if (excluded is not null)
@@ -420,7 +425,8 @@ public sealed partial class SignatureHelper(Evaluator evaluator)
     {
         var written = Math.Max(0, call.Children.Skip(1).Count(c => c.End < cursor) - method.Skip);
         var chosen = method.Overloads.FindIndex(o => o.Count > written || o.Count > 0 && o[^1].StartsWith("& "));
-        if (chosen < 0) chosen = method.Overloads.Count - 1;
+        // Those that can fit come first, so the first of the longest is one of them where any is.
+        if (chosen < 0) chosen = method.Overloads.FindIndex(o => o.Count == method.Overloads.Max(other => other.Count));
 
         var name = (method.Skip == 1 ? "." : "") + method.Name;
         var hint = method.Overloads.Count > 1 ? $"{method.Overloads.Count} overloads" : null;
@@ -492,9 +498,12 @@ public sealed partial class SignatureHelper(Evaluator evaluator)
             return ComputedTypes.Resolve(
                 word == "defmacro" ? signature.Returning(ResultWritten(text, definition)) : signature, named);
         var result = ResultWritten(text, definition);
+        var written = definition.Name.Start;
+        while (written < text.Length && !Highlighter.EndsName(text, written)) written++;
         return ComputedTypes.Resolve(signature.Returning(result) with
         {
-            IsFunction = true, CanDeclareResult = result is null, IsAwaited = DefinitionHeads.IsAsync(word)
+            IsFunction = true, CanDeclareResult = result is null, IsAwaited = DefinitionHeads.IsAsync(word),
+            TypeVariables = GenericName.Split(text[definition.Name.Start..written]).Variables
         }, named);
     }
 

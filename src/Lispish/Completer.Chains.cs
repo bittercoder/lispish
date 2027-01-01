@@ -148,6 +148,18 @@ public sealed partial class Completer
 
     private static Inferred? Given(Type? type) => type is null ? null : new(new DotNetType(type));
 
+    // The type of an expression as if it were written in place of a form, which keeps the names that the form sees.
+    internal TypeExpr? TypeInPlaceOf(string text, Node form, string expression)
+    {
+        var without = text[..form.Start] + (form.Closed ? text[form.End..] : "");
+        var (closed, offset) = Closed(without, form.Start, form.Start, $"(do {expression})");
+        var server = Server.ForCheck(() => evaluator);
+        // .NET is asked only where Lispish has no type, as it loses types such as Integer.
+        return server.TypeAt(closed, offset)?.Type is { } own && !own.Equals(TypeExpr.Any)
+            ? own
+            : server.TypeAt(closed, offset, Foreign)?.Type;
+    }
+
     // What only .NET can say of an expression, which checks do not ask, as what it gives is converted as it comes back.
     private Inferred? Foreign(SExprBase code, string text, Inference inference, Func<string, Inferred?> named)
     {
@@ -361,12 +373,48 @@ public sealed partial class Completer
                 found = Methods(named, member, isStatic: true);
         }
 
+        var written = call.Children.Skip(1 + skip).Where(c => c.End < cursor)
+            .Select(c => ClrType(TypeInPlaceOf(text, call, text[c.Start..c.End]) ?? TypeExpr.Any))
+            .ToList();
         var overloads = found
-            .Select(m => m.GetParameters().Select(p => (p.GetCustomAttribute<ParamArrayAttribute>() is null ? "" : "& ") + $"{p.Name}:{Short(p.ParameterType)}").ToList())
-            .DistinctBy(p => string.Join(' ', p))
-            .OrderBy(p => p.Count).ThenBy(p => string.Join(' ', p), StringComparer.Ordinal)
+            .Select(m => (Fits: CanTake(m.GetParameters(), written), Written: m.GetParameters()
+                .Select(p => (p.GetCustomAttribute<ParamArrayAttribute>() is null ? "" : "& ") + $"{p.Name}:{Short(p.ParameterType)}")
+                .ToList()))
+            .DistinctBy(p => string.Join(' ', p.Written))
+            .OrderByDescending(p => p.Fits)
+            .ThenBy(p => p.Written.Count).ThenBy(p => string.Join(' ', p.Written), StringComparer.Ordinal)
+            .Select(p => p.Written)
             .ToList();
         return overloads.Count == 0 ? null : (member, overloads, skip);
+    }
+
+    // Whether the arguments already written can be of the parameters. Only a number, string or boolean given where
+    // another of those is taken says that they cannot, as much else is converted.
+    private static bool CanTake(ParameterInfo[] parameters, IReadOnlyList<Type?> given)
+    {
+        var rest = parameters is [.., var last] && last.GetCustomAttribute<ParamArrayAttribute>() is not null
+            ? last.ParameterType.GetElementType()
+            : null;
+        for (var i = 0; i < given.Count; i++)
+        {
+            var wanted = rest is not null && i >= parameters.Length - 1 ? rest
+                : i < parameters.Length ? parameters[i].ParameterType
+                : null;
+            if (wanted is null) return false;
+            if (given[i] is { } held && Scalar(held) is { } from && Scalar(Nullable.GetUnderlyingType(wanted) ?? wanted) is { } to
+                && from != to && !(from == "whole" && to is "real" or "decimal"))
+                return false;
+        }
+
+        return true;
+
+        static string? Scalar(Type type) =>
+            type == typeof(string) || type == typeof(char) ? "text"
+            : type == typeof(bool) ? "truth"
+            : type == typeof(float) || type == typeof(double) ? "real"
+            : type == typeof(decimal) ? "decimal"
+            : type.IsPrimitive && type != typeof(IntPtr) && type != typeof(UIntPtr) || type == typeof(System.Numerics.BigInteger) ? "whole"
+            : null;
     }
 
     internal static IEnumerable<MethodInfo> Methods(Type type, string name, bool isStatic)
