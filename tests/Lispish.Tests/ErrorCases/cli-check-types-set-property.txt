@@ -1,0 +1,19 @@
+error: Wrong type
+  ┌─ cli-check-types-set-property.lsp:3:21
+  │
+1 │ (defclass Room (property Seats Int32))
+  │                                ----- Seats is declared here
+  ⋮
+3 │ (set! (.Seats room) "ten")
+  │                     ^^^^^ this is a String
+
+set! expects Seats to be:
+
+    Int32
+
+But it was given:
+
+    "ten"
+
+Give Seats a value that fits, or change its declared type.
+Checked 1 file: 1 error.
