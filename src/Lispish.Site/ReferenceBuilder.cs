@@ -95,7 +95,9 @@ public static class ReferenceBuilder
             {
                 // A record type and its constructor share a name, so the second is told apart by its kind.
                 var count = seen[entry.Name] = seen.GetValueOrDefault(entry.Name) + 1;
-                result[wanted[0]].Add(new Placed(entry, count == 1 ? Slug(entry.Name) : $"{Slug(entry.Name)}-{entry.Kind}"));
+                // So is a type, such as Flow, whose name differs only in case from that of something else, such as flow.
+                var alike = (isType || entry.Kind == "value") && known.Any(n => n != entry.Name && n.Equals(entry.Name, StringComparison.OrdinalIgnoreCase));
+                result[wanted[0]].Add(new Placed(entry, count == 1 && !alike ? Slug(entry.Name) : $"{Slug(entry.Name)}-{entry.Kind}"));
             }
         }
 

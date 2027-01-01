@@ -103,7 +103,16 @@ internal sealed partial class Inference(ITypeSource source)
 
     public void Bind(int declaration, Func<Inferred?> type) => _bindings[declaration] = type;
 
-    public void BindValue(int declaration, Symbol name, SExprBase value) => Bind(declaration, () =>
+    // The function that was called for the task that a name is bound to, for await to take its result from.
+    private readonly Dictionary<int, Symbol> _tasks = [];
+
+    public void BindValue(int declaration, Symbol name, SExprBase value)
+    {
+        if (value is List { IsEmpty: false, First: Symbol called }) _tasks[declaration] = called;
+        Bind(declaration, () => TypeOfBound(name, value));
+    }
+
+    private Inferred? TypeOfBound(Symbol name, SExprBase value) =>
         TypeOf(value) is not { } found
             ? null
             // What a test has found a name to be is not widened again.
@@ -111,7 +120,7 @@ internal sealed partial class Inference(ITypeSource source)
             {
                 Type = value is Symbol tested && Narrows(tested) ? found.Type : SumTypes.Widened(found.Type),
                 Why = found.Why ?? $"{name.Name} is {Said(value)}"
-            });
+            };
 
     // The names that were worked out, with where each is declared.
     public IEnumerable<(int Declaration, TypeExpr Type)> Bound()
@@ -246,11 +255,7 @@ internal sealed partial class Inference(ITypeSource source)
             case Callable.Constructor made:
                 return new(Made(made.Record, arguments));
             case Callable.Program { Closure: var closure }:
-                if (closure.IsAsync)
-                    // What is written to give a task may not give one inside another.
-                    return Awaited(head) is { } task && task.Type is not NamedType { Name: TypeNames.Task }
-                        ? task with { Type = new NamedType(TypeNames.Task, task.Type), Why = $"{head.Name} gives a Task of {Unify.Show(task.Type)}" }
-                        : null;
+                if (closure.IsAsync) return null;
                 if (closure.TypeVariables.Count > 0 || closure.Types?.Each.Any(t => t?.Type is FunctionType) == true)
                     return Generically(head.Name, ParametersOf(closure), closure.Returns?.Type, arguments, call)
                         ?? (closure.Returns is null ? source.ResultOf(head) : null);

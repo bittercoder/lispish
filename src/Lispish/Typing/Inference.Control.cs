@@ -220,6 +220,11 @@ internal sealed partial class Inference
             case "await" when parts is [_, List { IsEmpty: false, First: Symbol called }] && Awaited(called) is { } awaited:
                 result = awaited;
                 return true;
+            case "await" when parts is [_, Symbol bound] && !Reassigned.Contains(bound.Name)
+                              && source.BindingOf(bound) is { } at && _tasks.TryGetValue(at, out var started)
+                              && Awaited(started) is { } later:
+                result = later;
+                return true;
             // Each gives a list of maps that describe what was asked about.
             case "check" or "unknowns" or "strict-check" or "signature":
                 result = new(new NamedType("List", new NamedType("Map")));
