@@ -69,6 +69,10 @@ internal interface ITypeSource
     void Report(string message, SourcePosition at, string label, Inferred origin, string hint,
         Question raised = Question.NeverFits);
 
+    // The parameter and the body of a function of one parameter whose body is a single expression. The body has no
+    // positions.
+    (string Parameter, List Test)? TestOf(Symbol head);
+
     // Whether a type given where another is taken is to be reported.
     Question? Raises(SExprBase site, TypeExpr given, TypeExpr wanted, bool fromLookup);
 
@@ -163,18 +167,33 @@ internal sealed partial class Inference(ITypeSource source)
         return _bound[declaration] = found;
     }
 
-    private Inferred? Items(string container, IEnumerable<SExprBase> items)
+    // The type of each item is asked of typeOf where they are not code to be run.
+    private Inferred? Items(string container, IEnumerable<SExprBase> items, Func<SExprBase, Inferred?>? typeOf = null)
     {
         TypeExpr? joined = null;
         Inferred? first = null;
         foreach (var item in items)
         {
-            if (TypeOf(item) is not { } found) return new(new NamedType(container, TypeExpr.Any));
+            if ((typeOf ?? TypeOf)(item) is not { } found) return new(new NamedType(container, TypeExpr.Any));
             first ??= found;
             joined = joined is null ? found.Type : Unify.Join(joined, found.Type);
         }
 
         return new(new NamedType(container, joined ?? TypeExpr.Any), first?.Why, first?.At ?? default);
+    }
+
+    // A quoted value is the data as written: a name in it is a symbol and a list is not a call.
+    private Inferred? Quoted(SExprBase data)
+    {
+        if (LiteralName(data) is { } name) return new(new NamedType(name));
+        return data switch
+        {
+            List list => Items("List", list, Quoted),
+            VectorValue vector => Items("Vector", vector.Items, Quoted),
+            NilValue => new(TypeExpr.Nil),
+            Symbol => new(new NamedType("Symbol")),
+            _ => null
+        };
     }
 
     private Inferred Map(MapValue map)
@@ -349,6 +368,9 @@ internal sealed partial class Inference(ITypeSource source)
                 return Nth(arguments);
             case "get" when arguments.Length >= 2:
                 if (TypeOf(arguments[0]) is not { } target) return null;
+                if (arguments is [_, KeywordValue key, ..] && arguments.Length <= 3
+                    && Intersection.ShapeIn(TypeSubstitution.WithoutNil(target.Type)) is not null)
+                    return Got(key, target, arguments);
                 var under = target.Type switch
                 {
                     NamedType { Name: "Map", Arguments: [_, var value] } => value,
@@ -360,6 +382,20 @@ internal sealed partial class Inference(ITypeSource source)
             default:
                 return null;
         }
+    }
+
+    // (get m :k) of a shape is (:k m), or with a default one or the other.
+    private Inferred? Got(KeywordValue key, Inferred target, SExprBase[] arguments)
+    {
+        if (Field(key, target, arguments[0], key.Position) is not { } held) return null;
+        if (arguments.Length == 3) return OrMissing(held, arguments[2], "get");
+        // get of nil, or of a key that may be left out, gives nil, and strict mode does not yet report what may be nil,
+        // so that is left unknown.
+        var bare = TypeSubstitution.WithoutNil(target.Type);
+        var shape = Intersection.ShapeIn(bare)!;
+        var absent = bare != target.Type
+            || shape.Entries.First(e => e.Key == key.Name).Optional;
+        return absent ? null : held;
     }
 
     private static bool HasFunction(TypeExpr type) =>
@@ -485,11 +521,13 @@ internal sealed partial class Inference(ITypeSource source)
             bindings.Match(type, given.Type, given);
         }
 
+        // Whether a function given here is called with the items of another argument.
+        var items = wanted.Any(w => w?.Type is { } other && ItemsOf(other, "Seq") is not null);
         for (var i = 0; i < arguments.Length; i++)
         {
             if (wanted[i]?.Type is not { } type || FunctionOf(type) is not { } function) continue;
             var (given, origin) = GivenTo(name, function, bindings, arguments, i);
-            if (ResultOf(name, arguments[i], given, origin, call) is not { } gave)
+            if (ResultOf(name, arguments[i], given, origin, call, items) is not { } gave)
             {
                 // What it gives may be anything, so what else is bound to the variable says too little.
                 bindings.Forget(function.Result);
@@ -569,7 +607,8 @@ internal sealed partial class Inference(ITypeSource source)
         return new(types[parameter], $"this is {Article(Unify.Show(types[parameter]))}{items}", origin?.At ?? default);
     }
 
-    private Inferred? ResultOf(string caller, SExprBase written, List<TypeExpr> given, Inferred? origin, List call)
+    private Inferred? ResultOf(string caller, SExprBase written, List<TypeExpr> given, Inferred? origin, List call,
+        bool items)
     {
         switch (written)
         {
@@ -577,9 +616,9 @@ internal sealed partial class Inference(ITypeSource source)
                 return Field(key, new(target, origin?.Why, origin?.At ?? default), call.Rest.Last(), PositionOf(written, call));
             case List { Count: >= 3, First: Symbol { Name: "fn" or "lambda" } } lambda:
                 // Where it takes the wrong type, what its body gives is not judged as well.
-                return TakesWhatIsGiven(caller, lambda, given, origin) ? TypeOf(lambda.Last()) : null;
+                return TakesWhatIsGiven(caller, lambda, given, origin, items) ? TypeOf(lambda.Last()) : null;
             case Symbol symbol when source.CalleeOf(symbol) is { } callee:
-                return ResultOfNamed(caller, symbol, callee, given, origin, call);
+                return ResultOfNamed(caller, symbol, callee, given, origin, call, items);
             case Symbol symbol:
                 return source.ResultOf(symbol);
             default:
@@ -587,8 +626,8 @@ internal sealed partial class Inference(ITypeSource source)
         }
     }
 
-    // A function written in place is given the items as a named one is.
-    private bool TakesWhatIsGiven(string caller, List lambda, List<TypeExpr> given, Inferred? origin)
+    // A function written in place is judged as a named one is.
+    private bool TakesWhatIsGiven(string caller, List lambda, List<TypeExpr> given, Inferred? origin, bool items)
     {
         if (BindingList.Items(lambda[1]) is not { } parameters) return true;
         var takes = true;
@@ -597,24 +636,29 @@ internal sealed partial class Inference(ITypeSource source)
             if (parameters[i] is not List annotated || !TypeSyntax.IsAnnotated(annotated)
                 || source.ReadType(TypeSyntax.Split(annotated).Type, []) is not { } type)
                 continue;
-            takes &= ReportGiven(caller, "the fn", annotated, type, given[i], origin, annotated.Position);
+            takes &= ReportGiven(caller, "the fn", annotated, type, given[i], origin, annotated.Position, items);
         }
 
         return takes;
     }
 
     // False where what is given does not fit.
-    private bool ReportGiven(string caller, string called, SExprBase site, TypeExpr type, TypeExpr given, Inferred? origin, SourcePosition at)
+    private bool ReportGiven(string caller, string called, SExprBase site, TypeExpr type, TypeExpr given, Inferred? origin, SourcePosition at,
+        bool items)
     {
         if (Unify.HasVariables(type) || Raises(site, given, type) is not { } raised) return true;
         Report(
             $"{caller}: {called} takes {Article(Unify.Show(type))}, but is given {Article(Unify.Show(given))}",
-            at, "this is called with each item", new Inferred(given, origin?.Why, origin?.At ?? default),
-            $"Give {caller} items of {Unify.Show(type)}, or a function that takes {Article(Unify.Show(given))}.", raised);
+            at, items ? "this is called with each item" : $"this is called with {Article(Unify.Show(given))}",
+            new Inferred(given, origin?.Why, origin?.At ?? default),
+            items
+                ? $"Give {caller} items of {Unify.Show(type)}, or a function that takes {Article(Unify.Show(given))}."
+                : $"Give {caller} a function that takes {Article(Unify.Show(given))}.", raised);
         return false;
     }
 
-    private Inferred? ResultOfNamed(string caller, Symbol name, Callable callee, List<TypeExpr> given, Inferred? origin, List call)
+    private Inferred? ResultOfNamed(string caller, Symbol name, Callable callee, List<TypeExpr> given, Inferred? origin, List call,
+        bool items)
     {
         var parameters = callee switch
         {
@@ -636,7 +680,7 @@ internal sealed partial class Inference(ITypeSource source)
             if (parameter?.Type is not { } type) continue;
             var from = new Inferred(given[i], origin?.Why, origin?.At ?? default);
             if (callee is Callable.Program)
-                ReportGiven(caller, name.Name, name, type, given[i], origin, PositionOf(name, call));
+                ReportGiven(caller, name.Name, name, type, given[i], origin, PositionOf(name, call), items);
             bindings.Match(type, given[i], from);
         }
 

@@ -53,9 +53,11 @@ internal sealed partial class Server
         {
             if (node is { Head: { } head } && Word(text, head) is var word && wanted(word))
             {
-                if (DefinitionHeads.IsLambda(word))
+                // Only the parameters of a lambda or a method are no call.
+                if (DefinitionHeads.IsLambda(word) || word == "defmethod")
                 {
-                    if (node.Children.Count > 1) yield return new TextRange(node.Children[1].Start, node.Children[1].End);
+                    var at = word == "defmethod" ? 2 : 1;
+                    if (node.Children.Count > at) yield return new TextRange(node.Children[at].Start, node.Children[at].End);
                 }
                 else if (DefinitionHeads.IsDefn(word))
                 {

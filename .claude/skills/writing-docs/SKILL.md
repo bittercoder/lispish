@@ -1,6 +1,6 @@
 ---
 name: writing-docs
-description: Writing style, fact-checking and page structure rules for this repo's documentation. Use whenever documentation is added or updated, including any new or changed page in site/, site/nav.txt, or documentation prose in README.md, and also when a feature, fix or behaviour change means the docs need to change, even if the user didn't mention docs.
+description: Writing style, first-time-reader, fact-checking and page structure rules for this repo's documentation. Use whenever documentation is added or updated, including any new or changed page in site/, site/nav.txt, or documentation prose in README.md, and also when a feature, fix or behaviour change means the docs need to change, even if the user didn't mention docs.
 ---
 
 # Writing the language docs
@@ -13,8 +13,9 @@ How to write the pages in `site/`, and the documentation in `README.md`.
 | Adding to or changing part of a page | Apply these rules to the text you touch, and [check its facts](#checking-facts) |
 | Rewriting a page | Follow [Rewriting an existing page](#rewriting-an-existing-page) |
 
-The model is the [Gleam language tour](https://tour.gleam.run/table-of-contents/): short lessons that say what a
-feature is, show it, and stop. The mechanics of a page (headings, fences, `nav.txt`, the `;=>` checks) are in the
+The model is the [Gleam language tour](https://tour.gleam.run/table-of-contents/): short lessons that teach one
+thing each. A page is a lesson, not a specification. A specification records every rule for someone who already knows
+what the feature is for. A lesson takes someone who doesn't, one step at a time. The mechanics of a page (headings, fences, `nav.txt`, the `;=>` checks) are in the
 [README](../../../README.md#writing-pages).
 
 This guide covers the pages in `site/`, including reference pages such as `flow-spec.md`. The marketing copy on
@@ -28,23 +29,85 @@ A version that isn't released yet has no number. Write `{{next}}` for it, as the
 A programmer who knows C#, is reading in order to write code, and may not know Lisp. English may be their second
 language. They skim, so each paragraph has to make sense when read alone.
 
+Assume it's their first visit. They arrived from a search, they haven't read the other pages, and they don't know our
+words for things. You know the feature well, so what feels obvious or repetitive to you is often the part they need.
+
 ## The shape of a page
 
-1. **Say what the thing is.** The first sentence defines it, or says what problem it solves.
-2. **Show it.** An example comes within a few lines.
-3. **Explain what the example can't.** The rule, the limit, the difference from C#.
-4. **Stop.** No summary and no closing remark. A link to the next thing is fine.
+1. **Give the problem.** Say what goes wrong, or what is awkward, without the feature.
+2. **Name the feature and define it** in plain words.
+3. **Show one complete example** that solves that problem, including what it prints or the error it causes.
+4. **Connect the parts of the example.**
+5. **Give the other rules,** one at a time, each with a few words or a line of code showing when it matters.
+6. **Stop.** No summary and no closing remark. A link to the next thing is fine.
 
-The tour opens pages like this:
+The problem can be two sentences, but don't skip it:
 
-> A value can be assigned to a variable using `let`.
+> `Integer` allows `-4` and `7`, but an egg carton holds neither. A *constraint* adds a rule to a type:
+> `(Integer :min 6)` is an integer that is at least 6.
 
-> Lists are ordered collections of values.
+Skip the problem only when every programmer already has it, such as adding to a list. The tour opens that way: "Lists
+are ordered collections of values."
 
-> It's common to want to call a series of functions, passing the result of one to the next.
+## Teach, don't specify
 
-The first two define. The third names a problem, and the next paragraph gives the feature that solves it. Use a
-problem opening when the reader wouldn't otherwise see why the feature exists.
+These are the habits that make a page read like a specification.
+
+### Motivate before syntax
+
+Before:
+
+> A constraint narrows a type, as `:min` narrows `Integer`. `defconstraint` declares your own, which is written and
+> reported like a built-in one.
+
+After:
+
+> An `Integer` can be any whole number, including ones that make no sense in your program. A *constraint* adds a rule.
+> `(Integer :min 6)` accepts 6 or more. You can also write your own rules with `defconstraint`.
+
+The first version defines one unknown term with another ("narrows"), explains by analogy to a form the reader hasn't
+met, and packs two facts about "your own" into "written and reported like".
+
+### Connect the parts of an example
+
+An example with a new form has wiring the reader can't see. Say it in sentences:
+
+- which name in the definition becomes which word at the use site (`multiple-of` is written `:multiple-of`)
+- which value fills which parameter (the `6` after `:multiple-of` is `n`)
+- where a piece of text you wrote turns up, such as a message inside an error
+- why a piece has an unusual form, such as a message written as the end of a sentence
+
+This isn't narrating each line. Leave out what reads the same as ordinary code.
+
+### Give each rule its own place
+
+A rule the reader needs doesn't go in a table cell, a parenthesis or a last paragraph of leftovers. Give it a sentence,
+and a heading if someone would search for it. Say what happens when they get it wrong.
+
+### Separate the times things happen
+
+"Before the program runs" can mean editor completion, a warning as you type, `lispish check`, or a check just before a
+form runs. Name the one you mean. Say what the reader sees in each, and what happens when a check can't be made early.
+
+### Don't compress to fit
+
+The length limits below are met by cutting topics or splitting pages, never by removing the words that connect one idea
+to the next.
+
+## Section overview pages
+
+The first page of a section, such as `language.md`, is a guide to the section, not a list of links. A newcomer should
+leave it knowing what to read first.
+
+- Say who the section is for and what they'll be able to do.
+- Give a reading order: what they need on day one, and what can wait.
+- For each group, say what problem its pages solve, in everyday words, before or beside the links. "Records group named
+  values" helps more than a row of page names.
+- Cover every group the navigation shows for the section. Compare with `site/nav.txt`.
+- Don't open with an advanced feature. An example is optional: if there is one, it shows what most readers will write
+  first, and it isn't printed twice.
+- A short overview is fine, but not a telegraphic one. "A file with names of its own" needs a sentence on why you'd
+  want that.
 
 ## Length and splitting
 
@@ -218,7 +281,11 @@ Put the term in italics or bold where you define it, once, and define it in the 
 > A guard is an expression that must evaluate to `True` for the pattern to match.
 
 Don't use a term before its page, unless you link to where it's defined. Compare with what the reader knows in one short
-clause: "like a C# `record`", "as in Erlang". Don't build the explanation on the comparison.
+clause: "like a C# `record`", "as in Erlang". Don't build the explanation on the comparison, and don't compare with
+something on the same page that the reader has only just met.
+
+Words such as *narrow*, *refine*, *wire*, *surface* and *lower* are ours. Write what happens instead: "accepts fewer
+values", "shows it when you hover".
 
 ## Examples and the prose around them
 
@@ -270,6 +337,8 @@ This is for comparing languages. C# that calls into Lispish, or hosts it, is ord
   "`filter` makes a new list containing only the elements for which a function returns true."
 - Use a list for parallel items the reader may look up, such as two variants or a set of limits.
 - Use a table to compare options on the same points. Keep cells short. A cell with two sentences belongs in prose.
+- Introduce a table with a sentence saying what it lists. Each column has to make sense to a newcomer: for a list of
+  options, say what each one measures and what it accepts.
 - Headings are sentence case and name the topic: "Buffers", "Catching". Don't write "Why a function is not enough" when
   "Macros and functions" will do.
 
@@ -400,6 +469,21 @@ A first draft of this rewrite said "You can use `>!` and `<!` wherever you can u
 failed at the top level although `await` worked there. That was a bug in the code, and fixing it made the sentence true.
 Running your own claims finds bugs as well as mistakes, which is why [checking facts](#checking-facts) covers them.
 
+## The cold read
+
+Accuracy checks and sentence rules don't tell you whether a newcomer can follow the page. Do this last, for every new or
+rewritten page or section.
+
+1. Run the `humanizer:humanizer` skill over the prose, if it's installed.
+2. Read the page from the top as the [reader](#the-reader). Where you can, give it to a fresh agent that has not seen the
+   code or this change, with only the page, and ask:
+   - What is this for, and when would I use it?
+   - Which sentences did you have to read twice?
+   - Which words were used before they were explained?
+   - In the example, what is connected to what?
+   - Write a second, different use of the feature.
+3. Fix what it got wrong or couldn't answer. Then recheck the facts you changed.
+
 ## Where not to copy the tour
 
 The tour joins sentences with commas ("Gleam doesn't have loops, instead iteration is done through recursion") and
@@ -410,7 +494,10 @@ leans on the passive ("A value can be assigned"). Write two sentences, and say "
 - [ ] Every claim has been checked against a run, the code or an official source.
 - [ ] Unclear and unsupported statements are fixed or gone, and listed in the commit message.
 - [ ] The page is within 1,000 words and 5 `##` sections.
-- [ ] The first sentence says what the thing is or what problem it solves.
+- [ ] The page gives the problem before the syntax.
+- [ ] The parts of each new form are connected in words.
+- [ ] No rule is hidden in a table cell or a closing paragraph.
+- [ ] Someone who hasn't seen the feature has read it, as [the cold read](#the-cold-read) describes.
 - [ ] An example appears early, and it runs.
 - [ ] No paragraph is over three sentences.
 - [ ] Every ", and", ", so" and ", which" has been checked for a full stop.

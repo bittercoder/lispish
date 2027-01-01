@@ -72,10 +72,9 @@ public sealed partial class Evaluator
         var bound = names.MoveToImmutable();
         var body = new ClosureValue(generic.Name, bound, [..form.Rest.Rest.Rest], env)
         {
-            // A method is chosen for int by any whole number of 64 bits, which is more than the type int takes.
             Assigned = written.TrueForAll(w => w is null) ? null : ClosureValue.Remembered(bound.Length, at =>
                 written[at] is { } type
-                && ReadAssigned(bound[at], type.Name == "int" ? new Symbol("Int64") { Position = type.Position } : type, env)
+                && ReadAssigned(bound[at], Specialised(type), env)
                     is { } declared
                     ? (declared, env)
                     : null)
@@ -91,6 +90,11 @@ public sealed partial class Evaluator
 
         return name;
     }
+
+    // The type that a method's parameter holds. A method is chosen for int by any whole number of 64 bits, which is more
+    // than the type int takes.
+    internal static Symbol Specialised(Symbol type) =>
+        type.Name == "int" ? new Symbol("Int64") { Position = type.Position } : type;
 
     // The names in a parameter list that takes no specialisers.
     private static ImmutableArray<string> RequireParameterNames(List parameters, string form, Environment env)
