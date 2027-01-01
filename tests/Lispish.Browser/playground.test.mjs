@@ -597,4 +597,70 @@ describe('the Playground', { timeout: 300_000 }, () => {
         await page.locator('.lispish-type:visible').filter({ hasText: 'String' }).first().waitFor({ timeout: 10_000 });
         assert.deepEqual(errors, []);
     });
+
+    // Where a character of the program is on the page.
+    const spotOf = text => page.evaluate(wanted => {
+        const painted = document.querySelector('.lispish-playground .lispish-painted');
+        const walker = document.createTreeWalker(painted, NodeFilter.SHOW_TEXT);
+        const at = painted.textContent.indexOf(wanted);
+        let seen = 0;
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            if (at < seen + node.data.length) {
+                const range = document.createRange();
+                range.setStart(node, at - seen);
+                range.setEnd(node, at - seen + 1);
+                const box = range.getBoundingClientRect();
+                return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+            }
+            seen += node.data.length;
+        }
+    }, text);
+
+    const pointAt = async text => {
+        const { x, y } = await spotOf(text);
+        await page.mouse.move(x, y);
+    };
+
+    test('what is wrong is underlined, said and put right, with a bracket still open', async () => {
+        const marks = page.locator('.lispish-problem-mark');
+        const card = page.locator('.lispish-hover-card');
+        const program = page.getByLabel('Lispish program');
+        await setProgram('(defn f [(n :type Integer)] n)\n(def total 1)\n(f "a")\n(println totl)\n(defn g [x]\n  (+ x 1)');
+        await marks.filter({ hasText: '"a"' }).waitFor();
+
+        // The mark is under what it is about, on the site's own styles, and keeps its colour while more is typed.
+        const marked = await marks.filter({ hasText: '"a"' }).boundingBox();
+        const spot = await spotOf('"a"');
+        assert.ok(Math.abs(marked.y + marked.height / 2 - spot.y) < 3, `${marked.y} ${spot.y}`);
+        assert.ok(spot.x > marked.x && spot.x < marked.x + marked.width, `${marked.x} ${spot.x}`);
+        await program.press('End');
+        await program.pressSequentially(' ;');
+        await page.waitForFunction(() => document.querySelector('.lispish-playground textarea').value.endsWith(')) ;'));
+        assert.equal(await marks.filter({ hasText: '"a"' }).getAttribute('data-severity'), 'error');
+
+        // The page may still be scrolling to the cursor, which closes the card, so it is pointed at until it stays.
+        for (let tries = 0; tries < 20 && !await card.isVisible(); tries++) {
+            await page.mouse.move(0, 0);
+            await pointAt('"a"');
+            await page.waitForTimeout(500);
+        }
+        await shows(card, 'f expects n to be');
+        await page.mouse.move(0, 0);
+        await card.waitFor({ state: 'hidden' });
+
+        await pointAt('totl');
+        await card.getByRole('button', { name: 'Apply fix' }).click();
+        await page.waitForFunction(() => document.querySelector('.lispish-playground textarea').value.includes('(println total)'));
+        await marks.filter({ hasText: 'totl' }).waitFor({ state: 'detached' });
+        await program.press('ControlOrMeta+z');
+        assert.match(await program.inputValue(), /totl/);
+        assert.deepEqual(errors, []);
+    });
+
+    test('a name is described where the pointer is on it', async () => {
+        await setProgram('(defn square [(n :type Integer)] (* n n))\n(square 2');
+        await pointAt('square 2');
+        await shows(page.locator('.lispish-hover-card'), '(defn square [(n :type Integer)]');
+        assert.deepEqual(errors, []);
+    });
 });
