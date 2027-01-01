@@ -1,0 +1,68 @@
+Between does not say Always of a type into a union with it | Values -> Where | 140 | (one-of "a") -> (or (one-of "a") (where Any nil? "nil?")): Checked
+Between says Always, a value is refused | DotNet -> .NET | 2 | System.Uri -> System.Uri: nil
+Between says Always, a value is refused | DotNet -> Union | 2 | System.Uri -> (or Char System.Uri): nil
+Between says Always, a value is refused | Shape -> Shape | 2 | {:id LazySeq} -> {:id Any :name (Optional Shape)}: {:id (lazy 0 1 2) :name nil}
+Between says Always, a value is refused | Union -> Union | 1 | (or Decimal nil) -> (or Number nil): \a
+Between says Always, a value is refused | Values -> Declared | 10 | (one-of "a") -> Shape: "a"
+Between says Always, a value is refused | Values -> Union | 10 | (one-of "a") -> (or Shape Int64): "a"
+Between says Always, a value is refused | number -> Intersection | 1 | Decimal -> (and Number System.IComparable): \a
+Between says Always, a value is refused | number -> Union | 3 | Decimal -> (or Number nil): \a
+Between says Always, a value is refused | number -> number | 1 | Decimal -> Number: \a
+Between says Never, a value fits both (only empty collections) | Seq -> collection | 4 | (Seq Atom) -> Set: #{}
+Between says Never, a value fits both (only empty collections) | collection -> Seq | 12 | (Set Double) -> (Seq Keyword): #{}
+Between says Never, a value fits both (only empty collections) | collection -> collection | 8 | (Array Char) -> (Array Int32): (array)
+Between says Never, a value fits both | .NET -> Bounded | 3 | System.IComparable -> (Number :min 0): 0
+Between says Never, a value fits both | .NET -> Intersection | 2 | System.IComparable -> (and Integer Number): 0
+Between says Never, a value fits both | .NET -> Union | 3 | System.IComparable -> (or Map Ratio): 0
+Between says Never, a value fits both | .NET -> Where | 2 | System.IComparable -> (where Number zero? "zero?"): 0
+Between says Never, a value fits both | .NET -> number | 2 | System.IComparable -> Ratio: 0
+Between says Never, a value fits both | Bounded -> Bounded | 9 | (Double :max 2) -> (Int32 :min 1): 1
+Between says Never, a value fits both | Bounded -> Intersection | 3 | (Double :max 2) -> (and Integer Number): 0
+Between says Never, a value fits both | Bounded -> Union | 9 | (Double :max 2) -> (or Map Ratio): 0
+Between says Never, a value fits both | Bounded -> Values | 13 | (Int32 :min 1) -> (one-of nil 2): 2
+Between says Never, a value fits both | Bounded -> Where | 21 | (Double :max 2) -> (where Integer pos? "pos?"): 1
+Between says Never, a value fits both | Bounded -> number | 27 | (Double :max 2) -> Byte: 0
+Between says Never, a value fits both | Seq -> Seq | 4 | (Seq Double) -> (Seq Keyword): ()
+Between says Never, a value fits both | Seq -> Shape | 13 | Seq -> {:id Char}: {:id \a}
+Between says Never, a value fits both | Seq -> Union | 1 | Seq -> (or Map Ratio): {}
+Between says Never, a value fits both | Seq -> collection | 18 | Seq -> Map: {}
+Between says Never, a value fits both | Shape -> Seq | 13 | {:id Char} -> Seq: {:id \a}
+Between says Never, a value fits both | Shape -> Shape | 2 | {:id Char} -> {:id Decimal}: {:id \a}
+Between says Never, a value fits both | Shape -> atom | 13 | {:id Char} -> Function: {:id \a}
+Between says Never, a value fits both | Tuple -> Tuple | 5 | (Tuple Seq) -> (Tuple Map): [{}]
+Between says Never, a value fits both | Union -> .NET | 1 | (or Map Ratio) -> System.IComparable: 0
+Between says Never, a value fits both | Union -> Bounded | 18 | (or Map Ratio) -> (Int32 :min 1): 1
+Between says Never, a value fits both | Union -> Intersection | 6 | (or Map Ratio) -> (and Integer Number): 0
+Between says Never, a value fits both | Union -> Union | 13 | (or Double nil) -> (or Map Ratio): 0
+Between says Never, a value fits both | Union -> Values | 8 | (or Map Ratio) -> (one-of nil 2): 2
+Between says Never, a value fits both | Union -> Where | 23 | (or Map Ratio) -> (where Integer pos? "pos?"): 1
+Between says Never, a value fits both | Union -> atom | 1 | (or Decimal nil) -> Char: \a
+Between says Never, a value fits both | Union -> collection | 4 | (or Seq Map) -> Set: #{}
+Between says Never, a value fits both | Union -> number | 31 | (or Map Ratio) -> Byte: 0
+Between says Never, a value fits both | atom -> Shape | 13 | Function -> {:id Char}: {:id \a}
+Between says Never, a value fits both | atom -> Union | 1 | Char -> (or Decimal nil): \a
+Between says Never, a value fits both | atom -> number | 1 | Char -> Decimal: \a
+Between says Never, a value fits both | collection -> Seq | 5 | (Vector Single) -> (Seq Double): []
+Between says Never, a value fits both | collection -> collection | 2 | (Array Double) -> (Array Int32): (array)
+Between says Never, a value fits both | number -> .NET | 1 | Ratio -> System.IComparable: 0
+Between says Never, a value fits both | number -> Bounded | 21 | Ratio -> (Int32 :min 1): 1
+Between says Never, a value fits both | number -> Intersection | 5 | Ratio -> (and Integer Number): 0
+Between says Never, a value fits both | number -> Union | 16 | Double -> (or Map Ratio): 0
+Between says Never, a value fits both | number -> Values | 31 | Byte -> (one-of nil 2): 2
+Between says Never, a value fits both | number -> Where | 28 | Ratio -> (where Integer pos? "pos?"): 1
+Between says Never, a value fits both | number -> atom | 1 | Decimal -> Char: \a
+Between says Never, a value fits both | number -> number | 36 | Ratio -> Byte: 0
+Never is true, a value fits both (only empty collections) | collection -> Seq | 12 | (Set Double) -> (Seq Keyword): #{}
+Never is true, a value fits both (only empty collections) | collection -> collection | 4 | (Array Char) -> (Array Int32): (array)
+Never is true, a value fits both | Bounded -> Variable | 3 | (Number :min 0) -> B: 0
+Never is true, a value fits both | Seq -> Seq | 4 | (Seq Double) -> (Seq Keyword): ()
+Never is true, a value fits both | Seq -> Union | 1 | Seq -> (or Map Ratio): {}
+Never is true, a value fits both | Seq -> atom | 5 | Seq -> Function: []
+Never is true, a value fits both | Seq -> collection | 2 | Seq -> Map: {}
+Never is true, a value fits both | Union -> Variable | 3 | (or Map Ratio) -> B: 0
+Never is true, a value fits both | Union -> number | 1 | (or nil Char) -> Decimal: \a
+Never is true, a value fits both | Where -> Variable | 2 | (where Number zero? "zero?") -> B: 0
+Never is true, a value fits both | atom -> Seq | 5 | Function -> Seq: []
+Never is true, a value fits both | atom -> Union | 1 | Char -> (or Decimal nil): \a
+Never is true, a value fits both | atom -> number | 1 | Char -> Decimal: \a
+Never is true, a value fits both | number -> Variable | 2 | Ratio -> B: 0
