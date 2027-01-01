@@ -148,6 +148,9 @@ text
 
 `$type` says which case of a union was written, so a case written alone can be read back as the union.
 
+`$type` has to be the first property of the object. If you write the JSON yourself, put it before the fields, or reading
+it throws.
+
 JSON says less than Lispish does, so some values come back differently:
 
 - A field with no type, or with a type variable or `(or ...)` of two types, gets JSON's own kinds: an array is a vector,

@@ -26,6 +26,11 @@ internal sealed partial class Inference
                 foreach (var later in parts.Skip(i + 1))
                     if (later is not List { IsEmpty: false, First: Symbol { Name: "catch" or "finally" } })
                         Say(Facts(check[2], true), later);
+        for (var i = 1; i < inSequence; i++)
+            if (Passed(parts[i]) is var (test, held))
+                foreach (var later in parts.Skip(i + 1))
+                    if (later is not List { IsEmpty: false, First: Symbol { Name: "catch" or "finally" } })
+                        Say(Facts(test, held), later);
 
         switch (head.Name)
         {
@@ -63,6 +68,20 @@ internal sealed partial class Inference
         code is List { IsEmpty: false, First: Symbol head } call && head.Name == name && source.IsLanguage(head)
             ? call.ToArray()
             : null;
+
+    // The test of a when, unless or if that throws one way, and what it gave wherever what follows it runs.
+    private (SExprBase Test, bool Held)? Passed(SExprBase code)
+    {
+        if (Called(code, "when") is { Length: > 2 } when && Throws(when[^1])) return (when[1], false);
+        if (Called(code, "unless") is { Length: > 2 } unless && Throws(unless[^1])) return (unless[1], true);
+        if (Called(code, "if") is not { Length: > 2 } branch) return null;
+        if (Throws(branch[2])) return (branch[1], false);
+        return branch.Length > 3 && Throws(branch[3]) ? (branch[1], true) : null;
+    }
+
+    private bool Throws(SExprBase code) =>
+        Called(code, "throw") is not null || Called(code, "raise-error") is not null
+        || Called(code, "do") is { Length: > 1 } body && Throws(body[^1]);
 
     private void NarrowMatch(Symbol tested, List<MatchClause> clauses)
     {

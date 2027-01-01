@@ -72,6 +72,16 @@ follows:
   (* n 2))
 ```
 
+The same happens after a `when` or `unless` that throws. The code below it only runs if the test let it through:
+
+```lisp
+(defn half [n] :returns Number
+  (unless (number? n) (raise-error "half needs a number"))
+  (/ n 2))
+
+(half 8)   ;=> 4
+```
+
 You don't need to declare everything. Lispish works out the types of `loop` variables, destructured names and rest
 parameters. It also knows what `nth`, `get`, `apply` and static .NET methods return. In a [`receive`](processes.md), if a
 pattern names a [union](unions.md) case, its variables get the types of that case's fields.

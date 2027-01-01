@@ -600,10 +600,34 @@ internal static partial class DotNet
         // What .NET gathered from functions of the program, as Parallel.For does, is shown as the first of them says.
         var own = (thrown as AggregateException)?.Flatten().InnerExceptions.Select(FromLispish)
             .FirstOrDefault(e => e is not null);
+        if (own is null && NoCaseNamed(cause) is { } union) return WithoutCase(name, union, cause);
         return own is null
             ? new EvalException($"{name} failed: {Worded(cause)}", default, cause)
             : new EvalException($"{name} failed: {own.Detail}", default, cause) { Details = own.Diagnostic };
     }
+
+    // System.Text.Json finds which case of a union it reads only from a first property named $type.
+    private static Match? NoCaseNamed(Exception e) =>
+        e is JsonException or NotSupportedException && MissingDiscriminator().Match(e.Message) is { Success: true } found
+            ? found
+            : null;
+
+    private static EvalException WithoutCase(string name, Match found, Exception cause)
+    {
+        var (union, path) = (found.Groups[1].Value, found.Groups[2].Value);
+        var at = path == "$" ? "" : $" at {path}";
+        return new($"{name} failed: the JSON object for {union}{at} does not start with \"$type\"", default, cause)
+        {
+            Details = new Diagnostic("JSON with no case")
+            {
+                Primary = new Label(default, $"the JSON for {union} does not start with \"$type\""),
+                Hint = $"Put \"$type\" first in the object, with the name of the case of {union} as its value."
+            }
+        };
+    }
+
+    [GeneratedRegex($@"abstract type '{ClassNamespace}\.(\w+?)(?:_v\d+)?' must specify a type discriminator\. Path: (\S+)")]
+    private static partial Regex MissingDiscriminator();
 
     [GeneratedRegex(@"\s*\(Parameter '[^']*'\)|\s*Actual value was [^\n]*\.")]
     private static partial Regex ParameterNotes();
