@@ -284,7 +284,17 @@ internal sealed partial class Inference
             _ => null
         };
         if (code is null) return null;
-        if (held is not null) _given[given] = held;
+        if (held is not null)
+        {
+            _given[given] = held;
+            // The parameter of a fn may already be being worked out, as when it is what was asked for.
+            if (parts[2] is List written && BindingList.Items(written[1]) is [Symbol first, ..]
+                && source.BindingOf(first) is { } at)
+            {
+                _bound[at] = held;
+                _probedBindings!.Add(at);
+            }
+        }
         var found = ask(code);
         _given.Remove(given);
         return found;
