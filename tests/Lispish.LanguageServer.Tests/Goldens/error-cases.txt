@@ -514,6 +514,8 @@ both 2:13-2:23 warning bad-form: no rule has this name | Did you mean exactly-on
 both 2:33-2:38 warning bad-form: mode cannot be :fsat | Did you mean :fast?
 == tests/Lispish.Tests/ErrorCases/declare-when-no-part.lsp
 both 1:17-1:68 warning bad-form: no part named y has a type | Name a part written as (:expr name T), as in :when test.
+== tests/Lispish.Tests/ErrorCases/defclass-inherited-parameter-count.lsp
+both 4:4-4:9 warning wrong-arity: IShape has no Scale with these parameters | Scale of IShape takes 1 after the parameter for the object itself. Write as many.
 == tests/Lispish.Tests/ErrorCases/defclass-inherited-parameter-type.lsp
 both 4:22-4:28 error wrong-type: IShape.Area takes System.Int32 here | Write the type that IShape gives the parameter, or leave it out.
 == tests/Lispish.Tests/ErrorCases/defconstraint-built-in.lsp
@@ -626,7 +628,7 @@ strict 1:7-1:11 error strict: what bump returns is unknown | Write :returns and 
 both 2:9-2:25 error wrong-type: System.Version.Major can only be read | Remove the set!, or make a new System.Version with the value you want.
 == tests/Lispish.Tests/ErrorCases/dotnet-set-wrong-value.lsp
 strict 1:7-1:14 error strict: what shorten returns is unknown | Write :returns and a type after its parameters.
-both 2:24-2:27 error wrong-type: System.Text.StringBuilder.Length cannot be set to "3" | Give Length a value of type System.Int32.
+both 2:24-2:27 error wrong-type: System.Text.StringBuilder.Length cannot be set to "3" | Give Length a value of type Integer.
 == tests/Lispish.Tests/ErrorCases/dotnet-unknown-specialised-argument.lsp
 both 2:2-2:18 error unknown-type: no type is named DayOfWeek | Did you mean System.DayOfWeek?
 == tests/Lispish.Tests/ErrorCases/duck-path-after-data.lsp

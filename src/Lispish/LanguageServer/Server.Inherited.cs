@@ -78,6 +78,40 @@ internal sealed partial class Server
             : [.. methods.Select(m => m.GetParameters().Select(p => p.ParameterType).ToArray())];
     }
 
+    // The types of the parameters of each method of a name that a clause can be writing, as written in definterface or
+    // defclass, or as .NET names them; a type that cannot be told is null. Null where the methods cannot all be told.
+    private List<SExprBase?[]>? InheritedSignatures(FileInfo file, SourceLists source, SExprBase from, string name,
+        Func<SExprBase, Type?> resolve, int depth = 0)
+    {
+        if (depth >= 8) return null;
+        var found = new System.Collections.Generic.List<SExprBase?[]>();
+        if (DeclaredForm(file, source, from) is var (form, _))
+        {
+            found.AddRange(MembersOf(form).All.Where(m => m.Name == name && m.HasSelf)
+                .Select(m => m.Parameters.Skip(1).Select(p => p.Type).ToArray()));
+            foreach (var clause in InheritsFrom(form))
+            {
+                if (InheritedSignatures(file, source, clause, name, resolve, depth + 1) is not { } further) return null;
+                found.AddRange(further);
+            }
+
+            return found;
+        }
+
+        if (resolve(from) is not { } type) return null;
+        Type[] searched = type.IsInterface ? [type, .. type.GetInterfaces()] : [type];
+        const BindingFlags members = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+        found.AddRange(searched.SelectMany(t => t.GetMethods(members))
+            .Where(m => m.Name == name && DotNet.IsOverridable(m))
+            // A method gives what .NET takes out, so is written without those.
+            .Select(m => m.GetParameters().Where(p => !(p.IsOut && !p.IsIn))
+                .Select(p => Written(p.ParameterType)).ToArray()));
+        return found;
+
+        static SExprBase? Written(Type type) =>
+            type.IsPrimitive || type == typeof(string) || type == typeof(decimal) ? new Symbol(type.Name) : null;
+    }
+
     // The definterface or defclass that a clause names, and whether the file itself wrote it.
     private (List Form, bool Own)? DeclaredForm(FileInfo file, SourceLists source, SExprBase from)
     {

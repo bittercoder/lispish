@@ -1,0 +1,7 @@
+error: No inherited member takes these
+  ┌─ defclass-inherited-parameter-count.lsp:4:4
+  │
+4 │   (Scale [this a b] a)))
+  │    ^^^^^ IShape has no Scale with these parameters
+
+Write the parameter types that IShape gives it, or leave them out.
