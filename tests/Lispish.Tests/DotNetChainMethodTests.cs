@@ -75,7 +75,7 @@ public class DotNetChainMethodTests
 
     [Fact]
     public void AnUnknownMemberOfWhatIsNotAMethodIsStillAnUnknownMember() =>
-        Assert.Equal("System.String has no public instance member named NoSuch",
+        Assert.Equal("String has no public instance member named NoSuch",
             Assert.Throws<EvalException>(() => Eval("(let [s \"abc\"] s.NoSuch.Length)")).Detail);
 
     [Fact]
