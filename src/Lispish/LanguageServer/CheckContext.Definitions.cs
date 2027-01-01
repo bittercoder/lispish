@@ -121,25 +121,15 @@ internal sealed partial class Server
                 foreach (var parameter in parameters.OfType<List>().Where(TypeSyntax.IsAnnotated))
                 {
                     var (bare, written_) = TypeSyntax.Split(parameter);
-                    var named = (bare is List { IsEmpty: false } pair ? pair.First : bare) as Symbol;
-                    // What gathers the arguments after & is a list, whatever its items are.
-                    if (!(closure.IsVariadic && named is not null
-                          && closure.Parameters.IndexOf(named.Name) == closure.Required + closure.OptionalCount))
-                        NoteWritten(named, written_);
-                }
-
-                if (closure.Types is null) continue;
-                foreach (var parameter in parameters.OfType<List>().Where(TypeSyntax.IsAnnotated))
-                {
-                    var bare = TypeSyntax.Split(parameter).Parameter;
-                    if ((bare is List { IsEmpty: false } pair ? pair.First : bare) is Symbol symbol && symbol.Position.IsKnown
-                        && closure.Parameters.IndexOf(symbol.Name) is >= 0 and var at && closure.Types?.Each[at] is { } declared
-                        // Within the body the rest parameter is a sequence, and its type is that of each item.
-                        && !(closure.IsVariadic && at == closure.Required + closure.OptionalCount))
-                    {
-                        _declaredAt[_index.Offset(symbol.Position)] = declared;
-                        _parametersAt[_index.Offset(symbol.Position)] = declared.Type;
-                    }
+                    if ((bare is List { IsEmpty: false } pair ? pair.First : bare) is not Symbol { Position.IsKnown: true } symbol)
+                        continue;
+                    var at = closure.Parameters.IndexOf(symbol.Name);
+                    // What gathers the arguments after & is a list, and within the body its type is that of each item.
+                    if (at >= 0 && at == closure.RestIndex) continue;
+                    NoteWritten(symbol, written_);
+                    if (at < 0 || closure.Types?.Each[at] is not { } declared) continue;
+                    _declaredAt[_index.Offset(symbol.Position)] = declared;
+                    _parametersAt[_index.Offset(symbol.Position)] = declared.Type;
                 }
             }
         }
