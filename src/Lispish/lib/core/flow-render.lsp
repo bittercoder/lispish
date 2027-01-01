@@ -29,7 +29,7 @@
 ; The items of a graph, in order: (:node entry) or (:cluster entry items), where an entry is a map of :id (the full id
 ; as text, with the ids of the subflows around it), :own (its own id as text), :node and :label.
 (defn %fr-entry [node id prefix] :returns Map
-  (hash-map :id (str prefix id) :own (str id) :node node :label (?? (get node :label) (str id))))
+  (hash-map :id (str prefix id) :own (str id) :node node :label (str (?? (get node :label) id))))
 
 (defn %fr-items [graph prefix] :returns Seq
   (let [graph (%assume %Graph graph)]
@@ -98,8 +98,13 @@
 (defn %fr-view [x] :returns Map
   (let [snapshot (%fr-input x)
         graph (get snapshot :graph)
-        items (%fr-items graph "")]
-    (hash-map :graph graph :items items :nodes (%fr-flat items) :edges (%fr-edges graph "")
+        items (%fr-items graph "")
+        nodes (%fr-flat items)
+        ids (set (map (fn [entry] (get (%assume %Entry entry) :id)) nodes))
+        ; Only flow/start refuses an edge whose end is not a node, so a picture leaves it out.
+        edges (filter (fn [e] (let [e (%assume %DrawnEdge e)] (and (has? ids (get e :from)) (has? ids (get e :to)))))
+                      (%fr-edges graph ""))]
+    (hash-map :graph graph :items items :nodes nodes :edges edges
               :snapshot? (has? snapshot :status)
               :states (%fr-states snapshot) :occupancies (%fr-occupancies snapshot))))
 
