@@ -154,9 +154,8 @@ public sealed partial class Completer
                 return Matching(start, typed, TypeHelp.Operators.Keys, name => TypeHelp.Operators[name].Doc, _ => "type") with { Exclusive = true };
             case TypePlace.Part.Bounds:
                 var stands = TextTypes.Alias(text, place.Head!) ?? evaluator.AliasInSession(place.Head!);
-                var held = stands is null ? null : Mismatch.Held(stands) as NamedType;
-                var narrowed = held ?? stands ?? new NamedType(place.Head!);
-                var narrowing = ConstraintsSeen(text).Where(c => c.Value.Narrows(narrowed, held?.Name ?? place.Head!))
+                var narrowed = stands ?? new NamedType(place.Head!);
+                var narrowing = ConstraintsSeen(text).Where(c => c.Value.Suits(narrowed, place.Head!))
                     .ToDictionary(c => ":" + c.Key, c => c.Value.Doc);
                 var written = place.List!.Children.Where(c => c.Start != start).Select(c => text[c.Start..c.End]).ToHashSet();
                 return typed.Length == 0 || typed[0] == ':'

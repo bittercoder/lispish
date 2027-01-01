@@ -82,6 +82,31 @@ public sealed class ConstraintTests
     }
 
     [Theory]
+    [InlineData("(Integer :max 10)")]
+    [InlineData("(where Integer even? \"even\")")]
+    public void Only_constraints_that_are_taken_are_offered_after_a_narrowed_named_type(string stands)
+    {
+        using var evaluator = new Evaluator();
+        var text = Multiple + $"(deftype Small {stands})\n(defn f [(x :type (Small :";
+
+        var found = new Completer(evaluator).Complete(text, text.Length);
+
+        Assert.Equal([":multiple-of"], found.Items);
+    }
+
+    [Fact]
+    public void A_constraint_on_a_named_type_follows_a_new_definition_of_it()
+    {
+        using var evaluator = new Evaluator();
+        evaluator.EvalAll("(deftype Id Integer)\n(defconstraint short :on Id [] :check (fn [v] true))");
+        evaluator.EvalAll("(deftype Id String)");
+
+        evaluator.EvalAll("(defn f [(x :type (Id :short))] x)");
+
+        Assert.Equal("\"a\"", evaluator.EvalAll("(f \"a\")").ToSyntax());
+    }
+
+    [Theory]
     [InlineData("(defn f [(x :type (Integer :|))] x)")]
     [InlineData("(defn f [(x :type (Integer :|")]
     public void A_constraint_is_completed_with_the_code_closed_and_open(string source)

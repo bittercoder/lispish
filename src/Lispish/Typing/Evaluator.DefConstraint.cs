@@ -103,6 +103,7 @@ public sealed partial class Evaluator
         var constraint = declared with
         {
             Source = (check, error),
+            Reread = () => OnNow(source, env),
             Run = (value, args) => Answer(Invoke(check, [value, .. args], at), $"the :check of {name.Name}", at),
             Says = error is null
                 ? null
@@ -114,6 +115,19 @@ public sealed partial class Evaluator
         env.DefineChecked(name.Name, new ConstraintValue(Judging(constraint, null)));
         _constraints[name.Name] = true;
         return name;
+    }
+
+    // Null where a name it is on can no longer be read, which leaves what was declared.
+    private IReadOnlyList<TypeExpr>? OnNow(ConstraintSource source, Environment env)
+    {
+        try
+        {
+            return [.. source.On.Select(written => ReadType(written, env))];
+        }
+        catch (EvalException)
+        {
+            return null;
+        }
     }
 
     // The names that defconstraint has made, for completion.
