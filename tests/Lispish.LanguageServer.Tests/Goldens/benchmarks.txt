@@ -1,7 +1,7 @@
 == benchmarks/programs/channels.lsp
 strict 2:13-2:20 hint strict: produce returns Boolean, as worked out | Write it, so that it is checked and stays so.
 == benchmarks/programs/collections.lsp
-strict 9:7-9:18 hint strict: by-customer returns (or (Map Any Any) Map Vector), as worked out | Write it, so that it is checked and stays so.
+strict 9:7-9:18 hint strict: by-customer returns (Map Any Any), as worked out | Write it, so that it is checked and stays so.
 strict 15:7-15:11 hint strict: main returns (List Number), as worked out | Write it, so that it is checked and stays so.
 == benchmarks/programs/frames.lsp
 strict 8:7-8:13 hint strict: report returns (Frame {:fruit Any :cost Any}), as worked out | Write it, so that it is checked and stays so.

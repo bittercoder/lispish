@@ -293,6 +293,15 @@ internal sealed partial class Inference(ITypeSource source)
     {
         switch (name)
         {
+            // What is assoc'd is of the kind that it was, and with nil it is a map.
+            case "assoc" when arguments.Length >= 3:
+                if (TypeOf(arguments[0]) is not { } whole) return null;
+                return TypeSubstitution.WithoutNil(whole.Type) switch
+                {
+                    var kind when kind.Equals(TypeExpr.Nil) || kind is NamedType { Name: "Map" } => whole with { Type = new NamedType("Map", TypeExpr.Any, TypeExpr.Any) },
+                    NamedType { Name: "Vector" } => whole with { Type = new NamedType("Vector", TypeExpr.Any) },
+                    _ => null
+                };
             case "send" when arguments is [var to, var message, ..]:
                 return TypeOf(to) is { } receiver ? Sent(receiver.Type, message) : null;
             // Its signature has one parameter, but one collection gives a set of its items, and so do several arguments.
@@ -523,7 +532,8 @@ internal sealed partial class Inference(ITypeSource source)
             _ => null
         };
         // What reduce has so far may be what the function gave last, which is not known yet.
-        if (head.Name == "reduce" && parameter == 0) return null;
+        if (head.Name == "reduce" && parameter == 0)
+            return callee is Callable.Library ? Accumulated(call, argument) : null;
         if (parameters is null || argument >= parameters.Count || parameters[argument].Type is not { } type
             || FunctionOf(type) is not { } function)
             return null;

@@ -1845,7 +1845,7 @@ both 1:23-1:26 error wrong-type: this is nil | To let pid be nil, declare it as 
 == tests/Lispish.Tests/ErrorCases/stm-reset-atom-inside.lsp
 both 2:10-2:16 warning dosync-effect: a retry does this again | Wrap it in after-commit, or move it out of the dosync.
 == tests/Lispish.Tests/ErrorCases/stm-retry-nothing-read.lsp
-strict 2:7-2:15 error strict: what take-one returns is unknown | Write :returns and a type after its parameters.
+strict 2:7-2:15 hint strict: take-one returns Number, as worked out | Write it, so that it is checked and stays so.
 == tests/Lispish.Tests/ErrorCases/stm-swap-not-function.lsp
 both 2:22-2:23 error wrong-type: this is an Integer | Give f a value that fits, or change its declared type.
 == tests/Lispish.Tests/ErrorCases/stm-swap-not-tref.lsp

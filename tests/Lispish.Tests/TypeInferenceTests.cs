@@ -69,7 +69,7 @@ public sealed class TypeInferenceTests
     [InlineData("(defrecord R (:meta (since \"1\")) [a])\n(:a (R 1))", 0)]
     [InlineData("(inc (reduce (fn [best x] (if (or (nil? best) (> x best)) x best)) nil [1 2]))", 0)]
     [InlineData("(defn say [a b] \"x\")\n(defn n [(x :type String)] x)\n(n (reduce say 0 [1 2]))", 0)]
-    [InlineData("(defn n [(o :type Keyword)] o)\n(reduce (fn [best o] (when best (n best)) o) nil [:a])", 0)]
+    [InlineData("(defn n [(o :type Keyword)] o)\n(reduce (fn [best o] (when (some? best) (n best)) o) nil [:a])", 0)]
     public void Edges_are_judged_as_they_should_be(string code, int count) => Assert.Equal(count, Found(code).Count);
 
     [Fact]
