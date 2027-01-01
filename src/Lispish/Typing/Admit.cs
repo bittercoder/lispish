@@ -34,7 +34,8 @@ internal static partial class Admit
     internal static bool IsOfDeclared(SExprBase value, RunType type, Func<SExprBase, SExprBase, bool>? passes) => type switch
     {
         RunRecord record => value is RecordValue made && made.Type == record.Record,
-        _ => IsOfOwnUnion(value, (TestedType)type) || (passes?.Invoke(((TestedType)type).Test, value) ?? true)
+        TestedType tested => IsOfOwnUnion(value, tested) || (passes?.Invoke(tested.Test, value) ?? true),
+        _ => false
     };
 
     // Whether the value is a case of the union, where that can be told without running the union's test: one that this very
