@@ -137,9 +137,9 @@ internal sealed partial class Server
 
         private Constraint? ConstraintNamed(string name) => _constraints.GetValueOrDefault(name);
 
-        public void Emit(Diagnostic diagnostic, SourcePosition position, string detail, string code)
+        public void Emit(Diagnostic diagnostic, SourcePosition position, string detail, string code, int normal = Error)
         {
-            if (server.SeverityOf(code, Error) is not (> 0 and var severity)) return;
+            if (server.SeverityOf(code, normal) is not (> 0 and var severity)) return;
             var found = Diagnostics.From(text, diagnostic, position, detail, severity, code);
             if (seen.Add((found.Range, found.Message, code))) findings.Add(found);
         }

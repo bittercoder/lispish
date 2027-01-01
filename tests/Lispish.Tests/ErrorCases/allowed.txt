@@ -4,7 +4,6 @@ catch-no-type: clr-name: the hint is code that names the .NET type to catch, whi
 dict-literal-dup: next-step: audit D/F: says what is wrong, not what to do now
 div-zero: next-step: audit D/F: says what is wrong, not what to do now
 exception-bad: clr-name: audit C: constructor signatures are listed with .NET type names
-exception-bad: label: audit D: nothing is written under the caret
 foreign-slurp: clr-name: the hint is code that calls .NET, which is how Lispish does this
 exit-top-level: clr-name: the hint is code that calls .NET, which is how Lispish ends a program
 forward-ref: next-step: audit D/F: says what is wrong, not what to do now
@@ -30,7 +29,6 @@ module-unknown-alias: next-step: audit D/F: says what is wrong, not what to do n
 net-cast: label: audit D: nothing is written under the caret
 net-cast: next-step: audit D/F: says what is wrong, not what to do now
 net-cast: title: audit D: the whole message is the title, not a short kind
-net-ctor-args: label: audit D: nothing is written under the caret
 net-dict-miss: label: audit D: nothing is written under the caret
 net-dict-miss: next-step: audit D/F: says what is wrong, not what to do now
 net-dict-miss: title: audit D: the whole message is the title, not a short kind
@@ -40,8 +38,6 @@ net-nil-chain: next-step: audit D/F: says what is wrong, not what to do now
 net-nil-chain: title: audit D: the whole message is the title, not a short kind
 net-nil-method: label: audit D: nothing is written under the caret
 net-nil-method: next-step: audit D/F: says what is wrong, not what to do now
-net-prop-unknown: label: audit D: nothing is written under the caret
-net-static-prop: label: audit D: nothing is written under the caret
 net-throw: label: audit D: nothing is written under the caret
 net-throw: next-step: audit D/F: says what is wrong, not what to do now
 net-throw: title: audit D: the whole message is the title, not a short kind
@@ -53,13 +49,10 @@ net-throws: title: audit D: the whole message is the title, not a short kind
 net-throws-nested: label: audit D: nothing is written under the caret
 net-throws-nested: next-step: audit D/F: says what is wrong, not what to do now
 net-throws-nested: title: audit D: the whole message is the title, not a short kind
-net-unknown-instance: label: audit D: nothing is written under the caret
-net-unknown-static: label: audit D: nothing is written under the caret
 net-unknown-type: next-step: audit D/F: says what is wrong, not what to do now
 net-using: label: audit D: nothing is written under the caret
 net-using: next-step: audit D/F: says what is wrong, not what to do now
 net-using: title: audit D: the whole message is the title, not a short kind
-net-wrong-args: label: audit D: nothing is written under the caret
 parse-odd-map: next-step: audit D/F: says what is wrong, not what to do now
 percent-leak6: next-step: audit D/F: says what is wrong, not what to do now
 process-crash-unbound: next-step: audit D/F: says what is wrong, not what to do now
@@ -76,7 +69,6 @@ type-names-bigdouble: label: audit D: nothing is written under the caret
 type-names-bigdouble: next-step: audit D/F: says what is wrong, not what to do now
 type-reduce: label: audit D: nothing is written under the caret
 unbound-in-function: next-step: audit D/F: says what is wrong, not what to do now
-union-wrong-value: label: audit D: nothing is written under the caret
 server-no-reply: one-error: the server's crash is reported, and its caller is told too
 server-unknown-msg: one-error: the server's crash is reported, and its caller is told too
 try-bad: clr-name: the hint is code that names the .NET type to catch, which is how Lispish does this
