@@ -48,7 +48,7 @@ public sealed partial class Evaluator
     internal bool FitsType(SExprBase type, SExprBase other, Environment env)
     {
         var (from, to) = (ReadType(type, env), ReadType(other, env));
-        return TypeRules.Between(from, to) == Fit.Always;
+        return Relations.Fits(from, to);
     }
 
     internal SExprBase Explain(SExprBase type, SExprBase written, Environment env)

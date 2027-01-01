@@ -1,6 +1,6 @@
 namespace Lispish;
 
-// The types of what the language provides, read from the *Types*.lsp tables: functions, modules, and forms and the
+// The types of what the language provides, read from the *Types*.lsp tables, each a quoted list: functions, modules, and forms and the
 // shapes of the library's macros. They describe: each checks its own arguments, so a call pays nothing for them.
 internal static class LibraryTypes
 {
@@ -29,7 +29,9 @@ internal static class LibraryTypes
         {
             using var stream = typeof(LibraryTypes).Assembly.GetManifestResourceStream(table)!;
             using var reader = new StreamReader(stream);
-            foreach (var form in Parser.ParseAll(reader.ReadToEnd()).Cast<List>()) Add(entries, form);
+            // (quote (entry ...))
+            var quoted = (List)Parser.ParseAll(reader.ReadToEnd()).Cast<List>().Single().ToArray()[1];
+            foreach (var form in quoted.Cast<List>()) Add(entries, form);
         }
 
         foreach (var name in MacroShapes.Library)

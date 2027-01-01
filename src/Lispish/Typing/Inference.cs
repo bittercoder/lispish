@@ -467,7 +467,7 @@ internal sealed partial class Inference(ITypeSource source)
             }
 
             var asked = bindings.Apply(function.Result);
-            if (!Unify.HasVariables(function.Result) && Unify.Never(gave.Type, function.Result))
+            if (!Unify.HasVariables(function.Result) && Relations.Refuses(gave.Type, function.Result))
                 Report(
                     $"{name}: {parameters[i].Name} must give {Unify.Show(asked)}, but {Said(arguments[i])} gives {Unify.Show(gave.Type)}",
                     PositionOf(arguments[i], call), $"this gives {Unify.Show(gave.Type)}", gave,
@@ -576,7 +576,7 @@ internal sealed partial class Inference(ITypeSource source)
             var parameter = i < parameters.Count && !parameters[i].IsRest ? parameters[i] : parameters.LastOrDefault(p => p.IsRest);
             if (parameter?.Type is not { } type) continue;
             var from = new Inferred(given[i], origin?.Why, origin?.At ?? default);
-            if (callee is Callable.Program && !Unify.HasVariables(type) && Unify.Never(given[i], type))
+            if (callee is Callable.Program && !Unify.HasVariables(type) && Relations.Refuses(given[i], type))
                 Report(
                     $"{caller}: {name.Name} takes {Article(Unify.Show(type))}, but is given {Article(Unify.Show(given[i]))}",
                     PositionOf(name, call), $"this is called with each item", from,

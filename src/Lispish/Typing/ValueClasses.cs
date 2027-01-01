@@ -162,10 +162,16 @@ internal static class Probes
 
     private static BigInteger Of(SExprBase value) => value is IntValue i ? i.Value : ((BigIntValue)value).Value;
 
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Tuple<ValueClasses, ValueClasses>>
+        BuiltIns = new(StringComparer.Ordinal);
+
     // The classes of which some value, and those of which every value, is of a type that the run judges by the value alone.
     public static (ValueClasses Some, ValueClasses Every) Of(TypeExpr type)
     {
-        var (some, every) = Asked.GetValue(type, Ask);
+        // A built-in name is written afresh by many who ask, so it is kept by the name.
+        var (some, every) = type is NamedType { Arguments.Count: 0, Declared: null } named && BuiltInType.All.ContainsKey(named.Name)
+            ? BuiltIns.GetOrAdd(named.Name, static (_, asked) => Ask(asked), type)
+            : Asked.GetValue(type, Ask);
         return (some, every);
     }
 

@@ -3,6 +3,7 @@
 ; everything that its function does; arithmetic also takes .NET values with operators, which have no name here.
 ; A name that is not here, or lacks a parameter, is on tests/Lispish.Tests/untyped.txt.
 
+'(
 ; numbers
 (+ [numbers Number] Number)
 (* [numbers Number] Number)
@@ -38,7 +39,7 @@
 
 ; logic and predicates
 (not [x Boolean] Boolean)
-(xor [a Any b Any] Boolean)
+(xor [a Boolean b Boolean] Boolean)
 (nil? [x Any] Boolean)
 (some? [x Any] Boolean)
 (identity<A> [x A] A)
@@ -234,3 +235,4 @@
 (doc-string [name (or Symbol String)] String)
 (meta-keys [target Keyword] List)
 (load [path String])
+)

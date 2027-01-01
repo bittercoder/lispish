@@ -19,6 +19,22 @@ public sealed record DotNetObject(object Value) : AtomBase
         return true;
     }
 
+    // So that a Guid or DateTime key can be read back. An enum is read from what it prints as.
+    internal override string? JsonKey(System.Text.Json.JsonSerializerOptions options)
+    {
+        if (Value is Enum) return null;
+        try
+        {
+            var written = System.Text.Json.JsonSerializer.SerializeToElement(Value, Value.GetType(), options);
+            return written.ValueKind == System.Text.Json.JsonValueKind.String ? written.GetString() : null;
+        }
+        // Any failure, such as a cycle or a property that throws, leaves the key as it prints.
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
     public override string ToSyntax()
     {
         if (Value is System.Numerics.Complex complex) return $"#C({Part(complex.Real)} {Part(complex.Imaginary)})";

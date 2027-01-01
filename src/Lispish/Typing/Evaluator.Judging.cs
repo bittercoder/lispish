@@ -231,27 +231,10 @@ public sealed partial class Evaluator
         }
     }
 
-    internal static bool NeverBoolean(TypeExpr type) => NeverFits(type, new NamedType("Boolean"));
-
-    // Only between types whose values are never converted, as .NET's conversions are many.
-    internal static bool NeverFits(TypeExpr from, TypeExpr to) =>
-        IsUnconverted(from) && IsUnconverted(to, numbers: true) && TypeRules.Between(from, to) == Fit.Never;
-
-    private static bool IsUnconverted(TypeExpr type, bool numbers = false) => type switch
-    {
-        NamedType { Arguments.Count: 0 } named => named.Name is "nil" or "Boolean" or "String" or "Char" or "Keyword"
-                or "Symbol" or "Integer" or "Number" or "List" or "Vector" or "Set" or "Map" or "LazySeq" or "Function"
-            || Unify.HandleNames.Contains(named.Name)
-            || numbers && named.Name is "Byte" or "Int16" or "Int32" or "Int64" or "BigInteger" or "Double" or "Decimal",
-        UnionType union => union.Choices.All(c => IsUnconverted(c, numbers)),
-        _ => false
-    };
-
     /// <summary>The signature of a function of the core library that has types to judge by, or null.</summary>
     internal CallSignature? LibrarySignature(string name) =>
         ValueWithoutRunning(name) is BuiltinFunction or ClosureValue or GenericFunction
-        && SignaturesOf(name) is [var signature]
-        && (signature.Result is not null || signature.Parameters.Any(p => p.Type is not null))
+        && SignaturesOf(name) is [var signature] && (signature.Result is not null || signature.Parameters.Any(p => p.Type is not null))
             ? signature
             : null;
 
@@ -311,10 +294,10 @@ public sealed partial class Evaluator
         : declaredAs(given) is { } from
           && (given is VectorValue or SetValue or MapValue
               // What a written collection holds has been judged item by item, so only its kind is left.
-              ? Unify.Never(Head(from.Type), Head(declared.Type))
-              : given is Symbol or List && Unify.Never(from.Type, declared.Type)
+              ? Relations.Refuses(Head(from.Type), Head(declared.Type))
+              : given is Symbol or List && Relations.Refuses(from.Type, declared.Type)
               || given is Symbol or List && from.Type.Because is not null
-                  && Unify.Never(Head(from.Type), Head(declared.Type)))
+                  && Relations.Refuses(Head(from.Type), Head(declared.Type)))
             ? WrongKnown(function, declared, given, from)
             : null;
 
@@ -387,7 +370,7 @@ public sealed partial class Evaluator
 
         if (Admit.WrittenRefusals(given, declared.Type, isLanguage, (item, type) => TypeSyntax.IsLiteral(item)
                 ? IsRefused(item, Expected(type))
-                : item is Symbol or List && declaredAs(item) is { } known && Unify.Never(known.Type, type))
+                : item is Symbol or List && declaredAs(item) is { } known && Relations.Refuses(known.Type, type))
             .FirstOrDefault() is not { } found)
             return null;
 
