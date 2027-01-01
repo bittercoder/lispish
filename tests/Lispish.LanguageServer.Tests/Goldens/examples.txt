@@ -122,7 +122,7 @@ strict 8:7-8:10 hint strict: fee returns Number, as worked out | Write it, so th
 strict 8:41-8:47 error strict: the type of amount is unknown until it runs | Declare what amount takes, or check it with expect or matches? before the call.
 strict 10:7-10:15 error strict: what transfer returns is unknown | Write :returns and a type after its parameters.
 == examples/playground/450-busy.lsp
-strict 9:7-9:11 error strict: what sell returns is unknown | Write :returns and a type after its parameters.
+strict 9:7-9:11 hint strict: sell returns nil, as worked out | Write it, so that it is checked and stays so.
 strict 15:50-15:54 error strict: the type of (deref tea) is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 15:55-15:60 error strict: the type of (deref sold) is unknown until it runs | Check it with expect, or ask with matches? before the call.
 == examples/todo-api/todo.lsp

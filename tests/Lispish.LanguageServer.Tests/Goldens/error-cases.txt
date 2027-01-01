@@ -1806,8 +1806,6 @@ both 1:30-1:38 warning bad-form: dosync has no :retries option | Its only option
 both 1:30-1:40 warning bad-form: the isolation is already given | Give it once, as in (dosync :isolation :snapshot (swap! total inc)).
 == tests/Lispish.Tests/ErrorCases/stm-recur-after-commit.lsp
 strict 1:7-1:13 error strict: what report returns is unknown | Write :returns and a type after its parameters.
-== tests/Lispish.Tests/ErrorCases/stm-recur-async.lsp
-strict 1:13-1:21 error strict: what count-up returns is unknown | Write :returns and a type after its parameters.
 == tests/Lispish.Tests/ErrorCases/stm-register-inside.lsp
 both 1:23-1:26 error wrong-type: this is nil | To let pid be nil, declare it as (or Pid nil).
 == tests/Lispish.Tests/ErrorCases/stm-reset-atom-inside.lsp
