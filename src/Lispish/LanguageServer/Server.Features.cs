@@ -48,10 +48,10 @@ internal sealed partial class Server
             var index = new TextIndex(text);
             var range = parameters!["range"]!;
             var uri = UriOf(parameters);
-            return CodeActions.For(uri, text,
-                index.Offset((int)range["start"]!["line"]!, (int)range["start"]!["character"]!),
-                index.Offset((int)range["end"]!["line"]!, (int)range["end"]!["character"]!),
-                FindingsOf(uri, text), FormsFor(uri));
+            var start = index.Offset((int)range["start"]!["line"]!, (int)range["start"]!["character"]!);
+            var end = index.Offset((int)range["end"]!["line"]!, (int)range["end"]!["character"]!);
+            return CodeActions.For(uri, text, start, end, FindingsOf(uri, text), FormsFor(uri),
+                DeclareParameterTypes(uri, text, start, end));
         };
         _requests["textDocument/semanticTokens/full"] = parameters => SemanticTokens(parameters, range: false);
         _requests["textDocument/semanticTokens/range"] = parameters => SemanticTokens(parameters, range: true);
