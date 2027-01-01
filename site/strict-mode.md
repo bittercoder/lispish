@@ -163,8 +163,9 @@ error or a wrong value when the program runs:
 
 - A function's result or a `let` name that may be of another type.
 - A misspelled key of a map shape, such as `(:nam o)`.
-- Using `set!` to give a property a value of a different type, when the object is a parameter of your function. This is
-  missed even if you declare the parameter's type.
+- Using `set!` to give a property a value of the wrong type, in some places. Lispish reports it when the object is a
+  name, such as `box`, and the property is declared by that object's `defclass` in the same file. It misses a property
+  of a .NET class, an inherited property, and a class from another file.
 - A misspelled member of a .NET value whose type may have subclasses, such as a `System.IO.Stream`. See
   [.NET members](editor-warnings.md#net-members).
 - A function declared to return a type variable, such as `A`, that returns something else. This is missed when the value

@@ -94,6 +94,7 @@ internal sealed partial class Server
                         && name.Position.IsKnown)
                         Assigned(_index.Offset(name.Position), AssignedType(name.Name, written, quiet, ofDotNet: type is not null));
                     if (DeclarationOf(name) is not { } at) continue;
+                    if (type is not null) NoteWritten(name, type);
                     var isSelf = i == 0 && member.HasSelf;
                     if (isSelf && properties.Count > 0 && member.Written.Position.IsKnown)
                     {
@@ -148,7 +149,8 @@ internal sealed partial class Server
             if (!owner.Position.IsKnown || (DeclarationOf(owner) ?? SelfBefore(owner)) is not { } at) return null;
             var made = _selfClasses.GetValueOrDefault(at)
                        ?? (_reassigned.Contains(owner.Name) ? null
-                           : _instances.GetValueOrDefault(at) ?? (KnownAs(owner)?.Type as NamedType)?.Name);
+                           : _instances.GetValueOrDefault(at) ?? _writtenAt.GetValueOrDefault(at)
+                             ?? (KnownAs(owner)?.Type as NamedType)?.Name);
             return made is not null && _classes.TryGetValue(made, out var properties)
                    && properties.TryGetValue(property, out var held)
                 ? held

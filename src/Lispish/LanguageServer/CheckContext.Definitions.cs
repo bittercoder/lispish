@@ -32,6 +32,12 @@ internal sealed partial class Server
             }
         }
 
+        private void NoteWritten(Symbol? parameter, SExprBase type)
+        {
+            if (parameter is { Position.IsKnown: true } && type is Symbol written)
+                _writtenAt[_index.Offset(parameter.Position)] = written.Name;
+        }
+
         // Each definition of the document, for the names of its types and its defaults.
         private void ReadDefinitions(IReadOnlyList<SymbolResolver.Call> calls)
         {
@@ -112,6 +118,12 @@ internal sealed partial class Server
                     GenericResults.Add((closure, body.Last()));
                 if (closure is { Returns.Type: TypeVariable } && body.Last() is List branching)
                     VariableResults.Add((closure, body, branching));
+                foreach (var parameter in parameters.OfType<List>().Where(TypeSyntax.IsAnnotated))
+                {
+                    var (bare, written_) = TypeSyntax.Split(parameter);
+                    NoteWritten((bare is List { IsEmpty: false } pair ? pair.First : bare) as Symbol, written_);
+                }
+
                 if (closure.Types is null) continue;
                 foreach (var parameter in parameters.OfType<List>().Where(TypeSyntax.IsAnnotated))
                 {
