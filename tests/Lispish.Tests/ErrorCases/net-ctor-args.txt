@@ -2,7 +2,7 @@ error: No method takes these arguments
   ┌─ net-ctor-args.lsp:1:1
   │
 1 │ (new System.Text.StringBuilder :x :y :z)
-  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ new System.Text.StringBuilder does not take these arguments
 
 new System.Text.StringBuilder can be given:
 
