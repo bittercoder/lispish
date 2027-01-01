@@ -242,7 +242,6 @@ strict 26:7-26:10 hint strict: str returns String, as worked out | Write it, so 
 strict 32:7-32:11 hint strict: join returns String, as worked out | Write it, so that it is checked and stays so.
 strict 44:7-44:14 hint strict: %spaced returns String, as worked out | Write it, so that it is checked and stays so.
 == src/Lispish/lib/core/supervisors.lsp
-strict 6:7-6:12 hint strict: child returns (List (or (List Any) Keyword)), as worked out | Write it, so that it is checked and stays so.
 strict 15:7-15:26 hint strict: %child-with-restart returns (List Keyword), as worked out | Write it, so that it is checked and stays so.
 strict 17:7-17:16 hint strict: permanent returns (List Keyword), as worked out | Write it, so that it is checked and stays so.
 strict 23:7-23:16 hint strict: transient returns (List Keyword), as worked out | Write it, so that it is checked and stays so.
