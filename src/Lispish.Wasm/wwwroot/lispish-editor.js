@@ -469,8 +469,17 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
         /** The box that the input and its colouring fill, for marks that move with the code. */
         layers: input.parentElement,
         input,
+        /** The coloured copy of the text, which what marks the text is laid over. */
+        painted,
         sync,
         newLine,
+        /** Puts other text in the place of the input's, as typing does, so that it can be undone. */
+        replace(value) {
+            input.focus();
+            const change = changeBetween(input.value, value);
+            if (change) edit(change.start, change.end, change.insert);
+            closeSuggestions();
+        },
         /** Resolves when the brackets for what has been typed are in, which they are a moment after it. */
         settled: () => pending,
         set,

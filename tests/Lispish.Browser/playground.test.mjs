@@ -597,4 +597,55 @@ describe('the Playground', { timeout: 300_000 }, () => {
         await page.locator('.lispish-type:visible').filter({ hasText: 'String' }).first().waitFor({ timeout: 10_000 });
         assert.deepEqual(errors, []);
     });
+
+    // Where a character of the program is on the page.
+    const spotOf = text => page.evaluate(wanted => {
+        const painted = document.querySelector('.lispish-playground .lispish-painted');
+        const walker = document.createTreeWalker(painted, NodeFilter.SHOW_TEXT);
+        const at = painted.textContent.indexOf(wanted);
+        let seen = 0;
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            if (at < seen + node.data.length) {
+                const range = document.createRange();
+                range.setStart(node, at - seen);
+                range.setEnd(node, at - seen + 1);
+                const box = range.getBoundingClientRect();
+                return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+            }
+            seen += node.data.length;
+        }
+    }, text);
+
+    const pointAt = async text => {
+        const { x, y } = await spotOf(text);
+        await page.mouse.move(x, y);
+    };
+
+    test('what is wrong is underlined, said and put right, with a bracket still open', async () => {
+        const marks = page.locator('.lispish-problem-mark');
+        const card = page.locator('.lispish-hover-card');
+        const program = page.getByLabel('Lispish program');
+        await setProgram('(defn f [(n :type Integer)] n)\n(def total 1)\n(f "a")\n(println totl)\n(defn g [x]\n  (+ x 1)');
+        await marks.filter({ hasText: '"a"' }).waitFor();
+
+        await pointAt('"a"');
+        await shows(card, 'f expects n to be');
+        await page.mouse.move(0, 0);
+        await card.waitFor({ state: 'hidden' });
+
+        await pointAt('totl');
+        await card.getByRole('button', { name: 'Apply fix' }).click();
+        await page.waitForFunction(() => document.querySelector('.lispish-playground textarea').value.includes('(println total)'));
+        await marks.filter({ hasText: 'totl' }).waitFor({ state: 'detached' });
+        await program.press('ControlOrMeta+z');
+        assert.match(await program.inputValue(), /totl/);
+        assert.deepEqual(errors, []);
+    });
+
+    test('a name is described where the pointer is on it', async () => {
+        await setProgram('(defn square [(n :type Integer)] (* n n))\n(square 2');
+        await pointAt('square 2');
+        await shows(page.locator('.lispish-hover-card'), '(defn square [(n :type Integer)]');
+        assert.deepEqual(errors, []);
+    });
 });

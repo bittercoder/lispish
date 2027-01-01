@@ -18,6 +18,7 @@ public static partial class Exports
 {
     private static Action<string, string, string>? _replOutput;
     private static readonly PlaygroundSession Repl;
+    private static readonly PlaygroundChecker Checker = new();
 
     static Exports()
     {
@@ -147,6 +148,15 @@ public static partial class Exports
     [JSExport]
     public static string Documentation(string name, string source, int cursor) =>
         Repl.Help(name, source, Math.Clamp(cursor, 0, source.Length)) is { } help ? JsonSerializer.Serialize(help, JsonSerializerOptions.Web) : "";
+
+    /// <summary>What is wrong with a program, as JSON: an array of {start, length, severity, message, fixes: [{title, source}]}.</summary>
+    [JSExport]
+    public static string Check(string source) => JsonSerializer.Serialize(Checker.Check(source), JsonSerializerOptions.Web);
+
+    /// <summary>What the name at an offset is, as JSON: {start, length, markdown}, or an empty string.</summary>
+    [JSExport]
+    public static string Hover(string source, int offset) =>
+        Checker.Hover(source, offset) is { } hover ? JsonSerializer.Serialize(hover, JsonSerializerOptions.Web) : "";
 
     /// <summary>The highlighted parts of the text, as JSON: an array of {start, length, class}.</summary>
     [JSExport]
