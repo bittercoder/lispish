@@ -624,7 +624,7 @@ strict 1:7-1:11 error strict: what bump returns is unknown | Write :returns and 
 both 2:9-2:25 error wrong-type: System.Version.Major can only be read | Remove the set!, or make a new System.Version with the value you want.
 == tests/Lispish.Tests/ErrorCases/dotnet-set-wrong-value.lsp
 strict 1:7-1:14 error strict: what shorten returns is unknown | Write :returns and a type after its parameters.
-both 2:24-2:27 error wrong-type: System.Text.StringBuilder.Length cannot be set to "3" | Give Length a value of type System.Int32.
+both 2:24-2:27 error wrong-type: System.Text.StringBuilder.Length cannot be set to "3" | Give Length a value of type Integer.
 == tests/Lispish.Tests/ErrorCases/dotnet-unknown-specialised-argument.lsp
 both 2:2-2:18 error unknown-type: no type is named DayOfWeek | Did you mean System.DayOfWeek?
 == tests/Lispish.Tests/ErrorCases/duck-path-after-data.lsp
