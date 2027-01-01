@@ -388,16 +388,6 @@ internal sealed partial class Server
                 DeclareMembers(MembersOf(form), word);
         judged.RemoveAll(j => headers.Contains(j.Span.Start) || metadata.Holds(j.Span));
 
-        // The types that a question about a type is written with are read only when it runs.
-        foreach (var (form, headIsLocal, _, _) in judged)
-            if (!headIsLocal && form is { Count: 3, First: Symbol { Name: "expect" or "matches?" or "explain" or "fits?" } asked }
-                && typeSource.IsLanguage(asked))
-            {
-                var named = Named(file, lists, unknown: true);
-                Read(form[1], named);
-                if (asked.Name == "fits?") Read(form[2], named);
-            }
-
         void DeclareMembers(Members members, string word)
         {
             var quiet = Named(file, lists, quiet: true);
@@ -623,6 +613,22 @@ internal sealed partial class Server
         // A verb that is a macro takes code, but one that is a function takes values like any other.
         var skipped = new Spans(Forms(text, syntax.Top, w => NotCalls.Contains(w) && !MemberForms.Contains(w))
             .Concat(FrameVerbs(file, text, syntax.Top, name => LibraryOnce(name) is not null)));
+
+        // The types that a question about a type is written with are read only when it runs.
+        foreach (var (form, headIsLocal, _, span) in judged)
+            if (!headIsLocal && !skipped.Holds(span) && !thrown.Holds(span)
+                && form is { Count: 3, First: Symbol { Name: "expect" or "matches?" or "explain" or "fits?" } asked }
+                && typeSource.IsLanguage(asked))
+            {
+                var named = Named(file, lists, unknown: true);
+                // A local may hold a type.
+                Func<Symbol, TypeExpr> unlessLocal = symbol =>
+                    symbol.Position.IsKnown && byStart.TryGetValue(index.Offset(symbol.Position), out var use) && use.IsLocal
+                        ? TypeExpr.Any
+                        : named(symbol);
+                Read(form[1], unlessLocal);
+                if (asked.Name == "fits?") Read(form[2], unlessLocal);
+            }
 
         foreach (var (written, _, _, _) in resolver.Calls)
         {

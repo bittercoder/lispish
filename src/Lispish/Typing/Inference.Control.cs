@@ -126,7 +126,8 @@ internal sealed partial class Inference
             case "do":
             // Gives what its body ends in, once the transaction commits.
             case "dosync" when parts.Length > 1:
-                result = Last(parts[1..]);
+                // (dosync :isolation :snapshot body...) has an option before its body.
+                result = Last(parts[(head == "dosync" && parts[1] is KeywordValue ? Math.Min(3, parts.Length) : 1)..]);
                 return true;
             case "let" when parts.Length > 2:
                 result = TypeOf(parts[^1]);

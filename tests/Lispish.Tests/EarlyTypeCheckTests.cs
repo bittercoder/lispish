@@ -69,6 +69,10 @@ public sealed class EarlyTypeCheckTests
     [InlineData("(defrecord Flow [x])\n(defn g [x] (expect Flow x))")]
     [InlineData("(defn expect [t x] x)\n(expect Flow 1)")]
     [InlineData("(defmacro m [t x] `(expect ~t ~x))\n(m Integer 1)")]
+    [InlineData("(deftype Port Integer)\n(defn ok? [t x] (matches? t x))\n(ok? Port 1)")]
+    [InlineData("(deftype Port Integer)\n(let [t Port] (expect (List t) (list 1)))")]
+    [InlineData("(require lispish.testing :refer :all)\n(deftest t (is (throws? (expect Flow 1))))")]
+    [InlineData("(defn f [] :returns nil (dosync :isolation :snapshot nil))")]
     public void Check_takes_what_running_does(string source) => Assert.Empty(Found(source));
 
     [Theory]
