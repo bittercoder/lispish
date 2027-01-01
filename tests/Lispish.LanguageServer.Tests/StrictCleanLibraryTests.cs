@@ -29,7 +29,6 @@ public sealed partial class StrictCleanLibraryTests
         "src/Lispish/lib/core/format-cl.lsp",
         "src/Lispish/lib/core/format-clojure.lsp",
         "src/Lispish/lib/core/format-dotnet.lsp",
-        "src/Lispish/lib/core/lists.lsp",
         "src/Lispish/lib/core/match.lsp",
         "src/Lispish/lib/core/ordering.lsp",
         "src/Lispish/lib/core/patterns.lsp",

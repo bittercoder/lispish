@@ -1,0 +1,11 @@
+error: May be nil
+  ┌─ main.lsp:3:78
+  │
+3 │ (defn show [(labels :type (List (or String nil)))] :returns String (join-all labels))
+  │                           ---------------------- labels is declared (List (or String nil))
+  │                                                                              ^^^^^^ this may hold nil, as it is (List (or String nil))
+
+join-all: words must be (List String), but labels may hold nil
+
+Give a value for each nil with ?? where labels is made, or declare words to take nil.
+Checked 1 file: 1 error.

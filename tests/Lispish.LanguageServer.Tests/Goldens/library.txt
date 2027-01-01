@@ -1898,33 +1898,6 @@ strict 71:26-71:33 error strict: the type of options is unknown until it runs | 
 == src/Lispish/lib/core/fstr.lsp
 strict 3:7-3:18 hint strict: %fstr-parts returns (LazySeq Any), as worked out | Write it, so that it is checked and stays so.
 both 27:9-27:13 hint unused: 'name' is never used
-== src/Lispish/lib/core/lists.lsp
-strict 1:7-1:13 error strict: what second returns is unknown | Write :returns and a type after its parameters.
-strict 5:16-5:20 error strict: the type of coll is unknown until it runs | Declare what coll takes, or check it with expect or matches? before the call.
-strict 7:7-7:11 error strict: what caar returns is unknown | Write :returns and a type after its parameters.
-strict 10:10-10:19 error strict: the type of (first x) is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 10:17-10:18 error strict: the type of x is unknown until it runs | Declare what x takes, or check it with expect or matches? before the call.
-strict 12:7-12:11 error strict: what cadr returns is unknown | Write :returns and a type after its parameters.
-strict 15:16-15:17 error strict: the type of x is unknown until it runs | Declare what x takes, or check it with expect or matches? before the call.
-strict 17:7-17:11 hint strict: cdar returns (Seq Any), as worked out | Write it, so that it is checked and stays so.
-strict 20:9-20:18 error strict: the type of (first x) is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 20:16-20:17 error strict: the type of x is unknown until it runs | Declare what x takes, or check it with expect or matches? before the call.
-strict 22:7-22:11 hint strict: cddr returns (Seq Any), as worked out | Write it, so that it is checked and stays so.
-strict 25:15-25:16 error strict: the type of x is unknown until it runs | Declare what x takes, or check it with expect or matches? before the call.
-strict 27:7-27:12 error strict: what caaar returns is unknown | Write :returns and a type after its parameters.
-strict 30:10-30:18 error strict: the type of (caar x) is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 32:7-32:12 error strict: what caadr returns is unknown | Write :returns and a type after its parameters.
-strict 35:10-35:18 error strict: the type of (cadr x) is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 37:7-37:12 error strict: what cadar returns is unknown | Write :returns and a type after its parameters.
-strict 42:7-42:12 error strict: what caddr returns is unknown | Write :returns and a type after its parameters.
-strict 47:7-47:12 hint strict: cdaar returns (Seq Any), as worked out | Write it, so that it is checked and stays so.
-strict 50:9-50:17 error strict: the type of (caar x) is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 52:7-52:12 hint strict: cdadr returns (Seq Any), as worked out | Write it, so that it is checked and stays so.
-strict 55:9-55:17 error strict: the type of (cadr x) is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 57:7-57:12 hint strict: cddar returns (Seq Any), as worked out | Write it, so that it is checked and stays so.
-strict 62:7-62:12 hint strict: cdddr returns (Seq Any), as worked out | Write it, so that it is checked and stays so.
-strict 67:7-67:13 error strict: what cadddr returns is unknown | Write :returns and a type after its parameters.
-strict 72:7-72:13 hint strict: cddddr returns (Seq Any), as worked out | Write it, so that it is checked and stays so.
 == src/Lispish/lib/core/logic.lsp
 strict 2:7-2:11 hint strict: nil? returns Boolean, as worked out | Write it, so that it is checked and stays so.
 strict 7:7-7:11 hint strict: not= returns Boolean, as worked out | Write it, so that it is checked and stays so.
@@ -2296,7 +2269,6 @@ strict 200:38-200:42 error strict: the type of coll is unknown until it runs | D
 strict 204:7-204:10 error strict: what %at returns is unknown | Write :returns and a type after its parameters.
 strict 209:7-209:13 hint strict: remove returns (LazySeq Any), as worked out | Write it, so that it is checked and stays so.
 strict 214:24-214:51 error strict: the type of (%answer "remove" (pred x)) is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 214:54-214:58 error strict: the type of coll is unknown until it runs | Declare what coll takes, or check it with expect or matches? before the call.
 strict 216:7-216:13 error strict: what mapcat returns is unknown | Write :returns and a type after its parameters.
 strict 227:7-227:16 error strict: what %for-each returns is unknown | Write :returns and a type after its parameters.
 strict 230:7-230:16 error strict: what %for-from returns is unknown | Write :returns and a type after its parameters.
@@ -2310,7 +2282,7 @@ strict 239:16-239:20 error strict: the type of part is unknown until it runs | D
 strict 240:9-242:56 error strict: the type of (lazy-seq (if (empty? (rest part)) (%for-from f items) (%for… is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 240:37-240:41 error strict: the type of part is unknown until it runs | Declare what part takes, or check it with expect or matches? before the call.
 strict 242:40-242:44 error strict: the type of part is unknown until it runs | Declare what part takes, or check it with expect or matches? before the call.
-strict 244:7-244:19 error strict: what %mapcat-part returns is unknown | Write :returns and a type after its parameters.
+strict 244:7-244:19 hint strict: %mapcat-part returns (or Seq nil), as worked out | Write it, so that it is checked and stays so.
 strict 251:7-251:10 error strict: what vec returns is unknown | Write :returns and a type after its parameters.
 strict 257:7-257:17 error strict: what take-while returns is unknown | Write :returns and a type after its parameters.
 strict 264:7-264:18 error strict: what %take-while returns is unknown | Write :returns and a type after its parameters.
