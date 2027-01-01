@@ -44,7 +44,7 @@ public sealed record VectorValue(ImmutableArray<SExprBase> Items) : SExprBase, I
 [System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 internal sealed record VectorTail(ImmutableArray<SExprBase> Items, int Start) : SExprBase, ISequence
 {
-    internal override string KindName => KindNames.List;
+    internal override string KindName => "Seq";
 
     public bool TryUncons(out SExprBase first, out ISequence rest)
     {

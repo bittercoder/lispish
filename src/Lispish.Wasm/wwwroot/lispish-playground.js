@@ -380,5 +380,6 @@ export function mountPlayground(container, { runtime = createRuntime(), replRunt
     switchTo(Object.hasOwn(modes, asked) ? asked : 'playground');
     showLayout();
     code.editor.show();
+    code.check.show();
     runtime.start();
 }

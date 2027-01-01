@@ -5,7 +5,7 @@
 
 (defn %freg-ended? [(fl :type Map)] :returns Boolean (any? (fn [s] (equals s (flow/status fl))) %fi-terminal))
 
-(defn %freg-all [] :returns Map (expect Map (deref %frun-registry)))
+(defn %freg-all [] :returns Map (deref %frun-registry))
 
 (defn flow/registered
   "The flows started in this evaluator that are running, and the newest 16 that have ended, oldest first."
@@ -36,7 +36,7 @@
               :mermaid (flow/->mermaid snapshot :key false)
               :mermaidIds (reduce (fn [(m :type Map) k] (assoc m k (get ids k))) {} (keys ids))
               :nodes (apply vector (map (fn [(e :type Map)] (hash-map :id (get e :id) :kind (get (expect Map (get e :node)) :kind)
-                                                          :label (get e :label) :loc (get (expect Map (get e :node)) :loc)))
+                                                                      :label (get e :label) :loc (get (expect Map (get e :node)) :loc)))
                                         (expect Seq (get view :nodes)))))))
 
 (defn flow/control

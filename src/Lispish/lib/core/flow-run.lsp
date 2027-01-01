@@ -731,7 +731,7 @@
                  :title "Not a running flow" :label "this is not given a running flow"
                  :hint "flow/start gives one, as in (flow/start graph)."))
   (reset! (expect Atom (get fl :seen)) true)
-  (expect Map fl))
+  fl)
 
 (defn flow/status
   "The status of a running flow: :running, :paused, :draining, or at the end :completed, :stopped or :failed."

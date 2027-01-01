@@ -35,14 +35,15 @@
       samples
       (%fi-add samples s)))
 
-(defn %fi-at [(sample :type (or Map nil))] :returns Number (expect Number (get sample :at)))
+(defn %fi-at [(sample :type (or Map nil))] :returns Number (get sample :at))
 
 (defn %fi-add [(samples :type (Seq Map)) (s :type Map)] :returns (Seq Map)
   (let [at (%fi-at s)
         all (append (filter (fn [(x :type Map)] (< (%fi-at x) at)) samples) (list s))
         cutoff (- at %fi-window)
         base (last (filter (fn [(x :type Map)] (<= (%fi-at x) cutoff)) all))
-        kept (if (some? base) (filter (fn [(x :type Map)] (>= (%fi-at x) (%fi-at base))) all) all)
+        base-at (if (some? base) (%fi-at base))
+        kept (if (some? base) (filter (fn [(x :type Map)] (>= (%fi-at x) base-at)) all) all)
         n (count kept)]
     (if (> n %fi-max-samples) (drop (- n %fi-max-samples) kept) kept)))
 
@@ -90,20 +91,20 @@
 
 ; ---- why a flow is stuck
 
-(defn %fi-nodes [(snapshot :type Map)] :returns Map (expect Map (get snapshot :nodes)))
-(defn %fi-edges [(snapshot :type Map)] :returns (Seq Map) (expect (Seq Map) (?? (get snapshot :edges) [])))
-(defn %fi-node [(snapshot :type Map) id] :returns (or Map nil) (expect (or Map nil) (get (%fi-nodes snapshot) id)))
+(defn %fi-nodes [(snapshot :type Map)] :returns Map (get snapshot :nodes))
+(defn %fi-edges [(snapshot :type Map)] :returns (Seq Map) (?? (get snapshot :edges) []))
+(defn %fi-node [(snapshot :type Map) id] :returns (or Map nil) (get (%fi-nodes snapshot) id))
 (defn %fi-state [(snapshot :type Map) id] :returns Any (get (%fi-node snapshot id) :state))
 
 (defn %fi-order [(snapshot :type Map)] :returns Seq
-  (expect Seq (?? (get snapshot :order) (sort (fn [a b] (< (str a) (str b))) (keys (%fi-nodes snapshot))))))
+  (?? (get snapshot :order) (sort (fn [a b] (< (str a) (str b))) (keys (%fi-nodes snapshot)))))
 
 (defn %fi-verdict [reason bottleneck (chain :type (or Seq nil)) explanation] :returns Map
   (hash-map :stuck? true :bottleneck bottleneck :reason reason :chain (if (some? chain) (apply vector chain) nil) :explanation explanation))
 
 (def %fi-fine (hash-map :stuck? false :bottleneck nil :reason nil :chain nil :explanation nil))
 
-(defn %fi-error [(snapshot :type Map) id] :returns (or Map nil) (expect (or Map nil) (get (%fi-node snapshot id) :last-error)))
+(defn %fi-error [(snapshot :type Map) id] :returns (or Map nil) (get (%fi-node snapshot id) :last-error))
 
 (defn %fi-failed [(snapshot :type Map) (order :type Seq)] :returns (or Map nil)
   (let [failed (filter (fn [id] (equals (%fi-state snapshot id) :failed)) order)
@@ -180,7 +181,7 @@
           (equals status :failed) (%fi-verdict :failed nil nil "the flow failed")
           (equals status :paused) (%fi-verdict :paused nil nil "the flow is paused: no worker starts a new item until it is resumed")
           (not (%fi-in? status '(:running :draining))) %fi-fine
-          :else (expect Map (?? (%fi-blocked snapshot order) (%fi-starved snapshot order) %fi-fine)))))
+          :else (?? (%fi-blocked snapshot order) (%fi-starved snapshot order) %fi-fine))))
 
 (defn %fi-diagnosis [(snapshot :type Map)] :returns (or Map nil)
   (let [w (%fi-why snapshot)]
@@ -203,18 +204,19 @@
   (check-arg every (or (nil? every) (and (integer? every) (pos? every))) "a number of milliseconds above zero"
              :hint "Give the time between snapshots, such as :every 500.")
   (let [ms (?? every 500)
+        running (expect Map fl)
         stopped (atom false)
         stop (promise-chan)
         ended (promise-chan)]
-    (go (await (flow/wait (expect Map fl))) (close! (expect Chan ended)))
+    (go (await (flow/wait running)) (close! ended))
     (go (let [live (atom true)]
           (while (deref live)
-                 (let [snapshot (flow/inspect (expect Map fl))]
+                 (let [snapshot (flow/inspect running)]
                    (unless (deref stopped) (f snapshot))
                    (if (or (deref stopped) (%fi-in? (get snapshot :status) %fi-terminal))
                        (reset! live false)
                        (await (alts (list ((deref flow/%timer) ms) stop ended))))))))
-    (fn [] (reset! stopped true) (close! (expect Chan stop)) nil)))
+    (fn [] (reset! stopped true) (close! stop) nil)))
 
 ; ---- watching
 

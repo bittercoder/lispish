@@ -293,6 +293,8 @@ internal sealed partial class Inference(ITypeSource source)
     {
         switch (name)
         {
+            case "send" when arguments is [var to, var message, ..]:
+                return TypeOf(to) is { } receiver ? Sent(receiver.Type, message) : null;
             // Its signature has one parameter, but one collection gives a set of its items, and so do several arguments.
             case "set":
                 if (arguments is not [var only]) return Items("Set", arguments);
@@ -310,7 +312,12 @@ internal sealed partial class Inference(ITypeSource source)
                 if (TypeOf(arguments[0]) is not { Type: NamedType { Arguments: [var held] } container } into) return null;
                 foreach (var added in arguments.Skip(1))
                     held = Unify.Join(held, TypeOf(added)?.Type ?? TypeExpr.Any);
-                return into with { Type = new NamedType(container.Name, held) };
+                // Adding to a lazy sequence gives one that is not lazy.
+                return into with { Type = new NamedType(container.Name == "LazySeq" ? "Seq" : container.Name, held) };
+            // Only in front of a list or nil does cons give a List.
+            case "cons" when arguments.Length == 2
+                && TypeOf(arguments[1]) is { Type: NamedType { Name: "LazySeq" or "Vector", Arguments: [var rest] } } tail:
+                return tail with { Type = new NamedType("Seq", Unify.Join(rest, TypeOf(arguments[0])?.Type ?? TypeExpr.Any)) };
             case "nth" when arguments.Length is 2 or 3:
                 return Nth(arguments);
             case "get" when arguments.Length >= 2:

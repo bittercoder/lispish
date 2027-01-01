@@ -44,7 +44,10 @@ internal static class Blamed
         internal static string Describe(SExprBase value)
         {
             var name = TypeName(value);
-            return value is NilValue ? name : $"{("AEIOU".Contains(name[0]) ? "an" : "a")} {name}";
+            return value is NilValue ? name
+                : name == "LazySeq" ? "a lazy sequence"
+                : name == "Seq" ? "a sequence"
+                : $"{("AEIOU".Contains(name[0]) ? "an" : "a")} {name}";
         }
     }
 
