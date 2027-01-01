@@ -124,6 +124,9 @@ public sealed class ScriptTests : IDisposable
         Assert.All(Highlighter.Classify(source)[..line], style => Assert.Equal(Style.Comment, style));
         Assert.Equal(source, Formatter.Format(source));
         Assert.Single(Parser.ParseAll(source));
+        const string unindented = "#!/usr/bin/env -S lispish \"(\n(say\n1)";
+        Assert.Equal("#!/usr/bin/env -S lispish \"(\n(say)\n1",
+            Parinfer.Apply(Parinfer.Mode.Indent, unindented, unindented, unindented.Length).Text);
     }
 
     [Fact]
