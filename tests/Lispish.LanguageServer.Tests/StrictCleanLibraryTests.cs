@@ -24,7 +24,6 @@ public sealed partial class StrictCleanLibraryTests
         "src/Lispish/lib/core/flow-render.lsp",
         "src/Lispish/lib/core/flow-run.lsp",
         "src/Lispish/lib/core/flow-svg.lsp",
-        "src/Lispish/lib/core/flow.lsp",
         "src/Lispish/lib/core/format-cl.lsp",
         "src/Lispish/lib/core/format-clojure.lsp",
         "src/Lispish/lib/core/format-dotnet.lsp",
