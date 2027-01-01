@@ -53,6 +53,10 @@ internal sealed partial class Server
         var bindings = new HashSet<int>(); // lists of fstr and $ that start with a name they bind
         var calls = resolver.Calls;
         var unions = new Evaluator.NotedUnions();
+        // A generic union of a required file is a type's name too, whatever case it starts with.
+        foreach (var (name, type) in TypesOf(file, lists))
+            if (TypeDefs.Of(type) is { Definition: { Kind: TypeDefKind.Sum, Parameters.Count: > 0 } })
+                unions.Generic.Add(name);
         var top = forms.Select(f => index.Offset(f.Position)).ToHashSet();
         // The resolver reads another parse, so the lists are told apart by where they are written.
         foreach (var (written, local, step, canWait) in calls.OrderBy(c => index.Offset(c.Form.Position)))
