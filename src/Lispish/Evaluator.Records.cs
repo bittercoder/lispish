@@ -476,6 +476,7 @@ public sealed partial class Evaluator
                     {
                         Fault = (TitleFor(said.Type, given), inside is null ? $"this is {kind}" : $"{where} is {kind}"),
                         Wanted = ($"{type.Name} expects {where} to be:", expected, shown),
+                        Within = inside is null ? null : inside.PositionIn,
                         Hint = inside is null || said.Type is DeclaredProtocol ? Advice(said, given)
                             : given is NilValue ? $"To let it be nil, declare it as (or {said.Written} nil)."
                             : "Give a value that fits, or change the declared type."

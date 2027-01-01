@@ -7,8 +7,8 @@ covers the type system.
 
 ## Signatures
 
-Write a typed parameter as `(name :type T)`, and the return type as `:returns T`. You can use .NET's type names, such as
-`Int32` and `Decimal`. `Integer` is a whole number of any size.
+Write a typed parameter as `(name :type T)`, where `T` is the type. To declare the return type, write `:returns T` after
+the parameters. You can use .NET's type names, such as `Int32` and `Decimal`. `Integer` is a whole number of any size.
 
 ```compare csharp
 int Add(int a, int b) => a + b;
@@ -127,10 +127,14 @@ var longer = book with { Pages = 420 };
 ;=> 420
 ```
 
+`:title` and `:pages` come from the fields `title` and `pages`. `(:pages book)` reads a field, and
+`(with book :pages 420)` copies the record with `:pages` changed.
+
 C# has no equivalent of a *shape*. A shape is a type for a dictionary: it says which keys the dictionary has, and the
 type of each value. With one, you can check plain data without making a class for it.
 
-Use `deftype` to give a shape a name. See [shapes](shapes.md).
+Use `deftype` to give a shape a name. Below, `:city` is a key and `String` is the type of its value.
+`(Optional String)` means that the dictionary can leave out `:zip`. See [shapes](shapes.md).
 
 ```lisp
 (deftype Address {:city String :zip (Optional String)})
@@ -150,8 +154,11 @@ In C#, a `switch` over an ordinary record hierarchy needs a `_` arm. If you add 
 `switch` expressions don't handle it. A Lispish [union](unions.md) is a fixed set of cases, and a `match` has to cover
 every one.
 
-C# 15's `closed` and `union` types solve the same problem. Lispish can declare
-[closed classes](closed-classes.md) and [unions of .NET types](union-types.md) for .NET.
+C# 15's `closed` and `union` types solve the same problem. If C# code has to use your type, Lispish can also declare
+[closed classes](closed-classes.md) and [unions of .NET types](union-types.md).
+
+In `defunion`, each case has a name and typed fields. In `match`, `(Paid amount)` matches a `Paid` and names its field
+`amount`. The `M` in `5M` makes a decimal, as in C#.
 
 ```compare csharp
 abstract record Payment;

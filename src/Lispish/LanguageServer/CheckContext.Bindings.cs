@@ -90,7 +90,7 @@ internal sealed partial class Server
                              written => Read(written, quiet).Type is NamedType full ? full.Name : written.ToSyntax())
                              is (var given, var own, var from))
                 {
-                    Bodies.Add(member with { Returns = given, ReturnsElsewhere = !own, Base = from });
+                    Bodies.Add(member with { Returns = given, ReturnsElsewhere = !own, Base = from, Clause = inherited });
                 }
                 else Bodies.Add(member);
                 var signature = word == "extend" && form is { Count: > 2 } && form[2] is Symbol extends

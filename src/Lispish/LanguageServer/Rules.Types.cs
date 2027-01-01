@@ -328,7 +328,7 @@ internal sealed partial class Server
             foreach (var (form, headIsLocal, isStep, span) in Judged)
                 if (!headIsLocal && !isStep && !Skipped.Holds(span) && !Thrown.Holds(span)
                     && TypeSource.DotNetCall(form) is var (member, taken))
-                    foreach (var wrong in Evaluator.UnfitArguments(member, taken, KnownAs, TypeSource.IsLanguage, Context.Judgements))
+                    foreach (var wrong in Evaluator.UnfitArguments(member, taken, KnownAs, TypeSource.IsLanguage, Context.Judgements, builtIn: true))
                         Report(wrong);
         }
 
