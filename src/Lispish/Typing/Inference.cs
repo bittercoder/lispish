@@ -298,7 +298,7 @@ internal sealed partial class Inference(ITypeSource source)
                 if (TypeOf(arguments[0]) is not { } whole) return null;
                 return TypeSubstitution.WithoutNil(whole.Type) switch
                 {
-                    NamedType { Name: "Map" } => whole with { Type = new NamedType("Map", TypeExpr.Any, TypeExpr.Any) },
+                    var kind when kind.Equals(TypeExpr.Nil) || kind is NamedType { Name: "Map" } => whole with { Type = new NamedType("Map", TypeExpr.Any, TypeExpr.Any) },
                     NamedType { Name: "Vector" } => whole with { Type = new NamedType("Vector", TypeExpr.Any) },
                     _ => null
                 };

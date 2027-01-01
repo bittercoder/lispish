@@ -54,6 +54,9 @@ public sealed class TypeLibraryGapTests
         Assert.Contains(Found("(defn f [(a :type Atom)] :returns String (text (swap! a (partial + 1))))"),
             m => m.Contains("unknown until it runs"));
 
+    [Fact]
+    public void Assoc_of_nil_is_a_map() => Assert.Empty(Found("(defn f [] :returns Any (table (assoc nil :k 1)))"));
+
     [Theory]
     [InlineData("(defn f [(xs :type (Seq String))] :returns Any (table (reduce (fn [acc x] (assoc acc x 1)) {} xs)))")]
     [InlineData("(defn f [(xs :type (Seq String))] (whole (reduce (fn [acc x] (+ acc 1)) 0 xs)))")]

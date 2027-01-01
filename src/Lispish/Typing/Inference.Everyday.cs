@@ -175,64 +175,83 @@ internal sealed partial class Inference
         Assuming(() =>
         {
             if (TypeOf(start) is not { } first) return null;
-            Inferred? held = first with { Type = SumTypes.Widened(first.Type), Why = $"{name.Name} is an atom of {Said(start)}" };
-            var changed = true;
-            for (var round = 0; changed && held is not null && round < Rounds; round++)
+            var made = first with { Type = SumTypes.Widened(first.Type), Why = $"{name.Name} is an atom of {Said(start)}" };
+            var held = Widest(made, before =>
             {
-                var before = held;
+                Inferred? next = before;
                 foreach (var write in writes)
                 {
                     // What a write reads of the atom is what it holds so far.
-                    _cellTypes[at] = held;
+                    _cellTypes[at] = next;
                     switch (((Symbol)write.First).Name)
                     {
                         case "reset!" when write.Count == 3:
-                            held = Widen(held, write[2]);
+                            next = Widen(next, write[2]);
                             break;
                         case "compare-and-set!" when write.Count == 4:
-                            held = Widen(held, write[3]);
+                            next = Widen(next, write[3]);
                             break;
                         case "swap!" when write.Count > 2:
-                            held = Swapped(held, write);
+                            next = Swapped(next, write);
                             break;
                     }
 
-                    if (held is null) break;
+                    if (next is null) break;
                 }
 
-                changed = !ReferenceEquals(before, held);
-                Forget();
-            }
+                return next;
+            });
 
             // An atom that only ever holds nil is waiting for something that is written elsewhere.
-            return changed || held?.Type.Equals(TypeExpr.Nil) == true ? null : held;
+            return held?.Type.Equals(TypeExpr.Nil) == true ? null : held;
         });
+
+    // What a type that starts so comes to where each turn widens it, or null where it does not come to rest.
+    private Inferred? Widest(Inferred start, Func<Inferred, Inferred?> turn)
+    {
+        var held = start;
+        for (var round = 0; round < Rounds; round++)
+        {
+            var next = turn(held);
+            Forget();
+            if (next is null) return null;
+            if (ReferenceEquals(next, held)) return held;
+            held = next;
+        }
+
+        return null;
+    }
 
     // (swap! cell f args...) writes what (f held args...) gives.
     private Inferred? Swapped(Inferred? held, List write) =>
-        held is null || Written(held, write) is not { } code ? null : Widen(held, code);
+        held is null ? null : Running(held, write, code => Widen(held, code));
 
     // What swap! gives, which is what it writes, or else what is known of all that the cell holds.
     private Inferred? Swap(List write)
     {
         var held = write[1] is Symbol cell ? CellOf(cell) : null;
-        var written = Assuming(() => Written(held, write) is { } code ? TypeOf(code) : null);
+        var written = Assuming(() => Running(held, write, TypeOf));
         return written is null || written.Type.Equals(TypeExpr.Any) ? held : written;
     }
 
-    // The code that a swap! runs, with what the cell holds standing in for its first argument; null where that
-    // cannot be written.
-    private SExprBase? Written(Inferred? held, List write)
+    // Asks of the code that a swap! runs, with what the cell holds standing in for its first argument; null where
+    // that cannot be written.
+    private Inferred? Running(Inferred? held, List write, Func<SExprBase, Inferred?> ask)
     {
-        var given = new Symbol("held");
-        if (held is not null) _given[given] = held;
+        // No source can write the space, so where nothing is known it is looked up as nothing.
+        var given = new Symbol("held cell");
         var parts = write.ToArray();
-        return parts[2] switch
+        var code = parts[2] switch
         {
             Symbol or KeywordValue => BindingList.Build([parts[2], given, .. parts[3..]], write.Position),
             List { Count: >= 3, First: Symbol { Name: "fn" or "lambda" } } lambda => lambda.Last(),
             _ => null
         };
+        if (code is null) return null;
+        if (held is not null) _given[given] = held;
+        var found = ask(code);
+        _given.Remove(given);
+        return found;
     }
 
     // What reduce has so far: its start, and all that the function gives of that.
@@ -246,20 +265,13 @@ internal sealed partial class Inference
         return Assuming(() =>
         {
             if (TypeOf(call[2]) is not { } start) return null;
-            Inferred? held = start with { Type = SumTypes.Widened(start.Type), Why = $"{so.Name} starts as {Said(call[2])}" };
-            var changed = true;
-            for (var round = 0; changed && held is not null && round < Rounds; round++)
+            var first = start with { Type = SumTypes.Widened(start.Type), Why = $"{so.Name} starts as {Said(call[2])}" };
+            return Widest(first, held =>
             {
-                Forget();
                 _bound[at] = held;
                 _probedBindings!.Add(at);
-                var next = Widen(held, lambda.Last());
-                changed = !ReferenceEquals(next, held);
-                held = next;
-            }
-
-            _probedBindings!.Add(at);
-            return changed ? null : held;
+                return Widen(held, lambda.Last());
+            });
         });
     }
 
