@@ -1,0 +1,147 @@
+== examples/coffee-shop/shop.lsp
+strict 13:7-13:11 hint strict: has? returns Boolean, as worked out | Write it, so that it is checked and stays so.
+strict 14:87-14:93 error strict: the type of recipe is unknown until it runs | Declare what recipe takes, or check it with expect or matches? before the call.
+strict 16:7-16:13 hint strict: use-up returns (or Map Vector), as worked out | Write it, so that it is checked and stays so.
+strict 17:40-17:44 error strict: the type of left is unknown until it runs | Declare what left takes, or check it with expect or matches? before the call.
+strict 17:59-17:80 error strict: the type of (get left ingredient) is unknown until it runs | Check it with expect, or ask with matches? before the call.
+strict 17:81-17:104 error strict: the type of (get recipe ingredient) is unknown until it runs | Check it with expect, or ask with matches? before the call.
+strict 19:17-19:23 error strict: the type of recipe is unknown until it runs | Declare what recipe takes, or check it with expect or matches? before the call.
+strict 21:7-21:14 hint strict: add-one returns (or Map Vector), as worked out | Write it, so that it is checked and stays so.
+strict 22:10-22:16 error strict: the type of counts is unknown until it runs | Declare what counts takes, or check it with expect or matches? before the call.
+strict 22:28-22:46 error strict: the type of (get counts drink) is unknown until it runs | Check it with expect, or ask with matches? before the call.
+strict 25:7-25:11 error strict: what make returns is unknown | Write :returns and a type after its parameters.
+strict 36:7-36:12 error strict: what order returns is unknown | Write :returns and a type after its parameters.
+strict 39:7-39:14 error strict: what restock returns is unknown | Write :returns and a type after its parameters.
+strict 41:34-41:53 error strict: the type of (get (deref stock) :beans) is unknown until it runs | Check it with expect, or ask with matches? before the call.
+strict 41:54-41:59 error strict: the type of beans is unknown until it runs | Declare what beans takes, or check it with expect or matches? before the call.
+strict 42:33-42:51 error strict: the type of (get (deref stock) :milk) is unknown until it runs | Check it with expect, or ask with matches? before the call.
+strict 42:52-42:56 error strict: the type of milk is unknown until it runs | Declare what milk takes, or check it with expect or matches? before the call.
+strict 54:36-54:44 error strict: the type of (deref journal) is unknown until it runs | Check it with expect, or ask with matches? before the call.
+== examples/flows/live-demo.lsp
+strict 7:13-7:25 hint strict: enrich-order returns (Map Keyword Any), as worked out | Write it, so that it is checked and stays so.
+strict 9:20-9:21 error strict: the type of n is unknown until it runs | Declare what n takes, or check it with expect or matches? before the call.
+strict 11:7-11:18 error strict: what check-order returns is unknown | Write :returns and a type after its parameters.
+strict 12:17-12:32 error strict: the type of (get order :id) is unknown until it runs | Check it with expect, or ask with matches? before the call.
+strict 24:26-24:32 error strict: the type of orders is unknown until it runs | Check it with expect, or ask with matches? before the call.
+== examples/playground/010-hello.lsp
+strict 7:7-7:12 hint strict: greet returns String, as worked out | Write it, so that it is checked and stays so.
+== examples/playground/020-recursion.lsp
+strict 5:7-5:16 hint strict: factorial returns Number, as worked out | Write it, so that it is checked and stays so.
+strict 8:10-8:11 error strict: the type of n is unknown until it runs | Declare what n takes, or check it with expect or matches? before the call.
+strict 8:26-8:27 error strict: the type of n is unknown until it runs | Declare what n takes, or check it with expect or matches? before the call.
+== examples/playground/030-flow.lsp
+strict 11:31-11:36 error strict: the type of fruit is unknown until it runs | Check it with expect, or ask with matches? before the call.
+== examples/playground/100-pipelines.lsp
+strict 12:22-12:23 error strict: the type of x is unknown until it runs | Declare what x takes, or check it with expect or matches? before the call.
+strict 12:24-12:25 error strict: the type of x is unknown until it runs | Declare what x takes, or check it with expect or matches? before the call.
+== examples/playground/110-matching.lsp
+strict 9:7-9:15 hint strict: describe returns String, as worked out | Write it, so that it is checked and stays so.
+strict 19:55-19:59 error strict: the type of more is unknown until it runs | Check it with expect, or ask with matches? before the call.
+== examples/playground/130-lazy.lsp
+strict 6:7-6:19 error strict: what numbers-from returns is unknown | Write :returns and a type after its parameters.
+strict 7:21-7:43 error strict: the type of (numbers-from (+ n 1)) is unknown until it runs | Check it with expect, or ask with matches? before the call.
+strict 7:38-7:39 error strict: the type of n is unknown until it runs | Declare what n takes, or check it with expect or matches? before the call.
+strict 9:9-9:27 error strict: the type of (numbers-from 100) is unknown until it runs | Check it with expect, or ask with matches? before the call.
+strict 11:7-11:13 hint strict: prime? returns Boolean, as worked out | Write it, so that it is checked and stays so.
+strict 12:32-12:33 error strict: the type of n is unknown until it runs | Declare what n takes, or check it with expect or matches? before the call.
+strict 12:34-12:35 error strict: the type of d is unknown until it runs | Declare what d takes, or check it with expect or matches? before the call.
+strict 13:41-13:42 error strict: the type of d is unknown until it runs | Declare what d takes, or check it with expect or matches? before the call.
+strict 13:43-13:44 error strict: the type of d is unknown until it runs | Declare what d takes, or check it with expect or matches? before the call.
+strict 13:50-13:66 error strict: the type of (numbers-from 2) is unknown until it runs | Check it with expect, or ask with matches? before the call.
+strict 16:25-16:41 error strict: the type of (numbers-from 2) is unknown until it runs | Check it with expect, or ask with matches? before the call.
+== examples/playground/140-errors.lsp
+strict 6:7-6:15 hint strict: withdraw returns Number, as worked out | Write it, so that it is checked and stays so.
+strict 8:6-8:13 error strict: the type of balance is unknown until it runs | Declare what balance takes, or check it with expect or matches? before the call.
+strict 8:14-8:20 error strict: the type of amount is unknown until it runs | Declare what amount takes, or check it with expect or matches? before the call.
+both 16:10-16:17 warning undefined-symbol: 'greting' is not defined | Did you mean greeting?
+== examples/playground/148-metadata.lsp
+strict 9:7-9:13 hint strict: orders returns String, as worked out | Write it, so that it is checked and stays so.
+strict 10:7-10:12 hint strict: users returns String, as worked out | Write it, so that it is checked and stays so.
+== examples/playground/160-types-typed-parameters.lsp
+strict 16:27-16:45 error strict: the type of (check (order 42)) is unknown until it runs | Check it with expect, or ask with matches? before the call.
+strict 17:47-17:57 error strict: the type of (unknowns) is unknown until it runs | Check it with expect, or ask with matches? before the call.
+== examples/playground/161-types-sets-of-values.lsp
+strict 8:7-8:12 hint strict: paint returns String, as worked out | Write it, so that it is checked and stays so.
+== examples/playground/162-types-shapes.lsp
+strict 8:7-8:14 hint strict: summary returns String, as worked out | Write it, so that it is checked and stays so.
+== examples/playground/164-types-argument-rules.lsp
+strict 6:7-6:12 error strict: what fetch returns is unknown | Write :returns and a type after its parameters.
+strict 15:27-15:56 error strict: the type of (check (fetch :source :file)) is unknown until it runs | Check it with expect, or ask with matches? before the call.
+== examples/playground/165-types-constraints.lsp
+strict 11:7-11:12 hint strict: boxes returns Number, as worked out | Write it, so that it is checked and stays so.
+== examples/playground/166-types-type-variables.lsp
+strict 8:7-8:16 error strict: what larger returns is unknown | Write :returns and a type after its parameters.
+== examples/playground/167-types-computed-types.lsp
+strict 7:7-7:13 hint strict: change returns (List Any), as worked out | Write it, so that it is checked and stays so.
+== examples/playground/168-types-effects.lsp
+strict 6:7-6:13 hint strict: double returns Number, as worked out | Write it, so that it is checked and stays so.
+strict 6:23-6:24 error strict: the type of x is unknown until it runs | Declare what x takes, or check it with expect or matches? before the call.
+strict 7:7-7:12 error strict: what shout returns is unknown | Write :returns and a type after its parameters.
+strict 8:7-8:13 error strict: what report returns is unknown | Write :returns and a type after its parameters.
+strict 14:7-14:11 hint strict: area returns Number, as worked out | Write it, so that it is checked and stays so.
+strict 14:36-14:37 error strict: the type of w is unknown until it runs | Declare what w takes, or check it with expect or matches? before the call.
+strict 14:38-14:39 error strict: the type of h is unknown until it runs | Declare what h takes, or check it with expect or matches? before the call.
+== examples/playground/169-types-strict-mode.lsp
+both 13:7-13:9 error strict: what id returns is unknown | Write :returns and a type after its parameters.
+== examples/playground/170-types-finding.lsp
+strict 7:7-7:15 hint strict: total-of returns Integer, as worked out | Write it, so that it is checked and stays so.
+== examples/playground/171-types-protocols.lsp
+strict 9:7-9:16 hint strict: print-all returns (Seq Any), as worked out | Write it, so that it is checked and stays so.
+== examples/playground/172-types-intersections.lsp
+strict 9:7-9:12 hint strict: label returns String, as worked out | Write it, so that it is checked and stays so.
+== examples/playground/201-column-types.lsp
+strict 11:7-11:12 hint strict: total returns (Frame {:units Int64}), as worked out | Write it, so that it is checked and stays so.
+== examples/playground/302-declarations.lsp
+strict 10:7-10:12 error strict: what fresh returns is unknown | Write :returns and a type after its parameters.
+strict 11:7-11:12 error strict: what shout returns is unknown | Write :returns and a type after its parameters.
+== examples/playground/320-reflection.lsp
+strict 8:12-8:49 error strict: the type of (:parameters (first (signature map))) is unknown until it runs | Check it with expect, or ask with matches? before the call.
+strict 8:32-8:47 error strict: the type of (signature map) is unknown until it runs | Check it with expect, or ask with matches? before the call.
+== examples/playground/330-linq.lsp
+strict 9:49-9:50 error strict: the type of w is unknown until it runs | Declare what w takes, or check it with expect or matches? before the call.
+strict 10:15-10:25 error strict: the type of long-words is unknown until it runs | Check it with expect, or ask with matches? before the call.
+strict 12:46-12:47 error strict: the type of w is unknown until it runs | Declare what w takes, or check it with expect or matches? before the call.
+strict 15:46-15:47 error strict: the type of w is unknown until it runs | Declare what w takes, or check it with expect or matches? before the call.
+strict 18:33-18:34 error strict: the type of w is unknown until it runs | Declare what w takes, or check it with expect or matches? before the call.
+strict 19:28-19:29 error strict: the type of w is unknown until it runs | Declare what w takes, or check it with expect or matches? before the call.
+== examples/playground/410-supervisors.lsp
+strict 12:13-12:20 error strict: what current returns is unknown | Write :returns and a type after its parameters.
+strict 12:32-12:75 error strict: the type of (first (await (call boss :which-children))) is unknown until it runs | Check it with expect, or ask with matches? before the call.
+strict 12:39-12:74 error strict: the type of (await (call boss :which-children)) is unknown until it runs | Check it with expect, or ask with matches? before the call.
+strict 14:14-14:31 error strict: the type of (await (current)) is unknown until it runs | Check it with expect, or ask with matches? before the call.
+strict 16:7-16:10 error strict: the type of old is unknown until it runs | Check it with expect, or ask with matches? before the call.
+strict 19:14-19:31 error strict: the type of (await (current)) is unknown until it runs | Check it with expect, or ask with matches? before the call.
+== examples/playground/420-channels.lsp
+strict 9:13-9:19 error strict: what worker returns is unknown | Write :returns and a type after its parameters.
+strict 11:21-11:22 error strict: the type of n is unknown until it runs | Check it with expect, or ask with matches? before the call.
+strict 12:55-12:56 error strict: the type of n is unknown until it runs | Check it with expect, or ask with matches? before the call.
+strict 12:57-12:58 error strict: the type of n is unknown until it runs | Check it with expect, or ask with matches? before the call.
+both 17:11-17:12 hint unused: 'i' is never used
+== examples/playground/430-transactions.lsp
+strict 8:7-8:10 hint strict: fee returns Number, as worked out | Write it, so that it is checked and stays so.
+strict 8:41-8:47 error strict: the type of amount is unknown until it runs | Declare what amount takes, or check it with expect or matches? before the call.
+strict 10:7-10:15 error strict: what transfer returns is unknown | Write :returns and a type after its parameters.
+== examples/playground/450-busy.lsp
+strict 9:7-9:11 error strict: what sell returns is unknown | Write :returns and a type after its parameters.
+strict 15:50-15:54 error strict: the type of (deref tea) is unknown until it runs | Check it with expect, or ask with matches? before the call.
+strict 15:55-15:60 error strict: the type of (deref sold) is unknown until it runs | Check it with expect, or ask with matches? before the call.
+== examples/todo-api/todo.lsp
+strict 37:7-37:14 hint strict: next-id returns Number, as worked out | Write it, so that it is checked and stays so.
+strict 39:7-39:16 error strict: what find-todo returns is unknown | Write :returns and a type after its parameters.
+== examples/unions/unions.lsp
+strict 9:7-9:11 hint strict: area returns Number, as worked out | Write it, so that it is checked and stays so.
+strict 11:21-11:22 error strict: the type of r is unknown until it runs | Check it with expect, or ask with matches? before the call.
+strict 11:23-11:24 error strict: the type of r is unknown until it runs | Check it with expect, or ask with matches? before the call.
+strict 12:19-12:20 error strict: the type of w is unknown until it runs | Check it with expect, or ask with matches? before the call.
+strict 12:21-12:22 error strict: the type of h is unknown until it runs | Check it with expect, or ask with matches? before the call.
+strict 20:7-20:16 hint strict: parse-age returns result, as worked out | Write it, so that it is checked and stays so.
+both 22:35-22:36 hint unused: 'e' is never used
+strict 24:7-24:15 error strict: what describe returns is unknown | Write :returns and a type after its parameters.
+strict 32:7-32:11 error strict: what size returns is unknown | Write :returns and a type after its parameters.
+strict 35:23-35:24 error strict: the type of s is unknown until it runs | Check it with expect, or ask with matches? before the call.
+strict 38:7-38:11 hint strict: kind returns String, as worked out | Write it, so that it is checked and stays so.
+both 40:11-40:12 hint unused: 'n' is never used
+both 41:13-41:14 hint unused: 's' is never used
+strict 58:7-58:13 hint strict: wheels returns Integer, as worked out | Write it, so that it is checked and stays so.
+both 60:10-60:11 hint unused: 'c' is never used
+both 61:11-61:12 hint unused: 'b' is never used
