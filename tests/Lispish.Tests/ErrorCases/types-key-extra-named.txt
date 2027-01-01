@@ -4,6 +4,6 @@ error: Unknown key
 1 │ (defn ship [&key (to {:city "Leeds"} :type {:city String})] to)
   │                                            -------------- to is declared here
 2 │ (ship :to {:city "Leeds" :zip "LS1"})
-  │                          ^^^^ there is no :zip key
+  │                          ^^^^ the type of to does not allow a :zip key
 
 Its keys are :city.

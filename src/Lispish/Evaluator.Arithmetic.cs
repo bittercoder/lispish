@@ -31,7 +31,7 @@ public sealed partial class Evaluator
         RatioValue => Rank.Ratio,
         FloatValue => Rank.Float,
         DoubleValue => Rank.Double,
-        _ => throw EvalException.Blaming($"{name}: not a number: {x.ToSyntax()}",
+        _ => throw EvalException.Blaming($"{name}: expected a Number, but was given {x.ToSyntax()}, {Blame.Describe(x)}",
             new Blame(argument, name, "Number", x) { Every = every })
     };
 

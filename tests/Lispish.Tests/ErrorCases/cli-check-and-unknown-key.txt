@@ -4,7 +4,7 @@ error: Unknown key
 2 │ (defn greet [(person :type (and Map Person))] (:name person))
   │                            ---------------- person is declared here
 3 │ (greet {:name "Ada" :nmae "Grace"})
-  │                     ^^^^^ there is no :nmae key
+  │                     ^^^^^ the type of person does not allow a :nmae key
 
 Its keys are :name.
 Checked 1 file: 1 error.

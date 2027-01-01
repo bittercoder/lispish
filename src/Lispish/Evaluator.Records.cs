@@ -458,7 +458,7 @@ public sealed partial class Evaluator
                 throw EvalException.Blaming($"{type.Name}: {where} {must}, but was given {shown}, {kind}",
                     new Blame(argumentOf?.Invoke(i) ?? i, type.Name, expected, values[i])
                     {
-                        Fault = ("Wrong type", inside is null ? $"this is {kind}" : $"{where} is {kind}"),
+                        Fault = (TitleFor(said.Type, given), inside is null ? $"this is {kind}" : $"{where} is {kind}"),
                         Wanted = ($"{type.Name} expects {where} to be:", expected, shown),
                         Hint = inside is null || said.Type is DeclaredType { Protocol: not null } ? Advice(said, given)
                             : given is NilValue ? $"To let it be nil, declare it as (or {said.Written} nil)."

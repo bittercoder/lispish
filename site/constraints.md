@@ -28,7 +28,7 @@ parameter `n`. When `(pack 12)` is called, `:check` receives `12` as `value` and
 `(pack 8)` fails the check, and this error is printed:
 
 ```text
-error: Wrong type
+error: Value not allowed
    ┌─ pack.lsp:10:7
    │
  7 │ (defn pack [(eggs :type (Integer :multiple-of 6 :min 6))]

@@ -4,6 +4,6 @@ error: Unknown key
 1 │ (def (window :type {:width Integer :title (or String nil)}) {:width 80 :title nil})
   │                    --------------------------------------- window is declared here
 2 │ (set! window {:width 100 :title nil :titel "Log"})
-  │                                     ^^^^^^ there is no :titel key
+  │                                     ^^^^^^ the type of window does not allow a :titel key
 
 Its keys are :width and :title.
