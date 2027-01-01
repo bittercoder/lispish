@@ -103,8 +103,8 @@ public sealed partial class Evaluator
 
     // The type that a protocol's name stands for: whatever satisfies? says is one. The protocol is asked for as a value is
     // judged, as a signature may name the one that it is part of before it is made.
-    private DeclaredType ProtocolType(string written, string name, Func<ProtocolValue> protocol) => new(written, null,
-        new BuiltinFunction(name, (args, _) => Boolean(Satisfies(protocol(), args[0])))) { Protocol = name };
+    private DeclaredProtocol ProtocolType(string written, string name, Func<ProtocolValue> protocol) => new(written, name,
+        new BuiltinFunction(name, (args, _) => Boolean(Satisfies(protocol(), args[0]))));
 
     private static Symbol ProtocolName(List form, Environment env)
     {

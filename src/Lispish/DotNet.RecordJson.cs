@@ -141,7 +141,7 @@ internal static partial class DotNet
             case ValuesType values when values.Values.All(v => v.Value is KeywordValue or NilValue)
                                         && reader.TokenType == JsonTokenType.String:
                 return new KeywordValue(reader.GetString()!.TrimStart(':'));
-            case DeclaredType { Record: { } record }:
+            case RunRecord { Record: var record }:
                 return ReadObject(ref reader, record.ClrType(), options);
             case DeclaredType declared when owner.UnionClass(declared.Name) is { } shared:
                 return ReadObject(ref reader, shared, options);

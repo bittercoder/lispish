@@ -161,7 +161,7 @@ internal static class Remembered
     private static bool SameAsWritten(TypeExpr a, TypeExpr b) => (a, b) switch
     {
         (NamedType x, NamedType y) => x.Name == y.Name && AllSame(x.Arguments, y.Arguments),
-        (DeclaredType { IsOnlyWritten: false } x, DeclaredType { IsOnlyWritten: false } y) => ReferenceEquals(x.Record, y.Record) && ReferenceEquals(x.Test, y.Test)
+        (RunType x, RunType y) => ReferenceEquals(x.ToldBy, y.ToldBy)
             && AllSame(x.Arguments, y.Arguments),
         (UnionType x, UnionType y) => AllSame(x.Choices, y.Choices),
         (IntersectionType x, IntersectionType y) => AllSame(x.All, y.All),
@@ -195,7 +195,7 @@ internal static class Remembered
         NamedType { Name: "Atom" or "TRef", Arguments.Count: > 0 } => false,
         NamedType named => KeepsName(named.Name) && named.Arguments.All(a => Keeps(a, passes)),
         // Without what runs them, a union's test is taken to pass.
-        DeclaredType { IsOnlyWritten: false } declared => declared.Protocol is null && (declared.Record is not null || passes is not null)
+        RunType declared => declared is not DeclaredProtocol && (declared is RunRecord || passes is not null)
             && (declared.Arguments.Count == 0 || declared.Declared is { } of
                 && TypeArguments.Keeps(of.Definition, declared.Arguments, passes)),
         UnionType union => union.Choices.All(c => Keeps(c, passes)),
