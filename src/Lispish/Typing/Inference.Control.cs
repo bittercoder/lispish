@@ -155,6 +155,11 @@ internal sealed partial class Inference
             case "check-on-error" when parts.Length == 5:
                 result = TypeOf(parts[4]);
                 return true;
+            // What decides it is given back, so it is a Boolean only where every part is.
+            case "and" or "or" when parts.Length > 1:
+                var decided = parts.Skip(1).Select(TypeOf).ToList();
+                result = decided.All(d => d is not null && (d.Type.Equals(Never) || d.Type.Equals(new NamedType("Boolean")))) ? new(new NamedType("Boolean")) : null;
+                return true;
             case "quote" when parts.Length == 2:
                 result = Quoted(parts[1]);
                 return true;
