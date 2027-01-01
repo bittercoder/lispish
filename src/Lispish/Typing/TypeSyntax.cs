@@ -161,7 +161,7 @@ internal static class TypeSyntax
                     $"Write ({head.Name} {string.Join(' ', open.Variables)}), with a type in place of each.");
         // One that only the program knows, as where it is read without what it requires, is taken as it stands.
         var known = meant.Equals(TypeExpr.Any) || meant is NamedType plain && plain.Name == head.Name;
-        return known && rest.Length > 0 && !BuiltInType.All.ContainsKey(Canonical(head.Name)) && head.Name.Split('/')[^1] is [>= 'A' and <= 'Z', ..]
+        return known && rest.Length > 0 && !BuiltInType.All.ContainsKey(Canonical(head.Name)) && (head.Name.Split('/')[^1] is [>= 'A' and <= 'Z', ..] || Evaluator.IsNotedGeneric(head.Name))
             ? new NamedType(head.Name, Arguments())
             : null;
     }

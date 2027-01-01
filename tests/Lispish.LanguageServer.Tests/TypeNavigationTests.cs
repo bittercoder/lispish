@@ -62,6 +62,21 @@ public class TypeNavigationTests
     public void A_type_is_renamed_where_it_is_written(string source) =>
         Assert.Equal(3, Request("textDocument/rename", source, "Hue")!["changes"]![Uri]!.AsArray().Count);
 
+    // A program's own type may have the name of a type that takes an item type.
+    [Theory]
+    [InlineData("Task")]
+    [InlineData("Atom")]
+    [InlineData("TRef")]
+    public void A_type_of_the_programs_own_named_as_a_holder_is_renamed(string name)
+    {
+        var at = name[..2] + "|" + name[2..];
+        var source = $"(defrecord {name} [n])\n(def (d :type {name}) nil)\n(defn paint [(c :type (or {at} nil))] c)";
+
+        Assert.Equal(3, Request("textDocument/rename", source, "Hue")!["changes"]![Uri]!.AsArray().Count);
+        var found = Request("textDocument/definition", source)!;
+        Assert.Equal(0, (int)(found is JsonArray array ? array[0]! : found)["range"]!["start"]!["line"]!);
+    }
+
     // Each token as its text and kind.
     private static List<(string Text, string Kind)> Tokens(string text)
     {
