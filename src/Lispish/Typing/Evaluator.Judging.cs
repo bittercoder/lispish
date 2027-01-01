@@ -327,16 +327,32 @@ public sealed partial class Evaluator
     private static EvalException WrongKnown(string function, DeclaredParameter declared, SExprBase given, DeclaredParameter known)
     {
         // Two records of one name are told apart by their modules.
-        if (declared.Type is RecordStaticType { Module.Length: > 0 } wanted && known.Type is RecordStaticType { Module.Length: > 0 } other
-            && wanted.Name == other.Name && wanted.Module != other.Module)
+        var wanted = RecordsIn(declared.Type).ToList();
+        if (RecordsIn(known.Type).Any(given => wanted.Any(w => w.Name == given.Name && w.Module != given.Module)))
         {
-            var (full, its) = ($"{wanted.Module}/{wanted.Name}", $"{other.Module}/{other.Name}");
-            declared = declared with { Type = new NamedType(full), Written = full };
-            known = known with { Type = new NamedType(its), Written = its };
+            var (full, its) = (InFull(declared.Type), InFull(known.Type));
+            declared = declared with { Type = full, Written = full.ToString() };
+            known = known with { Type = its, Written = its.ToString() };
         }
 
         return known.Why is null ? WrongName(function, declared, given, known) : WrongInferred(function, declared, given, known);
     }
+
+    private static IEnumerable<RecordStaticType> RecordsIn(TypeExpr type) => type switch
+    {
+        RecordStaticType record => [record],
+        NamedType named => named.Arguments.SelectMany(RecordsIn),
+        UnionType union => union.Choices.SelectMany(RecordsIn),
+        _ => []
+    };
+
+    private static TypeExpr InFull(TypeExpr type) => type switch
+    {
+        RecordStaticType { Module.Length: > 0 } record => new NamedType($"{record.Module}/{record.Name}"),
+        NamedType named => new NamedType(named.Name, [.. named.Arguments.Select(InFull)]),
+        UnionType union => TypeSubstitution.Union([.. union.Choices.Select(InFull)]),
+        _ => type
+    };
 
     // An item of a collection that is written out, or made by one of the language's functions, that no value of its
     // type can be. Literals in [..] and {..} are Judged's to find, which leaves sets, calls and what is worked out.
@@ -360,7 +376,7 @@ public sealed partial class Evaluator
             if (item is Symbol or List && declaredAs(item) is { } from && Unify.Never(from.Type, type))
             {
                 var named = expected with { Name = Where(found, declared.Name), At = default };
-                return from.Why is null ? WrongName(function, named, item, from) : WrongInferred(function, named, item, from);
+                return WrongKnown(function, named, item, from);
             }
         }
 

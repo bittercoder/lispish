@@ -52,7 +52,7 @@ internal sealed class DefForm() : WaitingForm("def")
         var meta = new MetaSet();
         evaluator.ReadMeta(clause, meta, "value", env);
         env.DefineChecked(name.Name, evaluator.Named(value, name.Name));
-        if (declared is not null) env.Declare(name.Name, declared);
+        env.Declare(name.Name, declared);
         evaluator.Annotate(env, name.Name, meta, form.Position);
         return name;
     }

@@ -33,6 +33,7 @@ public sealed class SoundnessHoleTests
     [InlineData("(def (total :type Integer) 0)\n(def total \"a\")\n(set! total \"b\")\ntotal", "\"b\"")]
     [InlineData("(def (total :type Integer) 0)\n(defn f [] (def total \"x\") (set! total \"y\") total)\n(f)", "\"y\"")]
     [InlineData("(defn f [(x :type Integer)] (let [x \"a\"] (set! x \"b\") x))\n(f 1)", "\"b\"")]
+    [InlineData("(defn f [(x :type Integer)] (def x \"a\") (set! x \"b\") x)\n(f 1)", "\"b\"")]
     public void Assigning_what_fits_or_what_has_no_declared_type_works(string source, string expected)
     {
         Assert.Equal(expected, Run(source));
@@ -49,6 +50,7 @@ public sealed class SoundnessHoleTests
     [InlineData("(defn g [(f :type (fn [Integer] String))] (f 1))\n(defn more [a &optional b] \"x\")\n(g more)")]
     [InlineData("(defn g [(f :type (fn [Integer] String))] (f 1))\n(defn more [& xs] \"x\")\n(g more)")]
     [InlineData("(defn g [(f :type (fn [Integer] String))] (f 1))\n(g str)")]
+    [InlineData("(defn g [(f :type (fn [Integer Integer] String))] (f 1 2))\n(define (make a b) (fn [x] x))\n(g make)")]
     [InlineData("(defn g [(f :type (fn [Integer] String))] (f 1))\n(defn k [a &key b] \"x\")\n(g k)")]
     public void A_function_that_takes_the_arguments_is_not_reported(string source) => Assert.Empty(Found(source));
 

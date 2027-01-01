@@ -1,0 +1,10 @@
+error: Wrong type
+  ┌─ main.lsp:3:10
+  │
+3 │ (a/ship [(b/Order "x")])
+  │          ^^^^^^^^^^^^^ this is a b/Order
+
+a/ship: item 1 of os must be a/Order, but was given (b/Order "x"), which is a b/Order
+
+Give item 1 of os a value that fits, or change the declared type.
+Checked 3 files: 1 error.

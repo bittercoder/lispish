@@ -149,9 +149,6 @@ internal sealed partial class Server
             if (form.First is Symbol { Name: var definer } && Evaluator.Unprefixed(definer) != "defmacro"
                 && Evaluator.UnfitResult(closure, form.Last()) is { } result)
                 Report(result);
-            else if (closure.Returns is { Type: TypeVariable }
-                     && !(form.First is Symbol { Name: var maker } && Evaluator.Unprefixed(maker) == "defmacro"))
-                genericResults.Add((closure, form.Last()));
             foreach (var wrong in Evaluator.UnfitDefaults(closure)) Report(wrong);
             var body = form is { Count: 3 } && form[2] is List lambda && form.First is Symbol { Name: var def }
                 && DefinitionHeads.IsDefine(Evaluator.Unprefixed(def)) && form[1] is Symbol ? lambda : form;
@@ -160,6 +157,9 @@ internal sealed partial class Server
                 && body.Last() is (Symbol or List or VectorValue or SetValue or MapValue) and var last
                 && !(body.First is Symbol { Name: var macro } && Evaluator.Unprefixed(macro) == "defmacro"))
                 writtenResults.Add((closure, body, last));
+            if (closure is { Returns.Type: TypeVariable }
+                && !(body.First is Symbol { Name: var maker } && Evaluator.Unprefixed(maker) == "defmacro"))
+                genericResults.Add((closure, body.Last()));
             if (closure is { Returns.Type: TypeVariable } && body.Last() is List branching)
                 variableResults.Add((closure, body, branching));
             if (closure.Types is null) continue;
@@ -641,7 +641,9 @@ internal sealed partial class Server
                 return form.Count > DefnLayout.ParametersAt(form)
                     ? TextDefinition.Parameters(form, word) is List made ? made : null
                     : null;
-            return DefinitionHeads.IsDefine(word) && form[2] is List { Count: >= 3, First: Symbol { Name: "fn" or "lambda" } } bound
+            // Not (define (name a) (fn ...)), which gives a function rather than being it.
+            return DefinitionHeads.IsDefine(word) && (form[1] is Symbol || form[1] is List named && TypeSyntax.IsAnnotated(named))
+                   && form[2] is List { Count: >= 3, First: Symbol { Name: "fn" or "lambda" } } bound
                 ? BindingList.Items(bound[1])
                 : null;
         }

@@ -659,10 +659,12 @@ public sealed class Environment(Environment? parent = null)
         return false;
     }
 
-    /// <summary>Records the declared type of a name just bound in this scope.</summary>
-    internal void Declare(string name, DeclaredParameter declared)
+    /// <summary>Records the declared type of a name just defined in this scope, or that it now has none.</summary>
+    internal void Declare(string name, DeclaredParameter? declared)
     {
-        if (OwnCell(name) is { } cell) cell.Declared = declared;
+        // A parameter defined again has to be marked, or the function's declaration of it would still hold.
+        if (declared is null && Closure?.Parameters.Contains(name) != true) return;
+        if (OwnCell(name) is { } cell) cell.Declared = declared ?? new DeclaredParameter(name, TypeExpr.Any, "Any", default);
     }
 
     /// <summary>
