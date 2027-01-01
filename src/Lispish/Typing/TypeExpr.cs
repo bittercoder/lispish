@@ -13,25 +13,18 @@ public abstract partial class TypeExpr : IEquatable<TypeExpr>
     /// <summary>The type of <c>nil</c>.</summary>
     public static readonly TypeExpr Nil = new NamedType("nil");
 
-    // The name that deftype gave it, which is how it is shown in place of what it stands for.
-    private string? _alias;
+    // How it is shown and how it was come by, which travel beside what it means: no relation reads them.
+    internal TypeSpelling Spelling { get; private set; } = TypeSpelling.Plain;
 
     /// <summary>The type as a program writes it: by the name that <c>deftype</c> gave it, if it has one.</summary>
-    public sealed override string ToString() => _alias ?? Spelled();
+    public sealed override string ToString() => Spelling.Alias ?? Spelled();
 
     private protected abstract string Spelled();
 
     // The type written out, whatever name it was given.
     internal string WorkedOut => Spelled();
 
-    internal string? Alias => _alias;
-
-    internal TypeExpr Named(string alias)
-    {
-        var named = (TypeExpr)MemberwiseClone();
-        named._alias = alias;
-        return named;
-    }
+    internal TypeExpr Named(string alias) => Respelled(Spelling with { Alias = alias });
 
     // Whether nothing is said of the value. A union that deftype or defunion declares may be written as Any.
     internal bool IsUnknown => Declared is null && Equals(Any);
@@ -41,20 +34,14 @@ public abstract partial class TypeExpr : IEquatable<TypeExpr>
 
     internal TypeExpr Declaring(TypeDefUse use) => With(copy => copy.Declared = use);
 
-    // What a computed type is written as, where this is what it was worked out to.
-    internal string? Rule { get; private set; }
+    internal TypeExpr Computed(string rule) => Respelled(Spelling with { Rule = rule });
 
-    // The cases of a match-arg, where this is the union of their results.
-    internal MatchArg? Match { get; private set; }
+    internal TypeExpr Matching(MatchArg match, string rule) => Respelled(Spelling with { Rule = rule, Match = match });
 
-    // Which case of a match-arg gave this, as "shape is :columns".
-    internal string? Because { get; private set; }
+    internal TypeExpr Chosen(string because) =>
+        Respelled(Spelling with { Rule = null, Match = null, Because = because });
 
-    internal TypeExpr Computed(string rule) => With(copy => copy.Rule = rule);
-
-    internal TypeExpr Matching(MatchArg match, string rule) => With(copy => (copy.Rule, copy.Match) = (rule, match));
-
-    internal TypeExpr Chosen(string because) => With(copy => (copy.Because, copy.Rule, copy.Match) = (because, null, null));
+    private TypeExpr Respelled(TypeSpelling spelling) => With(copy => copy.Spelling = spelling);
 
     private TypeExpr With(Action<TypeExpr> change)
     {
@@ -82,30 +69,69 @@ public sealed class NamedType(string name, params TypeExpr[] arguments) : TypeEx
     private protected override (string, IReadOnlyList<TypeExpr>)? Atom => (Name, Arguments);
 }
 
-/// <summary>A record or union that the program declares, which is matched by what it was declared as.</summary>
-internal sealed class DeclaredType(string name, RecordType? record, SExprBase? test) : TypeExpr
-{
-    private IReadOnlyList<TypeExpr> _arguments = [];
+/// <summary>A field of a record, with where its type is written, if that can be shown.</summary>
+internal sealed record RecordField(string Name, TypeExpr Type, SourcePosition At);
 
-    public string Name => name;
+/// <summary>
+/// A record or union that the program declares. A record has its fields, whether the text declares it or it has run, and
+/// what has run is matched by the very record that was made.
+/// </summary>
+internal sealed class DeclaredType : TypeExpr
+{
+    private readonly Lazy<IReadOnlyList<RecordField>>? _written;
+    private IReadOnlyList<RecordField>? _made;
+
+    // What has run, or a union that is told apart by its test.
+    public DeclaredType(string name, RecordType? record, SExprBase? test) : this(name, record, test, null)
+    {
+    }
+
+    // A record as the text declares it, for judging before running.
+    public DeclaredType(string name, Lazy<IReadOnlyList<RecordField>> fields) : this(name, null, null, fields)
+    {
+    }
+
+    private DeclaredType(string name, RecordType? record, SExprBase? test, Lazy<IReadOnlyList<RecordField>>? written)
+    {
+        (Name, Record, Test, _written) = (name, record, test, written);
+    }
+
+    public string Name { get; }
 
     // What a generic union is applied to, which is judged before running and not when it runs.
-    public IReadOnlyList<TypeExpr> Arguments => _arguments;
+    public IReadOnlyList<TypeExpr> Arguments { get; private init; } = [];
 
     public DeclaredType WithArguments(IReadOnlyList<TypeExpr> arguments) =>
-        new(name, Record, Test) { _arguments = arguments, Protocol = Protocol };
+        new(Name, Record, Test, _written) { Arguments = arguments, Protocol = Protocol };
 
     // The protocol that this is, of which more may satisfy as methods are added.
     public string? Protocol { get; init; }
 
-    public RecordType? Record { get; } = record;
+    public RecordType? Record { get; }
 
     /// <summary>The function that tells a union's values apart.</summary>
-    public SExprBase? Test { get; } = test;
+    public SExprBase? Test { get; }
 
-    private protected override string Spelled() => Arguments.Count == 0 ? name : Applied(name, Arguments);
+    public bool IsRecord => Record is not null || _written is not null;
 
-    private protected override (string, IReadOnlyList<TypeExpr>)? Atom => (name, Arguments);
+    // Read from the text alone, so there is no run-time record or test to tell its values by.
+    public bool IsOnlyWritten => Record is null && _written is not null;
+
+    /// <summary>The module that declares it, or "" outside any.</summary>
+    public string Module => Declared?.Definition.Module ?? "";
+
+    /// <summary>The fields of a record; none for a union.</summary>
+    public IReadOnlyList<RecordField> Fields => _written?.Value ?? (Record is null ? [] : _made ??= FieldsOf(Record));
+
+    private static List<RecordField> FieldsOf(RecordType record) =>
+    [
+        .. record.Fields.Select((name, i) => new RecordField(name,
+            i < record.Types.Length && record.Types[i] is { } declared ? declared.Type : Any, default))
+    ];
+
+    private protected override string Spelled() => Arguments.Count == 0 ? Name : Applied(Name, Arguments);
+
+    private protected override (string, IReadOnlyList<TypeExpr>)? Atom => (Name, Arguments);
 }
 
 /// <summary>A type variable that a signature declares, such as the <c>A</c> of <c>name&lt;A&gt;</c>.</summary>
@@ -217,8 +243,10 @@ public sealed class ValuesType(bool open, params TypeValue[] values) : TypeExpr
     /// <summary>The values, in the order written.</summary>
     public IReadOnlyList<TypeValue> Values { get; } = values;
 
-    // Whether these are the values of a defenum, read before it has run.
-    internal bool IsEnum { get; init; }
+    // The name of the defenum whose values these are, read before it has run; null for any other set.
+    internal string? EnumName { get; init; }
+
+    internal bool IsEnum => EnumName is not null;
 
     // Whether this is one of the values. A value of an enum is found however it is spelled.
     internal bool Has(SExprBase value) =>
@@ -230,7 +258,7 @@ public sealed class ValuesType(bool open, params TypeValue[] values) : TypeExpr
 
     // An enum is a type of its own, which its name says.
     private protected override bool SameParts(TypeExpr other) => other is ValuesType values && Open == values.Open
-        && IsEnum == values.IsEnum && (!IsEnum || Alias == values.Alias)
+        && EnumName == values.EnumName
         && Values.Select(v => v.Value).SequenceEqual(values.Values.Select(v => v.Value));
 
     private protected override int Hash() => HashOf(Values.Select(v => v.Value));
