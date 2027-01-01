@@ -65,6 +65,8 @@ internal sealed partial class Inference
     private Inferred? Widen(Inferred? held, SExprBase next)
     {
         if (held is null || TypeOf(next) is not { } found) return null;
+        // What may be replaced is no longer the map that was written.
+        if (held.Literal is not null) held = held with { Literal = null };
         if (found.Type.Equals(Never)) return held;
         var joined = held.Type.Equals(Never) ? SumTypes.Widened(found.Type) : Unify.Join(held.Type, SumTypes.Widened(found.Type));
         if (joined.Equals(TypeExpr.Any)) return null;
@@ -114,7 +116,7 @@ internal sealed partial class Inference
             {
                 if (names[i] is not var (at, name, start)) continue;
                 found[i] = TypeOf(start) is { } first
-                    ? first with { Type = SumTypes.Widened(first.Type), Why = first.Why ?? $"{name.Name} is {Said(start)}" }
+                    ? first with { Type = SumTypes.Widened(first.Type), Literal = null, Why = first.Why ?? $"{name.Name} is {Said(start)}" }
                     : null;
                 _bound[at] = found[i];
             }
@@ -185,7 +187,7 @@ internal sealed partial class Inference
         Assuming(() =>
         {
             if (TypeOf(start) is not { } first) return null;
-            var made = first with { Type = SumTypes.Widened(first.Type), Why = $"{name.Name} is {kind} of {Said(start)}" };
+            var made = first with { Type = SumTypes.Widened(first.Type), Literal = null, Why = $"{name.Name} is {kind} of {Said(start)}" };
             var held = Widest(made, before =>
             {
                 Inferred? next = before;
@@ -320,7 +322,7 @@ internal sealed partial class Inference
         return Assuming(() =>
         {
             if (TypeOf(call[2]) is not { } start) return null;
-            var first = start with { Type = SumTypes.Widened(start.Type), Why = $"{so.Name} starts as {Said(call[2])}" };
+            var first = start with { Type = SumTypes.Widened(start.Type), Literal = null, Why = $"{so.Name} starts as {Said(call[2])}" };
             return Widest(first, held =>
             {
                 Assume(at, held);

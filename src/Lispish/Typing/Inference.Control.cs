@@ -378,9 +378,12 @@ internal sealed partial class Inference
                 }
 
                 break;
-            // A type pattern binds a value of the type that it names.
-            case List { Count: 2, First: Symbol named } typed when PatternTypeName(named.Name) is { } of:
+            // A type pattern binds a value of the type that it names, and each property that follows.
+            case List { Count: >= 2, First: Symbol named } typed when typed.Count % 2 == 0 && PatternTypeName(named.Name) is { } of:
                 BindPattern(typed[1], () => new(new NamedType(of), $"the pattern takes a {of}"), bind);
+                for (var i = 2; i + 1 < typed.Count; i += 2)
+                    if (typed[i] is KeywordValue property && PropertyTypeName(named.Name, property.Name) is { } held)
+                        BindPattern(typed[i + 1], () => new(new NamedType(held), $"{of}'s {property.Name} is a {held}"), bind);
                 break;
         }
     }
@@ -393,7 +396,26 @@ internal sealed partial class Inference
     private static string? PatternTypeName(string head)
     {
         var name = head == "double" ? "Double" : TypeSyntax.Canonical(head);
-        return name != head || BuiltInType.All.ContainsKey(head) ? name : null;
+        return name != head || BuiltInType.All.ContainsKey(head) ? name
+            : head.Contains('.') && DotNet.TryFindType(head, out _) ? head
+            : null;
+    }
+
+    // Only a type that a value can plainly fail to be is given: a number, a string, a character or a Boolean.
+    private static string? PropertyTypeName(string head, string property)
+    {
+        if (!DotNet.TryFindWritten(head, out var type)) return null;
+        var found = type.GetProperties().Where(p => p.Name == property && p.GetIndexParameters().Length == 0)
+            .Select(p => p.PropertyType).Distinct().ToList();
+        // Only a type whose values have that name in Lispish.
+        return found is not [var held] ? null
+            : held == typeof(int) || held == typeof(long) ? "Integer"
+            : held == typeof(string) ? "String"
+            : held == typeof(bool) ? "Boolean"
+            : held == typeof(double) ? "Double"
+            : held == typeof(decimal) ? "Decimal"
+            : held == typeof(char) ? "Char"
+            : null;
     }
 
     // The type of each item that walking a value gives, or of the item at a place.

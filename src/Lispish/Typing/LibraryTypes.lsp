@@ -171,7 +171,7 @@
 ; processes
 (spawn [f Function args Any] Pid)
 (spawn-link [f Function args Any] Pid)
-(spawn-monitor [f Function args Any])
+(spawn-monitor [f Function args Any] (List Any))
 (sharing-check [] Keyword)
 (self [] Pid)
 (send [pid (or Pid Keyword Agent) message Any args Any])
@@ -188,7 +188,7 @@
 (monitor [pid Pid])
 (demonitor [ref Ref])
 (trap-exit [flag Boolean])
-(wait-exit [pid Pid])
+(wait-exit [pid Pid] Task)
 (group-join [group Any pid Pid])
 (group-leave [group Any pid Pid])
 (group-members [group Any] List)
