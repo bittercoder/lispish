@@ -34,7 +34,7 @@ internal static class ComputedTypes
 
     private static bool Waits(TypeExpr? type) => type switch
     {
-        Uncomputed or DeclaredType { IsOnlyWritten: true } => true,
+        Uncomputed or WrittenRecord => true,
         NamedType named => IsApplied(named) || named.Arguments.Any(Waits),
         UnionType union => union.Choices.Any(Waits),
         IntersectionType all => all.All.Any(Waits),

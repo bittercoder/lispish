@@ -87,7 +87,7 @@ public sealed partial class Evaluator
 
     // A type or record that the session has declared, by its name.
     internal TypeExpr? TypeInSession(string name) => AliasInSession(name)?.Named(name)
-        ?? (_recordTypes.TryGetValue(name, out var record) ? Declaring(new DeclaredType(name, record, null), record.Use) : null);
+        ?? (_recordTypes.TryGetValue(name, out var record) ? Declaring(new RunRecord(name, record), record.Use) : null);
 
     internal Symbol EvalDeftype(List form, Environment env)
     {

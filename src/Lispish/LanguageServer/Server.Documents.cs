@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
 
 namespace Lispish.LanguageServer;
@@ -68,10 +69,12 @@ internal sealed partial class Server
             _stale.Remove(uri);
             _definedNames.Remove(uri);
             _dependencyShape.Remove(uri);
+            _sharedWrites.Remove(uri);
             _workspace.Close(uri);
             _clientUris.Remove(Workspace.Canonical(uri));
             PublishDiagnostics(uri, new JsonArray());
             RepublishDependents(uri);
+            RepublishSharers();
         };
     }
 
@@ -101,6 +104,7 @@ internal sealed partial class Server
         _definedNames[uri] = [.. Definitions.Find(text, FormsFor(uri)).Select(d => d.Name).Distinct()];
         Stale(uri);
         RepublishDependents(uri);
+        RepublishSharers();
     }
 
     // The documents whose diagnostics are out of date, those that have waited longest first.
@@ -140,6 +144,68 @@ internal sealed partial class Server
         foreach (var dependent in _workspace.Importers(file).Select(i => i.File).Where(f => f.IsOpen).DistinctBy(f => f.Uri))
             if (DisplayUri(dependent.Uri) is var shown && _documents.ContainsKey(shown))
                 Stale(shown);
+    }
+
+    // For each open file that has atoms or agents of its own, which of them the files loaded with it name, as of when it
+    // was last told.
+    private readonly Dictionary<string, string> _sharedWrites = [];
+
+    // The names written in each text that was asked about, which most changes leave as they were.
+    private readonly ConditionalWeakTable<string, HashSet<string>> _written = [];
+
+    // A file with no module is not judged to know what an atom holds where a file loaded with it names the atom.
+    private void RepublishSharers()
+    {
+        foreach (var uri in _documents.Keys)
+        {
+            if (_workspace.Find(uri) is not { ModuleName: null } file) continue;
+            var cells = file.Definitions.Where(d => DefinitionHeads.IsDefine(d.Form) && HoldsCell(file.Text, d)).ToList();
+            if (cells.Count == 0) continue;
+            var others = LoadedWith(file).Select(other => _written.GetValue(other.Text, Atoms)).ToList();
+            var named = string.Join('\n', cells.Select(d => d.Name)
+                .Where(name => others.Any(written => written.Contains(name))).Order(StringComparer.Ordinal));
+            var told = _sharedWrites.TryGetValue(uri, out var before);
+            _sharedWrites[uri] = named;
+            if (told && before != named) Stale(uri);
+        }
+    }
+
+    private static bool HoldsCell(string text, Definition d)
+    {
+        var written = text.AsSpan(d.Start, d.End - d.Start);
+        return written.Contains("(atom", StringComparison.Ordinal) || written.Contains("(agent", StringComparison.Ordinal);
+    }
+
+    private static HashSet<string> Atoms(string text)
+    {
+        var found = new HashSet<string>(StringComparer.Ordinal);
+        var pending = new Stack<Node>(Syntax.Of(text).Top);
+        while (pending.TryPop(out var node))
+            if (node.Kind == NodeKind.Atom) found.Add(text[node.Start..node.End]);
+            else
+                foreach (var child in node.Children)
+                    pending.Push(child);
+        return found;
+    }
+
+    // The other files that this one may run with: those that load it, and all that those and it load.
+    private IEnumerable<FileInfo> LoadedWith(FileInfo file)
+    {
+        var found = new Dictionary<string, FileInfo>(StringComparer.Ordinal) { [file.Uri] = file };
+        var pending = new Queue<FileInfo>([file]);
+        while (pending.TryDequeue(out var next))
+        {
+            var loaded = next.Requires.Where(r => r.IsLoad).Select(r => _workspace.Resolve(next, r));
+            var loaders = next.ModuleName is null
+                ? _workspace.Importers(next).Where(i => i.Require.IsLoad).Select(i => i.File)
+                : [];
+            foreach (var other in loaded.Concat(loaders))
+                // What a module loads is in its own scope, which a file that loads the module does not share.
+                if (other is not null && found.TryAdd(other.Uri, other)) pending.Enqueue(other);
+        }
+
+        found.Remove(file.Uri);
+        return found.Values;
     }
 
     // How a definition is declared: its head, such as the name and parameters. A macro is its whole text, as its body is what callers see.
