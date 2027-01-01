@@ -570,10 +570,21 @@ internal static partial class DotNet
         : e;
 
     /// <summary>Reads a property or field of an object, as a type that it has declares it.</summary>
+    public static bool HasReadableMember(Type type, string name) => ReadableMember(type, name) is not null;
+
+    public static IReadOnlyList<string> ReadableMemberNames(Type type) =>
+    [
+        .. type.GetMembers(BindingFlags.Public | BindingFlags.Instance)
+            .Where(m => m is FieldInfo or PropertyInfo { GetMethod.IsPublic: true })
+            .Select(m => m.Name).Distinct().Order(StringComparer.Ordinal)
+    ];
+
+    private static MemberInfo? ReadableMember(Type type, string name) =>
+        InstanceMembersOf(type, name).FirstOrDefault(m => m is FieldInfo or PropertyInfo { GetMethod.IsPublic: true });
+
     public static bool TryReadMember(object receiver, Type type, string name, out SExprBase value)
     {
-        var member = InstanceMembersOf(type, name)
-            .FirstOrDefault(m => m is FieldInfo or PropertyInfo { GetMethod.IsPublic: true });
+        var member = ReadableMember(type, name);
         value = member switch
         {
             FieldInfo or PropertyInfo => ReadValue(name, member, receiver),

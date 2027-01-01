@@ -273,39 +273,72 @@ internal sealed class TryForm() : WaitingForm("try")
         var name = CatchName(clause);
 
         Evaluator.RequireBindable(name, env);
-        CheckExceptionPattern(clause[1], env);
+        CheckExceptionPattern(clause[1], symbol => ExceptionType(symbol, env), properties: false);
         var body = clause.Rest.Rest.Rest;
         if (body is { IsEmpty: false, First: KeywordValue { Name: "when" } } && !body.Rest.IsEmpty)
             return new Catch(clause[1], name, body.Rest.First, body.Rest.Rest);
         return new Catch(clause[1], name, null, body);
     }
 
-    private static void CheckExceptionPattern(SExprBase pattern, Environment env)
+    private static Type ExceptionType(Symbol symbol, Environment env)
     {
-        if (pattern is List { IsEmpty: false, First: Symbol { Package: null, Name: "or" } } either)
-        {
-            foreach (var inner in either.Rest) CheckExceptionPattern(inner, env);
-            return;
-        }
-
-        var (name, properties) = pattern is List { IsEmpty: false } list ? (list.First, list.Rest) : (pattern, List.Empty);
-        if (name is not Symbol { Package: null } symbol || properties.Count % 2 != 0)
-            throw Evaluator.Misshapen("catch expects a pattern: Type, (Type :Property value...) or (or pattern...)",
-                new List(new Symbol("catch"), pattern) { Position = pattern.Position }, pattern, "this is not a pattern");
-
-        Type type;
         try
         {
-            type = DotNet.FindType(Evaluator.ExpandTypeName(symbol, env), symbol.Position);
+            return DotNet.FindType(Evaluator.ExpandTypeName(symbol, env), symbol.Position);
         }
         catch (EvalException e)
         {
             e = Evaluator.InCatch(e, symbol);
             throw e;
         }
+    }
 
+    // Throws where a pattern of catch cannot match anything as written. find gives null for a type that it cannot look
+    // up. The properties are checked here only before running, as a run reads them when the pattern is tried.
+    internal static void CheckExceptionPattern(SExprBase pattern, Func<Symbol, Type?> find, bool properties)
+    {
+        if (pattern is List { IsEmpty: false, First: Symbol { Package: null, Name: "or" } } either)
+        {
+            foreach (var inner in either.Rest) CheckExceptionPattern(inner, find, properties);
+            return;
+        }
+
+        var (name, values) = pattern is List { IsEmpty: false } list ? (list.First, list.Rest) : (pattern, List.Empty);
+        if (name is not Symbol { Package: null } symbol || values.Count % 2 != 0)
+            throw Evaluator.Misshapen("catch expects a pattern: Type, (Type :Property value...) or (or pattern...)",
+                new List(new Symbol("catch"), pattern) { Position = pattern.Position }, pattern, "this is not a pattern");
+
+        if (find(symbol) is not { } type) return;
         if (!typeof(Exception).IsAssignableFrom(type))
             throw new EvalException($"{DotNet.NameOf(type)} is not a type of exception", symbol.Position);
+
+        for (; properties && !values.IsEmpty; values = values.Rest.Rest)
+        {
+            RequireProperty(type, values.First);
+        }
+    }
+
+    private static KeywordValue RequireProperty(Type type, SExprBase written)
+    {
+        if (written is not KeywordValue property)
+            throw new EvalException($"catch: expected a property such as :Message, got {written.ToSyntax()}", written.Position)
+            {
+                Explain = _ => new Diagnostic("Not a property")
+                {
+                    Primary = new Label(default, "this is not a keyword"),
+                    Hint = "Write a property as a keyword, then the value it must have, as in (System.Exception :Message \"boom\")."
+                }
+            };
+        if (DotNet.HasReadableMember(type, property.Name)) return property;
+        throw new EvalException($"{DotNet.NameOf(type)} has no property or field named {property.Name}", property.Position)
+        {
+            Explain = _ => new Diagnostic("Unknown member")
+            {
+                Primary = new Label(default, $"{DotNet.NameOf(type)} has no {property.Name}"),
+                Hint = Suggest.DidYouMean(Suggest.Similar(property.Name, DotNet.ReadableMemberNames(type)))
+                    ?? "Name a property of the exception, such as :Message."
+            }
+        };
     }
 
     private static bool Matches(Evaluator evaluator, SExprBase pattern, Exception exception, Environment env)
@@ -319,13 +352,8 @@ internal sealed class TryForm() : WaitingForm("try")
         var type = DotNet.FindType(Evaluator.ExpandTypeName(symbol, env), name.Position);
         for (; !properties.IsEmpty; properties = properties.Rest.Rest)
         {
-            if (properties.First is not KeywordValue property)
-                throw new EvalException(
-                    $"catch: expected a property such as :Message, got {properties.First.ToSyntax()}",
-                    properties.First.Position);
-            if (!DotNet.TryReadMember(exception, type, property.Name, out var actual))
-                throw new EvalException(
-                    $"{DotNet.NameOf(type)} has no property or field named {property.Name}", property.Position);
+            var property = RequireProperty(type, properties.First);
+            DotNet.TryReadMember(exception, type, property.Name, out var actual);
             if (!Sequences.AreEqual(actual, evaluator.Eval(properties.Rest.First, env))) return false;
         }
 

@@ -16,10 +16,7 @@ internal abstract class ConversionForm(string name) : BuiltInForm(name)
     public TypedValue Convert(EvalContext context, List form)
     {
         var name = Check(context, form);
-        var written = context.ExpandAliases(name);
-        var type = BuiltInType.Converted(written) is { } own && !DotNet.TryFindType(written, out _)
-            ? own
-            : context.FindType(name, forPattern: true);
+        var type = TypeNamed(context, name, forPattern: true);
         var value = context.Eval(form[2]);
         try
         {
@@ -31,6 +28,15 @@ internal abstract class ConversionForm(string name) : BuiltInForm(name)
         }
 
         return NotOfType(form, type, value);
+    }
+
+    // A type that the program or .NET has by the name wins over Lispish's, such as String, for one of .NET's.
+    internal static Type TypeNamed(EvalContext context, Symbol name, bool forPattern = false)
+    {
+        var written = context.ExpandAliases(name);
+        return BuiltInType.Converted(written) is { } own && !DotNet.TryFindType(written, out _)
+            ? own
+            : context.FindType(name, forPattern);
     }
 
     // The name of the type, where the form is written as it should be.

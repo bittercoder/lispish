@@ -84,9 +84,15 @@ both 1:16-1:23 error unknown-type: no type is named Integer | Integer is a whole
 both 1:16-1:23 error unknown-type: no type is named Keyword | Keyword is a type of Lispish's own. To check that a value is one, write (expect Keyword value).
 == tests/Lispish.Tests/ErrorCases/cast-unknown-in-macro.lsp
 both 2:10-2:20 error unknown-type: no type is named Intt, in the expansion of as-int
+== tests/Lispish.Tests/ErrorCases/catch-no-such-property.lsp
+both 3:46-3:51 error bad-form: System.ArgumentOutOfRangeException has no Nope | Name a property of the exception, such as :Message.
+both 3:55-3:56 hint unused: 'e' is never used
 == tests/Lispish.Tests/ErrorCases/catch-no-type.lsp
 both 1:23-1:24 warning undefined-symbol: 'e' is not defined
 both 1:25-1:26 hint unused: 'e' is never used
+== tests/Lispish.Tests/ErrorCases/catch-not-a-property.lsp
+both 3:46-3:58 error bad-form: this is not a keyword | Write a property as a keyword, then the value it must have, as in (System.Exception :Message "boom").
+both 3:62-3:63 hint unused: 'e' is never used
 == tests/Lispish.Tests/ErrorCases/chan-alts-empty.lsp
 strict 1:13-1:14 error strict: what f returns is unknown | Write :returns and a type after its parameters.
 == tests/Lispish.Tests/ErrorCases/chan-alts-nil.lsp
@@ -1767,6 +1773,7 @@ strict 1:13-1:14 error strict: what f returns is unknown | Write :returns and a 
 == tests/Lispish.Tests/ErrorCases/shape-cast-type.lsp
 both 1:7-1:8 warning bad-form: this is not a type
 == tests/Lispish.Tests/ErrorCases/shape-catch-pattern.lsp
+both 1:49-1:50 error bad-form: this is not a pattern | For example: (catch System.Exception e (.Message e))
 both 1:51-1:52 hint unused: 'e' is never used
 == tests/Lispish.Tests/ErrorCases/shape-def-name.lsp
 both 1:6-1:13 warning bad-form: this is not a name | For example: (def total 0)
