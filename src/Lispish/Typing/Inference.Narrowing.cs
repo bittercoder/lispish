@@ -101,7 +101,7 @@ internal sealed partial class Inference
     {
         if (!head.Name.EndsWith('?') || source.ReadType(new Symbol(head.Name[..^1]), []) is not { } read) return null;
         var type = read is GenericType open ? open.Body : read;
-        return type is RecordStaticType || type.Declared is { Definition.Kind: not TypeDefKind.Choice } ? type : null;
+        return type is DeclaredType { IsRecord: true } || type.Declared is { Definition.Kind: not TypeDefKind.Choice } ? type : null;
     }
 
     private void Say(IEnumerable<(Symbol Name, Fact Fact)> facts, SExprBase code)

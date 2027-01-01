@@ -9,9 +9,7 @@ internal static class FrameSchema
     public static ShapeType? Columns(TypeExpr applied) => applied switch
     {
         ShapeType shape => shape,
-        RecordStaticType record => new ShapeType([.. record.Fields.Select(f => new ShapeEntry(f.Name, f.Type))]),
-        DeclaredType { Record: { } made } => new ShapeType([.. made.Fields.Select((field, i) =>
-            new ShapeEntry(field, i < made.Types.Length && made.Types[i] is { } declared ? declared.Type : TypeExpr.Any))]),
+        DeclaredType { IsRecord: true } record => new ShapeType([.. record.Fields.Select(f => new ShapeEntry(f.Name, f.Type))]),
         _ => null
     };
 

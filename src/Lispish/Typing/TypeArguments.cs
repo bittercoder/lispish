@@ -22,7 +22,7 @@ internal static class TypeArguments
 
     // The union that a type applies to arguments, and what to, however the type came to be.
     public static (TypeDef? Definition, IReadOnlyList<TypeExpr> Arguments) Applied(TypeExpr type) =>
-        type is DeclaredType declared ? (declared.Declared?.Definition, declared.Arguments)
+        type is DeclaredType { IsOnlyWritten: false } declared ? (declared.Declared?.Definition, declared.Arguments)
         : SumOf(type) is { } use ? (use.Definition, use.Arguments)
         : (null, []);
 
@@ -64,7 +64,7 @@ internal static class TypeArguments
         ShapeType shape => shape.Entries.Any(e => HoldsSum(e.Type)),
         BoundedType bounded => HoldsSum(bounded.Type),
         WhereType where => HoldsSum(where.Type),
-        DeclaredType declared => declared.Arguments.Count > 0,
+        DeclaredType { IsOnlyWritten: false } declared => declared.Arguments.Count > 0,
         _ => false
     };
 

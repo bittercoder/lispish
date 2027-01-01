@@ -295,7 +295,7 @@ internal sealed partial class Inference
             case List { Count: >= 3, First: Symbol { Name: "fn" or "lambda" } } lambda:
                 return TypeOf(lambda.Last());
             case Symbol head when source.CalleeOf(head) is Callable.Program { Closure: var closure }:
-                if (closure.IsAsync || closure.TypeVariables.Count > 0 || closure.Returns is { Type.Match: not null }) return null;
+                if (closure.IsAsync || closure.TypeVariables.Count > 0 || closure.Returns is { Type.Spelling.Match: not null }) return null;
                 if (closure.Returns is null) return source.ResultOf(head);
                 result = closure.Returns.Type;
                 break;

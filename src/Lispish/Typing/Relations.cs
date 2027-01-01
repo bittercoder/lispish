@@ -99,7 +99,7 @@ internal static class Relations
     private static bool IsUnknown(TypeExpr type) =>
         TypeArguments.SumOf(type) is null && type switch
         {
-            NamedType or DeclaredType or RecordStaticType or TypeVariable or TupleType or ShapeType or UnionType
+            NamedType or DeclaredType or TypeVariable or TupleType or ShapeType or UnionType
                 or IntersectionType or ValuesType or BoundedType or WhereType or FunctionType => false,
             _ => true
         };
@@ -123,9 +123,8 @@ internal static class Relations
         return type switch
         {
             NamedType named => SomeNamed(named),
-            DeclaredType declared => declared.Record is not null || declared.Declared?.Definition.Kind == TypeDefKind.Sum
+            DeclaredType declared => declared.IsRecord || declared.Declared?.Definition.Kind == TypeDefKind.Sum
                 && declared.Protocol is null ? ValueClasses.Record : ValueClasses.Everything,
-            RecordStaticType => ValueClasses.Record,
             UnionType union => union.Choices.Aggregate(ValueClasses.None, (all, c) => all | Some(c)),
             IntersectionType all => all.All.Aggregate(ValueClasses.Everything, (both, c) => both & Some(c)),
             ValuesType { Open: false } values => values.Values.Aggregate(
@@ -363,12 +362,12 @@ internal static class Relations
         return type switch
         {
             DeclaredType { Record: { } record } declared => new(record.Name, record.Sum, declared.Arguments, record),
+            DeclaredType { IsOnlyWritten: true } known => new(known.Name,
+                known.Declared?.Definition is { Kind: TypeDefKind.Sum } of ? of : null, known.Declared?.Arguments ?? [])
+                { Module = known.Module },
             DeclaredType { Protocol: null, Declared.Definition: { Kind: TypeDefKind.Sum } sum } declared =>
                 new(null, sum, declared.Arguments),
             DeclaredType { Protocol: null, Record: null, Declared: null } union => new(union.Name, null, []) { Unsure = true },
-            RecordStaticType known => new(known.Name,
-                known.Declared?.Definition is { Kind: TypeDefKind.Sum } sum ? sum : null, known.Declared?.Arguments ?? [])
-                { Module = known.Module },
             NamedType named when !BuiltInType.All.ContainsKey(named.Name) && DotNetNamed(named.Name) is null =>
                 new(named.Name, null, []) { Unsure = named.Declared is not { Definition.Kind: TypeDefKind.Record } },
             _ => null

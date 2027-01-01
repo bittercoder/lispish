@@ -75,7 +75,7 @@ internal sealed partial class Inference
         }
     }
 
-    private RecordStaticType? RecordOf(SExprBase pattern) =>
+    private DeclaredType? RecordOf(SExprBase pattern) =>
         pattern is List { IsEmpty: false, First: Symbol name } && source.CalleeOf(name) is Callable.Constructor made
             ? made.Record
             : null;

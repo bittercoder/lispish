@@ -102,10 +102,10 @@ internal sealed partial class Server
         TypeExpr Field(Symbol symbol) => Known(symbol.Name)
             ?? Evaluator.TypeWithoutRunning(symbol, Session) ?? TypeExpr.Any;
 
-        IReadOnlyList<RecordStaticType.Field> FieldsOf(List record) => TextTypes.Fields(record, Field, placed: isRoot);
+        IReadOnlyList<RecordField> FieldsOf(List record) => TextTypes.Fields(record, Field, placed: isRoot);
 
-        RecordStaticType CaseRecord(string name, List written) => new(name,
-            new Lazy<IReadOnlyList<RecordStaticType.Field>>(() => TextTypes.FieldsIn(TypeDefs.SplitCase(written).Fields, Field, placed: isRoot)));
+        DeclaredType CaseRecord(string name, List written) => new(name,
+            new Lazy<IReadOnlyList<RecordField>>(() => TextTypes.FieldsIn(TypeDefs.SplitCase(written).Fields, Field, placed: isRoot)));
 
         void Union(List form, string name, IReadOnlyList<string> variables)
         {
@@ -181,8 +181,8 @@ internal sealed partial class Server
                         var (record, declaredFields) = (name, form);
                         var declaration = TypeDef.Record(module, record,
                             () => TypeDefs.Fields(Evaluator.WrittenFields(declaredFields), [], Meaning, Rule));
-                        types.TryAdd(name, new RecordStaticType(record,
-                                new Lazy<IReadOnlyList<RecordStaticType.Field>>(() => FieldsOf(declaredFields)))
+                        types.TryAdd(name, new DeclaredType(record,
+                                new Lazy<IReadOnlyList<RecordField>>(() => FieldsOf(declaredFields)))
                             .Declaring(new(declaration, [])));
                         break;
                     case "defunion":

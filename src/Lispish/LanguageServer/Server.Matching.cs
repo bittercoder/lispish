@@ -126,7 +126,7 @@ internal sealed partial class Server
             var name = head.Name[(head.Name.LastIndexOf('/') + 1)..];
             return use is { Definition.Kind: not TypeDefKind.Choice }
                 && use.Definition.Case(use.CaseName ?? use.Definition.Name) is { } found
-                && (found.Name == name || type is RecordStaticType)
+                && (found.Name == name || type is DeclaredType { IsRecord: true })
                 ? new PatternHead.Case(use.Definition, found.Name)
                 : new PatternHead.Named(type);
         }

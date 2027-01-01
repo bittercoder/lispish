@@ -250,7 +250,7 @@ public sealed record CallSignature
         if (Result is { } result && !result.Equals(TypeExpr.Any))
             {
             var gives = IsAwaited ? "Await gives" : "Returns";
-            var how = result.Because is { } why ? $", as {why}" : result.Rule is { } rule ? $", from {rule}" : "";
+            var how = result.Spelling.Because is { } why ? $", as {why}" : result.Spelling.Rule is { } rule ? $", from {rule}" : "";
             var checkedLater = Knowledge == Knowledge.CheckedAtRunTime ? ", checked when it runs" : "";
             said.Add($"{gives} {result}{how}{checkedLater}.");
         }
