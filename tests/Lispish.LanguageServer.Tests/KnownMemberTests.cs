@@ -103,4 +103,23 @@ public class KnownMemberTests
     {
         Assert.Empty(Check("(language :types :strict)\n(defn f [(s :type String)] :returns String (.Trim s))"));
     }
+
+    private const string Shared = "(def cell (atom 0))\n(defn show [] (.Length (deref cell)))";
+
+    [Theory]
+    [InlineData("(load \"lib.lsp\")\n(reset! cell \"a\")\n(show)")]
+    [InlineData("(module app)\n(load \"lib.lsp\")\n(reset! cell \"a\")")]
+    [InlineData("(load \"lib.lsp\")\n(load \"writer.lsp\")")]
+    public void AnAtomThatAnotherLoadedFileNamesIsNotTyped(string main)
+    {
+        Assert.Empty(Check(Shared, "lib.lsp", ("writer.lsp", "(reset! cell \"a\")"), ("main.lsp", main)));
+    }
+
+    [Fact]
+    public void AnAtomThatNoOtherFileNamesIsStillTyped()
+    {
+        var found = Check(Shared, "lib.lsp", ("main.lsp", "(load \"lib.lsp\")\n(def cells 1)\n(show)"));
+
+        Assert.Contains("named Length", Assert.Single(found));
+    }
 }
