@@ -93,6 +93,28 @@ test('a visual that cannot be drawn shows the plain text, and is drawn from its 
     assert.deepEqual(seen, ['src', 'src']);
 });
 
+test('a visual the site wrote is drawn from its payload attribute, and shows its text if that fails', async () => {
+    const written = mime => {
+        const element = Object.assign(new Node(), { textContent: 'a table' });
+        element.setAttribute('data-mime', mime);
+        element.setAttribute('data-payload', '{"rows":[]}');
+        return element;
+    };
+    const seen = [];
+    registerRenderer('x/y', { render: payload => { seen.push(payload); return new Node('svg'); } });
+    registerRenderer('x/bad', { render: () => { throw new Error('nope'); } });
+    const good = written('x/y');
+    await draw(good, 'light');
+    await draw(good, 'dark');
+    assert.deepEqual(seen, ['{"rows":[]}', '{"rows":[]}']);
+
+    for (const mime of ['x/bad', 'x/none']) {
+        const element = written(mime);
+        await draw(element, 'light');
+        assert.equal(element.textContent, 'a table');
+    }
+});
+
 test('hydrate draws those that are not drawn, and redraw those that are', async () => {
     const seen = [];
     registerRenderer('x/y', { render: (p, { theme }) => { seen.push(`${p}:${theme}`); return new Node('svg'); } });
