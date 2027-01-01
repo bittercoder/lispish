@@ -2,7 +2,7 @@
 
 (defn print
   "Writes the arguments to the console with a space between each, and nil as nil."
-  [& xs]
+  [& xs] :returns nil
   (System.Console:Write (%spaced xs)))
 
 ;; (doc name) prints the signature of what name is bound to, and what it does if that was written.
@@ -27,10 +27,10 @@
 
 (defn println
   "Writes the arguments to the console with a space between each, and nil as nil, then a new line."
-  [& xs]
+  [& xs] :returns nil
   (System.Console:WriteLine (%spaced xs)))
 
 (defn printf
   "Writes what cj-format would give to the console."
-  [control & args]
+  [control & args] :returns nil
   (System.Console:Write (apply cj-format control args)))

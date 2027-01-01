@@ -1,7 +1,7 @@
 (needs errors lists types)
 
 ; The value of an option of deprecate, or nil. The options are keywords with a value after each.
-(defn %deprecate-option [options word]
+(defn %deprecate-option [(options :type (Seq Any)) word] :returns Any
   (cond (empty? options) nil
         (= (first options) word) (first (rest options))
         :else (%deprecate-option (rest (rest options)) word)))
@@ -11,7 +11,7 @@
   (check-arg name (symbol? name) "the name of a definition"
              :hint "Write the name without quotes, as in (deprecate old-name :since \"0.2\").")
   ; A loop of its own, so that the option at fault is what is blamed.
-  (let [check-pairs (fn [left i]
+  (let [check-pairs (fn [(left :type (Seq Any)) (i :type Integer)]
                       (unless (empty? left)
                         (let [word (first left)]
                           (unless (or (= word :since) (= word :use))

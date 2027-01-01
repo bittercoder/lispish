@@ -32,7 +32,7 @@ both 1:10-1:11 warning bad-form: this is one more than quote takes
 == tests/Lispish.Tests/ErrorCases/assoc-not-coll.lsp
 both 1:8-1:9 error wrong-type: this is an Integer | Give coll a value that fits, or change its declared type.
 == tests/Lispish.Tests/ErrorCases/async-await-channel.lsp
-strict 3:13-3:14 error strict: what f returns is unknown | Write :returns and a type after its parameters.
+strict 3:13-3:14 hint strict: f returns nil, as worked out | Write it, so that it is checked and stays so.
 == tests/Lispish.Tests/ErrorCases/async-await-nontask.lsp
 strict 1:13-1:14 error strict: what f returns is unknown | Write :returns and a type after its parameters.
 == tests/Lispish.Tests/ErrorCases/async-await-outside.lsp
@@ -41,7 +41,7 @@ both 1:12-1:35 warning bad-form: this waits, and the function around it cannot |
 == tests/Lispish.Tests/ErrorCases/async-await-template.lsp
 strict 1:13-1:14 error strict: what f returns is unknown | Write :returns and a type after its parameters.
 == tests/Lispish.Tests/ErrorCases/async-check-on-error.lsp
-strict 1:13-1:14 error strict: what f returns is unknown | Write :returns and a type after its parameters.
+strict 1:13-1:14 hint strict: f returns Number, as worked out | Write it, so that it is checked and stays so.
 strict 2:41-2:42 error strict: the type of n is unknown until it runs | Declare what n takes, or check it with expect or matches? before the call.
 strict 2:43-2:57 error strict: the type of (await (go 1)) is unknown until it runs | Check it with expect, or ask with matches? before the call.
 == tests/Lispish.Tests/ErrorCases/async-define-empty.lsp
@@ -117,7 +117,7 @@ strict 1:7-1:8 error strict: what w returns is unknown | Write :returns and a ty
 == tests/Lispish.Tests/ErrorCases/check-no-form.lsp
 both 1:1-1:8 warning bad-form: check needs a form | For example: (check (wait "ten"))
 == tests/Lispish.Tests/ErrorCases/check-on-error.lsp
-strict 1:7-1:8 error strict: what f returns is unknown | Write :returns and a type after its parameters.
+strict 1:7-1:8 hint strict: f returns Number, as worked out | Write it, so that it is checked and stays so.
 strict 2:41-2:42 error strict: the type of n is unknown until it runs | Declare what n takes, or check it with expect or matches? before the call.
 == tests/Lispish.Tests/ErrorCases/chfilter-not-fn.lsp
 both 1:12-1:13 error wrong-type: this is an Integer | Give pred a value that fits, or change its declared type.
@@ -217,7 +217,7 @@ strict 1:7-1:19 hint strict: needs-number returns Integer, as worked out | Write
 both 3:11-3:16 warning shape-contradicts: the shape of wrong does not agree with its template: needs-number: n must be Integer, but was given word, which is declared String
 strict 3:11-3:16 warning shape-contradicts: the shape of wrong does not agree with its template: lispish-shape-check returns Integer, as worked out
 == tests/Lispish.Tests/ErrorCases/cli-check-one-file-type-condition/main.lsp
-strict 3:7-3:11 error strict: what show returns is unknown | Write :returns and a type after its parameters.
+strict 3:7-3:11 hint strict: show returns nil, as worked out | Write it, so that it is checked and stays so.
 both 6:11-6:24 error wrong-type: this is a String | To ask whether there is a value, write (some? (:note order)).
 == tests/Lispish.Tests/ErrorCases/cli-check-one-file-type-field/main.lsp
 strict 3:7-3:13 hint strict: totals returns (Seq Any), as worked out | Write it, so that it is checked and stays so.
@@ -972,7 +972,7 @@ both 1:2-1:12 warning undefined-symbol: 'host-fails' is not defined
 == tests/Lispish.Tests/ErrorCases/key-bad-description.lsp
 both 1:26-1:39 warning bad-form: this is not a parameter with a default | Write its name, its default and, if you like, a string that describes it, as in (port 80 "the port").
 == tests/Lispish.Tests/ErrorCases/key-bad-value.lsp
-strict 1:7-1:14 error strict: what connect returns is unknown | Write :returns and a type after its parameters.
+strict 1:7-1:14 hint strict: connect returns Number, as worked out | Write it, so that it is checked and stays so.
 == tests/Lispish.Tests/ErrorCases/key-before-rest.lsp
 both 1:26-1:27 warning bad-form: this comes after &key | Write & and its name before &key, as in [frame & options &key title].
 == tests/Lispish.Tests/ErrorCases/key-given-twice.lsp
@@ -1247,8 +1247,6 @@ both 2:31-2:32 error wrong-type: this is an Integer | Give path a value that fit
 both 1:41-1:46 error wrong-type: this is a String | Make Read give a value that fits, or change its :returns.
 == tests/Lispish.Tests/ErrorCases/module-caller-blamed/shapes.lsp
 strict 2:7-2:11 hint strict: area returns Number, as worked out | Write it, so that it is checked and stays so.
-strict 4:6-4:10 error strict: the type of side is unknown until it runs | Declare what side takes, or check it with expect or matches? before the call.
-strict 4:11-4:15 error strict: the type of side is unknown until it runs | Declare what side takes, or check it with expect or matches? before the call.
 == tests/Lispish.Tests/ErrorCases/module-missing-name.lsp
 both 1:10-1:22 warning module: require: there is no module file acme/nothing.lsp
 == tests/Lispish.Tests/ErrorCases/module-missing.lsp
@@ -1653,13 +1651,13 @@ both 1:34-1:37 warning bad-form: defserver has no cal clause | Did you mean call
 == tests/Lispish.Tests/ErrorCases/server-bad-shape.lsp
 both 2:3-2:14 warning bad-form: a call clause is (call pattern state body...) | Write it as (call pattern state body...).
 == tests/Lispish.Tests/ErrorCases/server-no-reply.lsp
-strict 3:13-3:16 error strict: what go- returns is unknown | Write :returns and a type after its parameters.
+strict 3:13-3:16 hint strict: go- returns nil, as worked out | Write it, so that it is checked and stays so.
 == tests/Lispish.Tests/ErrorCases/server-not-registered.lsp
-strict 1:13-1:16 error strict: what ask returns is unknown | Write :returns and a type after its parameters.
+strict 1:13-1:16 hint strict: ask returns nil, as worked out | Write it, so that it is checked and stays so.
 == tests/Lispish.Tests/ErrorCases/server-tell-replies.lsp
 both 1:38-1:51 warning bad-form: a tell clause has no caller to reply to | Give (noreply state), or (stop-server reason state).
 == tests/Lispish.Tests/ErrorCases/server-unknown-msg.lsp
-strict 3:13-3:16 error strict: what go- returns is unknown | Write :returns and a type after its parameters.
+strict 3:13-3:16 hint strict: go- returns nil, as worked out | Write it, so that it is checked and stays so.
 == tests/Lispish.Tests/ErrorCases/set-parameter-wrong-type.lsp
 strict 1:7-1:12 error strict: what clear returns is unknown | Write :returns and a type after its parameters.
 both 2:15-2:18 error wrong-type: this is nil | To let count be nil, declare it as (or Integer nil).
@@ -2102,3 +2100,5 @@ strict 3:7-3:11 hint strict: ship returns Order, as worked out | Write it, so th
 both 3:9-3:22 error wrong-type: this is a b/Order | Give o a value that fits, or change the declared type.
 == tests/Lispish.Tests/ErrorCases/wrong-type-rest-for-list.lsp
 strict 1:7-1:11 hint strict: save returns (List Integer), as worked out | Write it, so that it is checked and stays so.
+== tests/Lispish.Tests/ErrorCases/zero-pad-width.lsp
+both 1:20-1:23 error wrong-type: this is a String | Give width a value that fits, or change its declared type.

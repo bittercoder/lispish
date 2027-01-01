@@ -46,6 +46,15 @@ A value of unknown type can't be given to a parameter that has a type, including
 Declare the parameter, as in `(n :type Integer)`. For a value from outside, check it with
 [`expect`](checking-values.md), or ask with `matches?` before the call. .NET calls aren't held to this.
 
+A test in code tells the type too. `matches?`, `number?` and `list?` do it for the code that runs when they're true.
+[`check-arg`](raising-errors.md) does it for the code after it:
+
+```lisp
+(defn double [n] :returns Number
+  (check-arg n (number? n) "a number")
+  (* n 2))
+```
+
 Lispish works out the types of `loop` names, names taken apart by a pattern, rest parameters, and what `nth`, `apply`
 and static .NET methods return. It does the same for `deref` of an atom that the file only reads and writes by name.
 
