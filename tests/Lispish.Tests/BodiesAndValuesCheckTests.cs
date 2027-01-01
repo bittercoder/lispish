@@ -78,6 +78,7 @@ public class BodiesAndValuesCheckTests
     [InlineData("(defn f [(c :type C)] (set! c.D \"x\"))")]
     [InlineData("(def f (fn [(c :type C)] (set! (.D c) \"x\")))")]
     [InlineData("(defclass E (method Go [this (c C)] void (set! (.D c) \"x\")))")]
+    [InlineData("(defserver s (init [(c :type C)] (set! (.D c) \"x\") 1))")]
     public void A_property_of_a_parameter_of_a_class_is_held_to_its_type(string code) =>
         Assert.Equal(2, Found(Classes + code).Count);
 
@@ -87,6 +88,7 @@ public class BodiesAndValuesCheckTests
     [InlineData("(defn f [(c :type C) x] (set! c x) (set! (.D c) \"x\"))")]
     [InlineData("(defn f [& (cs :type C)] (set! (.D cs) \"x\"))")]
     [InlineData("(defclass E (:extends C) (property D string)) (defn f [(c :type C)] (set! (.D c) \"x\"))")]
+    [InlineData("(defserver s (init [&key (kind :type)] (set! (.D kind) \"x\") 1))")]
     public void A_parameter_of_a_class_given_a_value_that_may_fit_is_not_reported(string code) =>
         Assert.Single(Found(Classes + code));
 

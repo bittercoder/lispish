@@ -213,7 +213,7 @@ public sealed partial class Evaluator
 
     // Where a parameter may have a default, (name :type) and (name :type "description") are ones whose default is the
     // keyword :type, as a string is no type.
-    private static bool IsAnnotated(SExprBase parameter, bool defaulted) =>
+    internal static bool IsAnnotated(SExprBase parameter, bool defaulted) =>
         TypeSyntax.IsAnnotated(parameter)
         && !(defaulted && parameter is List list && TypeSyntax.IsTypeKeyword(list[1])
             && (list.Count == 2 || list is { Count: 3 } && list[2] is StringValue));

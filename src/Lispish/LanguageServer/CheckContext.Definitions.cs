@@ -135,8 +135,11 @@ internal sealed partial class Server
 
         private void DeclareTyped(ClosureValue closure, List parameters)
         {
-            foreach (var parameter in parameters.OfType<List>().Where(TypeSyntax.IsAnnotated))
+            var defaulted = false;
+            foreach (var item in parameters)
             {
+                defaulted |= item is Symbol { Name: "&optional" or "&key" };
+                if (item is not List parameter || !Evaluator.IsAnnotated(parameter, defaulted)) continue;
                 var (bare, written) = TypeSyntax.Split(parameter);
                 if ((bare is List { IsEmpty: false } pair ? pair.First : bare) is not Symbol { Position.IsKnown: true } symbol)
                     continue;
