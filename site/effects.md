@@ -5,8 +5,8 @@ code might run twice, or when your editor wants to run a function while you type
 besides returning a result. Lispish works it out, so you don't declare anything:
 
 ```lisp
-(defn total [prices] (reduce + 0 prices))
-(defn double [x] (* 2 x))
+(defn total [(prices :type (List Integer))] (reduce + 0 prices))
+(defn double [(x :type Number)] (* 2 x))
 (defn shout [x] (println x))
 
 (:effect (effect-of double))
@@ -46,11 +46,11 @@ A pure function can still throw an exception, or run forever.
 A function that calls one of its arguments also has that argument's effect. `:of` lists those parameters:
 
 ```lisp
-(defn each-squared [f xs] (map f (map (fn [x] (* x x)) xs)))
+(defn each-squared [(f :type Function) (xs :type (List Integer))] (map f (map (fn [x] (* x x)) xs)))
 (:of (effect-of each-squared))
 ;=> (f)
 
-(defn show-squares [xs] (each-squared println xs))
+(defn show-squares [(xs :type (List Integer))] (each-squared println xs))
 (:effect (effect-of show-squares))
 ;=> :effects
 ```
@@ -65,13 +65,13 @@ If a function has to stay pure, write `(declare pure)` at the start of its body.
 have any other effect.
 
 ```lisp
-(defn area [w h]
+(defn area [(w :type Number) (h :type Number)]
   (declare pure)
   (* w h))
 ```
 
 ```lisp
-(defn area [w h]
+(defn area [(w :type Number) (h :type Number)]
   (declare pure)
   (println "area")
   (* w h))

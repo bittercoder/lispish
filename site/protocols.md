@@ -6,11 +6,11 @@ A protocol is a group of [generic functions](generics.md) that a type implements
 argument. `satisfies?` returns `true` if a value has them.
 
 ```lisp
-(defrecord square [side])
+(defrecord square [(side :type Number)])
 
 (defprotocol shape
   (area [s])
-  (scale [s factor]))
+  (scale [s (factor :type Number)]))
 
 (extend square shape
   (area [s] (* (:side s) (:side s)))
@@ -71,14 +71,14 @@ program runs. Since `extend` can add a type at any time, they say that a value d
 a [sequence](sequences.md) does. It also prints like a list and equals a list with the same items.
 
 ```lisp
-(defrecord countdown [n])
+(defrecord countdown [(n :type Integer)])
 
 (extend countdown seq
   (empty? [c] (= (:n c) 0))
   (first [c] (:n c))
   (rest [c] (countdown (- (:n c) 1))))
 
-(map (fn [x] (* x 10)) (countdown 3))
+(map (fn [(x :type Integer)] (* x 10)) (countdown 3))
 ;=> (30 20 10)
 (cons 4 (countdown 3))
 ;=> (4 3 2 1)

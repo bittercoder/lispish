@@ -100,7 +100,8 @@ internal sealed partial class Server
                 {
                     var (name, type) = member.Parameters[i];
                     // A method of extend takes what the protocol says.
-                    if ((type ?? (signature is not null && i < signature.Length ? signature[i] : null)) is { } written
+                    var said = type ?? (signature is not null && i < signature.Length ? signature[i] : null);
+                    if (said is { } written
                         && name.Position.IsKnown)
                         Assigned(_index.Offset(name.Position), AssignedType(name.Name, written, quiet, ofDotNet: type is not null));
                     if (DeclarationOf(name) is not { } at) continue;
@@ -115,7 +116,7 @@ internal sealed partial class Server
                         var start = _index.Offset(member.Written.Position);
                         _chains.Add((new TextRange(start, Parser.EndOfExpression(text, start) ?? start + 1), name.Name, at));
                     }
-                    var (meant, position) = type is not null ? Read(type, quiet)
+                    var (meant, position) = said is not null ? Read(said, quiet)
                         : isSelf ? (self, default) : (TypeExpr.Any, default);
                     if (SaysSomething(meant))
                         _declaredAt[at] = new DeclaredParameter(name.Name, meant, Unify.Show(meant), position);

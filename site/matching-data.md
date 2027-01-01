@@ -75,6 +75,7 @@ List patterns work on lists, vectors, lazy sequences, arrays and other .NET coll
 dictionaries or `nil`.
 
 ```lisp
+(language :types :loose)   ; strict mode reports the clause that nil can never match
 (match nil
   (list) :empty
   :else :not-a-list)
