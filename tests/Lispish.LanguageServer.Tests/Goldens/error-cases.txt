@@ -257,9 +257,8 @@ both 4:24-4:25 hint unused: 'r' is never used
 == tests/Lispish.Tests/ErrorCases/cli-check-strict-protocol/main.lsp
 both 4:21-4:24 error strict: nothing here gives string the methods of Show | Give it them with (extend string Show ...).
 == tests/Lispish.Tests/ErrorCases/cli-check-strict-reduce.lsp
-both 1:2-1:8 error bad-form: this is written (language :types :strict) | Write it as:\n    (language :types :strict)
-strict 2:7-2:12 hint strict: total returns Number, as worked out | Write it, so that it is checked and stays so.
-strict 2:29-2:30 error strict: the type of x is unknown until it runs | Declare what x takes, or check it with expect or matches? before the call.
+both 2:7-2:12 hint strict: total returns Number, as worked out | Write it, so that it is checked and stays so.
+both 2:29-2:30 error strict: the type of x is unknown until it runs | Declare what x takes, or check it with expect or matches? before the call.
 == tests/Lispish.Tests/ErrorCases/cli-check-strict-union-for-case/main.lsp
 both 1:2-1:8 error bad-form: this is written (language :types :strict) | Write it as:\n    (language :types :strict)
 strict 4:50-4:51 error strict: s is a shape, which may not be a circle | Take it apart with match, or check it with circle? or expect before the call.
