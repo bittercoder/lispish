@@ -2,6 +2,7 @@ using Lispish.LanguageServer;
 
 namespace Lispish.LanguageServer.Tests;
 
+[LooseByDefault]
 public class SetPropertyCheckTests
 {
     private const string Module = "(module shapes (export Box))\n(defclass Box (property Size int))";

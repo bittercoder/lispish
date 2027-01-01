@@ -67,7 +67,7 @@ Later, look up what you need:
 - Accept one of several types with [choices](choices.md), and [check values](checking-values.md) that arrive from
   outside, such as parsed JSON. A choice takes a value as it is, while a union wraps it in a named case.
 - Relate types to each other with [type variables](type-variables.md) and [computed types](computed-types.md).
-- [Strict mode](strict-mode.md) also reports code whose types can't be told before it runs.
+- [Strict mode](strict-mode.md), on by default, reports code whose types can't be told before it runs.
 - An [effect](effects.md) is what a function does besides returning a result, such as printing. Lispish works it out
   from your code, and you can [describe .NET calls](dotnet-effects.md).
 

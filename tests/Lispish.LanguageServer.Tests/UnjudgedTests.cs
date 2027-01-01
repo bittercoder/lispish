@@ -3,6 +3,7 @@ namespace Lispish.LanguageServer.Tests;
 /// <summary>
 /// Nothing is said of what is written for a name that may be a macro or a form that cannot be read, by any of the passes.
 /// </summary>
+[LooseByDefault]
 public class UnjudgedTests
 {
     private const string Inside = "(defn g [a] a)\n(m (g 1 2 3) (new System.Nope) (if) (System.Math:Cube 2))";

@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 
 namespace Lispish.LanguageServer.Tests;
 
+[LooseByDefault]
 public class TypedParameterTests
 {
     private static string[] Codes(string text) =>

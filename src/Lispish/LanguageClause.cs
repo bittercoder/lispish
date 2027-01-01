@@ -7,7 +7,15 @@ namespace Lispish;
 internal static class LanguageClause
 {
     /// <summary>How types are judged where neither the file nor its project says.</summary>
-    public const string DefaultTypes = "loose";
+    public static string DefaultTypes => Pretended.Value ?? "strict";
+
+    private static readonly AsyncLocal<string?> Pretended = new();
+
+    /// <summary>
+    /// For tests of what is said in every file, whatever its mode: has <see cref="DefaultTypes"/> be another mode in what
+    /// this thread goes on to do and start, until it is given null.
+    /// </summary>
+    internal static void Pretend(string? types) => Pretended.Value = types;
 
     /// <summary>The values that each setting takes.</summary>
     public static readonly FrozenDictionary<string, ValuesType> Settings = new Dictionary<string, ValuesType>

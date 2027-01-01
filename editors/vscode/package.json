@@ -335,7 +335,7 @@
                 "off"
               ],
               "default": "error",
-              "description": "What strict mode asks of a file or project that is in it."
+              "description": "What strict mode asks of a file. Strict mode is on unless the file or its project.lsp has :types :loose."
             },
             "shadowed-form": {
               "type": "string",

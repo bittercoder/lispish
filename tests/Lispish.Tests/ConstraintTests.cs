@@ -3,6 +3,7 @@ using Lispish.LanguageServer;
 namespace Lispish.Tests;
 
 /// <summary>What <c>defconstraint</c> declares, when a program runs.</summary>
+[LooseByDefault]
 public sealed class ConstraintTests
 {
     private const string Multiple =

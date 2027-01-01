@@ -1,6 +1,7 @@
 namespace Lispish.Tests;
 
 /// <summary>A library's own folder: what <c>lispish test</c>, <c>check</c> and <c>pack</c> do there.</summary>
+[LooseByDefault]
 public class LibraryFolderTests(Feed feed) : IClassFixture<Feed>
 {
     // Module names are in lower case, whatever case the package's id has.
@@ -38,7 +39,7 @@ public class LibraryFolderTests(Feed feed) : IClassFixture<Feed>
         feed.AddAbstractions();
         Library(suffix,
             $"<PackageReference Include=\"lispish.abstractions\" Version=\"{LispishVersion.Current}\" />",
-            "(defn name [] (shouted \"Ada\"))", "(is (= \"ADA\" (name)))");
+            "(defn name [] :returns String (expect String (shouted \"Ada\")))", "(is (= \"ADA\" (name)))");
         feed.Write($"{suffix}/Shouting.cs", $$"""
             using Lispish;
             [assembly: LispishExtension(typeof({{feed.Id}}.{{suffix}}), "shouted")]

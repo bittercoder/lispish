@@ -3,7 +3,7 @@
 ;; topic: Types
 ;; icon: types.svg
 
-(language :types :strict)
+(language :types :strict) ; the default; :loose turns it off
 
 (defenum Colour :red :green)
 

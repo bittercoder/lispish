@@ -3,6 +3,7 @@ using Lispish.LanguageServer;
 namespace Lispish.Tests;
 
 /// <summary>What check knows of a union after a test, in both branches, and of a key that only some of its cases have.</summary>
+[LooseByDefault]
 public sealed class UnionNarrowingTests
 {
     private const string Types = """

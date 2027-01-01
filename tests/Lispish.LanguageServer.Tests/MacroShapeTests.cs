@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 namespace Lispish.LanguageServer.Tests;
 
 /// <summary>What an editor does with a macro that declares its shape, in the file and from one it requires.</summary>
+[LooseByDefault]
 public sealed class MacroShapeTests : IDisposable
 {
     private const string Macros =

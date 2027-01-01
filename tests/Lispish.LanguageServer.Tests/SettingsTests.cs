@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 
 namespace Lispish.LanguageServer.Tests;
 
+[LooseByDefault]
 public class SettingsTests
 {
     private const string Uri = "file:///a.lsp";

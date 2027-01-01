@@ -3,6 +3,7 @@ using Lispish.LanguageServer;
 namespace Lispish.Tests;
 
 /// <summary>What the editor says, completes and shows of metadata, before anything runs.</summary>
+[LooseByDefault]
 public sealed class MetadataEditorTests
 {
     private const string Route =

@@ -138,7 +138,7 @@ Some sets of patterns have to be complete. If a case is missing and there's no `
 ```
 
 A single clause such as `true` or `(list a b)` isn't checked. It throws `NoMatchingClause` if the value doesn't fit.
-[Strict mode](strict-mode.md#every-case) does check it, before the program runs.
+[Strict mode](strict-mode.md#every-case), which is on by default, does check it before the program runs.
 
 Patterns inside a case count too. The error shows each pattern that nothing fits, with `_` for any value:
 

@@ -1,7 +1,7 @@
 warning: Wrong part
-  ┌─ main.lsp:1:6
+  ┌─ main.lsp:2:6
   │
-1 │ (def 1 2)
+2 │ (def 1 2)
   │      ^ this is not a name
 
 def is written:
@@ -10,9 +10,9 @@ def is written:
 
 For example: (def total 0)
 warning: Missing part
-  ┌─ main.lsp:2:1
+  ┌─ main.lsp:3:1
   │
-2 │ (if true)
+3 │ (if true)
   │ ^^^^^^^^^ if needs a value for when it is true too
 
 if is written:
@@ -21,8 +21,8 @@ if is written:
 
 For example: (if (> x 0) "more" "none")
 warning: let: x has no value
-  ┌─ main.lsp:3:7
+  ┌─ main.lsp:4:7
   │
-3 │ (let [x] x)
+4 │ (let [x] x)
   │       ^
 Checked 1 file: 3 warnings.

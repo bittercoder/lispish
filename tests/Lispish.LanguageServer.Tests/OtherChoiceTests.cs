@@ -1,5 +1,6 @@
 namespace Lispish.LanguageServer.Tests;
 
+[LooseByDefault]
 public class OtherChoiceTests
 {
     private const string Takes = "(defn take-text [(s :type String)] :returns String s)\n";

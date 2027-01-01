@@ -30,8 +30,8 @@ See https://lispish.bittercoder.net/upgrading.html#from-05
 Next: lispish check, then lispish test.
 ```
 
-An upgrade that reaches 0.6 or 0.8 from an earlier version prints a note on what that version changed. One from
-0.5 to 0.8 prints both.
+An upgrade from an earlier version to 0.6, 0.8 or {{next}} prints a note on what that version changed. One that
+passes several of them prints each note.
 
 Version 0.1 had no `lispish test`. If no file in `tests/` has a `deftest`, upgrade says so. Put each check in a
 [test](testing.md) before you run `lispish test`.
@@ -43,6 +43,34 @@ In a [library](making-libraries.md)'s folder, upgrade changes what the `.csproj`
 metadata and the version of `lispish.abstractions`. Projects then need that version to use the next package you pack.
 It lists under "Change these too" a version that it can't change, such as one written `$(...)` or one in a
 `Directory.Packages.props` file.
+
+### How long a deprecated name lasts
+
+A name is [deprecated](deprecating.md) before it's removed. A name deprecated in 0.2 works in every 0.2 and 0.3 release,
+and can be removed in 0.4 or later. While the major version is 0, that means one whole minor series after the one that
+deprecated it.
+
+The syntax change in 0.6 is an exception: the old forms were removed without being deprecated first.
+
+So upgrade one minor version at a time. `lispish check` then shows each deprecated name you use, with its replacement,
+while your program still runs.
+
+## From 0.8
+
+[Strict mode](strict-mode.md) is on by default in {{next}}. `lispish check` and your editor now report what they can't
+tell, such as a value whose type is unknown. Your program runs the same way.
+
+For a project from an earlier version, `lispish upgrade` adds a setting to `project.lsp` that turns strict mode off:
+
+```text
+(:language :types :loose)
+```
+
+So `check` reports what it did before. Delete the line when you're ready to fix what strict mode finds. Upgrade doesn't
+add it to a project that already has a `:language` setting.
+
+A script on its own and a [library](making-libraries.md) have no `project.lsp`. To keep one as it was, write
+`(language :types :loose)` at the top of each file.
 
 ## From 0.7
 
@@ -136,14 +164,3 @@ It can't find three changes, so look for them yourself:
 
 A [library](libraries.md) package that holds modules and was made for a Lispish before 0.6 doesn't load. Its author has
 to [upgrade it](making-libraries.md), rewrite what `lispish check` shows and pack it again.
-
-## How long a deprecated name lasts
-
-A name is [deprecated](deprecating.md) before it's removed. A name deprecated in 0.2 works in every 0.2 and 0.3 release,
-and can be removed in 0.4 or later. While the major version is 0, that means one whole minor series after the one that
-deprecated it.
-
-The syntax change in 0.6 is an exception: the old forms were removed without being deprecated first.
-
-So upgrade one minor version at a time. `lispish check` then shows each deprecated name you use, with its replacement,
-while your program still runs.

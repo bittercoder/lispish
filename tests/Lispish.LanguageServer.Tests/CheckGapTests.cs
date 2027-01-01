@@ -1,5 +1,6 @@
 namespace Lispish.LanguageServer.Tests;
 
+[LooseByDefault]
 public class CheckGapTests
 {
     private const string Paint = "(defenum Colour :sea-green :red)\n(defn paint [(c :type Colour)] c)\n";

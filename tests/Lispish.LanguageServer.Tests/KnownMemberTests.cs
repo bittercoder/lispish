@@ -2,6 +2,7 @@ using Lispish.LanguageServer;
 
 namespace Lispish.Tests;
 
+[LooseByDefault]
 public class KnownMemberTests
 {
     private static IReadOnlyList<string> Check(string source, string name = "main.lsp",

@@ -1,6 +1,7 @@
 namespace Lispish.LanguageServer.Tests;
 
 /// <summary>The static checks treat def, defn, fn and binding vectors as they treat the forms they stand beside.</summary>
+[LooseByDefault]
 public class NewSyntaxStaticCheckTests
 {
     private static string[] Codes(string text) =>

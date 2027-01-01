@@ -50,7 +50,7 @@ value is then reported at the call, which is usually closer to the mistake.
 | As you write | Your editor reports values it can tell won't fit |
 | Before running, if you ask | [`lispish check`](typed-parameters.md#before-it-runs) reports the same kind of problem |
 | As the program runs | Each declared parameter and result, at every call |
-| In [strict mode](strict-mode.md) | The editor and `lispish check` also report types they can't work out |
+| In [strict mode](strict-mode.md), which is on by default | The editor and `lispish check` also report types they can't work out |
 
 Running a program doesn't check the whole of it first. A wrong call fails when the program reaches it, and one that is
 never reached doesn't fail. The editor and `lispish check` can find it, but they can't find every mistake. A value read

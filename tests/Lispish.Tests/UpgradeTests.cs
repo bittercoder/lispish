@@ -89,7 +89,7 @@ public sealed class UpgradeTests : IDisposable
 
         Assert.Contains("Lispish 0.8 can stop a program that ran before", output);
         Assert.DoesNotContain("from-05", output);
-        Assert.EndsWith("upgrading.html#from-07\nNext: lispish check, then lispish test.", output);
+        Assert.Contains("upgrading.html#from-07\n", output);
     }
 
     [Fact]
@@ -266,6 +266,8 @@ public sealed class UpgradeTests : IDisposable
     [Fact]
     public void An_upgraded_application_passes_a_check_and_its_tests()
     {
+        // Untyped code, which only passes because the upgrade keeps it loose.
+        LispishVersion.Pretend("0.9.0");
         Project();
         _folder.Write("shapes.lsp", "(module shapes (export area))\n(defn area [x] (* x x))");
         _folder.Write("tests/area.lsp",
@@ -301,5 +303,61 @@ public sealed class UpgradeTests : IDisposable
         Assert.Equal(0, code);
         Assert.Contains("(:strict) is now (:language :types :strict)", output);
         Assert.EndsWith("(:language :types :strict)) ; kept", Read("project.lsp"));
+    }
+
+    [Fact]
+    public void Keeps_a_project_from_before_strict_was_the_default_as_loose_as_it_was()
+    {
+        LispishVersion.Pretend("0.9.0");
+        Project("(project p\n  (:lispish \"0.8\")\n  (:main \"app.lsp\")) ; kept");
+
+        var (code, output, _) = Upgrade();
+
+        Assert.Equal(0, code);
+        Assert.Equal("(project p\n  (:lispish \"0.9\")\n  (:main \"app.lsp\")\n  (:language :types :loose)) ; kept",
+            Read("project.lsp"));
+        Assert.Contains("project.lsp: added (:language :types :loose)", output);
+        Assert.Contains("upgrading.html#from-08", output);
+    }
+
+    [Theory]
+    [InlineData("0.8", "0.9.0", "(:language :types :strict)")]
+    [InlineData("0.9", "0.9.1", "")]
+    [InlineData("0.7", "0.8.0", "")]
+    public void Adds_no_language_setting_where_none_is_needed(string from, string running, string clause)
+    {
+        LispishVersion.Pretend(running);
+        Project($"(project p (:lispish \"{from}\") (:main \"app.lsp\") {clause})");
+
+        var (code, output, _) = Upgrade();
+
+        Assert.Equal(0, code);
+        Assert.DoesNotContain(":loose", Read("project.lsp") + output.Split("Lispish 0.9")[0]);
+    }
+
+    [Fact]
+    public void A_comment_after_the_last_clause_stays_with_it()
+    {
+        LispishVersion.Pretend("0.9.0");
+        Project("(project p\n  (:lispish \"0.8\")\n  (:main \"app.lsp\") ; the start\n  )\n");
+
+        Assert.Equal(0, Upgrade().Code);
+
+        Assert.Equal(
+            "(project p\n  (:lispish \"0.9\")\n  (:main \"app.lsp\") ; the start\n  (:language :types :loose)\n  )\n",
+            Read("project.lsp"));
+    }
+
+    [Fact]
+    public void The_added_setting_ends_its_line_as_the_file_does()
+    {
+        LispishVersion.Pretend("0.9.0");
+        Project("(project p\r\n  (:lispish \"0.8\")\r\n  (:main \"app.lsp\") ; main\r\n  )\r\n");
+
+        Assert.Equal(0, Upgrade().Code);
+
+        Assert.Equal(
+            "(project p\r\n  (:lispish \"0.9\")\r\n  (:main \"app.lsp\") ; main\r\n  (:language :types :loose)\r\n  )\r\n",
+            Read("project.lsp"));
     }
 }

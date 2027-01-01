@@ -2,6 +2,7 @@ using Lispish.LanguageServer;
 
 namespace Lispish.Tests;
 
+[LooseByDefault]
 public class MemberAssignmentCheckTests
 {
     private static List<string> Found(string source) =>
