@@ -208,7 +208,7 @@ internal sealed partial class Server
         var markdown = Evaluator.IsRemovedName(name)
             && Definitions.Find(text, KnownForms).All(d => d.Name != name)
                 ? null
-                : Describe(text, origin, name, FormsFor(uri))?.Markdown;
+                : Describe(text, origin, name, FormsFor(uri), local: starts is { IsLocal: true })?.Markdown;
         if (typed is not null) markdown = markdown is null ? typed : $"{markdown}\n\n{typed}";
         if (markdown is null) return null;
 
@@ -221,7 +221,7 @@ internal sealed partial class Server
 
     // What a name means, as a one-line detail and markdown: a definition in the text, one imported from the workspace, or a built-in.
     private (string Detail, string Markdown)? Describe(
-        string text, Origin? origin, string name, FormRegistry? forms = null)
+        string text, Origin? origin, string name, FormRegistry? forms = null, bool local = false)
     {
         // A macro that declares its shape is written as that says, whatever its parameters are.
         var shaped = FormsInText.Of(text, forms ?? KnownForms).Find(name) is { FromMacro: true } macro
@@ -241,6 +241,11 @@ internal sealed partial class Server
             var signature = shaped ?? imported.Signature(origin.File.Text);
             return (signature, $"```lispish\n{signature}\n```\n{imported.WrittenForm} from {origin.File.ModuleName ?? Path.GetFileName(origin.File.Uri)}");
         }
+
+        // A protocol's functions are no definitions of the file's own, so they are looked for in its text.
+        var declaring = origin?.File.Text ?? text;
+        if (!local && ProtocolText.Find(declaring, Syntax.Of(declaring), origin?.Name ?? name) is { } declared)
+            return (declared.Signature.ToString(), declared.Markdown);
 
         if (Evaluator.Describe(name) is var (kind, builtIn))
         {

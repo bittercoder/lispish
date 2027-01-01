@@ -477,7 +477,7 @@ internal sealed partial class Server
         else complete = false;
 
         known.UnionWith(ImportedNames(text, syntax.Top));
-        known.UnionWith(ProtocolFunctions(text, syntax).Keys);
+        known.UnionWith(ProtocolText.All(text, syntax).Keys);
         // The words that the expressions of a data frame's verbs are written with.
         if (FrameRequires(file).Any()) known.UnionWith(["col", "desc", "lit", "sum", "mean", "median", "n-distinct"]);
         return new ProgramNames(known, complete, unread);
@@ -506,32 +506,6 @@ internal sealed partial class Server
             add(use.Range, $"'{name}' is not defined", Warning, "undefined-symbol",
                 advice: AdviseName(name, use.Range, syntax, resolver, known));
         }
-    }
-
-    // Read once from each tree, as every call of a name that is not defined otherwise asks.
-    private static readonly ConditionalWeakTable<Syntax, Dictionary<string, List<string>>> Protocols = new();
-
-    // The functions that (defprotocol name (function (parameter...))...) defines, with the names of their parameters.
-    private static Dictionary<string, List<string>> ProtocolFunctions(string text, Syntax syntax) =>
-        Protocols.GetValue(syntax, read => ReadProtocolFunctions(text, read.Top));
-
-    private static Dictionary<string, List<string>> ReadProtocolFunctions(string text, List<Node> nodes)
-    {
-        var found = new Dictionary<string, List<string>>();
-        void Visit(List<Node> level)
-        {
-            foreach (var node in level.Where(n => n.IsContainer))
-            {
-                if (node.Children is [{ Kind: NodeKind.Atom } head, _, ..] && Word(text, head) == "defprotocol")
-                    foreach (var signature in node.Children.Skip(2))
-                        if (signature.Children is [{ Kind: NodeKind.Atom } name, { IsSequence: true } parameters, ..] && signature.Kind == NodeKind.List)
-                            found[Word(text, name)] = ParameterNames(text, parameters, 0);
-                Visit(node.Children);
-            }
-        }
-
-        Visit(nodes);
-        return found;
     }
 
     // The names that (import Namespace.Type), (import Type :as name) and (import (Namespace Type...)) give to types, wherever they are written.
@@ -870,8 +844,8 @@ internal sealed partial class Server
         else if (_crossFile.OriginOf(file, use.Name) is null && RecordMember(file, use.Name) is not null)
             return new Callee([CallSignature.Of(use.Name, ["(record)"])], null, use.Name);
         else if (_crossFile.OriginOf(file, use.Name) is null && file.Definitions.All(d => d.Name != use.Name)
-                 && ProtocolFunctions(text, syntaxOf[file.Uri]).TryGetValue(use.Name, out var protocol))
-            return new Callee([CallSignature.Of(use.Name, protocol)], "defprotocol", use.Name);
+                 && ProtocolText.All(text, syntaxOf[file.Uri]).TryGetValue(use.Name, out var protocol))
+            return new Callee([CallSignature.Of(use.Name, ParameterNames(text, protocol.Parameters, 0))], "defprotocol", use.Name);
         else if (_crossFile.OriginOf(file, use.Name) is { } origin)
         {
             var named = origin.File.Definitions.Where(d => d.Name == origin.Name && d.SymbolKind != 6).ToList();

@@ -492,11 +492,12 @@ describe('the Playground', { timeout: 300_000 }, () => {
         const panel = page.locator('.lispish-signature-panel:visible');
         const card = page.locator('.lispish-signature-card:visible');
         await input.fill('(when true (inc ');
-        await shows(card, '(inc x)');
+        await shows(card.locator('.lispish-doc-card-name'), 'inc');
+        assert.equal(await card.locator('.lispish-doc-card-signature').count(), 0);
         await panel.locator('.lispish-stair-lines path').waitFor();
         assert.equal(await panel.locator('.lispish-stair-lines path').count(), 1);
         await panel.locator('.lispish-context-row').filter({ hasText: '(when' }).click();
-        await shows(card, '(when test');
+        await shows(card.locator('.lispish-doc-card-name'), 'when');
 
         await input.press('Escape');
         await panel.waitFor({ state: 'hidden' });

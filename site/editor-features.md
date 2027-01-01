@@ -15,7 +15,7 @@ depends on which of these features your editor supports.
   argument, names whose type fits the parameter come first. This needs a type that's declared or can be inferred.
 - **Parameter help** shows the function you're calling after a space or `(`, and marks the current parameter. It covers
   special forms and the forms inside `defclass`, `definterface` and `reify`. A function held in a parameter or `let`
-  has none.
+  has it only where its type is `(fn ...)`.
 - **Named parameters** are shown as options with their defaults, as in `(connect host [:port 80] [:secure secure])`.
   The option you're writing is marked, and typing `:` offers their keywords.
 - **Calls that pass arguments on** show the other function's parameters. After `(spawn supervisor `, you see what
@@ -27,15 +27,18 @@ depends on which of these features your editor supports.
   Parameter help lists them too.
 - **Class bodies** offer `property`, `method`, `static`, `constructor`, `event`, `:extends`, `:implements` and
   `:meta` when you type `(`.
+- **Types** are filled in from what you've written. In `(->> orders (map ` the function is shown as taking an `Order`.
+  The .NET overloads that can still fit come first.
 - **Inherited members** are offered inside `:implements` and `:extends`. Parameter help shows what each one takes and
-  returns, and lists the members an interface still needs.
+  returns, and lists the members an interface still needs. A method you declare in `definterface` shows its parts.
 - **Parameter names** are shown before the arguments of calls. They're left out for `& rest` parameters and when the
   argument has the same name.
 - **Coloring** tells functions, macros, variables, parameters and types apart, if your color theme does.
 
 ## Reading code
 
-- **Hover** shows the first line of your definition. For a built-in it shows the signature and documentation.
+- **Hover** shows the first line of your definition. For a built-in it shows the signature and documentation,
+  and for a [protocol](protocols.md)'s function its parameters and which protocol it's in.
 - **Go to definition**, **find references** and highlighting respect scope, so a local and a global with the same name
   are told apart. Quoted text isn't searched, and .NET members aren't followed.
 - **Outline** lists a file's definitions. **Symbol search** covers the workspace and finds names that contain your
