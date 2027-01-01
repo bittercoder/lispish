@@ -15,7 +15,7 @@
 ; Whether a dictionary has the key, or a set the item. nil is never a key.
 (defn has?
   "True if a dictionary has the key, or a set the item. nil is never a key."
-  [coll x]
+  [coll x] :returns Boolean
   (cond (equals coll nil) false
         (or (hash-map? coll) (set? coll)) (%map-has? coll x)
         (%sequence-or-string? coll) (raise-error nil :blame coll :expected "a dictionary or set")
@@ -27,7 +27,7 @@
                               (.Contains coll x))))
 
 ; Whether a .NET object is read by key.
-(defn %dictionary? [x]
+(defn %dictionary? [x] :returns Boolean
   (or (some? (as System.Collections.IDictionary x))
       (some? (as System.Collections.Generic.IDictionary<string,object> x))
       (some? (.GetMethod (.GetType x) "ContainsKey"))))
@@ -38,7 +38,7 @@
         (some? (.GetMethod (.GetType x) "IsSubsetOf")) "set"))
 
 ; A .NET set or list has Contains, as some dictionaries do, so get turns them away. OrderedDictionary<K,V> is a list too.
-(defn %set-or-list? [x]
+(defn %set-or-list? [x] :returns Boolean
   (and (some? (as System.Collections.IEnumerable x))
        (not (%dictionary? x))
        (or (some? (as System.Collections.IList x)) (some? (.GetMethod (.GetType x) "IsSubsetOf")))))

@@ -1,8 +1,8 @@
 (needs format-clojure)
 
-(defn %fstr-parts [parts] (map %fstr-part parts))
+(defn %fstr-parts [(parts :type (Seq Any))] (map %fstr-part parts))
 
-(defn %fstr-part [part]
+(defn %fstr-part [(part :type Any)] :returns Any
   (if (and (list? part) (not (empty? part)) (keyword? (first part)))
       (let [arguments (rest part)]
         (case (first part)
@@ -22,8 +22,8 @@
           (%format-fail "fstr: unknown directive " (first part))))
       part))
 
-(defn %fstr-each [written parts]
-  (let [binding (%binding-list written "fstr :each")
+(defn %fstr-each [written (parts :type (Seq Any))] :returns Any
+  (let [binding (expect (Seq Any) (%binding-list written "fstr :each"))
         name (first binding)
         coll (second binding)
         options (rest (rest binding))

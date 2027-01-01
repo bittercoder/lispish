@@ -46,6 +46,15 @@ A value of unknown type can't be given to a parameter that has a type, including
 Declare the parameter, as in `(n :type Integer)`. For a value from outside, check it with
 [`expect`](checking-values.md), or ask with `matches?` before the call. .NET calls aren't held to this.
 
+A test in code tells the type too. `matches?`, `number?` and `list?` do it for the code that runs when they're true.
+[`check-arg`](raising-errors.md) does it for the code after it:
+
+```lisp
+(defn double [n] :returns Number
+  (check-arg n (number? n) "a number")
+  (* n 2))
+```
+
 Lispish works out the types of `loop` names, names taken apart by a pattern, rest parameters, and what `nth`, `apply`
 and static .NET methods return. It does the same for `deref` of an atom that the file only reads and writes by name.
 
@@ -88,7 +97,6 @@ program with one of them can fail a type check when it runs, or give a wrong val
 - `set!` giving a `let` or `loop` name, or a method's parameter, a value of another type.
 - An `fn` with the wrong parameter type, written where `(fn [Integer] String)` is declared. A named function is reported.
 - A misspelled or missing .NET member, such as `(.ToUper s)`, or a .NET result of the wrong type.
-- A lazy sequence, such as the result of `map`, passed where a `(List T)` is declared. Declare `(Seq T)` to take it.
 - A function declared to return a type variable, such as `A`, that returns a call's result or a `let` name of another
   type, or does so inside `if`, `do` or `let`. A literal or a parameter of another type written as the last form is reported.
 

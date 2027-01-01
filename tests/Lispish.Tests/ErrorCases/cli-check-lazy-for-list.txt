@@ -1,0 +1,10 @@
+error: Wrong type
+  ┌─ cli-check-lazy-for-list.lsp:2:7
+  │
+2 │ (save (map inc (list 1 2 3)))
+  │       ^^^^^^^^^^^^^^^^^^^^^^ this is a lazy sequence, not (List Integer)
+
+save: xs must be (List Integer), but was given (map inc (list 1 2 3)), which is a lazy sequence
+
+Declare xs as (Seq Integer), which takes any sequence.
+Checked 1 file: 1 error.

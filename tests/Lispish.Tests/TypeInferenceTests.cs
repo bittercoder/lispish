@@ -42,9 +42,9 @@ public sealed class TypeInferenceTests
     public void Nothing_is_said_of_what_can_fit(string body) => Assert.Empty(Found(Shop + body + ")"));
 
     [Theory]
-    [InlineData("(add-up (map :note all))", "add-up: xs must be (Seq Number), but was given (map :note all), which is (Seq String)")]
+    [InlineData("(add-up (map :note all))", "add-up: xs must be (Seq Number), but was given (map :note all), which is (LazySeq String)")]
     [InlineData("(add-up (map (fn [o] (:note o)) (filter :paid all)))",
-        "add-up: xs must be (Seq Number), but was given (map (fn [o] (:note o)) (filter :paid all)), which is (Seq String)")]
+        "add-up: xs must be (Seq Number), but was given (map (fn [o] (:note o)) (filter :paid all)), which is (LazySeq String)")]
     [InlineData("(ship (first people))", "ship: o must be Order, but was given (first people), which is (or Customer nil)")]
     [InlineData("(label (reduce + 0 (map :total all)))",
         "label: s must be String, but was given (reduce + 0 (map :total all)), which is a Number")]
@@ -57,7 +57,7 @@ public sealed class TypeInferenceTests
         "filter: pred must give Boolean, but (fn [p] (:name p)) gives String")]
     [InlineData("(filter :total all)", "filter: pred must give Boolean, but :total gives Decimal")]
     [InlineData("(let [notes (map :note all)] (add-up notes))",
-        "add-up: xs must be (Seq Number), but was given notes, which is (Seq String)")]
+        "add-up: xs must be (Seq Number), but was given notes, which is (LazySeq String)")]
     [InlineData("(map (fn [o] (ship (:note o))) all)", "ship: o must be Order, but was given (:note o), which is a String")]
     [InlineData("(ship (:name (first people)))", "ship: o must be Order, but was given (:name (first people)), which is a String")]
     [InlineData("(let [x (label 1)] x)", "this is an Integer")]
@@ -94,6 +94,6 @@ public sealed class TypeInferenceTests
     public void No_error_names_a_type_variable()
     {
         var found = Assert.Single(Found("(defn n [(x :type Integer)] x)\n(n (filter (fn [a] true) []))"));
-        Assert.Equal("n: x must be Integer, but was given (filter (fn [a] true) []), which is a sequence", found);
+        Assert.Equal("n: x must be Integer, but was given (filter (fn [a] true) []), which is a lazy sequence", found);
     }
 }

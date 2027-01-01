@@ -308,7 +308,37 @@ public sealed partial class Evaluator
             known = known with { Type = its, Written = its.ToString() };
         }
 
+        var wants = TypeSubstitution.WithoutNil(declared.Type);
+        if (IsLazy(TypeSubstitution.WithoutNil(known.Type))
+            && (wants is BoundedType bounded ? bounded.Type : wants) is NamedType { Name: "List" } list)
+            return LazyForList(function, declared, list, given, known);
+
         return known.Why is null ? WrongName(function, declared, given, known) : WrongInferred(function, declared, given, known);
+    }
+
+    private static bool IsLazy(TypeExpr type) => type switch
+    {
+        NamedType { Name: "LazySeq" } => true,
+        UnionType union => union.Choices.All(IsLazy),
+        _ => false
+    };
+
+    private static EvalException LazyForList(string function, DeclaredParameter declared, NamedType list,
+        SExprBase given, DeclaredParameter known)
+    {
+        var expected = Description(declared.Type) ?? declared.Written;
+        var message = $"{function}: {declared.Name} must be {expected}, but was given {Blame.ShownWithin(given, 60)}, which is a lazy sequence";
+        var from = known.At.IsKnown ? known.Why ?? $"{known.Name} is declared {known.Written}" : null;
+        return new EvalException(message, given.Position)
+        {
+            Explain = _ => new Diagnostic("Wrong type")
+            {
+                Primary = new Label(default, $"this is a lazy sequence, not {Inference.Article(expected)}"),
+                Secondary = from is null ? [] : [new Label(known.At, from)],
+                Text = message,
+                Hint = $"Declare {declared.Name} as {SeqInPlaceOf(declared.Type, list)}, which takes any sequence."
+            }
+        };
     }
 
     private static IEnumerable<RecordStaticType> RecordsIn(TypeExpr type) => type switch

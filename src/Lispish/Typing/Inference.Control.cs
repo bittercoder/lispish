@@ -16,8 +16,17 @@ internal sealed partial class Inference
     {
         if (form.First is not Symbol head || !source.IsLanguage(head)) return;
         var parts = form.ToArray();
+        // Nothing after a check-arg runs unless its test held.
+        for (var i = 1; i < parts.Length; i++)
+            if (Called(parts[i], "check-arg") is { Length: >= 3 } check)
+                foreach (var later in parts.Skip(i + 1))
+                    Say(Facts(check[2], true), later);
+
         switch (head.Name)
         {
+            case "check-on-error" when parts.Length == 5:
+                Say(Facts(parts[2], true), parts[4]);
+                break;
             case "if" when parts.Length > 2:
                 Say(Facts(parts[1], true), parts[2]);
                 if (parts.Length > 3) Say(Facts(parts[1], false), parts[3]);
@@ -43,6 +52,12 @@ internal sealed partial class Inference
                 break;
         }
     }
+
+    // The parts of a call of the language's own by this name; null if the code is no such call.
+    private SExprBase[]? Called(SExprBase code, string name) =>
+        code is List { IsEmpty: false, First: Symbol head } call && head.Name == name && source.IsLanguage(head)
+            ? call.ToArray()
+            : null;
 
     private void NarrowMatch(Symbol tested, List<MatchClause> clauses)
     {
@@ -123,8 +138,16 @@ internal sealed partial class Inference
                 if (!covered) choices.Add(null);
                 result = Joined(choices);
                 return true;
+            case "check-on-error" when parts.Length == 5:
+                result = TypeOf(parts[4]);
+                return true;
             case "do":
                 result = Last(parts[1..]);
+                return true;
+            // Gives what its body ends in, once the transaction commits.
+            case "dosync" when parts.Length > 1:
+                // (dosync :isolation :snapshot body...) has an option before its body.
+                result = Last([.. parts.Skip(parts[1] is KeywordValue { Name: "isolation" } ? 3 : 1)]);
                 return true;
             case "let" when parts.Length > 2:
                 result = TypeOf(parts[^1]);
@@ -170,6 +193,25 @@ internal sealed partial class Inference
             default:
                 return false;
         }
+    }
+
+    // An agent is given back by a send to it, and the message by one to a process.
+    private Inferred? Sent(TypeExpr to, SExprBase message)
+    {
+        Inferred? joined = null;
+        foreach (var choice in to is UnionType union ? union.Choices : [to])
+        {
+            // A send to nil throws.
+            if (choice.Equals(TypeExpr.Nil)) continue;
+            var found = choice is NamedType { Name: "Agent" } ? new(choice)
+                : choice is NamedType { Name: "Pid" }
+                  || Relations.Fits(choice, new NamedType("Keyword")) ? TypeOf(message)
+                : null;
+            if (found is null) return null;
+            joined = joined is null ? found : new(Unify.Join(joined.Type, found.Type));
+        }
+
+        return joined;
     }
 
     private static bool IsClause(SExprBase part, string word) =>

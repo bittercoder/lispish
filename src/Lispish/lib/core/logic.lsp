@@ -23,4 +23,4 @@
 (defn xor
   "True if exactly one of the two is true."
   [a b]
-  (if a (not b) (if b true false)))
+  (if a (if b false true) (if b true false)))
