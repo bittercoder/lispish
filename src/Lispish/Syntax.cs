@@ -109,7 +109,7 @@ internal sealed class Syntax
                     Add(new Node(NodeKind.Atom, name, open) { End = i });
                 }
             }
-            else if (c == ';')
+            else if (c == ';' || Scanning.StartsShebang(text, i))
             {
                 while (i < text.Length && text[i] != '\n') i++;
                 syntax.Comments.Add(new Comment(start, i, false));

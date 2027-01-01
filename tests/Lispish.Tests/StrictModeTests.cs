@@ -92,6 +92,13 @@ public sealed class StrictModeTests
     [InlineData("(println (System.Environment/GetEnvironmentVariable \"A\"))")]
     public void A_known_value_is(string source) => Assert.Empty(Errors(Nap + source));
 
+    [Theory]
+    [InlineData("(defn n [] :returns Integer 1)\n(defn f [n] :returns Integer (nap n))")]
+    [InlineData("(defn f [n] :returns Integer (nap n))\n(defn n [] :returns Integer 1)")]
+    [InlineData("(defn n [] :returns Integer 1)\n(defn f [(m :type Any)] :returns Integer (let [n m] (nap n)))")]
+    public void An_unknown_local_named_like_a_function_of_the_file_is_reported(string source) =>
+        Assert.Equal("Unknown value", Assert.Single(Errors(Nap + source)).Whole!.Title);
+
     [Fact]
     public void An_unknown_value_is_not_given_to_a_library_function()
     {

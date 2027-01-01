@@ -41,6 +41,10 @@ internal sealed partial class Server
         RegisterFlowHandlers();
     }
 
+    /// <summary>Serves a client on standard input and output.</summary>
+    /// <returns>The exit code that <see cref="Run"/> gives.</returns>
+    public static int Serve() => new Server(JsonRpc.OnStandardStreams()).Run();
+
     /// <summary>Serves the client until it says to exit or goes away.</summary>
     /// <returns>The process's exit code: 0 if the client shut the server down first, as the protocol asks.</returns>
     public int Run()

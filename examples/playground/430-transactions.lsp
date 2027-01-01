@@ -3,11 +3,11 @@
 ;; topic: Concurrency
 ;; icon: transactions.svg
 
-(def checking (tref 100 :validator (fn [n] (>= n 0))))
+(def checking (tref 100 :validator (fn [(n :type Integer)] (>= n 0))))
 (def savings (tref 0))
-(defn fee [amount] (declare pure) (quot amount 10))
+(defn fee [(amount :type Integer)] (declare pure) (quot amount 10))
 (println (:effect (effect-of fee)))
-(defn transfer [amount]
+(defn transfer [(amount :type Integer)] :returns Integer
   (dosync
     (swap! savings + amount)
     (swap! checking - amount (fee amount))))

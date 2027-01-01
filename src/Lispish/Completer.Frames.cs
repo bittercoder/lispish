@@ -33,8 +33,8 @@ public sealed partial class Completer
             else (frame, at) = (text[thread.Start..call.Start] + ")", thread.Start);
 
             var (closed, offset) = Closed(text, at, cursor, $"(do {frame})");
-            var server = LanguageServer.Server.ForCheck(() => evaluator, session: evaluator.GlobalScope);
-            if (FrameSchema.Of(server.TypeAt(closed, offset)?.Type) is not { } columns) return null;
+            var checker = new LanguageServer.Checker(() => evaluator, session: evaluator.GlobalScope);
+            if (FrameSchema.Of(checker.TypeAt(closed, offset)?.Type) is not { } columns) return null;
 
             var typed = text[start..cursor];
             var written = verb is "select" or "drop" or "distinct" or "drop-missing"

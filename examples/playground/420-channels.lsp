@@ -6,10 +6,10 @@
 (def jobs (chan 10))
 (def results (chan 10))
 
-(defn-async worker [name]
+(defn-async worker [(name :type String)] :returns nil
   (doseq-chan [n jobs]
-    (<! (timeout (* n 20)))
-    (>! results (str name " squared " n " to get " (* n n)))))
+    (<! (timeout (* (expect Integer n) 20)))
+    (>! results (str name " squared " n " to get " (* (expect Integer n) (expect Integer n))))))
 
 (worker "Ada")
 (worker "Alan")
