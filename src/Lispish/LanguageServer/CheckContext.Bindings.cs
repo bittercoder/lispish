@@ -82,6 +82,14 @@ internal sealed partial class Server
                     var (returns, own) = server.ProtocolResult(file, lists, protocol.Name.Split('/')[^1], member.Name);
                     Bodies.Add(member with { Returns = returns, ReturnsElsewhere = !own });
                 }
+                else if (member is { Returns: null, Base: { } inherited }
+                         && server.InheritedResult(file, lists, inherited, member.Property ?? member.Name,
+                             member.Property is null ? member.Parameters.Count - 1 : null) is (var given, var own))
+                {
+                    // A setter gives nothing, whatever its property holds.
+                    var gets = member.Property is null || member.Name == "get";
+                    Bodies.Add(gets ? member with { Returns = given, ReturnsElsewhere = !own } : member);
+                }
                 else Bodies.Add(member);
                 var signature = word == "extend" && form is { Count: > 2 } && form[2] is Symbol extends
                     ? server.ProtocolFunction(file, lists, extends.Name.Split('/')[^1], member.Name)?.Signature?.Types

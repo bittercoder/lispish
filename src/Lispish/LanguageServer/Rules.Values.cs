@@ -314,8 +314,24 @@ internal sealed partial class Server
                         || raised is Question.MayBeNil or Question.NilFromLookup && DotNet.TakesNilResult(returns)))
                     continue;
                 if (Unfit(member.Name, new DeclaredParameter(Evaluator.TheResult, meant, Unify.Show(meant), member.ReturnsElsewhere ? default : at), last, member.Written) is { } wrong)
-                    Report(wrong);
+                    Report(member.Base is { } inherited ? Inherited(wrong, member, inherited) : wrong);
             }
+        }
+
+        // The member has no :returns of its own to change.
+        private static EvalException Inherited(EvalException wrong, Server.Member member, SExprBase inherited)
+        {
+            if (wrong.Diagnostic is not { Title: "Wrong result" } said) return wrong;
+            var from = inherited.ToSyntax();
+            var name = member.Property ?? member.Name;
+            return new EvalException(wrong.Detail, wrong.Position)
+            {
+                Explain = _ => said with
+                {
+                    ExpectedIntro = $"{from} declares that {name} gives:",
+                    Hint = $"Make {name} give a value that {from} allows."
+                }
+            };
         }
     }
 
