@@ -112,7 +112,7 @@ internal sealed partial class Server
             {
                 case KeywordValue:
                     var written = new List([new Symbol("list"), .. list]).ToSyntax();
-                    Wrong(list, $"a list in a pattern starts with list",
+                    Wrong(list, "a list in a pattern starts with list",
                         $"match: a list is matched with {written}, got {list.ToSyntax()}",
                         $"To match a list that starts with {list.First.ToSyntax()}, write {written}.");
                     return;

@@ -14,7 +14,7 @@ internal static partial class DotNet
             Explain = where =>
             {
                 var near = TypeNames.TrySplitGeneric(name, out var definition, out var arguments)
-                    ? [.. GenericTypesNamed(definition[..definition.IndexOf('<')], arguments)]
+                    ? GenericTypesNamed(definition[..definition.IndexOf('<')], arguments)
                     : TypesNamed(name[(name.LastIndexOf('.') + 1)..]);
                 return new Diagnostic("Unknown .NET type")
                 {
@@ -30,30 +30,27 @@ internal static partial class DotNet
         };
 
     // The generic types of a short name that take these type arguments, each written in full with them.
-    private static IEnumerable<string> GenericTypesNamed(string name, IReadOnlyList<string> arguments) =>
+    private static IReadOnlyList<string> GenericTypesNamed(string name, IReadOnlyList<string> arguments) =>
+        FullNames(t => t.IsGenericTypeDefinition && t.Name == $"{name}`{arguments.Count}",
+            t => $"{t.Namespace}.{name}<{string.Join(",", arguments)}>");
+
+    // The full names of the types with a short name.
+    internal static IReadOnlyList<string> TypesNamed(string name) =>
+        FullNames(t => !t.IsGenericType && string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase), t => t.FullName!);
+
+    // The names of some of the types that are loaded, those of System first.
+    private static IReadOnlyList<string> FullNames(Func<Type, bool> wanted, Func<Type, string> written) =>
         AppDomain.CurrentDomain.GetAssemblies()
             .Where(a => !a.IsDynamic)
             .SelectMany(ExportedTypes)
-            .Where(t => !t.IsNested && t.IsGenericTypeDefinition && t.Name == $"{name}`{arguments.Count}")
-            .Select(t => $"{t.Namespace}.{name}<{string.Join(",", arguments)}>")
+            .Where(t => !IsDefinedByName(t) && !t.IsNested && wanted(t))
+            .Select(written)
             .Distinct()
             .OrderBy(n => !n.StartsWith("System.", StringComparison.Ordinal))
             .ThenBy(n => n.Length)
-            .Take(3);
-
-    // The full names of the types with a short name, those of System first.
-    internal static IReadOnlyList<string> TypesNamed(string name) => AppDomain.CurrentDomain.GetAssemblies()
-        .Where(a => !a.IsDynamic)
-        .SelectMany(ExportedTypes)
-        .Where(t => !IsDefinedByName(t))
-        .Where(t => !t.IsNested && !t.IsGenericType && string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase))
-        .Select(t => t.FullName!)
-        .Distinct()
-        .OrderBy(n => !n.StartsWith("System.", StringComparison.Ordinal))
-        .ThenBy(n => n.Length)
-        .ThenBy(n => n, StringComparer.Ordinal)
-        .Take(3)
-        .ToList();
+            .ThenBy(n => n, StringComparer.Ordinal)
+            .Take(3)
+            .ToList();
 
     private static EvalException UnknownMember(Type type, string name, bool isStatic, SourcePosition at, string message) =>
         new(message, at)

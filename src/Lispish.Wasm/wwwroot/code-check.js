@@ -111,27 +111,11 @@ export function createCodeCheck(runtime, editor) {
         }
     }
 
-    // Where on the page the character at an offset is drawn.
-    function rectAt(offset) {
-        const walker = document.createTreeWalker(marks, NodeFilter.SHOW_TEXT);
-        const range = document.createRange();
-        let at = 0;
-        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-            if (offset < at + node.data.length) {
-                range.setStart(node, offset - at);
-                range.setEnd(node, offset - at + 1);
-                return range.getClientRects()[0];
-            }
-            at += node.data.length;
-        }
-    }
-
     async function showAtCursor() {
         let offset = input.selectionStart;
         // A cursor just after a name is about that name.
         if (offset > 0 && /^[\s)\]}]?$/.test(input.value.charAt(offset))) offset--;
-        const rect = rectAt(offset);
-        if (!rect) return;
+        const rect = editor.placeOf(offset);
         await show(pointed = offset, rect.left + 16, rect.top + rect.height / 2);
         if (!card.hidden && document.activeElement === input) card.focus({ preventScroll: true });
     }

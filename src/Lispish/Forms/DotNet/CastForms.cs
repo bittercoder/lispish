@@ -17,7 +17,7 @@ internal abstract class ConversionForm(string name) : BuiltInForm(name)
     {
         var name = Check(context, form);
         var written = context.ExpandAliases(name);
-        var type = !DotNet.TryFindType(written, out _) && BuiltInType.Converted(written) is { } own
+        var type = BuiltInType.Converted(written) is { } own && !DotNet.TryFindType(written, out _)
             ? own
             : context.FindType(name, forPattern: true);
         var value = context.Eval(form[2]);

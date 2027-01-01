@@ -203,7 +203,11 @@ internal sealed partial class Server
     {
         var closed = AsWritten.Of(text);
         // What still does not parse would say again what has been said.
-        if (closed.Text == text || Diagnostics.Of(closed.Text).Count > 0) return [];
+        if (closed.Text == text || Diagnostics.Of(closed.Text).Count > 0)
+        {
+            _worked[uri] = (text, []);
+            return [];
+        }
         List<Finding> found;
         using (_workspace.Lend(uri, closed.Text))
         {
