@@ -3250,19 +3250,19 @@ strict 65:17-65:22 error strict: the type of items is unknown until it runs | De
 strict 66:40-66:45 error strict: the type of items is unknown until it runs | Declare what items takes, or check it with expect or matches? before the call.
 strict 66:69-66:74 error strict: the type of items is unknown until it runs | Declare what items takes, or check it with expect or matches? before the call.
 strict 71:7-71:13 error strict: what reduce returns is unknown | Write :returns and a type after its parameters.
-strict 74:23-74:27 error strict: the type of more is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 74:43-74:47 error strict: the type of more is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 77:15-77:19 error strict: the type of more is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 79:41-79:45 error strict: the type of more is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 79:94-79:98 error strict: the type of more is unknown until it runs | Check it with expect, or ask with matches? before the call.
+strict 74:23-74:27 error strict: the type of coll is unknown until it runs | Check it with expect, or ask with matches? before the call.
+strict 74:43-74:47 error strict: the type of coll is unknown until it runs | Check it with expect, or ask with matches? before the call.
+strict 77:15-77:19 error strict: the type of coll is unknown until it runs | Check it with expect, or ask with matches? before the call.
+strict 79:41-79:45 error strict: the type of coll is unknown until it runs | Check it with expect, or ask with matches? before the call.
+strict 79:94-79:98 error strict: the type of coll is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 81:28-81:33 error strict: the type of items is unknown until it runs | Declare what items takes, or check it with expect or matches? before the call.
 strict 81:63-81:68 error strict: the type of items is unknown until it runs | Declare what items takes, or check it with expect or matches? before the call.
 strict 81:77-81:82 error strict: the type of items is unknown until it runs | Declare what items takes, or check it with expect or matches? before the call.
-strict 82:17-82:21 error strict: the type of more is unknown until it runs | Check it with expect, or ask with matches? before the call.
+strict 82:17-82:21 error strict: the type of coll is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 84:23-84:28 error strict: the type of items is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 84:47-84:52 error strict: the type of items is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 84:60-84:65 error strict: the type of items is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 85:36-85:40 error strict: the type of more is unknown until it runs | Check it with expect, or ask with matches? before the call.
+strict 85:36-85:40 error strict: the type of coll is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 89:7-89:12 error strict: what range returns is unknown | Write :returns and a type after its parameters.
 strict 96:40-96:46 error strict: the type of bounds is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 98:38-98:44 error strict: the type of bounds is unknown until it runs | Check it with expect, or ask with matches? before the call.

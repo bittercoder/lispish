@@ -136,7 +136,9 @@ internal static class Unify
                 $"a {(list.Name is "Seq" or "LazySeq" ? "sequence" : list.Name.ToLowerInvariant())}",
             NamedType { Name: "Map", Arguments: [var key, var value] } when key.Equals(TypeExpr.Any) && value.Equals(TypeExpr.Any) =>
                 "a map",
-            UnionType { Choices: [var one, var nil] } when nil.Equals(TypeExpr.Nil) => $"(or {Show(one)} nil)",
+            // A type said in words is joined in words.
+            UnionType { Choices: [var one, var nil] } when nil.Equals(TypeExpr.Nil) =>
+                Show(one) is var said && said.StartsWith("a ", StringComparison.Ordinal) ? $"{said} or nil" : $"(or {said} nil)",
             _ => known.ToString()
         };
     }

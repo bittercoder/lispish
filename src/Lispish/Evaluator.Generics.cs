@@ -167,28 +167,41 @@ public sealed partial class Evaluator
                 return record;
         }
 
+        return RefuseExtendedType(expression, form);
+    }
+
+    private static LispType RefuseExtendedType(SExprBase expression, string form) => throw UnknownExtendedType(expression, form);
+
+    // The name that extend knows a type by, for one written as .NET or a :type writes it; null if there is none.
+    private static string? ExtendNameFor(string written) => written switch
+    {
+        "long" or "System.Int64" or "Int64" or "System.Int32" or "Integer" => "int",
+        "System.String" => "string",
+        "System.Double" => "double",
+        "System.Single" => "float",
+        "System.Decimal" => "decimal",
+        "System.Boolean" or "bool" => "boolean",
+        "System.Char" => "char",
+        "System.Byte" => "byte",
+        "System.Numerics.BigInteger" => "bigint",
+        _ => char.IsUpper(written.FirstOrDefault()) && BuiltinType.TryFind(written.ToLowerInvariant(), out _)
+            ? written.ToLowerInvariant()
+            : null
+    };
+
+    private static EvalException UnknownExtendedType(SExprBase expression, string form)
+    {
         var written = expression.ToSyntax();
-        // The .NET names of the values that Lispish has a type for.
-        var meant = written switch
-        {
-            "long" or "System.Int64" or "Int64" or "System.Int32" => "int",
-            "System.String" => "string",
-            "System.Double" => "double",
-            "System.Single" => "float",
-            "System.Decimal" => "decimal",
-            "System.Boolean" or "bool" => "boolean",
-            "System.Char" => "char",
-            "System.Byte" => "byte",
-            "System.Numerics.BigInteger" => "bigint",
-            _ => null
-        };
-        throw new EvalException($"{form}: unknown type: {written}", expression.Position)
+        var meant = ExtendNameFor(written);
+        return new EvalException($"{form}: unknown type: {written}", expression.Position)
         {
             Explain = _ => new Diagnostic("Unknown type")
             {
                 Primary = new Label(default, $"{form} knows no type by this name"),
-                Hint = (meant is null ? "" : $"Did you mean {meant}? ")
-                    + $"It takes the name of a record, or one of {Suggest.Join([.. BuiltinType.Names])}."
+                Hint = meant is null
+                    ? $"It takes the name of a record, or one of {Suggest.Join([.. BuiltinType.Names])}."
+                    : $"{form} writes this type as {meant}.",
+                Fixes = meant is null || !expression.Position.IsKnown ? [] : FixEdits.Renames(expression.Position, written, [meant])
             }
         };
     }

@@ -713,7 +713,7 @@ internal sealed partial class Server
                 || thrown.Holds(new TextRange(index.Offset(member.Written.Position), index.Offset(member.Written.Position)))
                 || KnownAs(last) is { } given && !ConvertsNot(given.Type, meant))
                 continue;
-            if (Evaluator.Unfit(member.Name, new DeclaredParameter("returns", meant, Unify.Show(meant), member.ReturnsElsewhere ? default : at), last, member.Written,
+            if (Evaluator.Unfit(member.Name, new DeclaredParameter(Evaluator.TheResult, meant, Unify.Show(meant), member.ReturnsElsewhere ? default : at), last, member.Written,
                     KnownAs, typeSource.IsLanguage) is { } wrong)
                 Report(wrong);
         }

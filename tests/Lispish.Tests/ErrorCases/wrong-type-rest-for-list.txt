@@ -1,0 +1,17 @@
+error: Wrong type
+  ┌─ wrong-type-rest-for-list.lsp:2:7
+  │
+1 │ (defn save [(xs :type (List Integer))] xs)
+  │                       -------------- xs is declared here
+2 │ (save (rest [1 2 3]))
+  │       ^^^^^^^^^^^^^^ this is a sequence, but not a List
+
+save expects xs to be:
+
+    (List Integer)
+
+But it was given:
+
+    (2 3)
+
+Declare xs as (Seq Integer), which takes any sequence.
