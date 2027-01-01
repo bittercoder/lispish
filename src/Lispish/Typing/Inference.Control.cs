@@ -17,15 +17,15 @@ internal sealed partial class Inference
     {
         if (form.First is not Symbol head || !source.IsLanguage(head)) return;
         var parts = form.ToArray();
-        // What follows a check-arg runs only where its test held, unless the form runs just some of its parts.
+        // What follows a guard runs only where it let through, unless the form runs just some of its parts.
         var inSequence = head.Name is "if" or "if-let" or "if-some" or "cond" or "condp" or "case" or "match" or "receive"
             ? Math.Min(2, parts.Length)
             : parts.Length;
         for (var i = 1; i < inSequence; i++)
-            if (Called(parts[i], "check-arg") is { Length: >= 3 } check)
+            if (Passed(parts[i]) is var (test, held))
                 foreach (var later in parts.Skip(i + 1))
                     if (later is not List { IsEmpty: false, First: Symbol { Name: "catch" or "finally" } })
-                        Say(Facts(check[2], true), later);
+                        Say(Facts(test, held), later);
 
         switch (head.Name)
         {
@@ -63,6 +63,22 @@ internal sealed partial class Inference
         code is List { IsEmpty: false, First: Symbol head } call && head.Name == name && source.IsLanguage(head)
             ? call.ToArray()
             : null;
+
+    // The test of a check-arg, or of a when, unless or if that throws one way, and what it gave wherever what follows
+    // it runs.
+    private (SExprBase Test, bool Held)? Passed(SExprBase code)
+    {
+        if (Called(code, "check-arg") is { Length: >= 3 } check) return (check[2], true);
+        if (Called(code, "when") is { Length: > 2 } when && Throws(when[^1])) return (when[1], false);
+        if (Called(code, "unless") is { Length: > 2 } unless && Throws(unless[^1])) return (unless[1], true);
+        if (Called(code, "if") is not { Length: > 2 } branch) return null;
+        if (Throws(branch[2])) return (branch[1], false);
+        return branch.Length > 3 && Throws(branch[3]) ? (branch[1], true) : null;
+    }
+
+    private bool Throws(SExprBase code) =>
+        Called(code, "throw") is not null || Called(code, "raise-error") is not null
+        || Called(code, "do") is { Length: > 1 } body && Throws(body[^1]);
 
     private void NarrowMatch(Symbol tested, List<MatchClause> clauses)
     {
@@ -118,15 +134,24 @@ internal sealed partial class Inference
     private Inferred? Joined(IEnumerable<SExprBase?> branches)
     {
         Inferred? joined = null;
+        var lookups = true;
         foreach (var branch in branches)
         {
             // A branch that is not written gives nil.
             if ((branch is null ? new(TypeExpr.Nil) : TypeOf(branch)) is not { } found) return null;
+            lookups &= found.Lookup || !HoldsNil(found.Type);
             joined = joined is null ? found : new(Unify.Join(joined.Type, found.Type));
         }
 
-        return joined is null || joined.Type.Equals(TypeExpr.Any) ? null : joined;
+        return joined is null || joined.Type.Equals(TypeExpr.Any) ? null : lookups ? LookedUpNil(joined) : joined;
     }
+
+    private static bool HoldsNil(TypeExpr type) =>
+        type.Equals(TypeExpr.Nil) || type is UnionType union && union.Choices.Contains(TypeExpr.Nil);
+
+    // Where the only nil that a value can be is one that a lookup gave, it is spoken of as the lookup's.
+    private static Inferred LookedUpNil(Inferred found) =>
+        HoldsNil(found.Type) ? found with { LookedUp = found.Type } : found;
 
     private Inferred? Last(IReadOnlyList<SExprBase> body) => body.Count == 0 ? new(TypeExpr.Nil) : TypeOf(body[^1]);
 
@@ -163,6 +188,9 @@ internal sealed partial class Inference
             case "quote" when parts.Length == 2:
                 result = Quoted(parts[1]);
                 return true;
+            case "flow" or "pipeline" when parts.Length > 1:
+                result = new(new NamedType("Map"), "a flow is a map");
+                return true;
             case "do":
                 result = Last(parts[1..]);
                 return true;
@@ -187,9 +215,13 @@ internal sealed partial class Inference
             case "??" when parts.Length > 1:
                 result = TypeOf(parts[1]);
                 foreach (var other in parts.Skip(2))
-                    result = result is null || TypeOf(other) is not { } next
-                        ? null
-                        : new(Unify.Join(NotNil(result.Type), next.Type));
+                {
+                    // Only the last of them can give its nil.
+                    if (result is null || TypeOf(other) is not { } next) return (result = null) is null;
+                    result = new(Unify.Join(NotNil(result.Type), next.Type));
+                    if (next.Lookup) result = LookedUpNil(result);
+                }
+
                 return true;
             // What the libraries say of a value without checking it.
             case "%assume" when parts.Length == 3:
@@ -216,8 +248,12 @@ internal sealed partial class Inference
                 result = awaited;
                 return true;
             // Each gives a list of maps that describe what was asked about.
-            case "check" or "unknowns" or "strict-check" or "signature":
+            case "check" or "unknowns" or "strict-check" or "signature" or "explain":
                 result = new(new NamedType("List", new NamedType("Map")));
+                return true;
+            // Its items are records of .NET's and of the program's types, which are not maps.
+            case "types":
+                result = new(new NamedType("List", TypeExpr.Any));
                 return true;
             case "deref" when parts is [_, Symbol cell] && CellOf(cell) is { } held:
                 result = held;
@@ -295,10 +331,22 @@ internal sealed partial class Inference
 
                 var rest = Array.FindIndex(vector.Items.ToArray(), item => item is Symbol { Name: "&" });
                 if (rest >= 0 && rest + 1 < vector.Items.Length && vector.Items[rest + 1] is not MapValue)
-                    BindPattern(vector.Items[rest + 1], () => given() is not { } whole ? null : RestOf(whole), bind);
+                    BindPattern(vector.Items[rest + 1], Rest(given), bind);
                 break;
             case MapValue map:
                 BindMapPattern(map, given, bind);
+                break;
+            case List { IsEmpty: false, First: Symbol { Name: "list" } } listed:
+                var taken = listed.Rest.ToArray();
+                var from = Array.FindIndex(taken, item => item is Symbol { Name: "&" });
+                for (var i = 0; i < (from < 0 ? taken.Length : from); i++)
+                {
+                    var at = i;
+                    BindPattern(taken[i], () => given() is not { } whole ? null : ItemOf(whole, at), bind);
+                }
+
+                if (from >= 0 && from + 1 < taken.Length)
+                    BindPattern(taken[from + 1], Rest(given), bind);
                 break;
             case List { IsEmpty: false, First: Symbol } record when RecordOf(record) is { } type:
                 var parts = record.Rest.ToArray();
@@ -307,7 +355,7 @@ internal sealed partial class Inference
                     var field = type.Fields[i];
                     BindPattern(parts[i], () =>
                     {
-                        var held = DeclaredIn(type, field, given() is { } subject ? ArgumentsOf(subject.Type, type) : []);
+                        var held = DeclaredIn(type, field, given() is { } subject ? ArgumentsIn(subject.Type, type) : []);
                         return held.Equals(TypeExpr.Any)
                             ? null
                             : new(held, $"{type.Name}'s {field.Name} is declared {held}", field.At);
@@ -315,7 +363,22 @@ internal sealed partial class Inference
                 }
 
                 break;
+            // A type pattern binds a value of the type that it names.
+            case List { Count: 2, First: Symbol named } typed when PatternTypeName(named.Name) is { } of:
+                BindPattern(typed[1], () => new(new NamedType(of), $"the pattern takes a {of}"), bind);
+                break;
         }
+    }
+
+    // What & takes is a sequence, whatever is not known of its items.
+    private static Func<Inferred?> Rest(Func<Inferred?> given) =>
+        () => (given() is { } whole ? RestOf(whole) : null) ?? new(new NamedType("List", TypeExpr.Any));
+
+    // Read by name, as reading it as a written type would advise on how it is spelled.
+    private static string? PatternTypeName(string head)
+    {
+        var name = head == "double" ? "Double" : TypeSyntax.Canonical(head);
+        return name != head || BuiltInType.All.ContainsKey(head) ? name : null;
     }
 
     // The type of each item that walking a value gives, or of the item at a place.

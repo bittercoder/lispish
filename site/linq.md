@@ -20,7 +20,7 @@ A LINQ method that returns an `IEnumerable<T>` returns a .NET object, which prin
 The [sequence functions](sequences.md) read it like any other sequence.
 
 ```lisp
-(def sorted (.OrderBy (list 3 1 2) identity))
+(def (sorted :type (Seq Integer)) (.OrderBy (list 3 1 2) identity))
 
 (first sorted)
 ;=> 1
@@ -35,11 +35,11 @@ Pass a function where a LINQ method takes a delegate.
 ```lisp
 (def words (list "fig" "apple" "kiwi"))
 
-(.Sum words (fn [w] (count w)))
+(.Sum words (fn [(w :type String)] (count w)))
 ;=> 12
-(.Max words (fn [w] (count w)))
+(.Max words (fn [(w :type String)] (count w)))
 ;=> 5
-(.First words (fn [w] (> (count w) 3)))
+(.First words (fn [(w :type String)] (> (count w) 3)))
 ;=> "apple"
 ```
 

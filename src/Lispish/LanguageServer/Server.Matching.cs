@@ -118,7 +118,7 @@ internal sealed partial class Server
             var type = types.GetValueOrDefault(head.Name) ?? Evaluator.TypeWithoutRunning(head, Session);
             if (type is null) return null;
             // A class or an interface of the program's is read as Any, which would fit what every other pattern does.
-            if (type is DeclaredType { Protocol: { } protocol })
+            if (type is DeclaredProtocol { Protocol: var protocol })
                 return new PatternHead.Named(type, member => extended(protocol) is not { } names
                     || Evaluator.Carriers(member).All(c => BuiltinType.OfDotNet(c) is { } held && names.Contains(held.Name)));
             if (type.Equals(TypeExpr.Any) && type.Declared is null)

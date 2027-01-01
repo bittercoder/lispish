@@ -7,7 +7,7 @@ an `:unknown` [effect](effects.md), and can't be declared pure. With `declare-do
 (declare-dotnet System.Guid
   (member NewGuid :effect :effects))
 
-(defn fresh [] (System.Guid:NewGuid))
+(defn fresh [] :returns System.Guid (System.Guid:NewGuid))
 (:effect (effect-of fresh))
 ;=> :effects
 ```

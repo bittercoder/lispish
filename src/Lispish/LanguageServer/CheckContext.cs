@@ -145,10 +145,12 @@ internal sealed partial class Server
 
         private Constraint? ConstraintNamed(string name) => _constraints.GetValueOrDefault(name);
 
-        public void Emit(Diagnostic diagnostic, SourcePosition position, string detail, string code, int normal = Error)
+        public void Emit(Diagnostic diagnostic, SourcePosition position, string detail, string code, int normal = Error,
+            DocumentFix[]? fixes = null)
         {
             if (server.SeverityOf(code, normal) is not (> 0 and var severity)) return;
             var found = Diagnostics.From(text, diagnostic, position, detail, severity, code);
+            if (fixes is { Length: > 0 }) found = found with { Fixes = [.. found.Fixes, .. fixes] };
             if (seen.Add((found.Range, found.Message, code))) findings.Add(found);
         }
 
@@ -159,7 +161,17 @@ internal sealed partial class Server
         private static readonly Question[] ToldByTitle = [Question.MayBeNil, Question.NilFromLookup, Question.OtherChoice];
 
         public void Report(EvalException error, Question raised) =>
-            Emit(error.Diagnostic, error.Position, error.Detail, CodeOf(raised));
+            Emit(error.Diagnostic, error.Position, error.Detail, CodeOf(raised), fixes: Widening(error));
+
+        // A fix that writes the wider type, where the declared one is in this text as it is spelled here.
+        private DocumentFix[] Widening(EvalException error)
+        {
+            if (error.Widen is not var (at, subject, was, now) || !at.IsKnown) return [];
+            var start = _index.Offset(at);
+            if (start < 0 || start + was.Length > text.Length || !text.AsSpan(start, was.Length).SequenceEqual(was)) return [];
+            var title = subject == ":returns" ? $"Declare :returns {now}" : $"Declare {subject} as {now}";
+            return [new DocumentFix(title, Confidence.Suggestion, [(start, start + was.Length, now)])];
+        }
 
         public static string CodeOf(Question raised) => raised switch
         {

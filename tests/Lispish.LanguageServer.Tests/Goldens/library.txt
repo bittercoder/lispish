@@ -53,7 +53,7 @@ strict 279:7-279:22 hint strict: %flow-tune-node returns (or Map Vector), as wor
 strict 298:7-298:18 hint strict: %flow-place returns (List (or String nil)), as worked out | Write it, so that it is checked and stays so.
 strict 331:7-331:25 hint strict: %flowm-check-twice returns nil, as worked out | Write it, so that it is checked and stays so.
 == src/Lispish/lib/core/flow-render.lsp
-strict 145:7-145:21 hint strict: %fr-wrap-words returns (or (LazySeq String) (List (or String nil))), as worked out | Write it, so that it is checked and stays so.
+strict 150:7-150:21 hint strict: %fr-wrap-words returns (or (LazySeq String) (List (or String nil))), as worked out | Write it, so that it is checked and stays so.
 == src/Lispish/lib/core/flow-run.lsp
 strict 21:7-21:23 hint strict: %frun-keep-flow! returns (or Map Vector), as worked out | Write it, so that it is checked and stays so.
 strict 30:7-30:16 hint strict: %frun-in? returns Boolean, as worked out | Write it, so that it is checked and stays so.
@@ -242,7 +242,6 @@ strict 26:7-26:10 hint strict: str returns String, as worked out | Write it, so 
 strict 32:7-32:11 hint strict: join returns String, as worked out | Write it, so that it is checked and stays so.
 strict 44:7-44:14 hint strict: %spaced returns String, as worked out | Write it, so that it is checked and stays so.
 == src/Lispish/lib/core/supervisors.lsp
-strict 6:7-6:12 hint strict: child returns (List (or (List Any) Keyword)), as worked out | Write it, so that it is checked and stays so.
 strict 15:7-15:26 hint strict: %child-with-restart returns (List Keyword), as worked out | Write it, so that it is checked and stays so.
 strict 17:7-17:16 hint strict: permanent returns (List Keyword), as worked out | Write it, so that it is checked and stays so.
 strict 23:7-23:16 hint strict: transient returns (List Keyword), as worked out | Write it, so that it is checked and stays so.

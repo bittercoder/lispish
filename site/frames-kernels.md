@@ -32,7 +32,7 @@ includes the functions in the table on other values too, such as `quot` of decim
 ```lisp
 (require lispish.frames :as f)
 (def t (f/columns :n [1 2]))
-(defn next [n] (+ n 1))
+(defn next [(n :type Integer)] (+ n 1))
 
 (f/column (f/with t :x (inc :n)) :x)    ; one loop over the array
 ;=> [2 3]

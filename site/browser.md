@@ -64,7 +64,7 @@ Recursion that isn't in tail position runs out of stack much sooner than in the 
 nested calls, and can stop sooner in [async functions](async.md).
 
 ```lisp no-run
-(defn sum [n] (if (= n 0) 0 (+ n (sum (- n 1)))))
+(defn sum [(n :type Integer)] (if (= n 0) 0 (+ n (sum (- n 1)))))
 (sum 1000)
 ;error> The stack is full
 ```
@@ -72,7 +72,7 @@ nested calls, and can stop sooner in [async functions](async.md).
 A call in tail position uses no stack, so it can repeat forever:
 
 ```lisp
-(defn sum [n total]
+(defn sum [(n :type Integer) (total :type Integer)] :returns Integer
   (if (= n 0)
       total
       (sum (- n 1) (+ total n))))

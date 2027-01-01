@@ -529,4 +529,44 @@ public class FlowRenderTests
         using var evaluator = new Evaluator();
         Assert.Null(evaluator.DisplayOf(evaluator.Eval(Parser.ParseAll(source).Single())));
     }
+
+    private const string Orphaned = """
+        (def pair-of (-> (flow/graph 'p)
+                         (flow/append-node 'xs (flow/node (flow/source (list 1)) '() {:id 'xs}))
+                         (flow/append-node 'zs (flow/node (flow/sink println) '(xs) {:id 'zs}))))
+        (def zs (get (get pair-of :nodes) 'zs))
+        (def orphaned
+          (assoc pair-of :nodes (assoc (get pair-of :nodes) 'zs (assoc zs :in [(assoc (first (get zs :in)) :from 'gone)]))))
+
+        """;
+
+    [Theory]
+    [InlineData("(flow/->ascii orphaned)")]
+    [InlineData("(flow/->mermaid orphaned)")]
+    [InlineData("(flow/->dot orphaned)")]
+    [InlineData("(flow/->svg orphaned)")]
+    public void AnEdgeFromANodeThatIsNotThereIsNotDrawn(string draw)
+    {
+        var text = FlowSvgTests.Eval(Orphaned + draw);
+        Assert.Contains("zs", text);
+        Assert.DoesNotContain("gone", text);
+        Assert.DoesNotContain("   --> ", text);
+        Assert.DoesNotContain("class=\"edge\"", text);
+    }
+
+    [Theory]
+    [InlineData("flow/->ascii")]
+    [InlineData("flow/->mermaid")]
+    [InlineData("flow/->dot")]
+    [InlineData("flow/->svg")]
+    public void ALabelThatIsAKeywordIsDrawn(string draw)
+    {
+        var text = FlowSvgTests.Eval($"""
+            (flow labelled
+              (xs (flow/source (list 1 2) :label :numbers))
+              (zs (flow/sink println) :in xs))
+            ({draw} labelled)
+            """);
+        Assert.Contains(":numbers", text);
+    }
 }

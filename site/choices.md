@@ -33,7 +33,9 @@ values:
 ```lisp
 (defunion Option<A> (none) (some (v :type A)))
 
-(match (some (none))
+(def (found :type (Option (Option Integer))) (some (none)))
+
+(match found
   (some (none)) "found nothing"
   (some (some _)) "found something"
   (none) "didn't look")

@@ -43,7 +43,7 @@ expressions. They return `nil` when the body doesn't run.
 the default. Without a default, a value that matches nothing is an error.
 
 ```lisp
-(defn describe [n]
+(defn describe [(n :type Integer)] :returns String
   (case n
     0 "none"
     (1 2) "a few"
@@ -79,7 +79,7 @@ To choose by the shape of a value, and name its parts, use [pattern matching](pa
 `if-let` and `when-let` name a value and run their code unless it is `nil`. A `false` value is bound like any other.
 
 ```lisp
-(defn first-big [numbers]
+(defn first-big [(numbers :type (List Integer))]
   (if-let [n (some (fn [x] (if (> x 10) x nil)) numbers)]
     n
     "none"))

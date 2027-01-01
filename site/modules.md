@@ -63,9 +63,9 @@ Referring a name that you've already defined is an error. A name that the langua
 ```lisp
 (System.IO.File:WriteAllText "shapes.lsp" "
   (module demo.shapes (export area))
-  (defn area [side] (* side side))")
+  (defn area [(side :type Number)] (* side side))")
 
-(defn area [r] (* 3 r r))
+(defn area [(r :type Number)] (* 3 r r))
 (require "shapes.lsp" :refer (area))
 ;error> require: area is already defined
 ```

@@ -6,7 +6,7 @@ The `ch/` functions build a pipeline out of [channels](channels.md): map, filter
 ```lisp
 (await (ch/into [] (->> (to-chan (range 1 10))
                         (ch/filter odd?)
-                        (ch/map (fn [x] (* x x))))))
+                        (ch/map (fn [(x :type Integer)] (* x x))))))
 ;=> [1 9 25 49 81]
 ```
 
@@ -50,12 +50,12 @@ that long after the batch's first item arrived.
 for each item. A name that isn't in `:ports` fails the stage.
 
 ```lisp
-(def ports (ch/split (fn [x] (if (even? x) :even :odd))
+(def ports (ch/split (fn [(x :type Integer)] (if (even? x) :even :odd))
                      :ports [:even :odd] :buffer 8
                      (to-chan (range 1 7))))
 
-(list (await (ch/into [] (get ports :even)))
-      (await (ch/into [] (get ports :odd))))
+(list (await (ch/into [] (expect Chan (get ports :even))))
+      (await (ch/into [] (expect Chan (get ports :odd)))))
 ;=> ([2 4 6] [1 3 5])
 ```
 
@@ -64,13 +64,14 @@ items and carries on. [`chan-info`](channels.md#looking-inside) counts them in t
 
 ```lisp
 (def numbers (chan))
-(def ports (ch/split (fn [x] (if (even? x) :even :odd))
+(def ports (ch/split (fn [(x :type Integer)] (if (even? x) :even :odd))
                      :ports [:even :odd] :buffer 8 numbers))
-(close! (get ports :even))
+(def evens (expect Chan (get ports :even)))
+(close! evens)
 (onto-chan! numbers (range 1 7))
 
-(list (await (ch/into [] (get ports :odd)))
-      (get (chan-info (get ports :even)) :dropped))
+(list (await (ch/into [] (expect Chan (get ports :odd))))
+      (get (chan-info evens) :dropped))
 ;=> ([1 3 5] 3)
 ```
 

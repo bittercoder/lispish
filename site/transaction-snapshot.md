@@ -4,8 +4,8 @@ With *snapshot isolation*, a [transaction](transactions.md) reads every tref as 
 checks only the trefs it changes when it commits. Others can change what it only reads without making it run again.
 
 ```lisp
-(def tea (tref 50))
-(def coffee (tref 30))
+(def (tea :type (TRef Integer)) (tref 50))
+(def (coffee :type (TRef Integer)) (tref 30))
 
 (dosync :isolation :snapshot
   (+ @tea @coffee))
@@ -31,7 +31,7 @@ Say two doctors are on call, and at least one has to stay. Each runs this to go 
 (def alice (tref true))
 (def bob (tref true))
 
-(defn go-home [me other]
+(defn go-home [(me :type (TRef Boolean)) (other :type (TRef Boolean))] :returns Any
   (dosync :isolation :snapshot
     (when @other
       (reset! me false))))
