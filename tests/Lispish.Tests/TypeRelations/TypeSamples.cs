@@ -30,8 +30,7 @@ internal sealed class TypeSamples : IDisposable
         Kinds = new Dictionary<Type, Func<IEnumerable<TypeSample>>>
         {
             [typeof(NamedType)] = () => _atoms.Concat(Many(Container)),
-            [typeof(DeclaredType)] = () => [_order, _note, _shape],
-            [typeof(RecordStaticType)] = () => [Static(_order), Static(_note)],
+            [typeof(DeclaredType)] = () => [_order, _note, _shape, Written(_order), Written(_note)],
             [typeof(TypeVariable)] = Variables,
             [typeof(TupleType)] = () => Many(Tuple),
             [typeof(ShapeType)] = () => Many(Shape),
@@ -212,8 +211,10 @@ internal sealed class TypeSamples : IDisposable
         return new(new FunctionType(parameters, Child().Type), Values($"(fn [{written}] nil)"));
     }
 
-    private static TypeSample Static(TypeSample record) =>
-        new(new RecordStaticType(((DeclaredType)record.Type).Name, new(() => [])), record.Members);
+    // As the text alone declares it.
+    private static TypeSample Written(TypeSample record) =>
+        new(new DeclaredType(((DeclaredType)record.Type).Name, new Lazy<IReadOnlyList<RecordField>>(() => [])),
+            record.Members);
 
     private IEnumerable<TypeSample> DotNetTypes() =>
     [

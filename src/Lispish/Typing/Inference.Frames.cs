@@ -484,7 +484,7 @@ internal sealed partial class Inference
         if (TypeOf(items) is not { } found || ItemsOf(found.Type, "Seq") is not { } item) return null;
         return NotNil(item) switch
         {
-            RecordStaticType record => FrameSchema.Columns(record),
+            DeclaredType { IsRecord: true } record => FrameSchema.Columns(record),
             // A map of a shape may have more keys than the shape says.
             ShapeType shape => Opened(With(shape, e => e.Optional ? new(e.Key, OrNil(e.Type)) : e)),
             _ => null

@@ -15,7 +15,7 @@ internal abstract record Callable
 
     internal sealed record Library(CallSignature Signature) : Callable;
 
-    internal sealed record Constructor(RecordStaticType Record) : Callable;
+    internal sealed record Constructor(DeclaredType Record) : Callable;
 }
 
 // What inference asks of whatever reads the program: what names are declared as, bound to and call.
@@ -213,8 +213,8 @@ internal sealed partial class Inference(ITypeSource source)
                 if (closure.TypeVariables.Count > 0 || closure.Types?.Each.Any(t => t?.Type is FunctionType) == true)
                     return Generically(head.Name, ParametersOf(closure), closure.Returns?.Type, arguments, call)
                         ?? (closure.Returns is null ? source.ResultOf(head) : null);
-                if (closure.Returns is { Type.Match: { } match } all && match.ResultOf(closure, all.Type, call) is { } chosen)
-                    return new(chosen, $"{head.Name} returns {Unify.Show(chosen)}, as {chosen.Because}", all.At);
+                if (closure.Returns is { Type.Spelling.Match: { } match } all && match.ResultOf(closure, all.Type, call) is { } chosen)
+                    return new(chosen, $"{head.Name} returns {Unify.Show(chosen)}, as {chosen.Spelling.Because}", all.At);
                 return closure.Returns is { } returns
                     ? new(returns.Type, $"{head.Name} returns {Unify.Show(returns.Type)}", returns.At)
                     : source.ResultOf(head);
@@ -234,7 +234,7 @@ internal sealed partial class Inference(ITypeSource source)
 
     // The case of a generic sum is of what its arguments are. A variable that no field of the case mentions stands for
     // no value at all, so that (none) is an Option of anything.
-    private TypeExpr Made(RecordStaticType record, SExprBase[] arguments)
+    private TypeExpr Made(DeclaredType record, SExprBase[] arguments)
     {
         if (record.Declared is not { Definition: { Parameters.Count: > 0 } sum } use
             || sum.Case(use.CaseName ?? sum.Name) is not { } made || made.Fields.Count != arguments.Length)
@@ -655,7 +655,7 @@ internal sealed partial class Inference(ITypeSource source)
     // The one constructor that a type is of, with what its fields hold, or null where it is of none.
     private static Case? CaseOf(TypeExpr type)
     {
-        if (type is RecordStaticType record)
+        if (type is DeclaredType { IsRecord: true } record)
             return new(record.Name,
                 [.. record.Fields.Select(f => (f.Name, DeclaredIn(record, f, ArgumentsOf(type, record)), f.At))]);
         if (type.Declared is not { Definition: { Kind: not TypeDefKind.Choice } definition } use
@@ -665,11 +665,11 @@ internal sealed partial class Inference(ITypeSource source)
             [.. made.Fields.Select(f => (f.Name, FieldType(f.Type, definition, made, use.Arguments), default(SourcePosition)))]);
     }
 
-    private static IReadOnlyList<TypeExpr> ArgumentsOf(TypeExpr type, RecordStaticType record) =>
+    private static IReadOnlyList<TypeExpr> ArgumentsOf(TypeExpr type, DeclaredType record) =>
         record.Declared is { } use ? ArgumentsOf(type, use.Definition) : [];
 
     // A case of a sum is read with its fields untyped, so their types come from the declaration.
-    private static TypeExpr DeclaredIn(RecordStaticType record, RecordStaticType.Field field, IReadOnlyList<TypeExpr> arguments) =>
+    private static TypeExpr DeclaredIn(DeclaredType record, RecordField field, IReadOnlyList<TypeExpr> arguments) =>
         record.Declared is { Definition: { Kind: TypeDefKind.Sum } sum } use
         && sum.Case(use.CaseName ?? sum.Name) is { } made
         && made.Fields.FirstOrDefault(f => f.Name == field.Name) is { } declared

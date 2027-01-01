@@ -6,14 +6,7 @@ internal static class FrameSchema
     public static bool IsFrame(string name) => name is "Frame" or "Plan" or "GroupedFrame";
 
     // The columns of what a frame type is applied to, or null if it says none.
-    public static ShapeType? Columns(TypeExpr applied) => applied switch
-    {
-        ShapeType shape => shape,
-        RecordStaticType record => new ShapeType([.. record.Fields.Select(f => new ShapeEntry(f.Name, f.Type))]),
-        DeclaredType { Record: { } made } => new ShapeType([.. made.Fields.Select((field, i) =>
-            new ShapeEntry(field, i < made.Types.Length && made.Types[i] is { } declared ? declared.Type : TypeExpr.Any))]),
-        _ => null
-    };
+    public static ShapeType? Columns(TypeExpr applied) => ComputedTypes.ShapeOf(applied);
 
     public static ShapeType? Of(TypeExpr? type) =>
         type is null ? null
