@@ -129,12 +129,12 @@ internal sealed partial class Server
 
         private void DeclareTyped(ClosureValue closure, List parameters)
         {
-            if (closure.Types is null) return;
+            if (closure.Types is not { } types) return;
             foreach (var parameter in parameters.OfType<List>().Where(TypeSyntax.IsAnnotated))
             {
                 var bare = TypeSyntax.Split(parameter).Parameter;
                 if ((bare is List { IsEmpty: false } pair ? pair.First : bare) is Symbol symbol && symbol.Position.IsKnown
-                    && closure.Parameters.IndexOf(symbol.Name) is >= 0 and var at && closure.Types?.Each[at] is { } declared
+                    && closure.Parameters.IndexOf(symbol.Name) is >= 0 and var at && types.Each[at] is { } declared
                     // Within the body the rest parameter is a sequence, and its type is that of each item.
                     && !(closure.IsVariadic && at == closure.Required + closure.OptionalCount))
                 {

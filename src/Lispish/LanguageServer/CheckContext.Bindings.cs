@@ -137,7 +137,7 @@ internal sealed partial class Server
         private static bool SaysSomething(TypeExpr type) => !type.Equals(TypeExpr.Any) || type.Declared is not null;
 
         private bool IsStruct(string name) => file.Named(name).Any(d => d.Form == "defrecord"
-            && lists.At(d.Start) is { } record && record.Any(part => part is KeywordValue { Name: "struct" }));
+            && lists.At(d.Start) is { } record && Evaluator.IsWrittenStruct(record));
 
         private void DeclareClass(string name, Members members, Func<Symbol, TypeExpr> named)
         {
