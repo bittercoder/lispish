@@ -388,6 +388,16 @@ internal sealed partial class Server
                 DeclareMembers(MembersOf(form), word);
         judged.RemoveAll(j => headers.Contains(j.Span.Start) || metadata.Holds(j.Span));
 
+        // The types that a question about a type is written with are read only when it runs.
+        foreach (var (form, headIsLocal, _, _) in judged)
+            if (!headIsLocal && form is { Count: 3, First: Symbol { Name: "expect" or "matches?" or "explain" or "fits?" } asked }
+                && typeSource.IsLanguage(asked))
+            {
+                var named = Named(file, lists, unknown: true);
+                Read(form[1], named);
+                if (asked.Name == "fits?") Read(form[2], named);
+            }
+
         void DeclareMembers(Members members, string word)
         {
             var quiet = Named(file, lists, quiet: true);

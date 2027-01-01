@@ -36,6 +36,11 @@ public sealed class EarlyTypeCheckTests
     [InlineData("(sharing-check :stict)")]
     [InlineData("(defn f [(n :type Strin)] n)")]
     [InlineData("(defn f [(n :type (List Itneger))] n)")]
+    [InlineData("(defn f [x] (expect Flow x))\n(f 1)")]
+    [InlineData("(defn f [x] (expect (List Itneger) x))\n(f 1)")]
+    [InlineData("(matches? Flow 1)")]
+    [InlineData("(explain Flow 1)")]
+    [InlineData("(fits? Integer Flow)")]
     public void Check_says_what_running_says(string source)
     {
         var ran = Ran(source);
@@ -45,6 +50,26 @@ public sealed class EarlyTypeCheckTests
         Assert.Equal(ran.Expected, found.Expected);
         Assert.Equal(ran.Hint, found.Hint);
     }
+
+    [Theory]
+    [InlineData("(def t (tref 0))\n(defn f [] :returns Integer (dosync (commute! t inc)))\n(f)")]
+    [InlineData("(def t (tref 0))\n(defn f [] :returns Integer (dosync (let [x 1] (commute! t + x))))\n(f)")]
+    [InlineData("(def a (agent 0))\n(defn-async f [] :returns nil (send a inc))\n(await (f))")]
+    [InlineData("(def a (agent 0))\n(defn f [] :returns nil (send-off a inc))\n(f)")]
+    [InlineData("(defn f [(p :type Pid)] :returns Integer (send p :go))")]
+    public void Check_says_what_a_result_of_a_send_or_a_commute_is(string source) =>
+        Assert.Equal("Wrong type", Assert.Single(Found(source)).Title);
+
+    [Theory]
+    [InlineData("(def a (agent 0))\n(defn f [] :returns Agent (send a inc))")]
+    [InlineData("(defn f [(p :type Pid)] :returns Keyword (send p :go))")]
+    [InlineData("(defn f [p] :returns nil (send p :go))")]
+    [InlineData("(def t (tref 0))\n(defn f [] :returns nil (dosync (commute! t inc)))")]
+    [InlineData("(defn f<T> [(x :type T)] x)\n(defn g [x] (expect (List Integer) x))")]
+    [InlineData("(defrecord Flow [x])\n(defn g [x] (expect Flow x))")]
+    [InlineData("(defn expect [t x] x)\n(expect Flow 1)")]
+    [InlineData("(defmacro m [t x] `(expect ~t ~x))\n(m Integer 1)")]
+    public void Check_takes_what_running_does(string source) => Assert.Empty(Found(source));
 
     [Theory]
     [InlineData("(import System.DayOfWeek)\n(defn on [(day :type DayOfWeek)] day)\n(on :monday)")]

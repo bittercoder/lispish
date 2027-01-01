@@ -124,6 +124,8 @@ internal sealed partial class Inference
                 result = Joined(choices);
                 return true;
             case "do":
+            // Gives what its body ends in, once the transaction commits.
+            case "dosync" when parts.Length > 1:
                 result = Last(parts[1..]);
                 return true;
             case "let" when parts.Length > 2:
@@ -157,6 +159,9 @@ internal sealed partial class Inference
             case "loop" when parts.Length > 2:
                 result = TypeOf(parts[^1]);
                 return true;
+            case "send" when parts.Length >= 3:
+                result = TypeOf(parts[1]) is { } to ? Sent(to.Type, parts[2]) : null;
+                return true;
             case "deref" when parts is [_, Symbol cell] && CellOf(cell) is { } held:
                 result = held;
                 return true;
@@ -170,6 +175,25 @@ internal sealed partial class Inference
             default:
                 return false;
         }
+    }
+
+    // An agent is given back by a send to it, and the message by one to a process.
+    private Inferred? Sent(TypeExpr to, SExprBase message)
+    {
+        Inferred? joined = null;
+        foreach (var choice in to is UnionType union ? union.Choices : [to])
+        {
+            // A send to nil throws.
+            if (choice.Equals(TypeExpr.Nil)) continue;
+            var found = choice is NamedType { Name: "Agent" } ? new(choice)
+                : choice is NamedType { Name: "Pid" }
+                  || TypeRules.Between(choice, new NamedType("Keyword")) == Fit.Always ? TypeOf(message)
+                : null;
+            if (found is null) return null;
+            joined = joined is null ? found : new(Unify.Join(joined.Type, found.Type));
+        }
+
+        return joined;
     }
 
     private static bool IsClause(SExprBase part, string word) =>
