@@ -3,6 +3,17 @@
 ; A flow is plain data: a map of nodes and the edges between them, which nothing runs. This file builds that data and
 ; says what is wrong with it. See the page on the flow graph (site/flow-spec.md) for the shapes.
 
+; ---- shapes
+
+; What strict mode takes a graph and its parts to be. flow/validate checks a caller's data and says what is wrong with
+; it, so these are only ever %assume'd, never declared on a parameter.
+(deftype %Edge {:from Symbol :port (or Keyword nil) :into (or Keyword nil) :buffer (or Integer nil)
+                :overflow (or Keyword nil)})
+(deftype %Node {:kind Keyword :op (or Keyword nil) :in (Vector %Edge) :fn Any :loc Any :label (or String nil)
+                :graph (or Map nil) :opts (or Map nil)})
+(deftype %Graph {:name Any :order (Vector Symbol) :nodes (Map Symbol %Node) :defaults (or Map nil)
+                 :policies (or (Vector Map) nil) :inputs (or Map nil) :outputs (or Map nil)})
+
 ; ---- problems
 
 ; What FlowInvalid carries: a vector of problem maps, each {:code :node :message :loc :data :level}.
@@ -57,22 +68,22 @@
                                 (nth 2 at))))
                       said))))
 
-(defn %flow-throw [problems]
+(defn %flow-throw [problems] :returns Nothing
   (%flow-report problems %flow-no-place))
 
-(defn %flow-fail [name code node loc detail data]
+(defn %flow-fail [name code node loc detail data] :returns Nothing
   (%flow-throw (list (%flow-problem name code node loc detail data))))
 
 ; ---- small helpers
 
 ; count of an empty vector fails, so this is used instead
-(defn %flow-count [xs] (if (empty? xs) 0 (count xs)))
+(defn %flow-count [xs] :returns Integer (if (empty? xs) 0 (count xs)))
 ; A function, where data is also accepted: a vector, set or other lookup is taken as data.
 (defn %flow-code? [x] (and (%function? x) (not (%lookup? x))))
 (defn %flow-nat? [x] (and (integer? x) (not (neg? x))))
 (defn %flow-pos? [x] (and (integer? x) (pos? x)))
 (defn %flow-bool? [x] (or (equals x true) (equals x false)))
-(defn %flow-vec [xs] (apply vector xs))
+(defn %flow-vec [xs] :returns Vector (apply vector xs))
 (defn %flow-kw-name [k] (.Substring (str k) 1))
 
 ; (:a 1 :b 2) -> {:a 1 :b 2}
@@ -98,7 +109,7 @@
         (vector? x) (%flow-ref-error original "a port reference is [id :port], with a keyword for the port")
         :else (%flow-ref-error original "expected an id, [id :port] or (ref options...)")))
 
-(defn %flow-ref-options [edge opts original]
+(defn %flow-ref-options [edge opts original] :returns Map
   (cond (empty? opts) edge
         (equals (first opts) :buffer)
         (let [n (second opts)]
@@ -119,7 +130,7 @@
 
 (defn flow/ref
   "Makes the canonical edge map of an input reference: an id, [id :port], or either in a list with :buffer n and :slide, :drop or :block, and :into port. An edge map is filled in."
-  [x]
+  [x] :returns Map
   (cond (hash-map? x)
         (if (symbol? (get x :from))
             (%flow-edge (get x :from) (get x :port) (get x :into) (get x :buffer) (get x :overflow))
@@ -271,7 +282,7 @@
 
 (defn flow/node
   "Completes a descriptor into a node: its inputs from the input references, and from an optional map of :id, :label, :doc, :loc and :form its label, docstring, location and source form. The docstring says in a sentence what the node is for, and the renderers show it."
-  [descriptor refs & more]
+  [descriptor refs & more] :returns Map
   (let [info (?? (first more) {})
         opts (?? (get descriptor :opts) {})
         label (?? (get opts :label) (get info :label) (if (some? (get info :id)) (str (get info :id)) nil))
@@ -300,7 +311,7 @@
       (raise-error (str "a docstring is a string, but the :doc of flow " name " is " (pr-str doc))))
     (if (some? doc) (assoc graph :doc doc) graph)))
 
-(defn %flow-graph? [x] (and (hash-map? x) (has? x :nodes)))
+(defn %flow-graph? [x] :returns Boolean (and (hash-map? x) (has? x :nodes)))
 
 (def %flow-reserved-ids '(defaults on-error flow))
 
@@ -308,7 +319,7 @@
 
 (defn flow/append-node
   "The graph with the node added last, under the id. A duplicate or reserved id fails at once, as these make the graph ill-defined."
-  [graph id node]
+  [graph id node] :returns Map
   (check-arg graph (%flow-graph? graph) "a flow graph" :hint "flow and flow/graph make one.")
   (let [name (get graph :name)
         loc (get node :loc)]
@@ -385,7 +396,7 @@
           (and (equals kind :stage) (equals (get (flow/stage (get node :op)) :output) :none)) (hash-map :shape :none)
           :else (hash-map :shape :single))))
 
-(defn %flow-kind-word [node] (%flow-kw-name (get node :kind)))
+(defn %flow-kind-word [node] :returns String (%flow-kw-name (get node :kind)))
 
 (defn %flow-port-names [ports] (join " " (map str ports)))
 
@@ -792,7 +803,7 @@
 
 (defn flow/check
   "The graph, if it has no errors; otherwise throws FlowInvalid, with a message that lists every problem on a line. Warnings do not throw."
-  [graph]
+  [graph] :returns Map
   (check-arg graph (%flow-graph? graph) "a flow graph" :hint "flow and flow/graph make one.")
   (let [errors (filter (fn [p] (equals (get p :level) :error)) (flow/validate graph))]
     (if (empty? errors) graph (%flow-throw errors))))
