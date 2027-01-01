@@ -1,6 +1,6 @@
 # Your first REPL session
 
-The *REPL* reads what you type, runs it and prints the result. It's the quickest way to try things on your own machine.
+The *REPL* reads what you type, runs it and prints the result. You can try a line of code without making a file.
 [Install Lispish](installing.md) first, then start it:
 
 ```sh
@@ -11,7 +11,8 @@ To run from the source instead, see [getting started](getting-started.md#install
 
 ## Type an expression
 
-The operator comes first, inside the parentheses. Define a name and use it:
+An *expression* is a piece of code that has a value. The operator comes first, inside the parentheses.
+`(def price 3)` gives the value 3 the name `price`, and the REPL prints the name. `(* price 4)` multiplies it by 4.
 
 ```repl
 > (def price 3)
@@ -22,7 +23,7 @@ price
 
 ## Fix a mistake
 
-Spell a name wrongly and the error shows where. When there's an obvious correction, `(fix)` runs it.
+If you misspell a name, the error underlines it. When the error suggests a correction, type `(fix)` to run it.
 
 ```repl
 > (* prise 4)
@@ -44,14 +45,19 @@ Did you mean price?
 
 ## Look something up
 
-`(doc name)` shows how a function is written and what it does. Press **Tab** to take a suggested name as you type.
+`(doc name)` shows how a function is written, the types it takes and returns, and what it does. Here it describes
+`map`, which calls a function on each item of a list. You don't need to read the `Types` line yet. The last line,
+`nil`, means that `doc` itself returned no value.
+
+When the REPL suggests a name as you type, press **Tab** to take it.
 
 ```repl
 > (doc map)
 (map f coll & colls)
+Types: f (fn [A] R), coll (or (Seq A) nil), colls (or Seq nil). Returns (LazySeq R).
 Gives a lazy sequence of f called with each item of coll. With more colls, f is given one item from each, until the shortest runs out.
 nil
 ```
 
-Leave with `(exit)`. The [other keys and commands](getting-started.md#chat-with-the-repl) are worth a look. Next,
+Leave with `(exit)`. The [other keys and commands](getting-started.md#chat-with-the-repl) are listed in Getting started. Next,
 [values and names](tutorial-values.md).

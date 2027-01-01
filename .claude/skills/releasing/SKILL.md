@@ -24,6 +24,8 @@ notice, in the same commit as the change. Nothing is needed for refactors, tests
 - Don't push a `v*` tag.
 - Don't name a version that isn't released. In a page of `site/`, write `{{next}}`, as in "New in {{next}}." The site
   shows it as "the next release" and the release writes the number. It works only in `site/`.
+- A release also sets the version in the pages' `(:lispish "x.y")` lines of code, `lispish:x.y` image tags and
+  `Lispish` metadata, and a test keeps them current. `upgrading.md` is the exception, as it shows older versions.
 
 ## Releasing
 

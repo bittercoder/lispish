@@ -64,7 +64,9 @@ public sealed class NamedType(string name, params TypeExpr[] arguments) : TypeEx
 
     /// <inheritdoc/>
     private protected override string Spelled() =>
-        Arguments.Count == 0 ? Unnumbered(Name) : Applied(Unnumbered(Name), Arguments);
+        Arguments.Count == 0 ? Unnumbered(Shown) : Applied(Unnumbered(Shown), Arguments);
+
+    private string Shown => Name == TypeNames.Task ? "Task" : Name;
 
     private protected override (string, IReadOnlyList<TypeExpr>)? Atom => (Name, Arguments);
 }

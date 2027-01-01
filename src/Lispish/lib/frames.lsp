@@ -365,5 +365,5 @@
 
 (defn from-chan
   "Gives a task for one frame of everything the channel gives until it closes, which is rows such as maps or records, or frames such as f/batch gives. A channel closed with an error throws it."
-  [channel] :returns System.Threading.Tasks.Task
+  [channel] :returns (Task Frame)
   (%gather (expect Chan (%frame-need-channel channel)) '()))
