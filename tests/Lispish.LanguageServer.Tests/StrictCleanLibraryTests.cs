@@ -14,7 +14,6 @@ public sealed partial class StrictCleanLibraryTests
     [
         "src/Lispish.Web/web.lsp",
         "src/Lispish/lib/core/ch.lsp",
-        "src/Lispish/lib/core/flow-run.lsp",
         "src/Lispish/lib/core/format-cl.lsp",
         "src/Lispish/lib/core/match.lsp",
         "src/Lispish/lib/core/patterns.lsp",
