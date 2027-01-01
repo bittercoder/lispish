@@ -59,6 +59,16 @@ Two shapes make one shape with the keys of both, and a key that both have must f
 no value can be, such as `(and String Integer)`, is an error where you write it. .NET sees the class of the type if one
 of them is a class, otherwise the first interface.
 
+## Private types
+
+A name that starts with `%` stays in the module that declares it, so another module can have a type with the same name.
+It can't be exported, made distinct or given type variables.
+
+```lisp
+(deftype %Line {:total Integer})
+(defn total [(line :type %Line)] (:total line))
+```
+
 ## Distinct types
 
 A name that `deftype` gives is another way to write the same type, so two names for `Double` take each other's values.

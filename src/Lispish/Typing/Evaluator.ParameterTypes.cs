@@ -118,7 +118,7 @@ public sealed partial class Evaluator
         foreach (var name in _protocolTypes.Keys)
             if (env.TryLookup(name, out var value) && value is ProtocolValue) found[name] = (null, "protocol");
         foreach (var name in _aliasedTypes.Keys)
-            if (env.TryLookup(name, out var value) && value is TypeAliasValue) found[name] = (null, "alias");
+            if (env.TryLookup(name, out var value) && value is TypeAliasValue && MayName(name, value, env)) found[name] = (null, "alias");
         return found.Select(t => (t.Key, t.Value.Space, t.Value.Kind));
     }
 
@@ -377,7 +377,7 @@ public sealed partial class Evaluator
         SExprBase? Lookup(string bound) =>
             first.TryLookup(bound, out var value) || then?.TryLookup(bound, out value) == true ? value : null;
 
-        if (Lookup(name) is TypeAliasValue alias) return alias.Type;
+        if (Lookup(name) is TypeAliasValue alias && MayName(name, alias, first)) return alias.Type;
         if (Lookup(name) is ProtocolValue protocol) return ProtocolType(name, protocol.Name, () => protocol);
 
         if (Lookup(name + "?") is { } test)
