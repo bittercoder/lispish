@@ -282,7 +282,7 @@ internal sealed partial class Server
                 if (DotNet.DropsResult(returns)
                     || KnownAs(last) is { } given && (given.Type.Equals(TypeExpr.Nil) && DotNet.TakesNilResult(returns)
                         || Context.Judgements.Raised(last, given.Type, meant, given.Lookup) is not { } raised
-                        || raised == Question.MayBeNil && DotNet.TakesNilResult(returns)))
+                        || raised is Question.MayBeNil or Question.NilFromLookup && DotNet.TakesNilResult(returns)))
                     continue;
                 if (Unfit(member.Name, new DeclaredParameter(Evaluator.TheResult, meant, Unify.Show(meant), member.ReturnsElsewhere ? default : at), last, member.Written) is { } wrong)
                     Report(wrong);

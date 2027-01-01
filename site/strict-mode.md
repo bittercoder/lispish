@@ -39,7 +39,7 @@ to a typed parameter.
 
 ### Before you turn it on
 
-To see what strict mode would report before you turn it on, call `(strict-check my.module)` on a loaded module. With no
+To preview what strict mode would report, call `(strict-check my.module)` on a loaded module. With no
 argument, it checks your own definitions.
 
 ```lisp
@@ -86,7 +86,7 @@ You can't pass a [union](unions.md) where one specific case is needed, such as a
 
 ## Every case
 
-When you add a value to an enum, you want to find the code that doesn't handle it. A `match` on a [union](unions.md)
+A `match` on a [union](unions.md)
 must always handle every case or end with `:else`. Strict mode asks the same of a `match` on an
 [enum or a `one-of`](value-sets.md). If the value can also be `nil`, add a clause for `nil`.
 
@@ -111,9 +111,13 @@ first:
   (:amount p))   ; error: refused has no key :amount
 ```
 
-## Values that may be nil
+## Values that might not fit
 
-A value that may be `nil` is a common source of errors. In strict mode, you can't use one where `nil` isn't accepted:
+Strict mode also reports some values whose type is known, but might still be wrong where you use them.
+
+### Values that may be nil
+
+In strict mode, you can't use a value that may be `nil` where `nil` isn't accepted:
 
 ```lisp no-run
 (defn greet [(name :type (or String nil))] :returns String
@@ -128,16 +132,37 @@ result as `(or String nil)`. This example uses `??`:
   (?? name "friend"))
 ```
 
-These errors have the code `may-be-nil`. You can change how your editor shows them with
-`lispish.diagnostics.severity`. A `nil` returned by `first`, `second`, `last`, `nth` or `get` isn't reported.
+These errors have the code `may-be-nil`.
+
+`first`, `second`, `last`, `nth` and `get` return `nil` when there's nothing to return, such as the first item of an empty
+list. Using that `nil` where it isn't accepted has its own code, `nil-lookup`. You can change how your editor shows
+either code with `lispish.diagnostics.severity`.
+
+### Another member of an or
+
+Suppose `id` can be a string or a number, and your function has to return a string. Returning `id` as it is would be
+wrong when it's a number. Strict mode reports this:
+
+```lisp no-run
+(defn label [(id :type (or String Integer))] :returns String
+  id)   ; error: id may be another type
+```
+
+Test which type it is first, with [`match`](pattern-matching.md) or `matches?`:
+
+```lisp
+(defn label [(id :type (or String Integer))] :returns String
+  (if (matches? String id) id (str "#" id)))
+```
+
+These errors have the code `other-case`. This is only reported for a name whose type you declared.
 
 ## What it doesn't find
 
-Strict mode checks that types are known, and that a value that may be `nil` is handled. It doesn't check that every value
-will fit. It doesn't report the following mistakes, which can still cause an error or a wrong value when the program runs:
+Strict mode doesn't check that every value will fit. It doesn't report the following mistakes, which can still cause an
+error or a wrong value when the program runs:
 
-- A value that may be of another type, such as an `(or String Integer)` passed to a `String` parameter.
-- `(first xs)` of an empty list, which is `nil` even where the result is declared `Integer`.
+- A function's result or a `let` name that may be of another type.
 - A misspelled key of a map shape, such as `(:nam o)`.
 - Using `set!` to give a `defmethod` parameter, or a property setter's value, a different type. For a `defmethod`,
   this fails when the program runs.

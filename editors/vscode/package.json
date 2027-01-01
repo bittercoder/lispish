@@ -229,6 +229,30 @@
               "default": "error",
               "description": "In strict mode, a value that may be nil where nil is not taken."
             },
+            "nil-lookup": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "information",
+                "hint",
+                "off"
+              ],
+              "default": "error",
+              "description": "In strict mode, the nil of a lookup such as first or get where nil is not taken."
+            },
+            "other-case": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "information",
+                "hint",
+                "off"
+              ],
+              "default": "error",
+              "description": "In strict mode, a value of a declared (or ...) of which only some members are taken."
+            },
             "unknown-type": {
               "type": "string",
               "enum": [

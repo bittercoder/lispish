@@ -278,8 +278,12 @@ both 3:70-3:75 error may-be-nil: this may be nil, as it is (or String nil) | Giv
 both 3:78-3:84 error may-be-nil: this may hold nil, as it is (List (or String nil)) | Give a value for each nil with ?? where labels is made, or declare words to take nil.
 == tests/Lispish.Tests/ErrorCases/cli-check-strict-nil-condition/main.lsp
 both 2:64-2:68 error may-be-nil: this is declared (or Boolean nil) | To ask whether there is a value, write (some? done).
+== tests/Lispish.Tests/ErrorCases/cli-check-strict-nil-lookup/main.lsp
+both 2:64-2:77 error nil-lookup: this may be nil, as it is (or String nil) | Give a value for nil, as in (?? (first names) fallback), or declare :returns (or String nil).
 == tests/Lispish.Tests/ErrorCases/cli-check-strict-nil-result/main.lsp
 both 2:64-2:69 error may-be-nil: this may be nil, as it is (or String nil) | Give a value for nil, as in (?? label fallback), or declare :returns (or String nil).
+== tests/Lispish.Tests/ErrorCases/cli-check-strict-other-case/main.lsp
+both 2:64-2:66 error other-case: this may be another type, as it is (or String Symbol) | Test which it is first, with match or matches?, or declare :returns (or String Symbol).
 == tests/Lispish.Tests/ErrorCases/cli-check-strict-protocol/main.lsp
 both 4:21-4:24 error strict: nothing here gives string the methods of Show | Give it them with (extend string Show ...).
 == tests/Lispish.Tests/ErrorCases/cli-check-strict-reduce.lsp
@@ -1968,6 +1972,8 @@ both 2:4-2:22 error wrong-type: this is (Frame {:a Int64}) | Give numbers a valu
 both 1:4-1:27 error wrong-type: this is a Pid | Give numbers a value that fits, or change the declared type.
 == tests/Lispish.Tests/ErrorCases/type-names-set.lsp
 both 1:4-1:8 error wrong-type: this is a Set | Give numbers a value that fits, or change its declared type.
+== tests/Lispish.Tests/ErrorCases/type-nil-plus.lsp
+strict 2:4-2:14 error nil-lookup: this may be nil, as it is (or Integer nil) | Give a value for nil, as in (?? (get m :b) fallback), or test it with some? or if-let.
 == tests/Lispish.Tests/ErrorCases/type-plus.lsp
 both 1:6-1:9 error wrong-type: this is a String | Give numbers a value that fits, or change its declared type.
 == tests/Lispish.Tests/ErrorCases/type-str-count.lsp
