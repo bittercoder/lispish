@@ -67,6 +67,7 @@ computed-types.md
 constraints.md
 argument-rules.md
 strict-mode.md
+strict-mode-values.md
 effects.md
 dotnet-effects.md
 [Records and dispatch]
@@ -204,6 +205,7 @@ making-libraries.md
 testing.md
 publishing.md
 upgrading.md
+upgrading-earlier.md
 [Editors and formatting]
 formatter.md
 parinfer.md
