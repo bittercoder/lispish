@@ -72,7 +72,7 @@ ahead waits for the next one to catch up, so work doesn't pile up.
 ```lisp
 (await (ch/into [] (->> (to-chan (range 1 10))
                         (ch/filter odd?)
-                        (ch/map (fn [x] (* x x))))))
+                        (ch/map (fn [(x :type Integer)] (* x x))))))
 ;=> [1 9 25 49 81]
 ```
 

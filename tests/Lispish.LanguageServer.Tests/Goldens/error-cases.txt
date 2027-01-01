@@ -83,6 +83,8 @@ both 1:16-1:23 error unknown-type: no type is named Integer | Integer is a whole
 both 1:16-1:23 error unknown-type: no type is named Keyword | Keyword is a type of Lispish's own. To check that a value is one, write (expect Keyword value).
 == tests/Lispish.Tests/ErrorCases/cast-unknown-in-macro.lsp
 both 2:10-2:20 error unknown-type: no type is named Intt, in the expansion of as-int
+== tests/Lispish.Tests/ErrorCases/catch-a-type-that-is-no-exception.lsp
+both 2:10-2:16 error bad-form: String is not a type of exception | catch takes a type of exception, such as System.Exception, which catches them all.
 == tests/Lispish.Tests/ErrorCases/catch-no-such-property.lsp
 both 3:46-3:51 error bad-form: System.ArgumentOutOfRangeException has no Nope | Name a property of the exception, such as :Message.
 both 3:55-3:56 hint unused: 'e' is never used
@@ -609,14 +611,22 @@ both 1:11-1:12 error wrong-type: this is an Integer | Give collection a value th
 both 1:10-1:11 warning bad-form: this is not a vector, as [i n [result...]] is | For example: (dotimes [i 10] (println i))
 == tests/Lispish.Tests/ErrorCases/dotimes-no-count.lsp
 both 1:10-1:13 warning bad-form: n is missing from [i n [result...]] | For example: (dotimes [i 10] (println i))
+== tests/Lispish.Tests/ErrorCases/dotnet-constructor-dot.lsp
+both 1:15-1:41 warning unknown-type: nothing is named System.Text.StringBuilder. | To make an object, write (new System.Text.StringBuilder) with the constructor's arguments after the type.
 == tests/Lispish.Tests/ErrorCases/dotnet-member-argument-count.lsp
 strict 1:7-1:10 error strict: what pad returns is unknown | Write :returns and a type after its parameters.
 both 2:4-2:12 warning wrong-arity: String.PadLeft does not take 0 arguments
 == tests/Lispish.Tests/ErrorCases/dotnet-misspelled-member.lsp
 strict 1:7-1:12 error strict: what shout returns is unknown | Write :returns and a type after its parameters.
 both 2:4-2:11 warning unknown-member: String has no public instance member named ToUper | Did you mean ToUpper?
+== tests/Lispish.Tests/ErrorCases/dotnet-set-read-only.lsp
+strict 1:7-1:11 error strict: what bump returns is unknown | Write :returns and a type after its parameters.
+both 2:9-2:25 error wrong-type: System.Version.Major can only be read | Remove the set!, or make a new System.Version with the value you want.
+== tests/Lispish.Tests/ErrorCases/dotnet-set-wrong-value.lsp
+strict 1:7-1:14 error strict: what shorten returns is unknown | Write :returns and a type after its parameters.
+both 2:24-2:27 error wrong-type: System.Text.StringBuilder.Length cannot be set to "3" | Give Length a value of type System.Int32.
 == tests/Lispish.Tests/ErrorCases/dotnet-unknown-specialised-argument.lsp
-both 2:2-2:18 warning undefined-symbol: 'parse<DayOfWeek>' is not defined
+both 2:2-2:18 error unknown-type: no type is named DayOfWeek | Did you mean System.DayOfWeek?
 == tests/Lispish.Tests/ErrorCases/duck-path-after-data.lsp
 both 5:27-5:33 error wrong-type: this is a Keyword | Pass a value of type String in its place.
 == tests/Lispish.Tests/ErrorCases/duck-path-not-a-string.lsp
@@ -1701,6 +1711,8 @@ both 1:17-1:22 warning bad-form: this is not a vector of fields | For example: (
 both 3:7-3:12 error wrong-type: this is a String | Give pages a value that fits, or change the declared type.
 == tests/Lispish.Tests/ErrorCases/record-field.lsp
 both 3:1-3:11 error wrong-type: b is a book | Did you mean :title?
+== tests/Lispish.Tests/ErrorCases/record-json-no-case-field.lsp
+both 3:12-3:19 hint unused: 'drawing' is defined but never used
 == tests/Lispish.Tests/ErrorCases/record-names-alike.lsp
 both 1:26-1:35 warning bad-form: this is ReadWrite too | Rename one of them, so that .NET can tell them apart.
 == tests/Lispish.Tests/ErrorCases/record-shape-key-nil.lsp

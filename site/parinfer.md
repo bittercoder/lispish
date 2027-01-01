@@ -97,7 +97,7 @@ an unfinished string or block comment.
 You can combine these with [`format-code`](formatter.md) to clean up code that another program wrote:
 
 ```lisp
-(print (format-code (parinfer-indent "(defn area [r]\n  (* 3 (* r r")))
+(print (format-code (str (parinfer-indent "(defn area [r]\n  (* 3 (* r r"))))
 ;out> (defn area [r]
 ;out>   (* 3 (* r r)))
 ```

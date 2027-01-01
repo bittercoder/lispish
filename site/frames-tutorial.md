@@ -63,17 +63,18 @@ rows. Hover over a bar to read its value.
 ## Orders as they arrive
 
 Real orders turn up one at a time, here on a [channel](channels.md). [`f/batch`](frames-channels.md#batches) groups them
-into small frames. Each frame is added to the totals, and the chart is redrawn in place.
+into small frames. Each frame is added to the totals, and the chart is redrawn in place. A value that comes off a channel has no known
+type, so `(expect Frame batch)` checks that it's a frame.
 
 ```lisp
 (require lispish.frames :as f)
 (def orders (to-chan (list {:fruit "apple" :units 3} {:fruit "pear" :units 1}
                            {:fruit "fig" :units 5} {:fruit "apple" :units 2})))
-(defn totals [frame] (f/agg (f/group-by frame :fruit) :units (sum :units)))
+(defn totals [(frame :type Frame)] (f/agg (f/group-by frame :fruit) :units (sum :units)))
 
 (def seen (atom (f/columns)))
 (doseq-chan [batch (f/batch 2 orders)]
-  (let [now (swap! seen (fn [so-far] (totals (f/append so-far batch))))]
+  (let [now (swap! seen (fn [so-far] (totals (f/append so-far (expect Frame batch)))))]
     (display! (update-display "sold" (f/bar now :x :fruit :y :units :height 260)))))
 ```
 
@@ -107,7 +108,7 @@ so sending one in a message is [safe and cheap](process-sharing.md).
 
 ```lisp
 (require lispish.frames :as f)
-(defn totals [frame] (f/agg (f/group-by frame :fruit) :units (sum :units)))
+(defn totals [(frame :type Frame)] (f/agg (f/group-by frame :fruit) :units (sum :units)))
 
 (defserver shop
   (init [] (f/columns))

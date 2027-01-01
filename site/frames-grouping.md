@@ -80,6 +80,7 @@ has a value for every row.
 A function that's given a column in `f/agg` gets a vector of the group's values. It's called once for each group.
 
 ```lisp
+(language :types :loose)   ; xs is a column, which may hold nil
 (require lispish.frames :as f)
 (defn range-of [xs]
   (let [present (filter (fn [x] (not (nil? x))) xs)]

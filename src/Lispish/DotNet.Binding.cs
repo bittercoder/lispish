@@ -530,6 +530,24 @@ internal static partial class DotNet
         Write(member, receiver, indices, value, dotted);
     }
 
+    // The property or field of a name, and the type that set! gives it, which is null where it cannot be written; null if
+    // the type has no such member.
+    internal static (MemberInfo Member, Type? Target)? WritableTarget(Type type, string name) =>
+        InstanceMembersOf(type, name).FirstOrDefault(m => m is FieldInfo or PropertyInfo) switch
+        {
+            null => null,
+            PropertyInfo property when property.GetIndexParameters().Length > 0 => null,
+            var member => (member, TargetOf(member))
+        };
+
+    private static Type? TargetOf(MemberInfo member) => member switch
+    {
+        FieldInfo { IsInitOnly: false, IsLiteral: false } field => field.FieldType,
+        PropertyInfo property when property.GetSetMethod() is { } setter && !IsInitOnly(setter)
+            && property.GetIndexParameters().Length == 0 => property.PropertyType,
+        _ => null
+    };
+
     private static void Write(MemberInfo member, object? receiver, SExprBase[] indices, SExprBase value, string name)
     {
         var (target, set) = member switch
@@ -539,12 +557,16 @@ internal static partial class DotNet
             PropertyInfo property when property.GetSetMethod() is { } setter && !IsInitOnly(setter)
                 && property.GetIndexParameters().Length == 0 =>
                 (property.PropertyType, v => property.SetValue(receiver, v)),
-            _ => throw new EvalException($"{name} cannot be set", default)
+            _ => throw CannotBeSet($"{name} cannot be set", $"{name} can only be read",
+                "Remove the set!, or make a new object with the value you want.")
         };
 
         if (indices.Length > 0) throw new EvalException($"{name} cannot be set", default);
         if (!TryConvert(value, target, out var converted))
-            throw Refused($"{name} cannot be set to {value.ToSyntax()}", value, target);
+            throw Refusal(value, target) is not null
+                ? Refused($"{name} cannot be set to {value.ToSyntax()}", value, target)
+                : CannotBeSet($"{name} cannot be set to {value.ToSyntax()}", $"{name} does not take {value.ToSyntax()}",
+                    $"Give {name} a value of type {Blamed.TypeName(target)}.");
         if (value is NilValue && RefusesNil(member)) throw NilNotTaken(name);
         Guard(name, () =>
         {
@@ -552,6 +574,9 @@ internal static partial class DotNet
             return true;
         });
     }
+
+    private static EvalException CannotBeSet(string message, string label, string hint) =>
+        new(message, default) { Explain = _ => new Diagnostic("Cannot be set") { Primary = new Label(default, label), Hint = hint } };
 
     // C# only allows an init accessor to be used while the object is being made.
     private static bool IsInitOnly(MethodInfo setter) =>
@@ -600,10 +625,40 @@ internal static partial class DotNet
         // What .NET gathered from functions of the program, as Parallel.For does, is shown as the first of them says.
         var own = (thrown as AggregateException)?.Flatten().InnerExceptions.Select(FromLispish)
             .FirstOrDefault(e => e is not null);
+        if (own is null && WithoutCase(name, cause) is { } unnamed) return unnamed;
         return own is null
             ? new EvalException($"{name} failed: {Worded(cause)}", default, cause)
             : new EvalException($"{name} failed: {own.Detail}", default, cause) { Details = own.Diagnostic };
     }
+
+    // System.Text.Json finds which case of a union it reads only from a first property named $type.
+    private static EvalException? WithoutCase(string name, Exception e)
+    {
+        if (e is not (JsonException or NotSupportedException)
+            || MissingDiscriminator().Match(e.Message) is not { Success: true } found)
+            return null;
+        // Only a union of the program's is known to name its case in $type.
+        var (written, path) = (found.Groups[1].Value, found.Groups[2].Value);
+        var shared = RecordClasses.FirstOrDefault(r => r.Value.Union is not null && r.Key.BaseType?.FullName == written)
+            .Key?.BaseType;
+        if (shared is null) return null;
+        var union = Renumbered().Replace(shared.Name, "");
+        var at = path == "$" ? "" : $" at {path}";
+        return new($"{name} failed: the JSON object for {union}{at} does not start with \"$type\"", default, e)
+        {
+            Details = new Diagnostic("JSON with no case")
+            {
+                Primary = new Label(default, $"the JSON for {union} does not start with \"$type\""),
+                Hint = $"Put \"$type\" first in the object, with the name of the case of {union} as its value."
+            }
+        };
+    }
+
+    [GeneratedRegex(@"abstract type '([^']+)' must specify a type discriminator\. Path: (\S+)")]
+    private static partial Regex MissingDiscriminator();
+
+    [GeneratedRegex(@"_v\d+$")]
+    private static partial Regex Renumbered();
 
     [GeneratedRegex(@"\s*\(Parameter '[^']*'\)|\s*Actual value was [^\n]*\.")]
     private static partial Regex ParameterNotes();

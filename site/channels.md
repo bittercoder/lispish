@@ -71,7 +71,7 @@ The next example fills two full-size buffers without waiting. `offer!` puts a va
 ```lisp
 (def ch (chan 1))
 
-(defn round-trip [value]
+(defn round-trip [(value :type String)] :returns Any
   (>!! ch value)
   (<!! ch))
 
@@ -136,7 +136,7 @@ The example adds the values into an [atom](atoms.md), which holds a value that `
 (defn-async total [ch]
   (let [sum (atom 0)]
     (doseq-chan [x ch]
-      (swap! sum (fn [n] (+ n x))))
+      (swap! sum (fn [n] (+ n (expect Integer x)))))
     (deref sum)))
 
 (await (total (to-chan '(1 2 3 4))))
@@ -154,7 +154,7 @@ error](#closing). Takers get the values before it, and then the error. With `:ke
 can't add a string to a number, and `ch/into` throws that error.
 
 ```lisp
-(defn check [n] (if (= n 3) (+ n "three") n))
+(defn check [(n :type Integer)] (if (= n 3) (+ n "three") n))
 
 (await (ch/into [] (to-chan (map check (range 6)))))
 ;error> +:

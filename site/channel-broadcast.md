@@ -55,7 +55,7 @@ subscribers to one topic each get a copy.
 
 ```lisp
 (def source (chan))
-(def p (ch/pub (fn [n] (if (odd? n) :odd :even)) source))
+(def p (ch/pub (fn [(n :type Integer)] (if (odd? n) :odd :even)) source))
 (def odds (ch/sub p :odd :buffer 4))
 (def evens (ch/sub p :even :buffer 4))
 (def everything-else (ch/sub p :other :buffer 4))

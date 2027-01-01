@@ -202,10 +202,24 @@ internal sealed partial class Server
                        ?? (_reassigned.Contains(owner.Name) ? null
                            : _instances.GetValueOrDefault(at) ?? ClassWritten(at, property)
                              ?? (KnownAs(owner)?.Type as NamedType)?.Name);
-            return made is not null && _classes.TryGetValue(made, out var properties)
+            return made is not null && (_classes.TryGetValue(made, out var properties) || TryReadRequired(made, out properties))
                    && properties.TryGetValue(property, out var held)
                 ? held
                 : null;
+        }
+
+        // The class of a required file, read the first time that one of its objects is written to. Where it is declared is
+        // in the other file, so there is no place in this one to point at.
+        private bool TryReadRequired(string name, out Dictionary<string, (DeclaredParameter, bool)> properties)
+        {
+            _classes[name] = properties = new(StringComparer.Ordinal);
+            if (server.ClassIn(file, name) is not var (owner, source, members)) return false;
+
+            var named = Named(owner, source, quiet: true);
+            foreach (var (property, type) in members.Properties)
+                if (AssignedType(property, type, named, ofDotNet: true) is var (declared, takesNil))
+                    properties[property] = (declared with { At = default }, takesNil);
+            return true;
         }
 
         // A parameter may be given a subclass, which can declare the property again with another type.
@@ -249,7 +263,7 @@ internal sealed partial class Server
                     BindCalled(called, form);
                 if (form.First is not Symbol head) continue;
                 var language = !headIsLocal && _typeSource.IsLanguage(head);
-                BindRest(form, head);
+                BindParameters(form, head);
                 if (head.Name == "let" && form.Count > 1 && BindingList.Items(form[1]) is { } bindings)
                     for (var i = 0; i + 1 < bindings.Count; i += 2)
                         BindEach(bindings[i], bindings[i + 1]);
@@ -281,7 +295,7 @@ internal sealed partial class Server
                     foreach (var clause in Inference.MatchClauses(form, 1))
                         BindPattern(clause.Pattern, () => null);
                 else if (language && head.Name is "->" or "->>" && form.Count > 2)
-                    BindThreaded(Inference.Threaded([.. form], last: head.Name == "->>"));
+                    BindThreaded(form, last: head.Name == "->>");
                 // A step is bound with the thread that it is in, which has the value that it is given first.
                 else if (!headIsLocal && !isStep)
                     BindGiven(form);
@@ -316,19 +330,12 @@ internal sealed partial class Server
             }
         }
 
-        // Each call of a thread, from the last step inwards.
-        private void BindThreaded(SExprBase? threaded)
+        private void BindThreaded(List form, bool last)
         {
-            while (threaded is List { IsEmpty: false } call)
-            {
+            foreach (var (_, call, _) in Steps(form, last))
                 if (call.First is List { Count: >= 3, First: Symbol { Name: "fn" or "lambda" } } called)
                     BindCalled(called, call);
                 else BindGiven(call);
-                // The threaded value is the first argument or the last, and is itself a step where it is a call.
-                var arguments = call.Rest.ToArray();
-                threaded = arguments.Select(a => a as List)
-                    .LastOrDefault(a => a is { IsEmpty: false, First: Symbol { Name: not ("fn" or "lambda") } });
-            }
         }
 
         // A function that is called where it is written takes the arguments of that call.
@@ -373,8 +380,8 @@ internal sealed partial class Server
             Inference.BindLoop(loop, carried);
         }
 
-        // The rest parameter of a function is a list of what its type says.
-        private void BindRest(List form, Symbol head)
+        // The names in a function's vector patterns, and its rest parameter, which is a list of what its type says.
+        private void BindParameters(List form, Symbol head)
         {
             var word = Evaluator.Unprefixed(head.Name);
             var parameters = DefinitionHeads.IsLambda(word) && form.Count > 1 ? BindingList.Items(form[1])

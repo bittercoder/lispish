@@ -17,21 +17,15 @@ internal sealed partial class Inference
     {
         if (form.First is not Symbol head || !source.IsLanguage(head)) return;
         var parts = form.ToArray();
-        // What follows a check-arg runs only where its test held, unless the form runs just some of its parts.
+        // What follows a guard runs only where it let through, unless the form runs just some of its parts.
         var inSequence = head.Name is "if" or "if-let" or "if-some" or "cond" or "condp" or "case" or "match" or "receive"
             ? Math.Min(2, parts.Length)
             : parts.Length;
         for (var i = 1; i < inSequence; i++)
-            if (Called(parts[i], "check-arg") is { Length: >= 3 } check)
+            if (Passed(parts[i]) is var (test, held))
                 foreach (var later in parts.Skip(i + 1))
                     if (later is not List { IsEmpty: false, First: Symbol { Name: "catch" or "finally" } })
-                        Say(Facts(check[2], true), later);
-
-        for (var i = 1; i < inSequence; i++)
-            if (Guard(parts[i]) is var (test, passed))
-                foreach (var later in parts.Skip(i + 1))
-                    if (later is not List { IsEmpty: false, First: Symbol { Name: "catch" or "finally" } })
-                        Say(Facts(test, passed), later);
+                        Say(Facts(test, held), later);
 
         switch (head.Name)
         {
@@ -70,15 +64,21 @@ internal sealed partial class Inference
             ? call.ToArray()
             : null;
 
-    // (when test ... (throw e)), after which the test is known to have failed; of unless, to have passed.
-    private (SExprBase Test, bool Passed)? Guard(SExprBase code)
+    // The test of a check-arg, or of a when, unless or if that throws one way, and what it gave wherever what follows
+    // it runs.
+    private (SExprBase Test, bool Held)? Passed(SExprBase code)
     {
-        var passed = Called(code, "unless") is not null;
-        var parts = Called(code, passed ? "unless" : "when");
-        return parts is { Length: > 2 } && (Called(parts[^1], "throw") ?? Called(parts[^1], "raise-error")) is not null
-            ? (parts[1], passed)
-            : null;
+        if (Called(code, "check-arg") is { Length: >= 3 } check) return (check[2], true);
+        if (Called(code, "when") is { Length: > 2 } when && Throws(when[^1])) return (when[1], false);
+        if (Called(code, "unless") is { Length: > 2 } unless && Throws(unless[^1])) return (unless[1], true);
+        if (Called(code, "if") is not { Length: > 2 } branch) return null;
+        if (Throws(branch[2])) return (branch[1], false);
+        return branch.Length > 3 && Throws(branch[3]) ? (branch[1], true) : null;
     }
+
+    private bool Throws(SExprBase code) =>
+        Called(code, "throw") is not null || Called(code, "raise-error") is not null
+        || Called(code, "do") is { Length: > 1 } body && Throws(body[^1]);
 
     private void NarrowMatch(Symbol tested, List<MatchClause> clauses)
     {
@@ -300,7 +300,7 @@ internal sealed partial class Inference
         part is List { IsEmpty: false, First: Symbol head } && head.Name == word;
 
     // (-> x (f a) g) is (g (f x a)), with each part where it was written.
-    public static SExprBase Threaded(SExprBase[] parts, bool last)
+    private static SExprBase Threaded(SExprBase[] parts, bool last)
     {
         var threaded = parts[1];
         foreach (var step in parts.Skip(2))
@@ -331,9 +331,7 @@ internal sealed partial class Inference
 
                 var rest = Array.FindIndex(vector.Items.ToArray(), item => item is Symbol { Name: "&" });
                 if (rest >= 0 && rest + 1 < vector.Items.Length && vector.Items[rest + 1] is not MapValue)
-                    // What & takes is a sequence, whatever is not known of its items.
-                    BindPattern(vector.Items[rest + 1],
-                        () => (given() is { } whole ? RestOf(whole) : null) ?? new(new NamedType("List", TypeExpr.Any)), bind);
+                    BindPattern(vector.Items[rest + 1], Rest(given), bind);
                 break;
             case MapValue map:
                 BindMapPattern(map, given, bind);
@@ -348,8 +346,7 @@ internal sealed partial class Inference
                 }
 
                 if (from >= 0 && from + 1 < taken.Length)
-                    BindPattern(taken[from + 1],
-                        () => (given() is { } whole ? RestOf(whole) : null) ?? new(new NamedType("List", TypeExpr.Any)), bind);
+                    BindPattern(taken[from + 1], Rest(given), bind);
                 break;
             case List { IsEmpty: false, First: Symbol } record when RecordOf(record) is { } type:
                 var parts = record.Rest.ToArray();
@@ -373,15 +370,16 @@ internal sealed partial class Inference
         }
     }
 
+    // What & takes is a sequence, whatever is not known of its items.
+    private static Func<Inferred?> Rest(Func<Inferred?> given) =>
+        () => (given() is { } whole ? RestOf(whole) : null) ?? new(new NamedType("List", TypeExpr.Any));
+
     // Read by name, as reading it as a written type would advise on how it is spelled.
-    private static string? PatternTypeName(string head) => head switch
+    private static string? PatternTypeName(string head)
     {
-        "string" => "String",
-        "long" => "Int64",
-        "int" => "Int32",
-        "double" => "Double",
-        _ => BuiltInType.All.ContainsKey(head) ? head : null
-    };
+        var name = head == "double" ? "Double" : TypeSyntax.Canonical(head);
+        return name != head || BuiltInType.All.ContainsKey(head) ? name : null;
+    }
 
     // The type of each item that walking a value gives, or of the item at a place.
     public static Inferred? ItemOf(Inferred whole, int at = 0) =>
