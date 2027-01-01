@@ -215,6 +215,9 @@ internal sealed partial class Server
                 ? held
                 : OfSession(symbol);
         typeSource.Property = Property;
+        typeSource.IsMacro = head =>
+            head.Position.IsKnown && byStart.TryGetValue(index.Offset(head.Position), out var use) && !use.IsLocal
+            && (callees.TryGetValue(use.Name, out var known) ? known : callees[use.Name] = Callee(use.Name)) is { Macro: true };
         typeSource.BindingOf = DeclarationOf;
         // Asked of every call, so remembered by name.
         var languages = Remembered(name => file.Definitions.All(d => d.Name != name) && _crossFile.OriginOf(file, name) is null);
@@ -310,6 +313,15 @@ internal sealed partial class Server
             return DotNet.DeclaredSignature(type, member, instance, call.Count - 1 - taken, name) is { } signature
                 ? (signature, BindingList.Build([head, .. call.Skip(1 + taken)], call.Position))
                 : null;
+        };
+        typeSource.StaticResult = call =>
+        {
+            if (call.First is not Symbol { Package: { } package } head || reassigned.Contains(head.Name)
+                || Named(file, lists, quiet: true)(new Symbol(package) { Position = head.Position }) is not NamedType { Name: var typeName }
+                || BuiltInType.All.ContainsKey(typeName) || !DotNet.TryFindType(typeName, out var type)
+                || DotNet.StaticResult(type, head.Name, call.Count - 1) is not { } result)
+                return null;
+            return new(result, $"{head.ToSyntax()} returns {Unify.Show(result)}");
         };
         void Judged(string title, string code, string message, SourcePosition at, string label, Inferred origin, string hint) =>
             Emit(new Diagnostic(title)
@@ -446,17 +458,22 @@ internal sealed partial class Server
                 ? new(type, $"{name} is declared {type}")
                 : null;
 
+        var cells = new Dictionary<int, (Symbol Name, SExprBase Start)>();
+
         // What each name is bound to, for its type to be worked out from where it is asked.
         foreach (var (form, headIsLocal, _, _) in judged)
         {
             if (form.First is not Symbol head) continue;
             var language = !headIsLocal && typeSource.IsLanguage(head);
+            BindRest(form, head);
             if (head.Name == "let" && form.Count > 1 && BindingList.Items(form[1]) is { } bindings)
                 for (var i = 0; i + 1 < bindings.Count; i += 2)
-                    BindValue(bindings[i], bindings[i + 1]);
+                    BindEach(bindings[i], bindings[i + 1]);
+            else if (language && head.Name == "loop" && form.Count > 2 && BindingList.Items(form[1]) is { } looped)
+                BindLoop(form, [.. looped]);
             else if (form.Count == 3 && Evaluator.Unprefixed(head.Name) is var definer && DefinitionHeads.IsDefine(definer)
                      && !DefinitionHeads.IsAsync(definer))
-                BindValue(form[1] is List annotated && TypeSyntax.IsAnnotated(annotated)
+                BindEach(form[1] is List annotated && TypeSyntax.IsAnnotated(annotated)
                     ? TypeSyntax.Split(annotated).Parameter
                     : form[1], form[2]);
             else if (!headIsLocal && inference.BindShaped(form, BindPattern, BindValue)) continue;
@@ -485,6 +502,8 @@ internal sealed partial class Server
                 }
         }
 
+        BindCells();
+
         // Only once every name is bound, and before any type is asked for.
         foreach (var (form, headIsLocal, _, _) in judged)
             if (!headIsLocal)
@@ -492,6 +511,81 @@ internal sealed partial class Server
                 inference.Narrow(form);
                 inference.NarrowShaped(form);
             }
+
+        void BindEach(SExprBase name, SExprBase value)
+        {
+            if (Destructuring.IsPattern(name)) BindPattern(name, () => inference.TypeOf(value));
+            else
+            {
+                BindValue(name, value);
+                if (name is Symbol symbol) Cell(symbol, value);
+            }
+        }
+
+        void BindLoop(List loop, IReadOnlyList<SExprBase> bindings)
+        {
+            var carried = new System.Collections.Generic.List<(int At, Symbol Name, SExprBase Start)?>();
+            for (var i = 0; i + 1 < bindings.Count; i += 2)
+                if (bindings[i] is Symbol symbol && DeclarationOf(symbol) is { } at)
+                    carried.Add((at, symbol, bindings[i + 1]));
+                else
+                {
+                    BindPattern(bindings[i], () => null);
+                    carried.Add(null);
+                }
+
+            inference.BindLoop(loop, carried);
+        }
+
+        // The rest parameter of a function is a list of what its type says.
+        void BindRest(List form, Symbol head)
+        {
+            var word = Evaluator.Unprefixed(head.Name);
+            var parameters = DefinitionHeads.IsLambda(word) && form.Count > 1 ? BindingList.Items(form[1])
+                : DefinitionHeads.IsDefn(word) && word != "defmacro" && form.Count > DefnLayout.ParametersAt(form)
+                    ? BindingList.Items(form[DefnLayout.ParametersAt(form)])
+                    : null;
+            if (parameters is null) return;
+            var rest = Array.FindIndex(parameters.ToArray(), p => p is Symbol { Name: "&" or "&rest" });
+            if (rest < 0 || rest + 1 >= parameters.Count) return;
+            var (written, type) = parameters[rest + 1] is List annotated && TypeSyntax.IsAnnotated(annotated)
+                ? TypeSyntax.Split(annotated)
+                : (parameters[rest + 1], null);
+            if (written is not Symbol name || DeclarationOf(name) is not { } at) return;
+            inference.Bind(at, () =>
+            {
+                var item = type is not null && typeSource.ReadType(type, []) is { } read ? read : TypeExpr.Any;
+                return new(new NamedType("List", item), $"{name.Name} gathers the arguments after &");
+            });
+        }
+
+        // An atom that the file only reads and writes by name holds what is written to it.
+        void Cell(Symbol name, SExprBase value)
+        {
+            if (value is List { Count: >= 2, First: Symbol { Name: "atom" } atom } made && typeSource.IsLanguage(atom)
+                && DeclarationOf(name) is { } at)
+                cells[at] = (name, made[1]);
+        }
+
+        void BindCells()
+        {
+            if (cells.Count == 0) return;
+            var reads = new Dictionary<int, int>();
+            var writes = cells.Keys.ToDictionary(at => at, _ => new System.Collections.Generic.List<List>());
+            foreach (var (form, headIsLocal, _, _) in judged)
+                if (!headIsLocal && form is { Count: >= 2, First: Symbol { Name: "deref" or "reset!" or "swap!" or "compare-and-set!" } head }
+                    && typeSource.IsLanguage(head) && form[1] is Symbol target && DeclarationOf(target) is { } at
+                    && writes.TryGetValue(at, out var written))
+                {
+                    reads[at] = reads.GetValueOrDefault(at) + 1;
+                    if (head.Name != "deref") written.Add(form);
+                }
+
+            foreach (var (at, (name, start)) in cells)
+                if (resolver.Resolve(at) is { } resolution
+                    && resolution.Occurrences.Count(o => !o.IsDeclaration) == reads.GetValueOrDefault(at))
+                    inference.BindCell(at, name, start, writes[at]);
+        }
 
         void BindValue(SExprBase name, SExprBase value)
         {
@@ -997,6 +1091,10 @@ internal sealed partial class Server
 
         public Func<Symbol, int?> BindingOf { get; set; } = static _ => null;
 
+        public Func<Symbol, bool> IsMacro { get; set; } = static _ => false;
+
+        public Func<List, Inferred?> StaticResult { get; set; } = static _ => null;
+
         public Func<Symbol, Callable?> CalleeOf { get; set; } = static _ => null;
         public Func<List, (CallSignature, List)?> DotNetCall { get; set; } = static _ => null;
 
@@ -1025,6 +1123,10 @@ internal sealed partial class Server
         Inferred? ITypeSource.Declared(Symbol name) => Declared(name);
 
         int? ITypeSource.BindingOf(Symbol name) => BindingOf(name);
+
+        bool ITypeSource.IsMacro(Symbol head) => IsMacro(head);
+
+        Inferred? ITypeSource.StaticResult(List call) => StaticResult(call);
 
         Callable? ITypeSource.CalleeOf(Symbol head) => CalleeOf(head);
         (CallSignature, List)? ITypeSource.DotNetCall(List call) => DotNetCall(call);

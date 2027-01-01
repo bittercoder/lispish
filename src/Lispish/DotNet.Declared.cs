@@ -115,6 +115,38 @@ internal static partial class DotNet
     /// The signature that the attributes of the public members of a name declare for a call of a number of arguments, or
     /// null where they declare nothing. A type is given where every overload that may be picked declares the same.
     /// </summary>
+    // What every static method of the name that takes so many arguments is said by .NET to give, where that is a value
+    // that Lispish has a type for.
+    internal static TypeExpr? StaticResult(Type type, string member, int count)
+    {
+        var results = type.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy)
+            .Where(m => m.Name == member && !m.IsGenericMethod && DotNetDeclarations.Takes(m.GetParameters(), count))
+            .Select(ResultType).Distinct().ToArray();
+        return results is [var one] ? one : null;
+
+        static TypeExpr? ResultType(MethodInfo method)
+        {
+            var returned = method.ReturnType;
+            var valued = Nullable.GetUnderlyingType(returned);
+            var name = Type.GetTypeCode(valued ?? returned) switch
+            {
+                _ when (valued ?? returned).IsEnum => null,
+                TypeCode.Boolean => "Boolean",
+                TypeCode.Int16 or TypeCode.Int32 or TypeCode.Int64 => "Integer",
+                TypeCode.Double => "Double",
+                TypeCode.Decimal => "Decimal",
+                TypeCode.Char => "Char",
+                TypeCode.String => "String",
+                _ => returned == typeof(System.Numerics.BigInteger) ? "Integer" : null
+            };
+            if (name is null) return null;
+            TypeExpr result = new NamedType(name);
+            var nullable = valued is not null || returned == typeof(string)
+                && new NullabilityInfoContext().Create(method.ReturnParameter).ReadState != NullabilityState.NotNull;
+            return nullable ? TypeSubstitution.Union(result, TypeExpr.Nil) : result;
+        }
+    }
+
     internal static CallSignature? DeclaredSignature(Type type, string member, bool instance, int count, string name)
     {
         MethodBase[] methods = member == "new"

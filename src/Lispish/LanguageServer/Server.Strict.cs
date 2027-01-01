@@ -210,7 +210,8 @@ internal sealed partial class Server
             if (wanted is DeclaredType { Protocol: { } protocol }) Satisfies(function, parameter, protocol, argument);
             if (!Asks(wanted) || argument is not (Symbol or List { IsEmpty: false }) || !argument.Position.IsKnown) return;
             var composed = ReferenceEquals(argument, threaded);
-            if (knownAs(argument) is { } known && !known.Type.Equals(TypeExpr.Any)) return;
+            var held = knownAs(argument)?.Type;
+            if (held is not null && !held.Equals(TypeExpr.Any)) return;
             int? declaration = null;
             if (argument is Symbol symbol)
             {
@@ -234,6 +235,19 @@ internal sealed partial class Server
                         [new Edit(named.Position, named.Name.Length, $"({named.Name} :type {wanted})")], Confidence.Likely)
                     : new Fix($"Check it with (expect {wanted} ...)",
                         [new Edit(argument.Position, written.Length, $"(expect {wanted} {written})")], Confidence.Likely));
+            if (held is not null && SomeCaseOf(held, wanted) is var (union, one))
+            {
+                var may = $"{said} is {Inference.Article(union)}, which may not be {Inference.Article(one)}";
+                Add(new Diagnostic("Value that may not fit")
+                {
+                    Primary = new Label(shownAt, may),
+                    Text = $"{function.Name}: {parameter} takes {Inference.Article(Unify.Show(wanted))}, and {may}",
+                    Hint = $"Take it apart with match, or check it with {one}? or expect before the call.",
+                    Fixes = fixes
+                }, shownAt, Error);
+                return;
+            }
+
             Add(new Diagnostic("Unknown value")
             {
                 Primary = new Label(shownAt, $"the type of {said} is unknown until it runs"),
@@ -244,6 +258,14 @@ internal sealed partial class Server
                 Fixes = fixes
             }, shownAt, Error);
         }
+
+        // A union and the case of it that is wanted, where that is what is known of a value and asked of it. A union with
+        // no type parameters has no type to judge by, only its declaration.
+        static (string Union, string Case)? SomeCaseOf(TypeExpr held, TypeExpr wanted) =>
+            held.Declared is { Definition: { Kind: TypeDefKind.Sum } sum, CaseName: null }
+            && wanted.Declared is { CaseName: { } one } use && SumTypes.SameDefinition(sum, use.Definition)
+                ? (sum.Name, one)
+                : null;
 
         // A value of a known type that the file gives no methods to. Others may give it them later.
         void Satisfies(Symbol function, string parameter, string protocol, SExprBase argument)

@@ -1,0 +1,12 @@
+error: Value that may not fit
+  ┌─ main.lsp:4:50
+  │
+4 │ (defn f [(s :type shape)] :returns Any (width-of s))
+  │                                                  ^ s is a shape, which may not be a circle
+
+width-of: c takes a circle, and s is a shape, which may not be a circle
+
+Take it apart with match, or check it with circle? or expect before the call.
+
+    (defn f [(s :type shape)] :returns Any (width-of (expect circle s)))
+Checked 1 file: 1 error.

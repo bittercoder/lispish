@@ -154,7 +154,17 @@ internal sealed partial class Inference
             case "->" or "->>" when parts.Length > 1:
                 result = TypeOf(Threaded(parts, last: head == "->>"));
                 return true;
-            case "throw" or "raise-error":
+            case "loop" when parts.Length > 2:
+                result = TypeOf(parts[^1]);
+                return true;
+            case "deref" when parts is [_, Symbol cell] && CellOf(cell) is { } held:
+                result = held;
+                return true;
+            case "apply" when parts.Length > 2:
+                result = Applied(parts[1], parts[2..]);
+                return true;
+            // What goes round again gives nothing of its own.
+            case "throw" or "raise-error" or "recur":
                 result = new(Never);
                 return true;
             default:
@@ -195,6 +205,12 @@ internal sealed partial class Inference
                     BindPattern(vector.Items[i], () => given() is not { } whole ? null : ItemOf(whole, at), bind);
                 }
 
+                var rest = Array.FindIndex(vector.Items.ToArray(), item => item is Symbol { Name: "&" });
+                if (rest >= 0 && rest + 1 < vector.Items.Length && vector.Items[rest + 1] is not MapValue)
+                    BindPattern(vector.Items[rest + 1], () => given() is not { } whole ? null : RestOf(whole), bind);
+                break;
+            case MapValue map:
+                BindMapPattern(map, given, bind);
                 break;
             case List { IsEmpty: false, First: Symbol } record when RecordOf(record) is { } type:
                 var parts = record.Rest.ToArray();
