@@ -514,6 +514,8 @@ both 2:13-2:23 warning bad-form: no rule has this name | Did you mean exactly-on
 both 2:33-2:38 warning bad-form: mode cannot be :fsat | Did you mean :fast?
 == tests/Lispish.Tests/ErrorCases/declare-when-no-part.lsp
 both 1:17-1:68 warning bad-form: no part named y has a type | Name a part written as (:expr name T), as in :when test.
+== tests/Lispish.Tests/ErrorCases/defclass-inherited-parameter-count.lsp
+both 4:4-4:9 warning wrong-arity: IShape has no Scale with these parameters | Scale of IShape takes 1 after the parameter for the object itself. Write as many.
 == tests/Lispish.Tests/ErrorCases/defclass-inherited-parameter-type.lsp
 both 4:22-4:28 error wrong-type: IShape.Area takes System.Int32 here | Write the type that IShape gives the parameter, or leave it out.
 == tests/Lispish.Tests/ErrorCases/defconstraint-built-in.lsp

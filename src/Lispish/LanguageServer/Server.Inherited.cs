@@ -87,8 +87,8 @@ internal sealed partial class Server
         var found = new System.Collections.Generic.List<SExprBase?[]>();
         if (DeclaredForm(file, source, from) is var (form, _))
         {
-            found.AddRange(MembersOf(form).All.Where(m => m.Name == name)
-                .Select(m => m.Parameters.Skip(m.HasSelf ? 1 : 0).Select(p => p.Type).ToArray()));
+            found.AddRange(MembersOf(form).All.Where(m => m.Name == name && m.HasSelf)
+                .Select(m => m.Parameters.Skip(1).Select(p => p.Type).ToArray()));
             foreach (var clause in InheritsFrom(form))
             {
                 if (InheritedSignatures(file, source, clause, name, resolve, depth + 1) is not { } further) return null;
@@ -103,7 +103,9 @@ internal sealed partial class Server
         const BindingFlags members = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
         found.AddRange(searched.SelectMany(t => t.GetMethods(members))
             .Where(m => m.Name == name && DotNet.IsOverridable(m))
-            .Select(m => m.GetParameters().Select(p => Written(p.ParameterType)).ToArray()));
+            // A method gives what .NET takes out, so is written without those.
+            .Select(m => m.GetParameters().Where(p => !(p.IsOut && !p.IsIn))
+                .Select(p => Written(p.ParameterType)).ToArray()));
         return found;
 
         static SExprBase? Written(Type type) =>

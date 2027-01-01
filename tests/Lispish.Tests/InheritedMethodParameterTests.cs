@@ -24,7 +24,9 @@ public sealed class InheritedMethodParameterTests
 
     [Theory]
     [InlineData(Shape + "(defclass Box (:implements IShape (Scale [this a] (+ a 1))))")]
-    [InlineData("(defclass Names (:implements System.IComparable (CompareTo [this other] 1) (ToString [this] \"n\")))")]
+    [InlineData("(defclass Names (:implements System.IComparable (CompareTo [this other] 1)) (method ToString [this] String \"n\"))")]
+    [InlineData("(defclass Table (:implements System.Runtime.Serialization.SerializationBinder (BindToName [this type] (list nil nil))))")]
+    [InlineData("(defclass A (method Equals [this (a Int32) (b Int32)] Boolean true))\n(defclass B (:extends A (Equals [this other] true)))")]
     public void What_fits_is_not_reported(string source) => Assert.Empty(Found(source));
 
     [Fact]

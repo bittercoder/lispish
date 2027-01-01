@@ -104,7 +104,9 @@ internal sealed partial class Server
                     var said = type ?? (signature is not null && at_ >= 0 && at_ < signature.Length ? signature[at_] : null);
                     if (said is { } written
                         && name.Position.IsKnown)
-                        Assigned(_index.Offset(name.Position), AssignedType(name.Name, written, quiet, ofDotNet: type is not null));
+                        // .NET calls an inherited method, so may give it nil.
+                        Assigned(_index.Offset(name.Position),
+                            AssignedType(name.Name, written, quiet, ofDotNet: type is not null || word != "extend"));
                     if (DeclarationOf(name) is not { } at) continue;
                     // What gathers the arguments after & is a list, whatever its items are.
                     if (type is not null && !(i > 0 && Evaluator.IsRestMarker(member.Parameters[i - 1].Name)))
@@ -119,6 +121,8 @@ internal sealed partial class Server
                     }
                     var (meant, position) = said is not null ? Read(said, quiet)
                         : isSelf ? (self, default) : (TypeExpr.Any, default);
+                    // An inherited type may be written in another file, where its place says nothing in this one.
+                    if (type is null && word != "extend") position = default;
                     if (SaysSomething(meant))
                         _declaredAt[at] = new DeclaredParameter(name.Name, meant, Unify.Show(meant), position);
                 }
@@ -136,7 +140,9 @@ internal sealed partial class Server
             if (signatures is not { Count: > 0 }) return null;
             var count = member.Parameters.Count - (member.HasSelf ? 1 : 0);
             var fitting = signatures.Where(s => s.Length == count).ToList();
-            if (fitting.Count == 0) ReportNoSuchParameters(member, from, signatures);
+            // Every class is an object, whatever else it is, so may override what object has.
+            if (fitting.Count == 0 && !typeof(object).GetMethods().Any(m => m.Name == member.Name && m.GetParameters().Length == count))
+                ReportNoSuchParameters(member, from, signatures);
             return fitting is [var only] ? only : null;
         }
 
