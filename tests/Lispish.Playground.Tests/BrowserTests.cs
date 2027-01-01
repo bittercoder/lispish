@@ -58,3 +58,10 @@ public class BrowserTests
         Assert.Equal("\"a\"", await Run("(.ToString (.Name (new System.Xml.Linq.XElement (System.Xml.Linq.XName:Get \"a\"))))"));
     }
 }
+
+public class ParinferTypedTests
+{
+    [Fact]
+    public void NothingIsInferredWhileABlockCommentIsNotEnded() => Assert.False(
+        Playground.PlaygroundSession.ParinferTyped(Parinfer.Mode.Smart, "(+ x 1 #)", "(+ x 1 #|)", 9, 8).Success);
+}
