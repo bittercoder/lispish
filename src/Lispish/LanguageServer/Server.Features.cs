@@ -52,7 +52,7 @@ internal sealed partial class Server
             var start = index.Offset((int)range["start"]!["line"]!, (int)range["start"]!["character"]!);
             var end = index.Offset((int)range["end"]!["line"]!, (int)range["end"]!["character"]!);
             return CodeActions.For(uri, text, start, end, FindingsOf(uri, text), FormsFor(uri),
-                DeclareParameterTypes(uri, text, start, end));
+                [.. DeclareParameterTypes(uri, text, start, end), .. WriteMatch(uri, text, start, end)]);
         };
         _requests["textDocument/semanticTokens/full"] = parameters => SemanticTokens(parameters, range: false);
         _requests["textDocument/semanticTokens/range"] = parameters => SemanticTokens(parameters, range: true);
