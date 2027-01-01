@@ -26,7 +26,11 @@ public sealed partial class Evaluator
         if (items.Count != at + 1 || items[1] is not Symbol name)
             throw BadDeftype(DeftypeUsage, form.Position, "this is not a name and then a type",
                 "Write a name and then the type, as in (deftype Port (Integer :min 1 :max 65535)).");
-        RequireIdentifier(GenericName.Bare(name.Name), name, "deftype");
+        var isPrivate = IsPrivateShape(name.Name);
+        RequireIdentifier(GenericName.Bare(name.Name)[(isPrivate ? 1 : 0)..], name, "deftype");
+        if (isPrivate && (distinct || GenericName.Split(name.Name).Variables.Count > 0))
+            throw BadDeftype($"deftype: {name.Name} is private, so it cannot be generic or distinct", name.Position,
+                "a private type is a plain name for a type", "Leave out % from the name, or :distinct and the type variables.");
         if (distinct && GenericName.Split(name.Name).Variables.Count > 0)
             throw BadDeftype("deftype: a distinct type takes no type variables", name.Position,
                 "a distinct type is not generic", "Leave out :distinct for a generic alias, or the variables for a distinct type.");
@@ -53,13 +57,32 @@ public sealed partial class Evaluator
             }
         };
 
+    /// <summary>Whether a type's name says that it stays inside the library that declares it.</summary>
+    internal static bool IsPrivateShape(string name) => name.StartsWith('%');
+
+    // Whether code written in a scope may name what a scope found: a private type of the language's own is only its code's.
+    private bool MayName(string name, SExprBase found, Environment from)
+    {
+        if (!IsPrivateShape(name) || !_core.TryLookup(name, out var own) || !ReferenceEquals(own, found)) return true;
+        return InLanguage(from);
+    }
+
+    // Whether a scope is one of the language's own code, which is neither in a program nor in a module.
+    private static bool InLanguage(Environment scope)
+    {
+        for (var at = scope; at is not null; at = at.Parent)
+            if (at.IsProgramTop || at.ModuleName is not null) return false;
+        return true;
+    }
+
     // The names that the session has given types to, with the types, for completion.
     internal IEnumerable<(string Name, TypeExpr Type)> AliasedInSession() =>
-        _aliasedTypes.Keys.Select(name => (name, Type: AliasInSession(name)))
+        _aliasedTypes.Keys.Where(name => !IsPrivateShape(name)).Select(name => (name, Type: AliasInSession(name)))
             .Where(a => a.Type is not null).Select(a => (a.name, a.Type!));
 
     internal TypeExpr? AliasInSession(string name) =>
-        (_replScope ?? _global).TryLookup(name, out var value) && value is TypeAliasValue alias ? alias.Type : null;
+        (_replScope ?? _global).TryLookup(name, out var value) && value is TypeAliasValue alias
+        && MayName(name, value, _replScope ?? _global) ? alias.Type : null;
 
     // A type or record that the session has declared, by its name.
     internal TypeExpr? TypeInSession(string name) => AliasInSession(name)?.Named(name)
@@ -74,7 +97,12 @@ public sealed partial class Evaluator
         var read = TypeSyntax.Read(written, symbol => variables.Contains(symbol.Name)
             ? new TypeVariable(symbol.Name)
             : TypeNamedBy(symbol, env), keyword => ConstraintNamedBy(keyword, env));
-        var type = variables.Count == 0 ? read.Named(name.Name) : new GenericType(name.Name, variables, read);
+        // A library's private name means nothing to whoever calls it, so what it stands for is shown.
+        var shownAsWritten = IsPrivateShape(name.Name)
+            && (env.ModuleName is { } module ? Libraries.IsReserved(module) : InLanguage(env));
+        var type = variables.Count > 0 ? new GenericType(name.Name, variables, read)
+            : shownAsWritten ? read
+            : read.Named(name.Name);
         env.Define(name.Name, new TypeAliasValue(name.Name, type, doc) { DefinedAt = name.Position });
         _aliasedTypes[name.Name] = true;
         return name;

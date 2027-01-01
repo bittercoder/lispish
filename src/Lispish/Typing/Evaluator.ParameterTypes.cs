@@ -377,7 +377,7 @@ public sealed partial class Evaluator
         SExprBase? Lookup(string bound) =>
             first.TryLookup(bound, out var value) || then?.TryLookup(bound, out value) == true ? value : null;
 
-        if (Lookup(name) is TypeAliasValue alias) return alias.Type;
+        if (Lookup(name) is TypeAliasValue alias && MayName(name, alias, first)) return alias.Type;
         if (Lookup(name) is ProtocolValue protocol) return ProtocolType(name, protocol.Name, () => protocol);
 
         if (Lookup(name + "?") is { } test)

@@ -6,9 +6,13 @@ internal sealed class SourceLists(string text)
 {
     private IReadOnlyList<SExprBase>? _forms;
     private Dictionary<int, List>? _at;
+    private bool? _needs;
 
     /// <exception cref="ParseException">The text does not parse.</exception>
     public IReadOnlyList<SExprBase> Forms => _forms ??= SourceStore.Parse(text);
+
+    /// <summary>Whether the text is of a core file, which begins by saying what others it needs.</summary>
+    public bool Needs => _needs ??= Forms is [List { First: Symbol { Name: "needs" } }, ..];
 
     public List? At(int offset)
     {
