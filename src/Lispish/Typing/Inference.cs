@@ -562,8 +562,8 @@ internal sealed partial class Inference(ITypeSource source)
             case KeywordValue key when given is [var target] && !target.Equals(TypeExpr.Any):
                 return Field(key, new(target, origin?.Why, origin?.At ?? default), call.Rest.Last(), PositionOf(written, call));
             case List { Count: >= 3, First: Symbol { Name: "fn" or "lambda" } } lambda:
-                JudgeWritten(caller, lambda, given, origin, call);
-                return TypeOf(lambda.Last());
+                // Where it takes the wrong type, what its body gives is not judged as well.
+                return TakesWhatIsGiven(caller, lambda, given, origin) ? TypeOf(lambda.Last()) : null;
             case Symbol symbol when source.CalleeOf(symbol) is { } callee:
                 return ResultOfNamed(caller, symbol, callee, given, origin, call);
             case Symbol symbol:
@@ -574,25 +574,30 @@ internal sealed partial class Inference(ITypeSource source)
     }
 
     // A function written in place is given the items as a named one is.
-    private void JudgeWritten(string caller, List lambda, List<TypeExpr> given, Inferred? origin, List call)
+    private bool TakesWhatIsGiven(string caller, List lambda, List<TypeExpr> given, Inferred? origin)
     {
-        if (BindingList.Items(lambda[1]) is not { } parameters) return;
+        if (BindingList.Items(lambda[1]) is not { } parameters) return true;
+        var takes = true;
         for (var i = 0; i < given.Count && i < parameters.Count && !Evaluator.IsRestMarker(parameters[i]); i++)
         {
             if (parameters[i] is not List annotated || !TypeSyntax.IsAnnotated(annotated)
                 || source.ReadType(TypeSyntax.Split(annotated).Type, []) is not { } type)
                 continue;
-            ReportGiven(caller, "the fn", annotated, type, given[i], origin, annotated.Position);
+            takes &= ReportGiven(caller, "the fn", annotated, type, given[i], origin, annotated.Position);
         }
+
+        return takes;
     }
 
-    private void ReportGiven(string caller, string called, SExprBase site, TypeExpr type, TypeExpr given, Inferred? origin, SourcePosition at)
+    // False where what is given does not fit.
+    private bool ReportGiven(string caller, string called, SExprBase site, TypeExpr type, TypeExpr given, Inferred? origin, SourcePosition at)
     {
-        if (Unify.HasVariables(type) || !Refuses(site, given, type)) return;
+        if (Unify.HasVariables(type) || !Refuses(site, given, type)) return true;
         Report(
             $"{caller}: {called} takes {Article(Unify.Show(type))}, but is given {Article(Unify.Show(given))}",
             at, "this is called with each item", new Inferred(given, origin?.Why, origin?.At ?? default),
             $"Give {caller} items of {Unify.Show(type)}, or a function that takes {Article(Unify.Show(given))}.");
+        return false;
     }
 
     private Inferred? ResultOfNamed(string caller, Symbol name, Callable callee, List<TypeExpr> given, Inferred? origin, List call)
