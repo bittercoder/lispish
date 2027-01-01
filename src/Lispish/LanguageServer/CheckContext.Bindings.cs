@@ -100,7 +100,8 @@ internal sealed partial class Server
                 {
                     var (name, type) = member.Parameters[i];
                     // A method of extend takes what the protocol says.
-                    if ((type ?? (signature is not null && i < signature.Length ? signature[i] : null)) is { } written
+                    var said = type ?? (signature is not null && i < signature.Length ? signature[i] : null);
+                    if (said is { } written
                         && name.Position.IsKnown)
                         Assigned(_index.Offset(name.Position), AssignedType(name.Name, written, quiet, ofDotNet: type is not null));
                     if (DeclarationOf(name) is not { } at) continue;
@@ -115,7 +116,7 @@ internal sealed partial class Server
                         var start = _index.Offset(member.Written.Position);
                         _chains.Add((new TextRange(start, Parser.EndOfExpression(text, start) ?? start + 1), name.Name, at));
                     }
-                    var (meant, position) = type is not null ? Read(type, quiet)
+                    var (meant, position) = said is not null ? Read(said, quiet)
                         : isSelf ? (self, default) : (TypeExpr.Any, default);
                     if (SaysSomething(meant))
                         _declaredAt[at] = new DeclaredParameter(name.Name, meant, Unify.Show(meant), position);
@@ -241,16 +242,24 @@ internal sealed partial class Server
         private void BindNames(System.Collections.Generic.List<(List Form, bool HeadIsLocal, bool IsStep, TextRange Span)> calls)
         {
             // What each name is bound to, for its type to be worked out from where it is asked.
-            foreach (var (form, headIsLocal, _, _) in calls)
+            foreach (var (form, headIsLocal, isStep, _) in calls)
             {
+                // A step is written without the value that it is given first.
+                if (!isStep && form.First is List { Count: >= 3, First: Symbol { Name: "fn" or "lambda" } } called)
+                    BindCalled(called, form);
                 if (form.First is not Symbol head) continue;
                 var language = !headIsLocal && _typeSource.IsLanguage(head);
-                BindRest(form, head);
+                BindParameters(form, head);
                 if (head.Name == "let" && form.Count > 1 && BindingList.Items(form[1]) is { } bindings)
                     for (var i = 0; i + 1 < bindings.Count; i += 2)
                         BindEach(bindings[i], bindings[i + 1]);
                 else if (language && head.Name == "loop" && form.Count > 2 && BindingList.Items(form[1]) is { } looped)
                     BindLoop(form, [.. looped]);
+                else if (language && head.Name is "flow" or "pipeline" && form.Count > 1 && form[1] is Symbol flow)
+                {
+                    if (DeclarationOf(flow) is { } at)
+                        Inference.Bind(at, () => new(new NamedType("Map"), $"{flow.Name} is a flow"));
+                }
                 else if (form.Count == 3 && Evaluator.Unprefixed(head.Name) is var definer && DefinitionHeads.IsDefine(definer)
                          && !DefinitionHeads.IsAsync(definer))
                     BindEach(form[1] is List annotated && TypeSyntax.IsAnnotated(annotated)
@@ -273,19 +282,11 @@ internal sealed partial class Server
                     // A message's type is not known, but a pattern that names a case says what its fields hold.
                     foreach (var clause in Inference.MatchClauses(form, 1))
                         BindPattern(clause.Pattern, () => null);
-                else if (!headIsLocal)
-                    for (var argument = 0; argument < form.Count - 1; argument++)
-                    {
-                        if (form[argument + 1] is not List { Count: >= 3, First: Symbol { Name: "fn" or "lambda" } } lambda
-                            || BindingList.Items(lambda[1]) is not { } parameters)
-                            continue;
-                        for (var parameter = 0; parameter < parameters.Count; parameter++)
-                            if (parameters[parameter] is Symbol bound && DeclarationOf(bound) is { } at)
-                            {
-                                var (call, which, place) = (form, argument, parameter);
-                                Inference.Bind(at, () => Inference.ParameterOf(call, which, place));
-                            }
-                    }
+                else if (language && head.Name is "->" or "->>" && form.Count > 2)
+                    BindThreaded(form, last: head.Name == "->>");
+                // A step is bound with the thread that it is in, which has the value that it is given first.
+                else if (!headIsLocal && !isStep)
+                    BindGiven(form);
             }
         }
 
@@ -298,6 +299,44 @@ internal sealed partial class Server
                     Inference.Narrow(form);
                     Inference.NarrowShaped(form);
                 }
+        }
+
+        // The parameters of each fn that is written as an argument of a call.
+        private void BindGiven(List form)
+        {
+            for (var argument = 0; argument < form.Count - 1; argument++)
+            {
+                if (form[argument + 1] is not List { Count: >= 3, First: Symbol { Name: "fn" or "lambda" } } lambda
+                    || BindingList.Items(lambda[1]) is not { } parameters)
+                    continue;
+                for (var parameter = 0; parameter < parameters.Count; parameter++)
+                    if (parameters[parameter] is Symbol bound && DeclarationOf(bound) is { } at)
+                    {
+                        var (call, which, place) = (form, argument, parameter);
+                        Inference.Bind(at, () => Inference.ParameterOf(call, which, place));
+                    }
+            }
+        }
+
+        private void BindThreaded(List form, bool last)
+        {
+            foreach (var (_, call, _) in Steps(form, last))
+                if (call.First is List { Count: >= 3, First: Symbol { Name: "fn" or "lambda" } } called)
+                    BindCalled(called, call);
+                else BindGiven(call);
+        }
+
+        // A function that is called where it is written takes the arguments of that call.
+        private void BindCalled(List lambda, List call)
+        {
+            if (BindingList.Items(lambda[1]) is not { } parameters) return;
+            var arguments = call.Rest.ToArray();
+            for (var i = 0; i < parameters.Count && i < arguments.Length; i++)
+            {
+                // After &optional, &key or &, parameters and arguments no longer pair by place.
+                if (parameters[i] is Symbol { Name: ['&', ..] }) break;
+                BindValue(parameters[i], arguments[i]);
+            }
         }
 
         private FileInfo[]? _loadedWith;
@@ -329,8 +368,8 @@ internal sealed partial class Server
             Inference.BindLoop(loop, carried);
         }
 
-        // The rest parameter of a function is a list of what its type says.
-        private void BindRest(List form, Symbol head)
+        // The names in a function's vector patterns, and its rest parameter, which is a list of what its type says.
+        private void BindParameters(List form, Symbol head)
         {
             var word = Evaluator.Unprefixed(head.Name);
             var parameters = DefinitionHeads.IsLambda(word) && form.Count > 1 ? BindingList.Items(form[1])
@@ -338,6 +377,8 @@ internal sealed partial class Server
                     ? BindingList.Items(form[DefnLayout.ParametersAt(form)])
                     : null;
             if (parameters is null) return;
+            foreach (var pattern in parameters.OfType<VectorValue>())
+                BindPattern(pattern, () => null);
             var rest = Array.FindIndex(parameters.ToArray(), Evaluator.IsRestMarker);
             if (rest < 0 || rest + 1 >= parameters.Count) return;
             var (written, type) = parameters[rest + 1] is List annotated && TypeSyntax.IsAnnotated(annotated)

@@ -12,8 +12,8 @@ The *descriptor* says what the node does, with a `flow/` function such as `(flow
 after `:in` say which nodes it reads. A source reads nothing, so it has no `:in`.
 
 ```lisp
-(defn parse-order [line] (vector line (count line)))
-(defn valid? [fields] (> (second fields) 3))
+(defn parse-order [(line :type String)] (vector line (count line)))
+(defn valid? [(fields :type (Tuple String Integer))] (> (second fields) 3))
 
 (flow orders
   (lines   (flow/source (list "a,1" "b,2" "oops")))

@@ -111,9 +111,9 @@ tries the next clause.
 
 ```lisp
 (match 2.5
-  (or (long n) (double n)) (* n 2)
+  (or (long n) (double n)) (str "number " n)
   :else 0)
-;=> 5.0
+;=> "number 2.5"
 ```
 
 ## Covering every case
@@ -126,6 +126,7 @@ Some sets of patterns have to be complete. If a case is missing and there's no `
 - The empty list `(list)` and a non-empty one, `(list x & rest)` or `(cons x rest)`.
 
 ```lisp
+(language :types :loose)   ; strict mode also checks a single clause
 (match (> 1 0)
   true :yes)
 ;=> :yes
@@ -137,11 +138,12 @@ Some sets of patterns have to be complete. If a case is missing and there's no `
 ```
 
 A single clause such as `true` or `(list a b)` isn't checked. It throws `NoMatchingClause` if the value doesn't fit.
+[Strict mode](strict-mode.md#every-case) does check it, before the program runs.
 
 Patterns inside a case count too. The error shows each pattern that nothing fits, with `_` for any value:
 
 ```lisp
-(defunion expr (lit n) (add x y))
+(defunion expr (lit (n :type Integer)) (add (x :type expr) (y :type expr)))
 
 (match (lit 1)
   (lit n) n
@@ -166,7 +168,7 @@ A parameter that's declared as some cases of a union, such as `circle`, needs cl
 ```lisp
 (defunion shape (circle radius) (dot))
 
-(defn radius-of [(c :type circle)]
+(defn radius-of [(c :type circle)] :returns Any
   (match c (circle r) r))
 
 (radius-of (circle 2))

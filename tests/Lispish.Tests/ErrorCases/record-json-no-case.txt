@@ -1,0 +1,7 @@
+error: JSON with no case
+  ┌─ record-json-no-case.lsp:2:1
+  │
+2 │ (System.Text.Json.JsonSerializer:Deserialize<shape> "{\"R\":1,\"$type\":\"circle\"}")
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the JSON for shape does not start with "$type"
+
+Put "$type" first in the object, with the name of the case of shape as its value.

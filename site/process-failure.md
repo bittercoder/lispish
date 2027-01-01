@@ -11,7 +11,7 @@ reason from an exit signal.
 ```lisp
 (def bad (spawn (fn-async [] (throw (new System.InvalidOperationException "oops")))))
 
-(def reason (await (wait-exit bad)))
+(def (reason :type Seq) (await (wait-exit bad)))
 (list (first reason) (process-alive? bad))
 ;=> (:error false)
 ;error> Process #<pid 1> crashed
@@ -36,7 +36,7 @@ processes linked to those.
            (spawn-link (fn-async [] (throw (new System.InvalidOperationException "oops"))))
            (receive :never nil))))
 
-(first (await (wait-exit parent)))
+(first (expect Seq (await (wait-exit parent))))
 ;=> :error
 ;error> Process #<pid 2> crashed
 ```
@@ -88,8 +88,8 @@ monitor, and `ref?` returns `true` for a ref.
 ```lisp
 (def watcher
   (spawn (fn-async []
-           (let [started (spawn-monitor (fn-async [] (exit :done)))
-                 ref (second started)]
+           (let [[_ ref] (spawn-monitor (fn-async [] (exit :done)))]
+
              (println "a ref" (ref? ref))
              (receive (list :down r pid reason)
                       (println "down" (equals r ref) reason))))))

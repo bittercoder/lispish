@@ -92,9 +92,9 @@ starts it at 0. After each message, `counter` calls itself with the new total. T
 *tail position*, so the stack doesn't grow however many messages it handles.
 
 ```lisp
-(defunion message (add n) (report from) (total n) (stop))
+(defunion message (add (n :type Integer)) (report (from :type Pid)) (total (n :type Integer)) (stop))
 
-(defn-async counter [n]
+(defn-async counter [(n :type Integer)] :returns Integer
   (receive (add k) (await (counter (+ n k)))
            (report from) (do (send from (total n)) (await (counter n)))
            (stop) n))

@@ -32,6 +32,12 @@ public sealed class StrictFollowsTests
     [InlineData("(pipeline p (flow/source (list 1)) (flow/sink println))\n(defn name-of [(f :type Flow)] :returns Any (:name f))\n(name-of p)")]
     [InlineData("(defendpoints Api (get \"/a/{id}\" [(id int) (q string)] string (str (need id) (text q))))")]
     [InlineData("(defn name-of [(f :type Flow)] :returns Any (:name f))\n(name-of (flow/add-node (flow/graph 'x) 'a (flow/source (list 1))))")]
+    [InlineData("(defn f [x] :returns Integer (unless (integer? x) (raise-error \"no\")) (need x))")]
+    [InlineData("(defn f [x] :returns Integer (when (not (integer? x)) (println x) (throw (System.Exception \"no\"))) (need x))")]
+    [InlineData("(defn f [x] :returns Integer (if (integer? x) nil (raise-error \"no\")) (need x))")]
+    [InlineData("(defn f [x] :returns Integer (if (string? x) (raise-error \"no\")) (unless (integer? x) (do (raise-error \"no\"))) (need x))")]
+    [InlineData("(defn f [(v :type (List (List Integer)))] :returns Integer (need (nth (nth v 0 (list)) 0 0)))")]
+    [InlineData("(defn f [(v :type (Vector (Vector Integer)))] :returns Integer (need (nth (nth v 0 []) 0 0)))")]
     public void It_is_followed(string source) => Assert.Empty(Errors(source));
 
     [Theory]
@@ -43,6 +49,7 @@ public sealed class StrictFollowsTests
     [InlineData("(flow g (a (flow/source (list 1))) (b (flow/sink println) :in a))\n(need g)")]
     [InlineData("(defendpoints Api (get \"/a\" [(q string)] (str (need q))))")]
     [InlineData("(defrecord Flow [x])\n(flow g (a (flow/source (list 1))) (b (flow/sink println) :in a))\n(defn f [(r :type Flow)] :returns Any (:x r))\n(f g)")]
+    [InlineData("(defn f [x] :returns String (unless (integer? x) (raise-error \"no\")) (text x))")]
     public void What_is_followed_is_checked(string source) => Assert.Equal("wrong-type", Assert.Single(Errors(source)).Code);
 
     [Theory]
@@ -53,6 +60,8 @@ public sealed class StrictFollowsTests
     [InlineData("(def total (agent 0 nil (fn [a e] (restart-agent a \"reset\"))))\n(send total / 0)\n(text @total)")]
     [InlineData("(def page (agent \"\"))\n(send page (fn [_] (System.IO.File:ReadAllTextAsync \"x\")))\n(text @page)")]
     [InlineData("(defn f [(m :type (Map Keyword Integer))] :returns String (text (get m :a \"none\")))")]
+    [InlineData("(defn f [x] :returns String (unless (integer? x) (println \"no\")) (text x))")]
+    [InlineData("(defn f [x] :returns String (when (integer? x) (when (> x 0) (raise-error \"no\"))) (text x))")]
     public void What_may_be_something_else_is_not_said_to_be_wrong(string source) =>
         Assert.DoesNotContain(Errors(source), f => f.Code == "wrong-type");
 }

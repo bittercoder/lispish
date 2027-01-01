@@ -110,6 +110,7 @@ Lispish 0.6 changed how code is written, to be much as Clojure is. The old forms
 errors that say what to write. Your editor offers to rewrite most of them.
 
 ```lisp
+(language :types :loose)   ; the old form is what this shows
 (define (add a b) (+ a b))
 ;error> define: write defn instead
 ```
