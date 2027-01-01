@@ -76,8 +76,8 @@ strict 7:7-7:13 hint strict: change returns (List Any), as worked out | Write it
 == examples/playground/168-types-effects.lsp
 strict 6:7-6:13 hint strict: double returns Number, as worked out | Write it, so that it is checked and stays so.
 strict 6:23-6:24 error strict: the type of x is unknown until it runs | Declare what x takes, or check it with expect or matches? before the call.
-strict 7:7-7:12 error strict: what shout returns is unknown | Write :returns and a type after its parameters.
-strict 8:7-8:13 error strict: what report returns is unknown | Write :returns and a type after its parameters.
+strict 7:7-7:12 hint strict: shout returns nil, as worked out | Write it, so that it is checked and stays so.
+strict 8:7-8:13 hint strict: report returns nil, as worked out | Write it, so that it is checked and stays so.
 strict 14:7-14:11 hint strict: area returns Number, as worked out | Write it, so that it is checked and stays so.
 strict 14:36-14:37 error strict: the type of w is unknown until it runs | Declare what w takes, or check it with expect or matches? before the call.
 strict 14:38-14:39 error strict: the type of h is unknown until it runs | Declare what h takes, or check it with expect or matches? before the call.

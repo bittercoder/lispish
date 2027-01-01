@@ -1012,7 +1012,9 @@ internal sealed partial class Server
             if (definitions.Count > 0 || !names.Complete && Session is null) return null;
             return Evaluator.ValueWithoutRunning(name, Session) switch
             {
-                ClosureValue closure when closure.Types is not null || closure.Returns is not null || closure.Rules is not null
+                // What the language's own declares of itself is for running and strict mode: a call is judged by LibraryTypes.
+                ClosureValue closure when Evaluator.LibraryNameOf(name, closure) is null
+                    && (closure.Types is not null || closure.Returns is not null || closure.Rules is not null)
                     => (Elsewhere(closure), false),
                 _ => null
             };

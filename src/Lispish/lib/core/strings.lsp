@@ -37,47 +37,45 @@
       (check-arg x (%seqable? x) "a collection" :hint (%collection-hint x))
       (check-arg more (%seqable? (first more)) "a collection" :hint (%collection-hint (first more))))
   (if (empty? more)
-      (System.String:Join "" (map to-str x))
-      (System.String:Join (to-str x) (map to-str (first more)))))
+      (System.String:Join "" (map to-str (cached-seq x)))
+      (System.String:Join (to-str x) (map to-str (cached-seq (first more))))))
 
 ; print and println write their arguments with a space between each, and nil as nil.
-(defn %spaced [xs] (join " " (map (fn [x] (if (equals x nil) "nil" x)) xs)))
+(defn %spaced [(xs :type (Seq Any))] (join " " (map (fn [x] (if (equals x nil) "nil" x)) xs)))
 
 ; Padding to a width. The character to pad with is a space unless one is given.
 (defn pad-left
   "x as text, padded on the left to the width. The character to pad with is a space unless one is given."
-  [width x &optional (fill \space)]
-  (unless (and (integer? width) (>= width 0))
-    (raise-error nil :blame width :expected "a width, which is an Integer, 0 or more"))
+  [width x &optional (fill \space)] :returns String
+  (check-arg width (and (integer? width) (>= width 0)) "a width, which is an Integer, 0 or more")
   (.PadLeft (str x) width fill))
 
 (defn pad-right
   "x as text, padded on the right to the width. The character to pad with is a space unless one is given."
-  [width x &optional (fill \space)]
-  (unless (and (integer? width) (>= width 0))
-    (raise-error nil :blame width :expected "a width, which is an Integer, 0 or more"))
+  [width x &optional (fill \space)] :returns String
+  (check-arg width (and (integer? width) (>= width 0)) "a width, which is an Integer, 0 or more")
   (.PadRight (str x) width fill))
 
 ; Where the space cannot be even, the extra is on the right.
 (defn center
   "x as text, padded on both sides to the width. Where the space cannot be even, the extra is on the right. The character to pad with is a space unless one is given."
-  [width x &optional (fill \space)]
-  (unless (and (integer? width) (>= width 0))
-    (raise-error nil :blame width :expected "a width, which is an Integer, 0 or more"))
+  [width x &optional (fill \space)] :returns String
+  (check-arg width (and (integer? width) (>= width 0)) "a width, which is an Integer, 0 or more")
   (let [text (str x)
-        length (.Length text)
+        length (count text)
         left (System.Convert:ToInt32 (System.Math:Floor (double (/ (+ width length) 2))))]
     (pad-right width (pad-left left text fill) fill)))
 
 ; A number padded with zeros keeps its sign in front of them.
 (defn zero-pad
   "The text padded with zeros on the left to the width, which keep its sign in front of them."
-  [width text]
+  [width text] :returns String
+  (check-arg width (and (integer? width) (>= width 0)) "a width, which is an Integer, 0 or more")
   (if (or (.StartsWith text "-") (.StartsWith text "+"))
       (str (.Substring text 0 1) (pad-left (- width 1) (.Substring text 1) \0))
       (pad-left width text \0)))
 
 (defn title-case
   "The text with the first letter of each word in capitals and the rest lower case, in the invariant culture."
-  [text]
+  [text] :returns String
   (.ToTitleCase (.TextInfo System.Globalization.CultureInfo:InvariantCulture) (.ToLowerInvariant text)))
