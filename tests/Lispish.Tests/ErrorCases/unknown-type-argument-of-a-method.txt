@@ -1,0 +1,7 @@
+error: Unknown .NET type
+  ┌─ unknown-type-argument-of-a-method.lsp:1:2
+  │
+1 │ (System.Linq.Enumerable:Empty<StringBuilder>)
+  │  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ no type is named StringBuilder
+
+Did you mean System.Text.StringBuilder?

@@ -142,10 +142,11 @@ text
 ;=> "{\"Shapes\":[{\"$type\":\"circle\",\"Radius\":2},{\"$type\":\"dot\"}],\"Note\":[1,2]}"
 (System.Text.Json.JsonSerializer:Deserialize<drawing> text)
 ;=> #<drawing :shapes (#<circle :radius 2.0> #<dot>) :note [1 2]>
+(System.Text.Json.JsonSerializer:Deserialize<shape> (System.Text.Json.JsonSerializer:Serialize (circle 1.0)))
+;=> #<circle :radius 1.0>
 ```
 
-`$type` says which case of a union was written. `(Serialize (circle 1.0))` writes the case as a `circle`, without it,
-so write `Serialize<shape>` to read it back as a `shape`.
+`$type` says which case of a union was written, so a case written alone can be read back as the union.
 
 JSON says less than Lispish does, so some values come back differently:
 
