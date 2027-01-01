@@ -57,6 +57,18 @@
   "Anything that can be walked, with items of one type."
   [ type [:min-length n] [:max-length n]]
   "(Seq String)")
+(deftype-operator Atom
+  "An atom that holds a value of the type."
+  [ type]
+  "(Atom Integer)")
+(deftype-operator TRef
+  "A tref that holds a value of the type."
+  [ type]
+  "(TRef Integer)")
+(deftype-operator Task
+  "A .NET task whose result is of the type."
+  [ type]
+  "(Task Integer)")
 (deftype-operator Map
   "A map with keys and values of the types given."
   [ key value [:min-length n] [:max-length n]]

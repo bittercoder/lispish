@@ -74,7 +74,7 @@
 (pad-right [width Integer x Any fill Char] String)
 (center [width Integer x Any fill Char] String)
 (zero-pad [width Integer text String] String)
-(format [control Any args Any] String)
+(format [control Any args Any] (or String nil))
 (cj-format [control String args Any] String)
 (net-format [spec Any x Any] String)
 (symbol [name String] Symbol)

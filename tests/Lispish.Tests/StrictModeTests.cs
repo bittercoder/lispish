@@ -22,6 +22,16 @@ public sealed class StrictModeTests
         return text["(language :types :strict)\n".Length..];
     }
 
+    // The types added for strict mode are checked when these run.
+    [Theory]
+    [InlineData("(sort-by inc nil)")]
+    [InlineData("(sort-by inc > nil)")]
+    public void A_typed_library_still_takes_nil(string source)
+    {
+        using var evaluator = new Evaluator();
+        Assert.Equal("()", evaluator.EvalAll(source).ToSyntax());
+    }
+
     [Theory]
     [InlineData("(defn f [x] (check-arg x (number? x) \"a number\") (inc x))")]
     [InlineData("(defn f [x] (check-arg x (matches? Number x) \"a number\") (let [] (inc x)))")]
@@ -29,6 +39,12 @@ public sealed class StrictModeTests
     [InlineData("(defn f [x] :returns Any (if (list? x) (first x) x))")]
     [InlineData("(defn f [] (close! (promise-chan)))")]
     [InlineData("(defmacro f [x] (if (and (list? x) (not (empty? x))) (first x) x))")]
+    [InlineData("(defn f [x] :returns Any (check-arg x (or (pid? x) (keyword? x)) \"a pid\") (send x 1))")]
+    [InlineData("(defn f [x] :returns Boolean (if (chan? x) (close! x) false))")]
+    [InlineData("(defn f [x] :returns Boolean (if (hash-map? x) (empty? (keys x)) false))")]
+    [InlineData("(defn f [x] :returns Boolean (not (and (number? x) (neg? x))))")]
+    [InlineData("(defn f [x] :returns Boolean (not (or (nil? x) (pid? x))))")]
+    [InlineData("(defn f [x] :returns Boolean (not (or (nil? x) (raise-error \"x\"))))")]
     public void A_checked_argument_has_the_type_that_was_asked_of_it(string source) =>
         Assert.Empty(Errors(source));
 

@@ -243,6 +243,13 @@ public sealed partial class Evaluator
     internal IEnumerable<EvalException> UnfitArguments(CallSignature signature, List call,
         Func<SExprBase, DeclaredParameter?> declaredAs, Func<Symbol, bool> isLanguage, Judgements judgements)
     {
+        if (signature.Name is "reset!" or "compare-and-set!" && call.Count > 2 && signature.Accepts(call.Count - 1)
+            && declaredAs(call[1]) is { } cell
+            && Inference.HeldBy(cell.Type) is { } held && !Unify.HasVariables(held)
+            && Unfit(signature.Name, new DeclaredParameter("value", held, held.ToString(), cell.At), call.Last(), call,
+                declaredAs, isLanguage, judgements) is { } written0)
+            yield return written0;
+
         foreach (var (name, written, argument) in Placed(signature, call))
         {
             var declared = new DeclaredParameter(name, written, written.ToString(), default);

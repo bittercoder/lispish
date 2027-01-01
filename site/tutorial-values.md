@@ -5,7 +5,10 @@ This tutorial builds a small till for a tea shop. You can edit and run each exam
 
 ## Numbers and text
 
-`+` and `*` take any number of arguments. `str` joins values into a string.
+Lispish writes the operator first, inside the parentheses. `(+ 3 3 2)` adds the price of three items. `+` and `*`
+take any number of values.
+
+`str` joins values into a string. Here the inner `(* 3 4)` is evaluated first, and `str` joins its result to the text.
 
 ```lisp
 (+ 3 3 2)
@@ -16,8 +19,11 @@ This tutorial builds a small till for a tea shop. You can edit and run each exam
 
 ## Naming things
 
-`def` gives a value a name. `let` makes names that only last as long as its body. They go in square brackets, each
-with its value.
+`def` gives a value a name that the rest of the program can use.
+
+`let` makes names that last only until its closing parenthesis. The names go in square brackets, each followed by its
+value. The code after the brackets is the *body*. Here `cups` is 2, `cost` is `cups` times `tea-price`, and the body
+builds a sentence from them.
 
 ```lisp
 (def tea-price 3)
@@ -30,7 +36,8 @@ with its value.
 
 ## An order
 
-A *map* holds values under keys. A key that starts with `:` is a *keyword*. `get` looks a key up.
+An order has an item and a number of cups. A *map* holds such values together, each under a *key*. A name that starts
+with `:` is a *keyword*, and keywords make good keys. `(get order :item)` returns the value under `:item`.
 
 ```lisp
 (def order {:item "tea" :cups 2})
