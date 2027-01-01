@@ -40,7 +40,7 @@ public class DotNetMemberCacheTests
         Assert.Equal("\"A!\"", Run(importing, Extensions + " (.Shout \"a\")").ToSyntax());
 
         var error = Assert.Throws<EvalException>(() => Run(other, "(.Shout \"a\")"));
-        Assert.Equal("System.String has no public instance member named Shout", error.Detail);
+        Assert.Equal("String has no public instance member named Shout", error.Detail);
     }
 
     [Theory]
