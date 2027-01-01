@@ -44,6 +44,7 @@ internal sealed partial class Server
         public HashSet<(TextRange, string, string)> Seen => seen;
         public Spans Opaque => opaque;
         public bool Strict => strict;
+        public ProgramNames Names => names;
         public TextIndex Index => _index;
         public HashSet<string> Reassigned => _reassigned;
         public TypeSource TypeSource => _typeSource;

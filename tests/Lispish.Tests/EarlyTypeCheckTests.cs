@@ -41,6 +41,12 @@ public sealed class EarlyTypeCheckTests
     [InlineData("(matches? Flow 1)")]
     [InlineData("(explain Flow 1)")]
     [InlineData("(fits? Integer Flow)")]
+    [InlineData("(defn f<T> [(x :type T)] (expect T x))\n(f 1)")]
+    [InlineData("(cast Nope 1)")]
+    [InlineData("(as Nope 1)")]
+    [InlineData("(cast String 1)")]
+    [InlineData("(cast List<Nope> 1)")]
+    [InlineData("(defclass Box (method Get [this (v Object)] Object (cast Nope v)))\n(.Get (new Box) 1)")]
     public void Check_says_what_running_says(string source)
     {
         var ran = Ran(source);
@@ -57,7 +63,15 @@ public sealed class EarlyTypeCheckTests
     [InlineData("(def a (agent 0))\n(defn-async f [] :returns nil (send a inc))\n(await (f))")]
     [InlineData("(def a (agent 0))\n(defn f [] :returns nil (send-off a inc))\n(f)")]
     [InlineData("(defn f [(p :type Pid)] :returns Integer (send p :go))")]
-    public void Check_says_what_a_result_of_a_send_or_a_commute_is(string source) =>
+    [InlineData("(def (x :type (List Integer)) (map inc [1 2]))")]
+    [InlineData("(defn g [] :returns Integer 1)\n(def (x :type String) (g))")]
+    [InlineData("(defn f [] :returns String (self))")]
+    [InlineData("(defn f [(s :type String)] s)\n(defn g [] (f (self)))")]
+    [InlineData("(defn g [(a :type Agent)] :returns String a)")]
+    [InlineData("(defn f [(n :type Integer)] n)\n(defn g [(a :type Agent)] (f a))")]
+    [InlineData("(defn g [] :returns Integer (send (agent 0) inc))")]
+    [InlineData("(defn g [(c :type Chan)] :returns String c)")]
+    public void Check_says_a_value_is_of_the_wrong_type(string source) =>
         Assert.Equal("Wrong type", Assert.Single(Found(source)).Title);
 
     [Theory]
@@ -73,6 +87,18 @@ public sealed class EarlyTypeCheckTests
     [InlineData("(deftype Port Integer)\n(let [t Port] (expect (List t) (list 1)))")]
     [InlineData("(require lispish.testing :refer :all)\n(deftest t (is (throws? (expect Flow 1))))")]
     [InlineData("(defn f [] :returns nil (dosync :isolation :snapshot nil))")]
+    [InlineData("(def (x :type (Seq Integer)) (map inc [1 2]))")]
+    [InlineData("(def (x :type Object) (self))")]
+    [InlineData("(defn f [(p :type Pid)] :returns Pid p)\n(defn g [] (f (self)))")]
+    [InlineData("(defn g [(a :type Agent)] :returns (or Atom Agent) a)")]
+    [InlineData("(cast int \"1\")")]
+    [InlineData("(defn f [e] (as NoMatchingClause e))")]
+    [InlineData("(load \"helpers.lsp\")\n(defn f [x] (as StringBuilder x))")]
+    [InlineData("(defn n [] :returns Integer 1)\n(defn s [] :returns String \"a\")\n(def (x :type Integer) (n))\n(def (x :type String) (s))")]
+    [InlineData("(import System.Text.StringBuilder)\n(defn f [x] (as StringBuilder x))")]
+    [InlineData("(defn f [x] (cast System.Collections.Generic.List<int> x))")]
+    [InlineData("(defclass Box (method Get<T> [this (v Object)] T (cast T v)))")]
+    [InlineData("(defrecord P [x])\n(defn f [v] (as P v))")]
     public void Check_takes_what_running_does(string source) => Assert.Empty(Found(source));
 
     [Theory]

@@ -72,6 +72,50 @@ public class EvaluatorDisposeTests
         action(3); // nothing catches what a callback throws, so one that returns nothing does nothing
     }
 
+    [Theory]
+    [InlineData("(spawn (fn [] 1))")]
+    [InlineData("(Lispish.Tests.EvaluatorDisposeTests+Holder:Run (fn [x] x))")]
+    public void ACallbackThatIsRunningWhenTheEvaluatorIsDisposedDoesNotThrow(string after)
+    {
+        using var evaluator = new Evaluator();
+        var action = (Action<int>)Holder.KeepAction(evaluator,
+            $"(fn [x] (Lispish.Tests.EvaluatorDisposeTests+Holder:Wait) {after})");
+
+        Assert.Null(ThrownWhenDisposedWhileRunning(evaluator, () => action(1)));
+    }
+
+    [Fact]
+    public void AClassMethodThatIsRunningWhenTheEvaluatorIsDisposedDoesNotThrow()
+    {
+        using var evaluator = new Evaluator();
+        var type = (Type)((DotNetObject)evaluator.EvalAll("""
+            (defclass Waiter
+              (static Go [] void (Lispish.Tests.EvaluatorDisposeTests+Holder:Wait) (spawn (fn [] 1))))
+            (typeof Waiter)
+            """)).Value!;
+        var go = type.GetMethod("Go")!;
+
+        Assert.Null(ThrownWhenDisposedWhileRunning(evaluator, () => go.Invoke(null, [])));
+    }
+
+    // Disposes the evaluator while the call, which waits in Holder, is running on a thread of .NET's own.
+    private static Exception? ThrownWhenDisposedWhileRunning(Evaluator evaluator, Action call)
+    {
+        Holder.Running.Reset();
+        Holder.Disposed.Reset();
+        Exception? thrown = null;
+        // What a bare thread throws would end the process, so it is caught to be seen here.
+        var thread = new Thread(() => thrown = Record.Exception(call));
+        thread.Start();
+        Assert.True(Holder.Running.Wait(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken));
+
+        evaluator.Dispose();
+        Holder.Disposed.Set();
+
+        Assert.True(thread.Join(TimeSpan.FromSeconds(30)));
+        return thrown;
+    }
+
     /// <summary>Takes a delegate from Lispish, as .NET code given a function does.</summary>
     public static class Holder
     {
@@ -79,6 +123,16 @@ public class EvaluatorDisposeTests
 
         public static void Take(Func<int, int> function) => _given = function;
         public static void TakeAction(Action<int> action) => _given = action;
+
+        public static readonly ManualResetEventSlim Running = new(), Disposed = new();
+
+        public static void Wait()
+        {
+            Running.Set();
+            Disposed.Wait(TimeSpan.FromSeconds(30));
+        }
+
+        public static void Run(Func<int, int> function) => function(1);
 
         internal static Delegate Keep(Evaluator evaluator, string function, string take = "Take")
         {

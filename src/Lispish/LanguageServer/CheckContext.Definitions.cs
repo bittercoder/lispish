@@ -12,6 +12,8 @@ internal sealed partial class Server
         // Those that return a type variable, which only a value of it can be.
         public System.Collections.Generic.List<(ClosureValue Closure, SExprBase Last)> GenericResults { get; } = [];
 
+        // Those of a def whose value is not written out.
+        public System.Collections.Generic.List<(Symbol Name, List Form)> ValueDefinitions { get; } = [];
 
         // Each definition of the document, for the names of its types and its defaults.
         private void ReadDefinitions()
@@ -30,6 +32,9 @@ internal sealed partial class Server
                 {
                     if (Evaluator.UnfitDefinition(name, type, form[2], Named(file, lists, unknown: true), ConstraintNamed) is { } wrong)
                         Report(wrong);
+                    // A value that is not written out is judged by what it is known to be.
+                    else if (!TypeSyntax.IsLiteral(form[2]) && form[2] is Symbol or List)
+                        ValueDefinitions.Add((name, form));
                     if (resolver.Resolve(_index.Offset(name.Position)) is not null
                         && Evaluator.ReadWithoutRunning(name.Name, BindingList.Build([annotated], default),
                             Named(file, lists), constraints: ConstraintNamed) is { Types.Each: [{ } defined] })
