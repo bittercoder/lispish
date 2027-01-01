@@ -14,7 +14,9 @@ internal sealed partial class Server
     private const int MaxExpansionRounds = 8, MaxExpandedLength = 1 << 20;
 
     /// <summary>The document with the macros that can be followed expanded, and what that tells about the original.</summary>
-    private sealed record Expansion(string Text, int[] Map, FileInfo File, HashSet<string> Known, bool Unanalysable);
+    // Origins says of each character that a macro wrote where the call of the macro starts in the document, and of any
+    // other that it has none.
+    private sealed record Expansion(string Text, int[] Map, int[] Origins, FileInfo File, HashSet<string> Known, bool Unanalysable);
 
     private sealed record MacroTemplate(string Text, List<string> Parameters, string? Rest, Node Body);
 
@@ -41,6 +43,7 @@ internal sealed partial class Server
 
         var current = text;
         var map = Enumerable.Range(0, text.Length + 1).ToArray();
+        var origins = Enumerable.Repeat(-1, text.Length + 1).ToArray();
         var changed = false;
         var failed = false;
         for (var round = 0; round < MaxExpansionRounds; round++)
@@ -58,12 +61,16 @@ internal sealed partial class Server
 
             var builder = new StringBuilder();
             var next = new List<int>();
+            var made = new List<int>();
             void Copy(string source, int from, int to, int[]? mapping)
             {
                 for (var i = from; i < to; i++)
                 {
+                    while (made.Count < builder.Length) made.Add(-1);
                     builder.Append(source[i]);
                     next.Add(mapping is null ? -1 : mapping[i]);
+                    // What is copied from a template is given its origin once all of the call has been written.
+                    made.Add(mapping is null ? -1 : origins[i]);
                 }
             }
 
@@ -71,15 +78,22 @@ internal sealed partial class Server
             foreach (var (call, template) in chosen)
             {
                 Copy(current, position, call.Start, map);
+                var written = builder.Length;
                 Emit(template.Body, template, call, current, map, builder, next, Copy);
+                var origin = origins[call.Start] >= 0 ? origins[call.Start] : map[call.Start];
+                while (made.Count < builder.Length) made.Add(-1);
+                for (var i = written; i < builder.Length; i++)
+                    if (next[i] < 0) made[i] = origin;
                 position = call.End;
             }
 
             Copy(current, position, current.Length, map);
             next.Add(-1);
+            made.Add(-1);
             if (builder.Length > MaxExpandedLength) { failed = true; break; }
             current = builder.ToString();
             map = [.. next];
+            origins = [.. made];
             changed = true;
             if (SymbolResolver.TryCreate(current, FormsFor(file)) is not { } created) { failed = true; break; }
             resolver = created;
@@ -97,7 +111,7 @@ internal sealed partial class Server
         var known = new HashSet<string>(expanded.Definitions.Select(d => d.Name));
         known.UnionWith(ImportedNames(current, syntax.Top));
         known.UnionWith(ProtocolText.All(current, syntax).Keys);
-        return new Expansion(current, map, expanded, known, unanalysable);
+        return new Expansion(current, map, origins, expanded, known, unanalysable);
     }
 
     // Whether a macro's shape says the types of its parts, so that its calls are judged as they are written.

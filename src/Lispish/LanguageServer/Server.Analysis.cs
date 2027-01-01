@@ -142,7 +142,12 @@ internal sealed partial class Server
         // Nothing in a package is the user's to put right.
         if (_workspace.Find(uri) is { IsPackaged: true }) return [];
         var result = Diagnostics.Of(text);
-        if (result.Count > 0) return result;
+        if (result.Count > 0)
+        {
+            result.AddRange(FindingsAsFarAsWritten(uri, text));
+            return result;
+        }
+
         // A project file is data, which check reads and does not look through for names.
         if (uri.EndsWith("/" + Project.FileName, StringComparison.OrdinalIgnoreCase))
         {
@@ -201,6 +206,49 @@ internal sealed partial class Server
         return result;
     }
 
+    // A text that stops inside a list, map or set is judged with what it is missing put in. Only errors and warnings
+    // are kept, as a name in what is half written has not had the chance to be used.
+    private List<Finding> FindingsAsFarAsWritten(string uri, string text)
+    {
+        var closed = AsWritten.Of(text);
+        // What still does not parse would say again what has been said.
+        if (closed.Text == text || Diagnostics.Of(closed.Text).Count > 0)
+        {
+            _worked[uri] = (text, []);
+            return [];
+        }
+        List<Finding> found;
+        using (_workspace.Lend(uri, closed.Text))
+        {
+            _formsFor.Clear();
+            found = Examine(uri, closed.Text);
+        }
+
+        _formsFor.Clear();
+        // Nothing is worked out of what does not parse, and that is kept, so that it is not looked for again.
+        _worked[uri] = (text, []);
+        bool IsWritten(TextRange range) => closed.Written(range.Start) < text.Length;
+        int At(int offset) => Math.Min(closed.Written(offset), text.Length);
+        TextRange Moved(TextRange range) => new(At(range.Start), At(range.End));
+        // An open form may not have all its parts yet, so what is wrong with how it is written is not said.
+        var shape = Syntax.OfPiece(closed.Text);
+        bool OfAnOpenForm(Finding f) => f.Code is "bad-form" or "wrong-arity"
+            && InnermostList(shape.Top, f.Range) is { } list && closed.ReachesAdded(new TextRange(list.Start, list.End));
+        return [.. found.Where(f => f.Severity <= Warning && IsWritten(f.Range) && !OfAnOpenForm(f)).Select(f => f with
+        {
+            Range = Moved(f.Range),
+            Whole = closed.IsUnmoved(f.Range.End) ? f.Whole : null,
+            Fixes = [.. f.Fixes.Where(fix => fix.Edits.All(e => closed.Written(e.End) <= text.Length))
+                .Select(fix => fix with { Edits = [.. fix.Edits.Select(e => (At(e.Start), At(e.End), e.Text))] })],
+            Related = [.. f.Related.Where(r => IsWritten(r.Range)).Select(r => (Moved(r.Range), r.Message))]
+        })];
+    }
+
+    private static Node? InnermostList(List<Node> nodes, TextRange range) =>
+        nodes.FirstOrDefault(n => n.Start <= range.Start && n.End >= range.End) is { } holder
+            ? InnermostList(holder.Children, range) ?? (holder.Kind == NodeKind.List ? holder : null)
+            : null;
+
     // A definition that takes a built-in form's name, which is allowed, but changes what the name means where the
     // definition is seen. A local says nothing unless it is called, as a parameter is often named new or types. A
     // reserved name cannot be taken at all.
@@ -237,13 +285,30 @@ internal sealed partial class Server
         {
             if (unnecessary || range.End <= range.Start || range.End > expansion.Map.Length) return;
             var start = expansion.Map[range.Start];
-            if (start < 0) return;
+            if (start < 0)
+            {
+                if (code == "unknown-type" || message.StartsWith("unknown type ", StringComparison.Ordinal))
+                    AtTheCall(range, message, severity, code, whole);
+                return;
+            }
             for (var i = range.Start; i < range.End; i++)
                 if (expansion.Map[i] != start + i - range.Start) return;
             var at = new TextRange(start, start + range.End - range.Start);
             // What the written code was found to have wrong is not said again in other words.
             if (!written.Any(f => f.Code == code && f.Range == at))
                 add(at, message, severity, code, advice: advice, whole: whole is null ? null : () => whole() is { } said
+                    ? said with { Primary = said.Primary! with { At = PositionAt(original, at.Start), Length = at.End - at.Start } }
+                    : null);
+        }
+
+        // A type that a macro writes and there is none of has no place in the document but the call.
+        void AtTheCall(TextRange range, string message, int severity, string code, Func<Diagnostic?>? whole)
+        {
+            var origin = expansion.Origins[range.Start];
+            if (origin < 0 || Syntax.Of(original).Around(origin + 1) is not { Head: { } head } call) return;
+            var at = new TextRange(call.Start, call.End);
+            add(at, $"{message}, in the expansion of {original[head.Start..head.End]}", severity, code,
+                whole: whole is null ? null : () => whole() is { } said
                     ? said with { Primary = said.Primary! with { At = PositionAt(original, at.Start), Length = at.End - at.Start } }
                     : null);
         }

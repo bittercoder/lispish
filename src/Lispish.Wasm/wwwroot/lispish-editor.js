@@ -492,6 +492,8 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
         /** The box that the input and its colouring fill, for marks that move with the code. */
         layers: input.parentElement,
         input,
+        /** Where a character of the text is on the page. */
+        placeOf,
         sync,
         newLine,
         /** Puts other text in the place of the input's, as typing does, so that it can be undone. */

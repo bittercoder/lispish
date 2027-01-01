@@ -77,7 +77,7 @@ public class SettingsTests
     {
         using var client = new TestClient();
         client.Initialize(Severity("wrong-arity", "off"));
-        Assert.Equal(1, (int?)Assert.Single(Diagnose(client, "(def x"))!["severity"]);
+        Assert.Equal(1, (int?)Assert.Single(Diagnose(client, "(def x"), d => d!["code"] is null)!["severity"]);
     }
 
     [Fact]
