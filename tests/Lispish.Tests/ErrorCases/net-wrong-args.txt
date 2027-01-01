@@ -2,7 +2,7 @@ error: No method takes these arguments
   ┌─ net-wrong-args.lsp:1:1
   │
 1 │ (System.Math:Max "a" 2)
-  │ ^^^^^^^^^^^^^^^^^^^^^^^
+  │ ^^^^^^^^^^^^^^^^^^^^^^^ System.Math:Max does not take these arguments
 
 System.Math:Max can be given:
 
