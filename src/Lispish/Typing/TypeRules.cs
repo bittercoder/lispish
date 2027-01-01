@@ -3,8 +3,7 @@ namespace Lispish;
 /// <summary>A type as .NET sees it, and the facts that only Lispish knows.</summary>
 internal sealed record CarriedType(System.Type Carrier, bool AllowsNil, TypeExpr Facts);
 
-// The one rule of what converts to what, asked by checks before running and at run time alike. A value of a .NET type is
-// held to what a .NET call would take.
+// What .NET type carries each type and what meets a constraint. How one type stands to another is for Relations.
 internal static class TypeRules
 {
     internal static readonly HashSet<string> Sequences = ["List", "Vector", "Set", "Map", "LazySeq", "Array", "Seq"];

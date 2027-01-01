@@ -61,7 +61,7 @@ internal static class Relations
     // What is reported before a program runs: no value of the one is of the other, or only one that holds nothing of what
     // differs, such as the empty list. Nothing is said of a type that is not known.
     public static bool Refuses(TypeExpr given, TypeExpr wanted) =>
-        !(given.Equals(TypeExpr.Any) || given is TypeVariable or GenericType or NamedType { Name: "Nothing" })
+        !(given.Equals(TypeExpr.Any) || given is TypeVariable or GenericType)
         && IsRefusal(Relate(given, wanted));
 
     // Whether no value is of both, as far as either type can tell.
@@ -235,9 +235,8 @@ internal static class Relations
         var each = union.Choices.Select(c => Relate(given, c)).ToList();
         if (each.Any(v => v.Answer == Answer.Yes)) return Verdict.Yes;
         if (each.All(v => v.Answer == Answer.No)) return No(given, union, each[0].Why);
-        var why = (each.FirstOrDefault(v => v.Answer == Answer.Maybe && !IsRefusal(v)) is { Why: { } open }
-            ? open
-            : each.First(v => v.Answer == Answer.Maybe).Why)!;
+        // A choice that is merely unsure leaves the whole unsure, whatever another is refused for.
+        var why = each.Where(v => v.Answer == Answer.Maybe).OrderBy(IsRefusal).First().Why!;
         return Maybe(why.Kind, given, union, why);
     }
 
@@ -245,7 +244,7 @@ internal static class Relations
     {
         var each = parts.ToList();
         if (each.All(v => v.Answer == Answer.Yes)) return Verdict.Yes;
-        var worst = each.OrderBy(v => v.Answer).ThenBy(v => !IsRefusal(v)).First();
+        var worst = each.MinBy(v => (v.Answer, !IsRefusal(v)));
         return worst.Answer == Answer.No
             ? No(given, wanted, worst.Why)
             : Maybe(worst.Why!.Kind, given, wanted, worst.Why);

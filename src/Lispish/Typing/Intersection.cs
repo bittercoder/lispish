@@ -9,7 +9,7 @@ internal static class Intersection
         for (var i = 0; i < all.Length; i++)
         for (var j = i + 1; j < all.Length; j++)
             // Two shapes are merged, which says more of the key that differs.
-            if ((all[i] is not ShapeType || all[j] is not ShapeType) && Relations.Disjoint(all[i], all[j]))
+            if (!(all[i] is ShapeType && all[j] is ShapeType) && Relations.Disjoint(all[i], all[j]))
                 throw Impossible(written, all[i], all[j]);
 
         return all.All(t => t is ShapeType) ? Merged(written, [.. all.Cast<ShapeType>()]) : new IntersectionType(all);
