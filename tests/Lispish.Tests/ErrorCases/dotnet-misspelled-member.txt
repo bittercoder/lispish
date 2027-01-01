@@ -2,9 +2,9 @@ error: Unknown member
   ┌─ dotnet-misspelled-member.lsp:2:3
   │
 2 │   (.ToUper name))
-  │   ^^^^^^^^^^^^^^ System.String has no ToUper
+  │   ^^^^^^^^^^^^^^ String has no ToUper
 
-System.String has no public instance member named ToUper.
+String has no public instance member named ToUper.
 
 Did you mean ToUpper?
 

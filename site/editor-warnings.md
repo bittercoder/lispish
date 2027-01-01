@@ -53,11 +53,14 @@ Where the type of a value is known, `(.Member value ...)` is checked against it.
   (.ToUper name))   ; warning: String has no public instance member named ToUper
 ```
 
+The parts of a [chain](dotnet.md) such as `name?.Trim.Lenght` are checked the same way.
+
 What a member returns is known too, so `(.Length name)` can't be given where a `String` is wanted.
 
 This covers strings, numbers, Booleans, characters, and .NET structs and sealed classes from `System` namespaces. Other
 types may have subclasses with more members, so they're left until the program runs. So is a file that imports a
-namespace from outside `System`, which may add extension methods.
+namespace from outside `System`, which may add extension methods. The imports of a file that loads another count
+for both.
 
 ## Names
 

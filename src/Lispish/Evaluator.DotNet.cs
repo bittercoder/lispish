@@ -75,7 +75,7 @@ public sealed partial class Evaluator
 
     // The parts of a name that are divided by dots, not counting those inside a generic type's arguments, each with
     // whether a ? follows it, as in a?.B. Null if a part has nothing in it.
-    private static System.Collections.Generic.List<(string Text, bool Safe)>? DotParts(string name)
+    internal static System.Collections.Generic.List<(string Text, bool Safe)>? DotParts(string name)
     {
         var parts = new System.Collections.Generic.List<(string Text, bool Safe)>();
         var start = 0;
