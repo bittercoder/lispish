@@ -59,9 +59,11 @@ internal sealed partial class Server
             }
             else if (!Skipped.Holds(span))
             {
-                var library = Context.Made(name) ?? Context.LibraryOnce(name);
+                var made = Context.Made(name);
+                var library = made ?? Context.LibraryOnce(name);
                 if (library is null) return;
-                foreach (var wrong in Evaluator.UnfitArguments(library, written, KnownAs, TypeSource.IsLanguage, Context.Judgements))
+                foreach (var wrong in Evaluator.UnfitArguments(library, written, KnownAs, TypeSource.IsLanguage, Context.Judgements,
+                             builtIn: made is null))
                     Report(wrong);
                 if (library.Rules.Count > 0 && Evaluator.BrokenRule(library, written) is { } broken)
                     Emit(broken.Diagnostic, broken.Position, broken.Detail, "argument-rule");

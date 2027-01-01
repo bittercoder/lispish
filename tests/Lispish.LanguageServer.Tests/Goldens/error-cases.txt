@@ -1,17 +1,17 @@
 == tests/Lispish.Tests/ErrorCases/add-a-sequence.lsp
-both 1:6-1:18 error wrong-type: this is (Seq Integer) | Give numbers a value that fits, or change the declared type.
+both 1:6-1:18 error wrong-type: this is (Seq Integer) | Pass a value of type Number in its place.
 == tests/Lispish.Tests/ErrorCases/agent-action-fails.lsp
-both 2:22-2:27 error wrong-type: this is a String | Give numbers a value that fits, or change its declared type.
+both 2:22-2:27 error wrong-type: this is a String | Pass a value of type Number in its place.
 == tests/Lispish.Tests/ErrorCases/agent-error-mode.lsp
 both 1:28-1:35 error wrong-type: mode cannot be :ignore | Use one of those.
 == tests/Lispish.Tests/ErrorCases/agent-handler.lsp
-both 1:25-1:26 error wrong-type: this is an Integer | Give error-handler a value that fits, or change its declared type.
+both 1:25-1:26 error wrong-type: this is an Integer | Pass a value of type Function in its place.
 == tests/Lispish.Tests/ErrorCases/agent-not-agent.lsp
-both 1:14-1:15 error wrong-type: this is an Integer | Give agent a value that fits, or change its declared type.
+both 1:14-1:15 error wrong-type: this is an Integer | Pass a value of type Agent in its place.
 == tests/Lispish.Tests/ErrorCases/any-not-collection.lsp
-both 1:13-1:14 error wrong-type: this is an Integer | Give coll a value that fits, or change its declared type.
+both 1:13-1:14 error wrong-type: this is an Integer | Pass a value of type (or Seq nil) in its place.
 == tests/Lispish.Tests/ErrorCases/any-not-function.lsp
-both 1:7-1:8 error wrong-type: this is an Integer | Give pred a value that fits, or change its declared type.
+both 1:7-1:8 error wrong-type: this is an Integer | Pass a value of type Function in its place.
 == tests/Lispish.Tests/ErrorCases/args-by-name.lsp
 strict 1:7-1:11 hint strict: area returns Number, as worked out | Write it, so that it is checked and stays so.
 strict 1:30-1:35 error strict: the type of width is unknown until it runs | Declare what width takes, or check it with expect or matches? before the call.
@@ -31,7 +31,7 @@ both 2:1-2:14 warning wrong-arity: The record book takes 2 arguments but is give
 == tests/Lispish.Tests/ErrorCases/arity-special-quote.lsp
 both 1:10-1:11 warning bad-form: this is one more than quote takes
 == tests/Lispish.Tests/ErrorCases/assoc-not-coll.lsp
-both 1:8-1:9 error wrong-type: this is an Integer | Give coll a value that fits, or change its declared type.
+both 1:8-1:9 error wrong-type: this is an Integer | Pass a value of type (or Map Vector nil) in its place.
 == tests/Lispish.Tests/ErrorCases/async-await-channel.lsp
 strict 3:13-3:14 hint strict: f returns nil, as worked out | Write it, so that it is checked and stays so.
 == tests/Lispish.Tests/ErrorCases/async-await-nontask.lsp
@@ -50,7 +50,7 @@ both 1:15-1:17 warning bad-form: this function has no body | Write what it does 
 == tests/Lispish.Tests/ErrorCases/async-error-inside.lsp
 strict 1:13-1:14 hint strict: g returns Number, as worked out | Write it, so that it is checked and stays so.
 strict 1:22-1:23 error strict: the type of x is unknown until it runs | Declare what x takes, or check it with expect or matches? before the call.
-both 1:24-1:27 error wrong-type: this is a String | Give numbers a value that fits, or change its declared type.
+both 1:24-1:27 error wrong-type: this is a String | Pass a value of type Number in its place.
 strict 2:13-2:14 error strict: what f returns is unknown | Write :returns and a type after its parameters.
 == tests/Lispish.Tests/ErrorCases/async-failed-go.lsp
 strict 1:7-1:12 error strict: what total returns is unknown | Write :returns and a type after its parameters.
@@ -61,13 +61,13 @@ strict 1:13-1:14 error strict: what f returns is unknown | Write :returns and a 
 strict 2:6-2:7 error strict: what f returns is unknown | Write :returns and a type after its parameters.
 both 2:15-2:22 warning bad-form: this waits, and the function around it cannot | Define the function that waits with defn-async, as in (defn-async f [] ...), and await its result.
 == tests/Lispish.Tests/ErrorCases/async-timeout-type.lsp
-both 1:14-1:19 error wrong-type: this is a String | Give ms a value that fits, or change its declared type.
+both 1:14-1:19 error wrong-type: this is a String | Pass a value of type Number in its place.
 == tests/Lispish.Tests/ErrorCases/async-unawaited-go.lsp
-both 1:22-1:23 error wrong-type: this is an Integer | Give coll a value that fits, or change its declared type.
+both 1:22-1:23 error wrong-type: this is an Integer | Pass a value of type (or Seq nil) in its place.
 == tests/Lispish.Tests/ErrorCases/atom-timeout.lsp
-both 1:8-1:9 error wrong-type: this is an Integer | Give atom-or-tref a value that fits, or change its declared type.
+both 1:8-1:9 error wrong-type: this is an Integer | Pass a value of type (or Atom TRef) in its place.
 == tests/Lispish.Tests/ErrorCases/atom-validator-not-function.lsp
-both 1:20-1:21 error wrong-type: this is an Integer | Give validator a value that fits, or change its declared type.
+both 1:20-1:21 error wrong-type: this is an Integer | Pass a value of type (or Function nil) in its place.
 == tests/Lispish.Tests/ErrorCases/await-nothing.lsp
 strict 1:13-1:14 error strict: what f returns is unknown | Write :returns and a type after its parameters.
 both 1:18-1:25 warning bad-form: await needs a task
@@ -99,16 +99,16 @@ strict 1:13-1:14 error strict: what f returns is unknown | Write :returns and a 
 == tests/Lispish.Tests/ErrorCases/chan-alts-nil.lsp
 strict 1:13-1:14 error strict: what f returns is unknown | Write :returns and a type after its parameters.
 == tests/Lispish.Tests/ErrorCases/chan-alts-not-list.lsp
-both 1:7-1:8 error wrong-type: this is an Integer | Give ops a value that fits, or change its declared type.
+both 1:7-1:8 error wrong-type: this is an Integer | Pass a value of type (or Seq nil) in its place.
 == tests/Lispish.Tests/ErrorCases/chan-blocking-take-task.lsp
 strict 1:7-1:19 error strict: what first-result returns is unknown | Write :returns and a type after its parameters.
 strict 2:8-2:14 error strict: the type of (go 1) is unknown until it runs | Check it with expect, or ask with matches? before the call.
 == tests/Lispish.Tests/ErrorCases/chan-nonchan.lsp
 strict 1:13-1:14 error strict: what f returns is unknown | Write :returns and a type after its parameters.
 == tests/Lispish.Tests/ErrorCases/chan-onto-not-chan.lsp
-both 1:13-1:14 error wrong-type: this is an Integer | Give ch a value that fits, or change its declared type.
+both 1:13-1:14 error wrong-type: this is an Integer | Pass a value of type Chan in its place.
 == tests/Lispish.Tests/ErrorCases/chan-onto-not-coll.lsp
-both 1:22-1:23 error wrong-type: this is an Integer | Give coll a value that fits, or change its declared type.
+both 1:22-1:23 error wrong-type: this is an Integer | Pass a value of type (or Seq nil) in its place.
 == tests/Lispish.Tests/ErrorCases/chan-pipeline-nonfn.lsp
 both 3:13-3:14 error flow-unread-output: flow 2: output is not read; connect it or end it with a sink
 both 3:15-3:16 error flow-bad-step: flow 2: a pipeline step is a call of a ch/ or flow/ stage, such as (ch/map f)
@@ -116,17 +116,17 @@ both 3:17-3:18 error flow-bad-step: flow 2: a pipeline step is a call of a ch/ o
 == tests/Lispish.Tests/ErrorCases/chan-put-nil.lsp
 strict 2:13-2:14 error strict: what f returns is unknown | Write :returns and a type after its parameters.
 == tests/Lispish.Tests/ErrorCases/chan-to-chan-not-coll.lsp
-both 1:10-1:11 error wrong-type: this is an Integer | Give coll a value that fits, or change its declared type.
+both 1:10-1:11 error wrong-type: this is an Integer | Pass a value of type (or Seq nil) in its place.
 == tests/Lispish.Tests/ErrorCases/channel-to-chan-source-fails.lsp
 both 2:7-2:12 warning shadowed-form: 'check' hides the built-in form 'check' here; lisp/check is still the built-in one
 strict 2:7-2:12 error strict: what check returns is unknown | Write :returns and a type after its parameters.
 strict 2:32-2:33 error strict: the type of n is unknown until it runs | Declare what n takes, or check it with expect or matches? before the call.
-both 2:34-2:41 error wrong-type: this is a String | Give numbers a value that fits, or change its declared type.
+both 2:34-2:41 error wrong-type: this is a String | Pass a value of type Number in its place.
 == tests/Lispish.Tests/ErrorCases/channels-failed-each.lsp
 strict 1:7-1:11 error strict: what save returns is unknown | Write :returns and a type after its parameters.
 strict 2:10-2:15 error strict: the type of order is unknown until it runs | Declare what order takes, or check it with expect or matches? before the call.
 == tests/Lispish.Tests/ErrorCases/cheach-not-fn.lsp
-both 1:10-1:11 error wrong-type: this is an Integer | Give f a value that fits, or change its declared type.
+both 1:10-1:11 error wrong-type: this is an Integer | Pass a value of type Function in its place.
 == tests/Lispish.Tests/ErrorCases/check-arg-fix.lsp
 strict 1:7-1:17 error strict: what set-volume returns is unknown | Write :returns and a type after its parameters.
 == tests/Lispish.Tests/ErrorCases/check-arg.lsp
@@ -137,13 +137,13 @@ both 1:1-1:8 warning bad-form: check needs a form | For example: (check (wait "t
 strict 1:7-1:8 hint strict: f returns Number, as worked out | Write it, so that it is checked and stays so.
 strict 2:41-2:42 error strict: the type of n is unknown until it runs | Declare what n takes, or check it with expect or matches? before the call.
 == tests/Lispish.Tests/ErrorCases/chfilter-not-fn.lsp
-both 1:12-1:13 error wrong-type: this is an Integer | Give pred a value that fits, or change its declared type.
+both 1:12-1:13 error wrong-type: this is an Integer | Pass a value of type Function in its place.
 == tests/Lispish.Tests/ErrorCases/chmap-not-fn.lsp
-both 1:9-1:10 error wrong-type: this is an Integer | Give f a value that fits, or change its declared type.
+both 1:9-1:10 error wrong-type: this is an Integer | Pass a value of type Function in its place.
 == tests/Lispish.Tests/ErrorCases/chmapcat-not-fn.lsp
-both 1:12-1:13 error wrong-type: this is an Integer | Give f a value that fits, or change its declared type.
+both 1:12-1:13 error wrong-type: this is an Integer | Pass a value of type Function in its place.
 == tests/Lispish.Tests/ErrorCases/chreduce-not-fn.lsp
-both 1:12-1:13 error wrong-type: this is an Integer | Give f a value that fits, or change its declared type.
+both 1:12-1:13 error wrong-type: this is an Integer | Pass a value of type Function in its place.
 == tests/Lispish.Tests/ErrorCases/class-bad.lsp
 both 1:17-1:22 warning bad-form: defclass has no x member here | A member here starts with :meta, :extends, :implements, :closed, property, event, field, method, static or constructor.
 == tests/Lispish.Tests/ErrorCases/class-bare-accessor.lsp
@@ -378,7 +378,7 @@ both 2:22-2:26 error wrong-type: this is an Integer | To take the first value th
 == tests/Lispish.Tests/ErrorCases/condition-not-boolean.lsp
 strict 1:7-1:12 hint strict: label returns String, as worked out | Write it, so that it is checked and stays so.
 == tests/Lispish.Tests/ErrorCases/conj-set.lsp
-both 1:7-1:8 error wrong-type: this is an Integer | Give coll a value that fits, or change its declared type.
+both 1:7-1:8 error wrong-type: this is an Integer | Pass a value of type (or Seq nil) in its place.
 == tests/Lispish.Tests/ErrorCases/constraint-broken.lsp
 strict 4:7-4:8 hint strict: f returns (Integer :multiple-of 6), as worked out | Write it, so that it is checked and stays so.
 both 5:4-5:5 error wrong-type: this is an Integer | Give x a value that fits, or change its declared type.
@@ -514,6 +514,8 @@ both 2:13-2:23 warning bad-form: no rule has this name | Did you mean exactly-on
 both 2:33-2:38 warning bad-form: mode cannot be :fsat | Did you mean :fast?
 == tests/Lispish.Tests/ErrorCases/declare-when-no-part.lsp
 both 1:17-1:68 warning bad-form: no part named y has a type | Name a part written as (:expr name T), as in :when test.
+== tests/Lispish.Tests/ErrorCases/defclass-inherited-parameter-type.lsp
+both 4:22-4:28 error wrong-type: IShape.Area takes System.Int32 here | Write the type that IShape gives the parameter, or leave it out.
 == tests/Lispish.Tests/ErrorCases/defconstraint-built-in.lsp
 both 1:16-1:19 warning bad-form: this is a built-in constraint | Give yours another name.
 == tests/Lispish.Tests/ErrorCases/defconstraint-error-not-string.lsp
@@ -583,15 +585,15 @@ strict 1:7-1:12 hint strict: total returns Integer, as worked out | Write it, so
 == tests/Lispish.Tests/ErrorCases/deprecate-unknown-option.lsp
 strict 1:7-1:10 hint strict: old returns Integer, as worked out | Write it, so that it is checked and stays so.
 == tests/Lispish.Tests/ErrorCases/deref-nonref.lsp
-both 1:8-1:9 error wrong-type: this is an Integer | Give atom-agent-or-tref a value that fits, or change its declared type.
+both 1:8-1:9 error wrong-type: this is an Integer | Pass a value of type (or Agent Atom TRef) in its place.
 == tests/Lispish.Tests/ErrorCases/dict-literal-dup.lsp
 both 1:14-1:16 error parse: The key :a is in the map twice
 == tests/Lispish.Tests/ErrorCases/disj-not-set.lsp
-both 1:7-1:12 error wrong-type: this is a Vector | Give set a value that fits, or change its declared type.
+both 1:7-1:12 error wrong-type: this is a Vector | Pass a value of type (or Set nil) in its place.
 == tests/Lispish.Tests/ErrorCases/display-bad-data.lsp
-both 1:22-1:23 error wrong-type: this is an Integer | Give data a value that fits, or change its declared type.
+both 1:22-1:23 error wrong-type: this is an Integer | Pass a value of type String in its place.
 == tests/Lispish.Tests/ErrorCases/display-bad-mime.lsp
-both 1:10-1:15 error wrong-type: this is a Keyword | Give mime a value that fits, or change its declared type.
+both 1:10-1:15 error wrong-type: this is a Keyword | Pass a value of type String in its place.
 == tests/Lispish.Tests/ErrorCases/display-bad.lsp
 both 1:1-1:29 warning wrong-arity: The function display takes 2 arguments but is given 1
 both 1:11-1:16 warning undefined-symbol: 'image' is not defined | (show-image bytes) makes a picture to display, as in (display (show-image bytes)).
@@ -626,15 +628,15 @@ both 2:24-2:27 error wrong-type: System.Text.StringBuilder.Length cannot be set 
 == tests/Lispish.Tests/ErrorCases/dotnet-unknown-specialised-argument.lsp
 both 2:2-2:18 error unknown-type: no type is named DayOfWeek | Did you mean System.DayOfWeek?
 == tests/Lispish.Tests/ErrorCases/duck-path-after-data.lsp
-both 5:27-5:33 error wrong-type: this is a Keyword | Give path a value that fits, or change its declared type.
+both 5:27-5:33 error wrong-type: this is a Keyword | Pass a value of type String in its place.
 == tests/Lispish.Tests/ErrorCases/duck-path-not-a-string.lsp
-both 4:20-4:21 error wrong-type: this is an Integer | Give path a value that fits, or change its declared type.
+both 4:20-4:21 error wrong-type: this is an Integer | Pass a value of type String in its place.
 == tests/Lispish.Tests/ErrorCases/duck-sql-not-a-string.lsp
-both 5:11-5:16 error wrong-type: this is (Frame {:units Int64}) | Give query a value that fits, or change the declared type.
+both 5:11-5:16 error wrong-type: this is (Frame {:units Int64}) | Pass a value of type String in its place.
 == tests/Lispish.Tests/ErrorCases/duck-write-grouped.lsp
-both 5:21-5:46 error wrong-type: this is (GroupedFrame {:units Int64} {:units Int64}) | Give data a value that fits, or change the declared type.
+both 5:21-5:46 error wrong-type: this is (GroupedFrame {:units Int64} {:units Int64}) | Pass a value of type (or Frame Plan) in its place.
 == tests/Lispish.Tests/ErrorCases/duck-write-not-a-frame.lsp
-both 4:21-4:36 error wrong-type: this is a String | Give data a value that fits, or change its declared type.
+both 4:21-4:36 error wrong-type: this is a String | Pass a value of type (or Frame Plan) in its place.
 == tests/Lispish.Tests/ErrorCases/enum-case-misspelled.lsp
 strict 2:7-2:10 hint strict: hue returns (one-of :red :green), as worked out | Write it, so that it is checked and stays so.
 == tests/Lispish.Tests/ErrorCases/enum-compared-all-different.lsp
@@ -695,55 +697,55 @@ both 3:42-3:43 error flow-unbound-input: flow f: input "5" is not a node; did yo
 == tests/Lispish.Tests/ErrorCases/flow-empty.lsp
 both 1:19-1:20 warning undefined-symbol: 'f' is not defined
 == tests/Lispish.Tests/ErrorCases/flow-graph-add-node.lsp
-both 1:16-1:17 error wrong-type: this is an Integer | Give graph a value that fits, or change its declared type.
+both 1:16-1:17 error wrong-type: this is an Integer | Pass a value of type Map in its place.
 == tests/Lispish.Tests/ErrorCases/flow-graph-add-policy.lsp
-both 1:18-1:19 error wrong-type: this is an Integer | Give graph a value that fits, or change its declared type.
+both 1:18-1:19 error wrong-type: this is an Integer | Pass a value of type Map in its place.
 == tests/Lispish.Tests/ErrorCases/flow-graph-append.lsp
-both 1:19-1:20 error wrong-type: this is an Integer | Give graph a value that fits, or change its declared type.
+both 1:19-1:20 error wrong-type: this is an Integer | Pass a value of type Map in its place.
 == tests/Lispish.Tests/ErrorCases/flow-graph-check.lsp
-both 1:13-1:14 error wrong-type: this is an Integer | Give graph a value that fits, or change its declared type.
+both 1:13-1:14 error wrong-type: this is an Integer | Pass a value of type Map in its place.
 == tests/Lispish.Tests/ErrorCases/flow-graph-connect.lsp
-both 1:15-1:16 error wrong-type: this is an Integer | Give graph a value that fits, or change its declared type.
+both 1:15-1:16 error wrong-type: this is an Integer | Pass a value of type Map in its place.
 == tests/Lispish.Tests/ErrorCases/flow-graph-disconnect.lsp
-both 1:18-1:19 error wrong-type: this is an Integer | Give graph a value that fits, or change its declared type.
+both 1:18-1:19 error wrong-type: this is an Integer | Pass a value of type Map in its place.
 == tests/Lispish.Tests/ErrorCases/flow-graph-fixture.lsp
-both 1:20-1:21 error wrong-type: this is an Integer | Give graph a value that fits, or change its declared type.
+both 1:20-1:21 error wrong-type: this is an Integer | Pass a value of type Map in its place.
 == tests/Lispish.Tests/ErrorCases/flow-graph-info-not-a-flow.lsp
-both 1:18-1:19 error wrong-type: this is an Integer | Give fl a value that fits, or change its declared type.
+both 1:18-1:19 error wrong-type: this is an Integer | Pass a value of type Map in its place.
 == tests/Lispish.Tests/ErrorCases/flow-graph-inline.lsp
-both 1:14-1:15 error wrong-type: this is an Integer | Give graph a value that fits, or change its declared type.
+both 1:14-1:15 error wrong-type: this is an Integer | Pass a value of type Map in its place.
 == tests/Lispish.Tests/ErrorCases/flow-graph-outline.lsp
-both 1:15-1:16 error wrong-type: this is an Integer | Give graph a value that fits, or change its declared type.
+both 1:15-1:16 error wrong-type: this is an Integer | Pass a value of type Map in its place.
 == tests/Lispish.Tests/ErrorCases/flow-graph-reconnect.lsp
-both 1:17-1:18 error wrong-type: this is an Integer | Give graph a value that fits, or change its declared type.
+both 1:17-1:18 error wrong-type: this is an Integer | Pass a value of type Map in its place.
 == tests/Lispish.Tests/ErrorCases/flow-graph-remove-node.lsp
-both 1:19-1:20 error wrong-type: this is an Integer | Give graph a value that fits, or change its declared type.
+both 1:19-1:20 error wrong-type: this is an Integer | Pass a value of type Map in its place.
 == tests/Lispish.Tests/ErrorCases/flow-graph-replace-node.lsp
-both 1:20-1:21 error wrong-type: this is an Integer | Give graph a value that fits, or change its declared type.
+both 1:20-1:21 error wrong-type: this is an Integer | Pass a value of type Map in its place.
 == tests/Lispish.Tests/ErrorCases/flow-graph-run.lsp
-both 1:11-1:12 error wrong-type: this is an Integer | Give graph a value that fits, or change its declared type.
+both 1:11-1:12 error wrong-type: this is an Integer | Pass a value of type Map in its place.
 == tests/Lispish.Tests/ErrorCases/flow-graph-start.lsp
-both 1:13-1:14 error wrong-type: this is an Integer | Give graph a value that fits, or change its declared type.
+both 1:13-1:14 error wrong-type: this is an Integer | Pass a value of type Map in its place.
 == tests/Lispish.Tests/ErrorCases/flow-graph-validate.lsp
-both 1:16-1:17 error wrong-type: this is an Integer | Give graph a value that fits, or change its declared type.
+both 1:16-1:17 error wrong-type: this is an Integer | Pass a value of type Map in its place.
 == tests/Lispish.Tests/ErrorCases/flow-info-not-a-flow.lsp
-both 1:12-1:13 error wrong-type: this is an Integer | Give fl a value that fits, or change its declared type.
+both 1:12-1:13 error wrong-type: this is an Integer | Pass a value of type Map in its place.
 == tests/Lispish.Tests/ErrorCases/flow-node-no-descriptor.lsp
 both 2:4-2:5 error flow-unread-output: flow f: output is not read; connect it or end it with a sink
 both 3:3-3:16 error flow-bad-clause: flow f: a node is written (id descriptor [:in ref...])
 both 4:32-4:33 error flow-unbound-input: flow f: input "b" is not a node; did you mean "a"?
 == tests/Lispish.Tests/ErrorCases/flow-node-symbol.lsp
 both 1:14-1:15 warning undefined-symbol: 'f' is not defined
-both 2:21-2:23 error wrong-type: this is a Keyword | Give id a value that fits, or change its declared type.
+both 2:21-2:23 error wrong-type: this is a Keyword | Pass a value of type Symbol in its place.
 == tests/Lispish.Tests/ErrorCases/flow-nothing-connected.lsp
 both 1:10-1:11 error flow-unread-output: flow f: output is not read; connect it or end it with a sink
 == tests/Lispish.Tests/ErrorCases/flow-subscribe-every.lsp
-both 6:41-6:47 error wrong-type: this is a String | Give every a value that fits, or change its declared type.
+both 6:41-6:47 error wrong-type: this is a String | Pass a value of type (or Integer nil) in its place.
 == tests/Lispish.Tests/ErrorCases/flow-unknown-clause.lsp
 both 2:4-2:5 error flow-unread-output: flow f: output is not read; connect it or end it with a sink
 both 3:3-3:4 error flow-bad-clause: flow f: a clause of a flow is a list, such as (id descriptor [:in ref...])
 == tests/Lispish.Tests/ErrorCases/flow-watch-not-a-flow.lsp
-both 1:8-1:9 error wrong-type: this is an Integer | Give fl a value that fits, or change its declared type.
+both 1:8-1:9 error wrong-type: this is an Integer | Pass a value of type Map in its place.
 == tests/Lispish.Tests/ErrorCases/fn-literal-argument-outside.lsp
 both 1:6-1:11 warning shadowed-form: 'names' hides the built-in form 'names' here; lisp/names is still the built-in one
 both 2:10-2:11 warning undefined-symbol: '%' is not defined | (mod a b) gives the remainder.
@@ -823,11 +825,11 @@ strict 3:7-3:10 error strict: what two returns is unknown | Write :returns and a
 both 4:13-4:25 warning wrong-arity: The function two takes 2 arguments but is given 1
 == tests/Lispish.Tests/ErrorCases/frames-agg-own-inside.lsp
 strict 3:7-3:11 error strict: what boom returns is unknown | Write :returns and a type after its parameters.
-both 3:23-3:24 error wrong-type: this is an Integer | Give coll a value that fits, or change its declared type.
+both 3:23-3:24 error wrong-type: this is an Integer | Pass a value of type (or Seq nil) in its place.
 == tests/Lispish.Tests/ErrorCases/frames-agg-unknown.lsp
 both 3:18-3:23 error unknown-column: there is no column :unit; the columns are :fruit :units | Did you mean :units?
 == tests/Lispish.Tests/ErrorCases/frames-append-grouped.lsp
-both 3:13-3:34 error wrong-type: this is (GroupedFrame {:fruit String :units Int64} {:fruit String}) | Give frames a value that fits, or change the declared type.
+both 3:13-3:34 error wrong-type: this is (GroupedFrame {:fruit String :units Int64} {:fruit String}) | Pass a value of type (or Frame Plan) in its place.
 == tests/Lispish.Tests/ErrorCases/frames-arity-column.lsp
 both 3:1-3:13 warning wrong-arity: The function f/column takes 2 arguments but is given 1
 == tests/Lispish.Tests/ErrorCases/frames-arity-head.lsp
@@ -841,32 +843,32 @@ both 3:1-3:12 warning wrong-arity: The macro f/where takes 2 arguments but is gi
 == tests/Lispish.Tests/ErrorCases/frames-arity-with-.lsp
 both 3:1-3:9 warning wrong-arity: The macro f/with takes at least 1 argument but is given 0
 == tests/Lispish.Tests/ErrorCases/frames-batch-size-type.lsp
-both 3:10-3:13 error wrong-type: this is a String | Give size a value that fits, or change its declared type.
+both 3:10-3:13 error wrong-type: this is a String | Pass a value of type Integer in its place.
 == tests/Lispish.Tests/ErrorCases/frames-batch-swapped.lsp
-both 3:10-3:11 error wrong-type: this is (Frame {:units Int64}) | Give size a value that fits, or change the declared type.
+both 3:10-3:11 error wrong-type: this is (Frame {:units Int64}) | Pass a value of type Integer in its place.
 == tests/Lispish.Tests/ErrorCases/frames-cell-number.lsp
-both 3:11-3:14 error wrong-type: this is a String | Give index a value that fits, or change its declared type.
+both 3:11-3:14 error wrong-type: this is a String | Pass a value of type Integer in its place.
 == tests/Lispish.Tests/ErrorCases/frames-cell-swapped.lsp
-both 3:11-3:17 error wrong-type: this is a Keyword | Give index a value that fits, or change its declared type.
-both 3:18-3:19 error wrong-type: this is an Integer | Give name a value that fits, or change its declared type.
+both 3:11-3:17 error wrong-type: this is a Keyword | Pass a value of type Integer in its place.
+both 3:18-3:19 error wrong-type: this is an Integer | Pass a value of type (or Keyword String) in its place.
 == tests/Lispish.Tests/ErrorCases/frames-chart-grouped.lsp
-both 3:8-3:29 error wrong-type: this is (GroupedFrame {:fruit String :units Int64 :kind String} {:fruit String}) | Give frame a value that fits, or change the declared type.
+both 3:8-3:29 error wrong-type: this is (GroupedFrame {:fruit String :units Int64 :kind String} {:fruit String}) | Pass a value of type (or Frame Plan) in its place.
 == tests/Lispish.Tests/ErrorCases/frames-chart-histogram-no-column.lsp
 both 3:1-3:16 warning wrong-arity: The function f/histogram takes at least 2 arguments but is given 1
 == tests/Lispish.Tests/ErrorCases/frames-chart-not-a-frame.lsp
-both 3:8-3:37 error wrong-type: this is a Vector | Give frame a value that fits, or change its declared type.
+both 3:8-3:37 error wrong-type: this is a Vector | Pass a value of type (or Frame Plan) in its place.
 == tests/Lispish.Tests/ErrorCases/frames-chart-unknown-column.lsp
 both 3:23-3:28 error unknown-column: there is no column :unit; the columns are :fruit :units :kind | Did you mean :units?
 == tests/Lispish.Tests/ErrorCases/frames-chart-unknown-option.lsp
 both 3:30-3:36 warning wrong-keyword: f/bar: unknown keyword :titel; it takes :x, :y, :series, :title, :width, :height, :theme | Did you mean :title?
 == tests/Lispish.Tests/ErrorCases/frames-collect-frame-path.lsp
-both 2:12-2:23 error wrong-type: this is a String | Give plan a value that fits, or change its declared type.
+both 2:12-2:23 error wrong-type: this is a String | Pass a value of type (or Frame GroupedFrame Plan) in its place.
 == tests/Lispish.Tests/ErrorCases/frames-collect-number.lsp
-both 2:12-2:13 error wrong-type: this is an Integer | Give plan a value that fits, or change its declared type.
+both 2:12-2:13 error wrong-type: this is an Integer | Pass a value of type (or Frame GroupedFrame Plan) in its place.
 == tests/Lispish.Tests/ErrorCases/frames-column-name-type.lsp
-both 3:13-3:14 error wrong-type: this is an Integer | Give name a value that fits, or change its declared type.
+both 3:13-3:14 error wrong-type: this is an Integer | Pass a value of type (or Keyword String) in its place.
 == tests/Lispish.Tests/ErrorCases/frames-column-of-channel.lsp
-both 3:11-3:38 error wrong-type: this is a Chan | Give frame a value that fits, or change the declared type.
+both 3:11-3:38 error wrong-type: this is a Chan | Pass a value of type Frame in its place.
 == tests/Lispish.Tests/ErrorCases/frames-columns-lengths-from-function.lsp
 strict 2:7-2:11 hint strict: make returns (Frame {:fruit String :price Any}), as worked out | Write it, so that it is checked and stays so.
 == tests/Lispish.Tests/ErrorCases/frames-csv-missing.lsp
@@ -878,79 +880,79 @@ both 3:19-3:24 error unknown-column: there is no column :nope; the columns are :
 == tests/Lispish.Tests/ErrorCases/frames-drop-unknown.lsp
 both 3:11-3:16 error unknown-column: there is no column :nope; the columns are :fruit :units | The columns are :fruit :units.
 == tests/Lispish.Tests/ErrorCases/frames-explain-frame.lsp
-both 2:12-2:40 error wrong-type: this is (Frame {:fruit String}) | Give plan a value that fits, or change the declared type.
+both 2:12-2:40 error wrong-type: this is (Frame {:fruit String}) | Pass a value of type Plan in its place.
 == tests/Lispish.Tests/ErrorCases/frames-fill-missing-unknown.lsp
 both 3:19-3:24 error unknown-column: there is no column :nope; the columns are :fruit :units | The columns are :fruit :units.
 == tests/Lispish.Tests/ErrorCases/frames-frame-append.lsp
-both 3:13-3:14 error wrong-type: this is an Integer | Give frames a value that fits, or change its declared type.
+both 3:13-3:14 error wrong-type: this is an Integer | Pass a value of type (or Frame Plan) in its place.
 == tests/Lispish.Tests/ErrorCases/frames-frame-cell.lsp
-both 3:9-3:10 error wrong-type: this is an Integer | Give frame a value that fits, or change its declared type.
+both 3:9-3:10 error wrong-type: this is an Integer | Pass a value of type Frame in its place.
 == tests/Lispish.Tests/ErrorCases/frames-frame-column-names.lsp
-both 3:17-3:18 error wrong-type: this is an Integer | Give frame a value that fits, or change its declared type.
+both 3:17-3:18 error wrong-type: this is an Integer | Pass a value of type Frame in its place.
 == tests/Lispish.Tests/ErrorCases/frames-frame-column.lsp
-both 3:11-3:12 error wrong-type: this is an Integer | Give frame a value that fits, or change its declared type.
+both 3:11-3:12 error wrong-type: this is an Integer | Pass a value of type Frame in its place.
 == tests/Lispish.Tests/ErrorCases/frames-frame-describe.lsp
-both 3:13-3:14 error wrong-type: this is an Integer | Give frame a value that fits, or change its declared type.
+both 3:13-3:14 error wrong-type: this is an Integer | Pass a value of type (or Frame Plan) in its place.
 == tests/Lispish.Tests/ErrorCases/frames-frame-distinct.lsp
-both 3:13-3:14 error wrong-type: this is an Integer | Give frame a value that fits, or change its declared type.
+both 3:13-3:14 error wrong-type: this is an Integer | Pass a value of type (or Frame Plan) in its place.
 == tests/Lispish.Tests/ErrorCases/frames-frame-drop-missing.lsp
-both 3:17-3:18 error wrong-type: this is an Integer | Give frame a value that fits, or change its declared type.
+both 3:17-3:18 error wrong-type: this is an Integer | Pass a value of type (or Frame Plan) in its place.
 == tests/Lispish.Tests/ErrorCases/frames-frame-drop.lsp
-both 3:9-3:10 error wrong-type: this is an Integer | Give frame a value that fits, or change its declared type.
+both 3:9-3:10 error wrong-type: this is an Integer | Pass a value of type (or Frame Plan) in its place.
 == tests/Lispish.Tests/ErrorCases/frames-frame-fill-missing.lsp
-both 3:17-3:18 error wrong-type: this is an Integer | Give frame a value that fits, or change its declared type.
+both 3:17-3:18 error wrong-type: this is an Integer | Pass a value of type (or Frame Plan) in its place.
 == tests/Lispish.Tests/ErrorCases/frames-frame-grouped.lsp
-both 3:9-3:30 error wrong-type: this is (GroupedFrame {:fruit String :units Int64} {:fruit String}) | Give frame a value that fits, or change the declared type.
+both 3:9-3:30 error wrong-type: this is (GroupedFrame {:fruit String :units Int64} {:fruit String}) | Pass a value of type (or Frame Plan) in its place.
 == tests/Lispish.Tests/ErrorCases/frames-frame-head.lsp
-both 3:9-3:10 error wrong-type: this is an Integer | Give frame a value that fits, or change its declared type.
+both 3:9-3:10 error wrong-type: this is an Integer | Pass a value of type (or Frame Plan) in its place.
 == tests/Lispish.Tests/ErrorCases/frames-frame-join-left.lsp
-both 3:9-3:10 error wrong-type: this is an Integer | Give left a value that fits, or change its declared type.
+both 3:9-3:10 error wrong-type: this is an Integer | Pass a value of type (or Frame Plan) in its place.
 == tests/Lispish.Tests/ErrorCases/frames-frame-join-right.lsp
-both 3:11-3:12 error wrong-type: this is an Integer | Give right a value that fits, or change its declared type.
+both 3:11-3:12 error wrong-type: this is an Integer | Pass a value of type (or Frame Plan) in its place.
 == tests/Lispish.Tests/ErrorCases/frames-frame-pivot-longer.lsp
-both 3:17-3:18 error wrong-type: this is an Integer | Give frame a value that fits, or change its declared type.
+both 3:17-3:18 error wrong-type: this is an Integer | Pass a value of type (or Frame Plan) in its place.
 == tests/Lispish.Tests/ErrorCases/frames-frame-pivot-wider.lsp
-both 3:16-3:17 error wrong-type: this is an Integer | Give frame a value that fits, or change its declared type.
+both 3:16-3:17 error wrong-type: this is an Integer | Pass a value of type (or Frame Plan) in its place.
 == tests/Lispish.Tests/ErrorCases/frames-frame-rename.lsp
-both 3:11-3:12 error wrong-type: this is an Integer | Give frame a value that fits, or change its declared type.
+both 3:11-3:12 error wrong-type: this is an Integer | Pass a value of type (or Frame Plan) in its place.
 == tests/Lispish.Tests/ErrorCases/frames-frame-row.lsp
-both 3:8-3:16 error wrong-type: this is a Vector | Give frame a value that fits, or change its declared type.
+both 3:8-3:16 error wrong-type: this is a Vector | Pass a value of type Frame in its place.
 == tests/Lispish.Tests/ErrorCases/frames-frame-rows-value.lsp
-both 3:11-3:19 error wrong-type: this is a Vector | Give frame a value that fits, or change its declared type.
+both 3:11-3:19 error wrong-type: this is a Vector | Pass a value of type (or Frame Plan) in its place.
 == tests/Lispish.Tests/ErrorCases/frames-frame-schema.lsp
-both 3:11-3:22 error wrong-type: this is a String | Give frame a value that fits, or change its declared type.
+both 3:11-3:22 error wrong-type: this is a String | Pass a value of type Frame in its place.
 == tests/Lispish.Tests/ErrorCases/frames-frame-select.lsp
-both 3:11-3:12 error wrong-type: this is an Integer | Give frame a value that fits, or change its declared type.
+both 3:11-3:12 error wrong-type: this is an Integer | Pass a value of type (or Frame Plan) in its place.
 == tests/Lispish.Tests/ErrorCases/frames-frame-shape.lsp
-both 3:10-3:13 error wrong-type: this is nil | To let frame be nil, declare it as (or Frame nil).
+both 3:10-3:13 error wrong-type: this is nil | Pass a value of type Frame in its place.
 == tests/Lispish.Tests/ErrorCases/frames-frame-show.lsp
-both 3:13-3:14 error wrong-type: this is an Integer | Give frame a value that fits, or change its declared type.
+both 3:13-3:14 error wrong-type: this is an Integer | Pass a value of type (or Frame GroupedFrame) in its place.
 == tests/Lispish.Tests/ErrorCases/frames-frame-tail.lsp
-both 3:9-3:10 error wrong-type: this is an Integer | Give frame a value that fits, or change its declared type.
+both 3:9-3:10 error wrong-type: this is an Integer | Pass a value of type (or Frame Plan) in its place.
 == tests/Lispish.Tests/ErrorCases/frames-frame-thread.lsp
-both 3:5-3:6 error wrong-type: this is an Integer | Give frame a value that fits, or change its declared type.
+both 3:5-3:6 error wrong-type: this is an Integer | Pass a value of type (or Frame Plan) in its place.
 == tests/Lispish.Tests/ErrorCases/frames-frame-to-csv.lsp
-both 3:11-3:12 error wrong-type: this is an Integer | Give frame a value that fits, or change its declared type.
+both 3:11-3:12 error wrong-type: this is an Integer | Pass a value of type Frame in its place.
 == tests/Lispish.Tests/ErrorCases/frames-frame-to-html.lsp
-both 3:12-3:13 error wrong-type: this is an Integer | Give frame a value that fits, or change its declared type.
+both 3:12-3:13 error wrong-type: this is an Integer | Pass a value of type Frame in its place.
 == tests/Lispish.Tests/ErrorCases/frames-frame-to-json.lsp
-both 3:12-3:13 error wrong-type: this is an Integer | Give frame a value that fits, or change its declared type.
+both 3:12-3:13 error wrong-type: this is an Integer | Pass a value of type Frame in its place.
 == tests/Lispish.Tests/ErrorCases/frames-frame-to-markdown.lsp
-both 3:16-3:17 error wrong-type: this is an Integer | Give frame a value that fits, or change its declared type.
+both 3:16-3:17 error wrong-type: this is an Integer | Pass a value of type Frame in its place.
 == tests/Lispish.Tests/ErrorCases/frames-frame-write.lsp
-both 3:10-3:11 error wrong-type: this is an Integer | Give frame a value that fits, or change its declared type.
+both 3:10-3:11 error wrong-type: this is an Integer | Pass a value of type Frame in its place.
 == tests/Lispish.Tests/ErrorCases/frames-from-chan-frame.lsp
-both 3:14-3:16 error wrong-type: this is (Frame {:units Int64}) | Give channel a value that fits, or change the declared type.
+both 3:14-3:16 error wrong-type: this is (Frame {:units Int64}) | Pass a value of type Chan in its place.
 == tests/Lispish.Tests/ErrorCases/frames-from-chan-vector.lsp
-both 3:14-3:19 error wrong-type: this is a Vector | Give channel a value that fits, or change its declared type.
+both 3:14-3:19 error wrong-type: this is a Vector | Pass a value of type Chan in its place.
 == tests/Lispish.Tests/ErrorCases/frames-from-channel.lsp
-both 3:9-3:36 error wrong-type: this is a Chan | Give items a value that fits, or change the declared type.
+both 3:9-3:36 error wrong-type: this is a Chan | Pass a value of type (or Seq nil) in its place.
 == tests/Lispish.Tests/ErrorCases/frames-from-not-sequence.lsp
-both 2:9-2:10 error wrong-type: this is an Integer | Give items a value that fits, or change its declared type.
+both 2:9-2:10 error wrong-type: this is an Integer | Pass a value of type (or Seq nil) in its place.
 == tests/Lispish.Tests/ErrorCases/frames-group-by-unknown.lsp
 both 3:15-3:20 error unknown-column: there is no column :unit; the columns are :fruit :units | Did you mean :units?
 == tests/Lispish.Tests/ErrorCases/frames-head-not-number.lsp
-both 3:11-3:13 error wrong-type: this is a Keyword | Give count a value that fits, or change its declared type.
+both 3:11-3:13 error wrong-type: this is a Keyword | Pass a value of type Integer in its place.
 == tests/Lispish.Tests/ErrorCases/frames-join-on-item.lsp
 both 3:25-3:30 error unknown-column: there is no column :nope; the columns are :fruit :units | The columns are :fruit :units.
 == tests/Lispish.Tests/ErrorCases/frames-join-on-map-left.lsp
@@ -962,21 +964,21 @@ both 3:35-3:39 warning wrong-keyword: f/join: keyword :how given twice | Write :
 == tests/Lispish.Tests/ErrorCases/frames-join-option.lsp
 both 3:24-3:28 warning wrong-keyword: f/join: unknown keyword :hwo; it takes :on, :how, :suffix | Did you mean :how?
 == tests/Lispish.Tests/ErrorCases/frames-lazy-not-a-frame.lsp
-both 2:9-2:27 error wrong-type: this is a Vector | Give frame a value that fits, or change its declared type.
+both 2:9-2:27 error wrong-type: this is a Vector | Pass a value of type (or Frame Plan) in its place.
 == tests/Lispish.Tests/ErrorCases/frames-nonframe.lsp
-both 2:9-2:10 error wrong-type: this is an Integer | Give frame a value that fits, or change its declared type.
+both 2:9-2:10 error wrong-type: this is an Integer | Pass a value of type (or Frame Plan) in its place.
 == tests/Lispish.Tests/ErrorCases/frames-parse-csv-not-string.lsp
-both 2:14-2:15 error wrong-type: this is an Integer | Give text a value that fits, or change its declared type.
+both 2:14-2:15 error wrong-type: this is an Integer | Pass a value of type String in its place.
 == tests/Lispish.Tests/ErrorCases/frames-parse-csv-option.lsp
 both 2:18-2:22 warning wrong-keyword: f/parse-csv: unknown keyword :sep; it takes :separator, :types, :infer, :max-record, :short-rows, :long-rows | Its keywords are :separator, :types, :infer, :max-record, :short-rows and :long-rows.
 == tests/Lispish.Tests/ErrorCases/frames-parse-html-not-string.lsp
-both 2:15-2:16 error wrong-type: this is an Integer | Give text a value that fits, or change its declared type.
+both 2:15-2:16 error wrong-type: this is an Integer | Pass a value of type String in its place.
 == tests/Lispish.Tests/ErrorCases/frames-parse-json-option.lsp
 both 2:20-2:26 warning wrong-keyword: f/parse-json: unknown keyword :infer; it takes :types | Its only keyword is :types.
 == tests/Lispish.Tests/ErrorCases/frames-parse-markdown-not-string.lsp
-both 2:19-2:20 error wrong-type: this is an Integer | Give text a value that fits, or change its declared type.
+both 2:19-2:20 error wrong-type: this is an Integer | Pass a value of type String in its place.
 == tests/Lispish.Tests/ErrorCases/frames-pivot-longer-not-vector.lsp
-both 3:19-3:25 error wrong-type: this is a Keyword | Give columns a value that fits, or change its declared type.
+both 3:19-3:25 error wrong-type: this is a Keyword | Pass a value of type (or List Vector) in its place.
 == tests/Lispish.Tests/ErrorCases/frames-pivot-longer-option.lsp
 both 3:28-3:36 warning wrong-keyword: f/pivot-longer: unknown keyword :name-to; it takes :names-to, :values-to | Did you mean :names-to?
 == tests/Lispish.Tests/ErrorCases/frames-pivot-longer-unknown.lsp
@@ -986,40 +988,40 @@ strict 3:77-3:78 error strict: the type of v is unknown until it runs | Declare 
 == tests/Lispish.Tests/ErrorCases/frames-pivot-wider-unknown.lsp
 both 3:30-3:37 error unknown-column: there is no column :fruity; the columns are :day :fruit :units | Did you mean :fruit?
 == tests/Lispish.Tests/ErrorCases/frames-plan-as-frame.lsp
-both 3:11-3:15 error wrong-type: this is (Plan {:fruit String :units Int64}) | Give frame a value that fits, or change the declared type.
+both 3:11-3:15 error wrong-type: this is (Plan {:fruit String :units Int64}) | Pass a value of type Frame in its place.
 == tests/Lispish.Tests/ErrorCases/frames-plan-fails-at-collect.lsp
 both 3:35-3:36 error wrong-type: :fruit is a String, compared with an Integer | Compare it with a String.
 == tests/Lispish.Tests/ErrorCases/frames-plan-from.lsp
-both 3:9-3:13 error wrong-type: this is (Plan {:fruit String :units Int64}) | Give items a value that fits, or change the declared type.
+both 3:9-3:13 error wrong-type: this is (Plan {:fruit String :units Int64}) | Pass a value of type (or Seq nil) in its place.
 == tests/Lispish.Tests/ErrorCases/frames-plan-unknown-column.lsp
 both 3:18-3:23 error unknown-column: there is no column :unit; the columns are :fruit :units | Did you mean :units?
 == tests/Lispish.Tests/ErrorCases/frames-read-path-type.lsp
-both 2:9-2:10 error wrong-type: this is an Integer | Give path a value that fits, or change its declared type.
+both 2:9-2:10 error wrong-type: this is an Integer | Pass a value of type String in its place.
 == tests/Lispish.Tests/ErrorCases/frames-rename-name-type.lsp
-both 3:20-3:21 error wrong-type: this is an Integer | Give names a value that fits, or change its declared type.
+both 3:20-3:21 error wrong-type: this is an Integer | Pass a value of type (or Keyword String) in its place.
 == tests/Lispish.Tests/ErrorCases/frames-rename-unknown.lsp
 both 3:13-3:18 error unknown-column: there is no column :unit; the columns are :fruit :units | Did you mean :units?
 == tests/Lispish.Tests/ErrorCases/frames-row-number.lsp
-both 3:10-3:13 error wrong-type: this is a String | Give index a value that fits, or change its declared type.
+both 3:10-3:13 error wrong-type: this is a String | Pass a value of type Integer in its place.
 == tests/Lispish.Tests/ErrorCases/frames-rows-header.lsp
-both 2:9-2:10 error wrong-type: this is an Integer | Give names a value that fits, or change its declared type.
+both 2:9-2:10 error wrong-type: this is an Integer | Pass a value of type (or Seq nil) in its place.
 == tests/Lispish.Tests/ErrorCases/frames-rows-not-rows.lsp
-both 2:14-2:15 error wrong-type: this is an Integer | Give data a value that fits, or change its declared type.
+both 2:14-2:15 error wrong-type: this is an Integer | Pass a value of type (or Seq nil) in its place.
 == tests/Lispish.Tests/ErrorCases/frames-select-in-function.lsp
 strict 3:7-3:8 hint strict: g returns (or Frame Plan), as worked out | Write it, so that it is checked and stays so.
 strict 4:13-4:14 error strict: the type of d is unknown until it runs | Declare what d takes, or check it with expect or matches? before the call.
 == tests/Lispish.Tests/ErrorCases/frames-select-map.lsp
 both 3:35-3:40 error unknown-column: there is no column :unit; the columns are :fruit :units | Did you mean :units?
 == tests/Lispish.Tests/ErrorCases/frames-select-name-type.lsp
-both 3:13-3:14 error wrong-type: this is an Integer | Give names a value that fits, or change its declared type.
+both 3:13-3:14 error wrong-type: this is an Integer | Pass a value of type (or Keyword String) in its place.
 == tests/Lispish.Tests/ErrorCases/frames-select-thread.lsp
 both 4:15-4:20 error unknown-column: there is no column :unit; the columns are :fruit :units | Did you mean :units?
 == tests/Lispish.Tests/ErrorCases/frames-select-unknown.lsp
 both 3:13-3:18 error unknown-column: there is no column :unit; the columns are :fruit :units | Did you mean :units?
 == tests/Lispish.Tests/ErrorCases/frames-select-vector.lsp
-both 3:13-3:28 error wrong-type: this is a Vector | Give names a value that fits, or change its declared type.
+both 3:13-3:28 error wrong-type: this is a Vector | Pass a value of type (or Keyword String) in its place.
 == tests/Lispish.Tests/ErrorCases/frames-show-frame-limit-type.lsp
-both 3:22-3:27 error wrong-type: this is a String | Give limit a value that fits, or change its declared type.
+both 3:22-3:27 error wrong-type: this is a String | Pass a value of type (or Integer nil) in its place.
 == tests/Lispish.Tests/ErrorCases/frames-sink-mixture.lsp
 strict 4:7-4:12 hint strict: label returns (or Double String), as worked out | Write it, so that it is checked and stays so.
 == tests/Lispish.Tests/ErrorCases/frames-sink-short-rows.lsp
@@ -1027,7 +1029,7 @@ both 2:40-2:51 warning wrong-keyword: f/sink: unknown keyword :short-rows; it ta
 == tests/Lispish.Tests/ErrorCases/frames-sort-by-unknown.lsp
 both 3:14-3:19 error unknown-column: there is no column :nope; the columns are :fruit :units | The columns are :fruit :units.
 == tests/Lispish.Tests/ErrorCases/frames-tail-not-number.lsp
-both 3:11-3:13 error wrong-type: this is a Keyword | Give count a value that fits, or change its declared type.
+both 3:11-3:13 error wrong-type: this is a Keyword | Pass a value of type Integer in its place.
 == tests/Lispish.Tests/ErrorCases/frames-where-in-function.lsp
 strict 3:7-3:8 error strict: what g returns is unknown | Write :returns and a type after its parameters.
 == tests/Lispish.Tests/ErrorCases/frames-where-nocolumn.lsp
@@ -1052,7 +1054,7 @@ both 3:19-3:20 hint unused: 'y' is never used
 == tests/Lispish.Tests/ErrorCases/frames-with-type.lsp
 both 3:17-3:23 error wrong-type: :fruit is a String, but a number is needed | Give a number, or convert it first.
 == tests/Lispish.Tests/ErrorCases/frames-write-path-type.lsp
-both 3:12-3:13 error wrong-type: this is an Integer | Give path a value that fits, or change its declared type.
+both 3:12-3:13 error wrong-type: this is an Integer | Pass a value of type String in its place.
 == tests/Lispish.Tests/ErrorCases/generic-type-arity.lsp
 strict 3:7-3:11 error strict: what swap returns is unknown | Write :returns and a type after its parameters.
 == tests/Lispish.Tests/ErrorCases/generic-type-items.lsp
@@ -1091,7 +1093,7 @@ strict 1:7-1:14 error strict: what connect returns is unknown | Write :returns a
 strict 1:7-1:12 error strict: what chart returns is unknown | Write :returns and a type after its parameters.
 both 2:10-2:16 warning wrong-keyword: chart: unknown keyword :titel; it takes :title | Did you mean :title?
 == tests/Lispish.Tests/ErrorCases/keys-nonmap.lsp
-both 1:7-1:17 error wrong-type: this is (List Integer) | Give map a value that fits, or change the declared type.
+both 1:7-1:17 error wrong-type: this is (List Integer) | Pass a value of type (or Map nil) in its place.
 == tests/Lispish.Tests/ErrorCases/keyword-unknown.lsp
 strict 1:7-1:8 error strict: what f returns is unknown | Write :returns and a type after its parameters.
 both 2:4-2:10 warning wrong-keyword: f: unknown keyword :widht; it takes :width | Did you mean :width?
@@ -1118,7 +1120,7 @@ both 1:18-1:24 warning bad-form: :types does not take this | Did you mean :stric
 == tests/Lispish.Tests/ErrorCases/language-written-twice.lsp
 both 2:1-2:25 error bad-form: a second (language ...) | Write every setting in one (language ...).
 == tests/Lispish.Tests/ErrorCases/lazy-error.lsp
-both 1:27-1:30 error wrong-type: this is a String | Give numbers a value that fits, or change its declared type.
+both 1:27-1:30 error wrong-type: this is a String | Pass a value of type Number in its place.
 == tests/Lispish.Tests/ErrorCases/lazy-item-wrong.lsp
 strict 1:7-1:12 hint strict: total returns Number, as worked out | Write it, so that it is checked and stays so.
 == tests/Lispish.Tests/ErrorCases/let-clojure-shape.lsp
@@ -1130,83 +1132,83 @@ both 1:6-1:13 error bad-form: each name and its value are in a list of their own
 == tests/Lispish.Tests/ErrorCases/let-pairs-in-vector.lsp
 both 1:7-1:12 warning bad-form: this name and value are in a list of their own | Write the names and values one after another. Did you mean:\n    (let [x 1] x)
 == tests/Lispish.Tests/ErrorCases/lib-abs-string.lsp
-both 1:15-1:19 error wrong-type: this is a String | Give x a value that fits, or change its declared type.
+both 1:15-1:19 error wrong-type: this is a String | Pass a value of type Number in its place.
 == tests/Lispish.Tests/ErrorCases/lib-call-bad-timeout.lsp
-both 1:37-1:40 error wrong-type: this is a String | Give timeout a value that fits, or change its declared type.
+both 1:37-1:40 error wrong-type: this is a String | Pass a value of type (or Integer nil) in its place.
 == tests/Lispish.Tests/ErrorCases/lib-call-not-server.lsp
-both 1:23-1:24 error wrong-type: this is an Integer | Give server a value that fits, or change its declared type.
+both 1:23-1:24 error wrong-type: this is an Integer | Pass a value of type (or Keyword Pid) in its place.
 == tests/Lispish.Tests/ErrorCases/lib-comp-not-fn.lsp
-both 1:18-1:19 error wrong-type: this is an Integer | Give fs a value that fits, or change its declared type.
+both 1:18-1:19 error wrong-type: this is an Integer | Pass a value of type Function in its place.
 == tests/Lispish.Tests/ErrorCases/lib-complement-not-fn.lsp
-both 1:23-1:24 error wrong-type: this is an Integer | Give f a value that fits, or change its declared type.
+both 1:23-1:24 error wrong-type: this is an Integer | Pass a value of type Function in its place.
 == tests/Lispish.Tests/ErrorCases/lib-concat-not-coll.lsp
-both 1:27-1:28 error wrong-type: this is an Integer | Give colls a value that fits, or change its declared type.
+both 1:27-1:28 error wrong-type: this is an Integer | Pass a value of type (or Seq nil) in its place.
 == tests/Lispish.Tests/ErrorCases/lib-dec-string.lsp
-both 1:15-1:18 error wrong-type: this is a String | Give x a value that fits, or change its declared type.
+both 1:15-1:18 error wrong-type: this is a String | Pass a value of type Number in its place.
 == tests/Lispish.Tests/ErrorCases/lib-distinct-coll.lsp
-both 1:11-1:12 error wrong-type: this is an Integer | Give coll a value that fits, or change its declared type.
+both 1:11-1:12 error wrong-type: this is an Integer | Pass a value of type (or Seq nil) in its place.
 == tests/Lispish.Tests/ErrorCases/lib-dotimes-not-number.lsp
 both 1:13-1:16 error wrong-type: this is a String | Give n a value that fits, or change its declared type.
 == tests/Lispish.Tests/ErrorCases/lib-every-not-coll.lsp
-both 1:23-1:24 error wrong-type: this is an Integer | Give coll a value that fits, or change its declared type.
+both 1:23-1:24 error wrong-type: this is an Integer | Pass a value of type (or Seq nil) in its place.
 == tests/Lispish.Tests/ErrorCases/lib-every-not-fn.lsp
-both 1:18-1:19 error wrong-type: this is an Integer | Give pred a value that fits, or change its declared type.
+both 1:18-1:19 error wrong-type: this is an Integer | Pass a value of type Function in its place.
 == tests/Lispish.Tests/ErrorCases/lib-flatten-not-coll.lsp
-both 1:19-1:20 error wrong-type: this is an Integer | Give coll a value that fits, or change its declared type.
+both 1:19-1:20 error wrong-type: this is an Integer | Pass a value of type (or Seq nil) in its place.
 == tests/Lispish.Tests/ErrorCases/lib-inc-nil.lsp
-both 1:15-1:18 error wrong-type: this is nil | To let x be nil, declare it as (or Number nil).
+both 1:15-1:18 error wrong-type: this is nil | Pass a value of type Number in its place.
 == tests/Lispish.Tests/ErrorCases/lib-last-not-coll.lsp
-both 1:16-1:17 error wrong-type: this is an Integer | Give coll a value that fits, or change its declared type.
+both 1:16-1:17 error wrong-type: this is an Integer | Pass a value of type (or Seq nil) in its place.
 == tests/Lispish.Tests/ErrorCases/lib-mapcat-coll.lsp
-both 1:14-1:15 error wrong-type: this is an Integer | Give coll a value that fits, or change its declared type.
+both 1:14-1:15 error wrong-type: this is an Integer | Pass a value of type (or Seq nil) in its place.
 == tests/Lispish.Tests/ErrorCases/lib-mapcat-f.lsp
-both 1:9-1:10 error wrong-type: this is an Integer | Give f a value that fits, or change its declared type.
+both 1:9-1:10 error wrong-type: this is an Integer | Pass a value of type Function in its place.
 == tests/Lispish.Tests/ErrorCases/lib-max-not-number.lsp
-both 1:15-1:18 error wrong-type: this is a String | Give x a value that fits, or change its declared type.
+both 1:15-1:18 error wrong-type: this is a String | Pass a value of type (or Char Number) in its place.
 == tests/Lispish.Tests/ErrorCases/lib-max-rest-not-number.lsp
-both 1:17-1:20 error wrong-type: this is a String | Give more a value that fits, or change its declared type.
+both 1:17-1:20 error wrong-type: this is a String | Pass a value of type (or Char Number) in its place.
 == tests/Lispish.Tests/ErrorCases/lib-min-not-number.lsp
-both 1:15-1:18 error wrong-type: this is a String | Give x a value that fits, or change its declared type.
+both 1:15-1:18 error wrong-type: this is a String | Pass a value of type (or Char Number) in its place.
 == tests/Lispish.Tests/ErrorCases/lib-min-rest-not-number.lsp
-both 1:17-1:20 error wrong-type: this is nil | To let more be nil, declare it as (or (or Char Number) nil).
+both 1:17-1:20 error wrong-type: this is nil | Pass a value of type (or Char Number) in its place.
 == tests/Lispish.Tests/ErrorCases/lib-neg-nil.lsp
-both 1:16-1:19 error wrong-type: this is nil | To let x be nil, declare it as (or Number nil).
+both 1:16-1:19 error wrong-type: this is nil | Pass a value of type Number in its place.
 == tests/Lispish.Tests/ErrorCases/lib-partial-not-fn.lsp
-both 1:17-1:18 error wrong-type: this is an Integer | Give f a value that fits, or change its declared type.
+both 1:17-1:18 error wrong-type: this is an Integer | Pass a value of type Function in its place.
 == tests/Lispish.Tests/ErrorCases/lib-pos-nil.lsp
-both 1:16-1:19 error wrong-type: this is nil | To let x be nil, declare it as (or Number nil).
+both 1:16-1:19 error wrong-type: this is nil | Pass a value of type Number in its place.
 == tests/Lispish.Tests/ErrorCases/lib-range-not-number.lsp
-both 1:19-1:23 error wrong-type: this is a String | Give bounds a value that fits, or change its declared type.
+both 1:19-1:23 error wrong-type: this is a String | Pass a value of type Number in its place.
 == tests/Lispish.Tests/ErrorCases/lib-reduce-initial-not-coll.lsp
-both 1:22-1:23 error wrong-type: this is an Integer | Give coll a value that fits, or change its declared type.
+both 1:22-1:23 error wrong-type: this is an Integer | Pass a value of type (or Seq nil) in its place.
 == tests/Lispish.Tests/ErrorCases/lib-reduce-not-fn.lsp
-both 1:18-1:19 error wrong-type: this is an Integer | Give f a value that fits, or change its declared type.
+both 1:18-1:19 error wrong-type: this is an Integer | Pass a value of type Function in its place.
 == tests/Lispish.Tests/ErrorCases/lib-remove-coll.lsp
-both 1:15-1:16 error wrong-type: this is an Integer | Give coll a value that fits, or change its declared type.
+both 1:15-1:16 error wrong-type: this is an Integer | Pass a value of type (or Seq nil) in its place.
 == tests/Lispish.Tests/ErrorCases/lib-remove-pred.lsp
-both 1:9-1:10 error wrong-type: this is an Integer | Give pred a value that fits, or change its declared type.
+both 1:9-1:10 error wrong-type: this is an Integer | Pass a value of type Function in its place.
 == tests/Lispish.Tests/ErrorCases/lib-reverse-string.lsp
-both 1:19-1:24 error wrong-type: this is a String | Give coll a value that fits, or change its declared type.
+both 1:19-1:24 error wrong-type: this is a String | Pass a value of type (or Seq nil) in its place.
 == tests/Lispish.Tests/ErrorCases/lib-second-not-coll.lsp
-both 1:18-1:19 error wrong-type: this is an Integer | Give coll a value that fits, or change its declared type.
+both 1:18-1:19 error wrong-type: this is an Integer | Pass a value of type (or Seq nil) in its place.
 == tests/Lispish.Tests/ErrorCases/lib-some-not-coll.lsp
-both 1:21-1:22 error wrong-type: this is an Integer | Give coll a value that fits, or change its declared type.
+both 1:21-1:22 error wrong-type: this is an Integer | Pass a value of type (or Seq nil) in its place.
 == tests/Lispish.Tests/ErrorCases/lib-some-not-fn.lsp
-both 1:16-1:17 error wrong-type: this is an Integer | Give pred a value that fits, or change its declared type.
+both 1:16-1:17 error wrong-type: this is an Integer | Pass a value of type Function in its place.
 == tests/Lispish.Tests/ErrorCases/lib-sort-by-before-coll.lsp
-both 1:18-1:19 error wrong-type: this is an Integer | Give more a value that fits, or change its declared type.
+both 1:18-1:19 error wrong-type: this is an Integer | Pass a value of type (or Seq nil) in its place.
 == tests/Lispish.Tests/ErrorCases/lib-sort-by-key.lsp
-both 1:10-1:11 error wrong-type: this is an Integer | Give key a value that fits, or change its declared type.
+both 1:10-1:11 error wrong-type: this is an Integer | Pass a value of type Function in its place.
 == tests/Lispish.Tests/ErrorCases/lib-sort-by-not-coll.lsp
-both 1:18-1:19 error wrong-type: this is an Integer | Give more a value that fits, or change its declared type.
+both 1:18-1:19 error wrong-type: this is an Integer | Pass a value of type (or Seq nil) in its place.
 == tests/Lispish.Tests/ErrorCases/lib-take-while-coll.lsp
-both 1:19-1:20 error wrong-type: this is an Integer | Give coll a value that fits, or change its declared type.
+both 1:19-1:20 error wrong-type: this is an Integer | Pass a value of type (or Seq nil) in its place.
 == tests/Lispish.Tests/ErrorCases/lib-take-while-pred.lsp
-both 1:13-1:14 error wrong-type: this is an Integer | Give pred a value that fits, or change its declared type.
+both 1:13-1:14 error wrong-type: this is an Integer | Pass a value of type Function in its place.
 == tests/Lispish.Tests/ErrorCases/lib-tell-not-server.lsp
-both 1:7-1:8 error wrong-type: this is an Integer | Give server a value that fits, or change its declared type.
+both 1:7-1:8 error wrong-type: this is an Integer | Pass a value of type (or Keyword Pid) in its place.
 == tests/Lispish.Tests/ErrorCases/lib-vec-coll.lsp
-both 1:6-1:7 error wrong-type: this is an Integer | Give coll a value that fits, or change its declared type.
+both 1:6-1:7 error wrong-type: this is an Integer | Pass a value of type (or Seq nil) in its place.
 == tests/Lispish.Tests/ErrorCases/library-doseq-without-brackets.lsp
 both 2:8-2:9 warning bad-form: the bindings are written in a vector | Write them in square brackets, as in (doseq [x items] x).
 == tests/Lispish.Tests/ErrorCases/library-dotimes-without-name.lsp
@@ -1234,7 +1236,7 @@ both 1:8-1:9 warning bad-form: value is missing after this | For example: (loop 
 == tests/Lispish.Tests/ErrorCases/macro-arity.lsp
 both 2:1-2:8 warning wrong-arity: The macro twice takes 1 argument but is given 0
 == tests/Lispish.Tests/ErrorCases/macro-body-error.lsp
-both 1:26-1:27 error wrong-type: this is an Integer | Give coll a value that fits, or change its declared type.
+both 1:26-1:27 error wrong-type: this is an Integer | Pass a value of type (or Seq nil) in its place.
 == tests/Lispish.Tests/ErrorCases/macro-bound-function-fails.lsp
 strict 4:31-4:32 error strict: the type of n is unknown until it runs | Declare what n takes, or check it with expect or matches? before the call.
 == tests/Lispish.Tests/ErrorCases/macro-parameter-not-a-name.lsp
@@ -1530,7 +1532,7 @@ both 1:11-1:16 error bad-form: names are bound in a vector, in square brackets |
 strict 1:20-1:21 error strict: the type of a is unknown until it runs | Declare what a takes, or check it with expect or matches? before the call.
 strict 1:22-1:23 error strict: the type of b is unknown until it runs | Declare what b takes, or check it with expect or matches? before the call.
 == tests/Lispish.Tests/ErrorCases/pad-right-width.lsp
-both 1:21-1:24 error wrong-type: this is a String | Give width a value that fits, or change its declared type.
+both 1:21-1:24 error wrong-type: this is a String | Pass a value of type Integer in its place.
 == tests/Lispish.Tests/ErrorCases/parse-character-alone.lsp
 both 1:19-1:20 error parse: no character follows this \ | Write the character right after the \, as in \a. A space is \space.
 == tests/Lispish.Tests/ErrorCases/parse-character-braced.lsp
@@ -1598,9 +1600,9 @@ both 2:35-2:36 warning undefined-symbol: 'v' is not defined
 == tests/Lispish.Tests/ErrorCases/percent-leak3.lsp
 strict 1:13-1:14 error strict: what f returns is unknown | Write :returns and a type after its parameters.
 == tests/Lispish.Tests/ErrorCases/percent-leak4.lsp
-both 1:10-1:13 error wrong-type: this is a String | Give ms a value that fits, or change its declared type.
+both 1:10-1:13 error wrong-type: this is a String | Pass a value of type Number in its place.
 == tests/Lispish.Tests/ErrorCases/percent-leak5.lsp
-both 1:9-1:10 error wrong-type: this is an Integer | Give ch a value that fits, or change its declared type.
+both 1:9-1:10 error wrong-type: this is an Integer | Pass a value of type Chan in its place.
 == tests/Lispish.Tests/ErrorCases/percent-leak6.lsp
 both 1:2-1:13 warning undefined-symbol: 'merge-chans' is not defined
 == tests/Lispish.Tests/ErrorCases/predicate-not-boolean-every.lsp
@@ -1614,26 +1616,26 @@ strict 1:7-1:13 error strict: what worker returns is unknown | Write :returns an
 both 1:18-1:22 warning undefined-symbol: 'frob' is not defined
 strict 2:13-2:14 error strict: what w returns is unknown | Write :returns and a type after its parameters.
 == tests/Lispish.Tests/ErrorCases/process-crash.lsp
-both 1:35-1:36 error wrong-type: this is an Integer | Give coll a value that fits, or change its declared type.
+both 1:35-1:36 error wrong-type: this is an Integer | Pass a value of type (or Seq nil) in its place.
 == tests/Lispish.Tests/ErrorCases/process-demonitor-kind.lsp
-both 1:12-1:13 error wrong-type: this is an Integer | Give ref a value that fits, or change its declared type.
+both 1:12-1:13 error wrong-type: this is an Integer | Pass a value of type Ref in its place.
 == tests/Lispish.Tests/ErrorCases/process-receive-outside-async.lsp
 strict 1:7-1:8 error strict: what f returns is unknown | Write :returns and a type after its parameters.
 == tests/Lispish.Tests/ErrorCases/process-register-name.lsp
-both 1:11-1:19 error wrong-type: this is a String | Give name a value that fits, or change its declared type.
-both 1:20-1:23 error wrong-type: this is nil | To let pid be nil, declare it as (or Pid nil).
+both 1:11-1:19 error wrong-type: this is a String | Pass a value of type Keyword in its place.
+both 1:20-1:23 error wrong-type: this is nil | Pass a value of type Pid in its place.
 == tests/Lispish.Tests/ErrorCases/process-send-nonpid.lsp
-both 1:7-1:8 error wrong-type: this is an Integer | Give pid a value that fits, or change its declared type.
+both 1:7-1:8 error wrong-type: this is an Integer | Pass a value of type (or Agent Keyword Pid) in its place.
 == tests/Lispish.Tests/ErrorCases/process-sharing-mode.lsp
 both 1:16-1:19 error wrong-type: mode cannot be :on | Use one of those.
 == tests/Lispish.Tests/ErrorCases/process-spawn-nonfn.lsp
-both 1:8-1:9 error wrong-type: this is an Integer | Give f a value that fits, or change its declared type.
+both 1:8-1:9 error wrong-type: this is an Integer | Pass a value of type Function in its place.
 == tests/Lispish.Tests/ErrorCases/process-trap-exit.lsp
 strict 1:13-1:14 error strict: what f returns is unknown | Write :returns and a type after its parameters.
 == tests/Lispish.Tests/ErrorCases/process-unregister-name.lsp
-both 1:13-1:21 error wrong-type: this is a String | Give name a value that fits, or change its declared type.
+both 1:13-1:21 error wrong-type: this is a String | Pass a value of type Keyword in its place.
 == tests/Lispish.Tests/ErrorCases/process-wait-pid.lsp
-both 1:12-1:13 error wrong-type: this is an Integer | Give pid a value that fits, or change its declared type.
+both 1:12-1:13 error wrong-type: this is an Integer | Pass a value of type Pid in its place.
 == tests/Lispish.Tests/ErrorCases/project-language-unknown-value/project.lsp
 both 4:21-4:26 error bad-form: :types does not take this | Did you mean :loose?
 == tests/Lispish.Tests/ErrorCases/project-library-error/.libraries/Acme.Sum/acme/sum.lsp
@@ -1715,6 +1717,8 @@ both 3:12-3:19 hint unused: 'drawing' is defined but never used
 both 1:26-1:35 warning bad-form: this is ReadWrite too | Rename one of them, so that .NET can tell them apart.
 == tests/Lispish.Tests/ErrorCases/record-shape-key-nil.lsp
 both 3:12-3:19 error wrong-type: this is nil | Give key :n of count a value that fits, or change the declared type.
+== tests/Lispish.Tests/ErrorCases/record-shape-key-wrong-value.lsp
+both 2:15-2:16 error wrong-type: this is an Integer | Give a value that fits, or change the declared type.
 == tests/Lispish.Tests/ErrorCases/record-shape-key.lsp
 both 3:15-3:19 error wrong-type: this is an Integer | Give key :city of ship-to a value that fits, or change the declared type.
 == tests/Lispish.Tests/ErrorCases/record-wrong-type.lsp
@@ -1844,7 +1848,7 @@ both 1:12-1:13 warning bad-form: this is not a name | For example: (defrecord bo
 == tests/Lispish.Tests/ErrorCases/shape-extend.lsp
 both 1:1-1:9 warning bad-form: extend needs a type
 == tests/Lispish.Tests/ErrorCases/shape-format-code.lsp
-both 1:14-1:15 error wrong-type: this is an Integer | Give text a value that fits, or change its declared type.
+both 1:14-1:15 error wrong-type: this is an Integer | Pass a value of type String in its place.
 == tests/Lispish.Tests/ErrorCases/shape-lazy-seq.lsp
 both 1:1-1:11 warning bad-form: lazy-seq needs a body
 == tests/Lispish.Tests/ErrorCases/shape-let-names.lsp
@@ -1852,13 +1856,13 @@ both 1:6-1:7 warning bad-form: this is not a vector of names and values | For ex
 == tests/Lispish.Tests/ErrorCases/shape-macroexpand.lsp
 both 1:1-1:16 warning bad-form: this is not how macroexpand-1 is written
 == tests/Lispish.Tests/ErrorCases/shape-parinfer-next-text.lsp
-both 1:23-1:24 error wrong-type: this is an Integer | Give text a value that fits, or change its declared type.
+both 1:23-1:24 error wrong-type: this is an Integer | Pass a value of type String in its place.
 == tests/Lispish.Tests/ErrorCases/shape-parinfer-options.lsp
-both 1:18-1:19 error wrong-type: this is an Integer | Give text a value that fits, or change its declared type.
+both 1:18-1:19 error wrong-type: this is an Integer | Pass a value of type String in its place.
 == tests/Lispish.Tests/ErrorCases/shape-quasiquote.lsp
 both 1:15-1:16 warning bad-form: this is one more than quasiquote takes
 == tests/Lispish.Tests/ErrorCases/shape-record-of.lsp
-both 1:12-1:13 error wrong-type: this is an Integer | Give name a value that fits, or change its declared type.
+both 1:12-1:13 error wrong-type: this is an Integer | Pass a value of type (or Function Symbol) in its place.
 == tests/Lispish.Tests/ErrorCases/shape-record-predicate.lsp
 both 2:1-2:12 warning wrong-arity: 'book?' takes 1 argument but is given 2
 == tests/Lispish.Tests/ErrorCases/shape-reflect.lsp
@@ -1882,11 +1886,11 @@ both 1:7-1:8 warning bad-form: this is not a place that can be set
 == tests/Lispish.Tests/ErrorCases/shape-using.lsp
 both 1:8-1:9 warning bad-form: this is not a vector of names and values | For example: (using [reader (new System.IO.StringReader "a")] (.ReadLine reader))
 == tests/Lispish.Tests/ErrorCases/show-html-not-string.lsp
-both 1:12-1:13 error wrong-type: this is an Integer | Give markup a value that fits, or change its declared type.
+both 1:12-1:13 error wrong-type: this is an Integer | Pass a value of type String in its place.
 == tests/Lispish.Tests/ErrorCases/show-mermaid-not-string.lsp
-both 1:15-1:16 error wrong-type: this is an Integer | Give text a value that fits, or change its declared type.
+both 1:15-1:16 error wrong-type: this is an Integer | Pass a value of type String in its place.
 == tests/Lispish.Tests/ErrorCases/show-svg-not-string.lsp
-both 1:11-1:12 error wrong-type: this is an Integer | Give text a value that fits, or change its declared type.
+both 1:11-1:12 error wrong-type: this is an Integer | Pass a value of type String in its place.
 == tests/Lispish.Tests/ErrorCases/stm-alter.lsp
 both 2:10-2:15 warning undefined-symbol: 'alter' is not defined | (swap! r f) changes a tref inside dosync, as in (dosync (swap! total + 10)).
 == tests/Lispish.Tests/ErrorCases/stm-async-inside.lsp
@@ -1899,20 +1903,20 @@ both 2:11-2:61 warning bad-form: this waits, and the function around it cannot |
 == tests/Lispish.Tests/ErrorCases/stm-cas-atom-inside.lsp
 both 2:10-2:26 warning dosync-effect: a retry does this again | Wrap it in after-commit, or move it out of the dosync.
 == tests/Lispish.Tests/ErrorCases/stm-commute-atom.lsp
-both 1:19-1:27 error wrong-type: this is an Atom | Give tref a value that fits, or change the declared type.
+both 1:19-1:27 error wrong-type: this is an Atom | Pass a value of type TRef in its place.
 == tests/Lispish.Tests/ErrorCases/stm-commute-not-function.lsp
-both 2:25-2:26 error wrong-type: this is an Integer | Give f a value that fits, or change its declared type.
+both 2:25-2:26 error wrong-type: this is an Integer | Pass a value of type Function in its place.
 == tests/Lispish.Tests/ErrorCases/stm-commute-reads.lsp
 strict 3:36-3:37 error strict: the type of n is unknown until it runs | Declare what n takes, or check it with expect or matches? before the call.
 strict 3:38-3:42 error strict: the type of (deref tax) is unknown until it runs | Check it with expect, or ask with matches? before the call.
 == tests/Lispish.Tests/ErrorCases/stm-commute-writes.lsp
 strict 3:55-3:56 error strict: the type of n is unknown until it runs | Declare what n takes, or check it with expect or matches? before the call.
 == tests/Lispish.Tests/ErrorCases/stm-conflicts-not-tref.lsp
-both 1:17-1:18 error wrong-type: this is an Integer | Give tref a value that fits, or change its declared type.
+both 1:17-1:18 error wrong-type: this is an Integer | Pass a value of type TRef in its place.
 == tests/Lispish.Tests/ErrorCases/stm-conflicts-value.lsp
 strict 2:17-2:23 error strict: the type of (deref total) is unknown until it runs | Check it with expect, or ask with matches? before the call.
 == tests/Lispish.Tests/ErrorCases/stm-deref-not-ref.lsp
-both 1:8-1:9 error wrong-type: this is an Integer | Give atom-agent-or-tref a value that fits, or change its declared type.
+both 1:8-1:9 error wrong-type: this is an Integer | Pass a value of type (or Agent Atom TRef) in its place.
 == tests/Lispish.Tests/ErrorCases/stm-dosync-async-unseen.lsp
 strict 2:7-2:12 error strict: what start returns is unknown | Write :returns and a type after its parameters.
 == tests/Lispish.Tests/ErrorCases/stm-empty.lsp
@@ -1937,15 +1941,15 @@ both 1:30-1:40 warning bad-form: the isolation is already given | Give it once, 
 == tests/Lispish.Tests/ErrorCases/stm-recur-after-commit.lsp
 strict 1:7-1:13 error strict: what report returns is unknown | Write :returns and a type after its parameters.
 == tests/Lispish.Tests/ErrorCases/stm-register-inside.lsp
-both 1:23-1:26 error wrong-type: this is nil | To let pid be nil, declare it as (or Pid nil).
+both 1:23-1:26 error wrong-type: this is nil | Pass a value of type Pid in its place.
 == tests/Lispish.Tests/ErrorCases/stm-reset-atom-inside.lsp
 both 2:10-2:16 warning dosync-effect: a retry does this again | Wrap it in after-commit, or move it out of the dosync.
 == tests/Lispish.Tests/ErrorCases/stm-retry-nothing-read.lsp
 strict 2:7-2:15 hint strict: take-one returns Number, as worked out | Write it, so that it is checked and stays so.
 == tests/Lispish.Tests/ErrorCases/stm-swap-not-function.lsp
-both 2:22-2:23 error wrong-type: this is an Integer | Give f a value that fits, or change its declared type.
+both 2:22-2:23 error wrong-type: this is an Integer | Pass a value of type Function in its place.
 == tests/Lispish.Tests/ErrorCases/stm-swap-not-tref.lsp
-both 1:16-1:17 error wrong-type: this is an Integer | Give atom-or-tref a value that fits, or change its declared type.
+both 1:16-1:17 error wrong-type: this is an Integer | Pass a value of type (or Atom TRef) in its place.
 == tests/Lispish.Tests/ErrorCases/str-split.lsp
 both 1:2-1:7 warning undefined-symbol: 'split' is not defined | (.Split s \,) splits a string at a character.
 == tests/Lispish.Tests/ErrorCases/str-upper.lsp
@@ -1953,7 +1957,7 @@ both 1:2-1:12 warning undefined-symbol: 'upper-case' is not defined | (.ToUpper 
 == tests/Lispish.Tests/ErrorCases/strict-check-argument.lsp
 both 1:15-1:23 warning bad-form: this is not the name of a module | For example: (strict-check)
 == tests/Lispish.Tests/ErrorCases/supervisor-child-not-function.lsp
-both 1:11-1:12 error wrong-type: this is an Integer | Give function a value that fits, or change its declared type.
+both 1:11-1:12 error wrong-type: this is an Integer | Pass a value of type Function in its place.
 == tests/Lispish.Tests/ErrorCases/supervisor-option-bad-period.lsp
 strict 1:7-1:8 hint strict: w returns Integer, as worked out | Write it, so that it is checked and stays so.
 == tests/Lispish.Tests/ErrorCases/supervisor-option-bad-value.lsp
@@ -1961,18 +1965,18 @@ strict 1:7-1:8 hint strict: w returns Integer, as worked out | Write it, so that
 == tests/Lispish.Tests/ErrorCases/supervisor-option-no-value.lsp
 strict 1:7-1:8 hint strict: w returns Integer, as worked out | Write it, so that it is checked and stays so.
 == tests/Lispish.Tests/ErrorCases/supervisor-permanent-not-spec.lsp
-both 1:12-1:13 error wrong-type: this is an Integer | Give spec a value that fits, or change its declared type.
+both 1:12-1:13 error wrong-type: this is an Integer | Pass a value of type (or Seq nil) in its place.
 == tests/Lispish.Tests/ErrorCases/supervisor-temporary-not-spec.lsp
-both 1:12-1:13 error wrong-type: this is an Integer | Give spec a value that fits, or change its declared type.
+both 1:12-1:13 error wrong-type: this is an Integer | Pass a value of type (or Seq nil) in its place.
 == tests/Lispish.Tests/ErrorCases/supervisor-transient-not-spec.lsp
-both 1:12-1:13 error wrong-type: this is an Integer | Give spec a value that fits, or change its declared type.
+both 1:12-1:13 error wrong-type: this is an Integer | Pass a value of type (or Seq nil) in its place.
 == tests/Lispish.Tests/ErrorCases/supervisor-unknown-option.lsp
 strict 1:7-1:8 hint strict: w returns Integer, as worked out | Write it, so that it is checked and stays so.
 == tests/Lispish.Tests/ErrorCases/swap-badfn.lsp
-both 2:10-2:11 error wrong-type: this is an Integer | Give f a value that fits, or change its declared type.
+both 2:10-2:11 error wrong-type: this is an Integer | Pass a value of type Function in its place.
 == tests/Lispish.Tests/ErrorCases/swap-named-arguments.lsp
 both 2:8-2:20 warning undefined-symbol: 'atom-or-tref' is not defined
-both 2:21-2:22 error wrong-type: this is an Atom | Give f a value that fits, or change the declared type.
+both 2:21-2:22 error wrong-type: this is an Atom | Pass a value of type Function in its place.
 both 2:23-2:24 warning undefined-symbol: 'f' is not defined
 == tests/Lispish.Tests/ErrorCases/sym-type.lsp
 both 1:2-1:6 warning undefined-symbol: 'name' is not defined | (str :id) gives a keyword as text, with its colon.
@@ -1993,31 +1997,31 @@ strict 2:7-2:12 hint strict: total returns Number, as worked out | Write it, so 
 strict 2:22-2:23 error strict: the type of a is unknown until it runs | Declare what a takes, or check it with expect or matches? before the call.
 strict 2:24-2:25 error strict: the type of b is unknown until it runs | Declare what b takes, or check it with expect or matches? before the call.
 == tests/Lispish.Tests/ErrorCases/thread-arrow-bad.lsp
-both 1:5-1:6 error wrong-type: this is an Integer | Give coll a value that fits, or change its declared type.
+both 1:5-1:6 error wrong-type: this is an Integer | Pass a value of type (or Seq nil) in its place.
 == tests/Lispish.Tests/ErrorCases/try-bad.lsp
 both 1:15-1:16 warning bad-form: catch needs a type here, then a name | For example: (catch System.Exception e (.Message e))
 == tests/Lispish.Tests/ErrorCases/type-argument-deep.lsp
 strict 3:7-3:12 hint strict: total returns Number, as worked out | Write it, so that it is checked and stays so.
 == tests/Lispish.Tests/ErrorCases/type-count.lsp
-both 1:8-1:9 error wrong-type: this is an Integer | Give x a value that fits, or change its declared type.
+both 1:8-1:9 error wrong-type: this is an Integer | Pass a value of type (or Seq String nil) in its place.
 == tests/Lispish.Tests/ErrorCases/type-first.lsp
-both 1:8-1:9 error wrong-type: this is an Integer | Give coll a value that fits, or change its declared type.
+both 1:8-1:9 error wrong-type: this is an Integer | Pass a value of type (or Seq nil) in its place.
 == tests/Lispish.Tests/ErrorCases/type-map-notfn.lsp
-both 1:6-1:7 error wrong-type: this is an Integer | Give f a value that fits, or change its declared type.
+both 1:6-1:7 error wrong-type: this is an Integer | Pass a value of type Function in its place.
 == tests/Lispish.Tests/ErrorCases/type-map-notseq.lsp
-both 1:10-1:11 error wrong-type: this is an Integer | Give coll a value that fits, or change its declared type.
+both 1:10-1:11 error wrong-type: this is an Integer | Pass a value of type (or Seq nil) in its place.
 == tests/Lispish.Tests/ErrorCases/type-names-chan.lsp
-both 1:4-1:10 error wrong-type: this is a Chan | Give numbers a value that fits, or change the declared type.
+both 1:4-1:10 error wrong-type: this is a Chan | Pass a value of type Number in its place.
 == tests/Lispish.Tests/ErrorCases/type-names-frame.lsp
-both 2:4-2:22 error wrong-type: this is (Frame {:a Int64}) | Give numbers a value that fits, or change the declared type.
+both 2:4-2:22 error wrong-type: this is (Frame {:a Int64}) | Pass a value of type Number in its place.
 == tests/Lispish.Tests/ErrorCases/type-names-pid.lsp
-both 1:4-1:27 error wrong-type: this is a Pid | Give numbers a value that fits, or change the declared type.
+both 1:4-1:27 error wrong-type: this is a Pid | Pass a value of type Number in its place.
 == tests/Lispish.Tests/ErrorCases/type-names-set.lsp
-both 1:4-1:8 error wrong-type: this is a Set | Give numbers a value that fits, or change its declared type.
+both 1:4-1:8 error wrong-type: this is a Set | Pass a value of type Number in its place.
 == tests/Lispish.Tests/ErrorCases/type-nil-plus.lsp
 strict 2:4-2:14 error nil-lookup: this may be nil, as it is (or Integer nil) | Give a value for nil, as in (?? (get m :b) fallback), or test it with some? or if-let.
 == tests/Lispish.Tests/ErrorCases/type-plus.lsp
-both 1:6-1:9 error wrong-type: this is a String | Give numbers a value that fits, or change its declared type.
+both 1:6-1:9 error wrong-type: this is a String | Pass a value of type Number in its place.
 == tests/Lispish.Tests/ErrorCases/type-str-count.lsp
 both 1:2-1:6 warning undefined-symbol: 'subs' is not defined | (.Substring s start length) gives part of a string, as in (.Substring "hello" 1 3).
 == tests/Lispish.Tests/ErrorCases/types-and-impossible.lsp
@@ -2221,9 +2225,9 @@ both 1:1-1:12 warning bad-form: values-of needs a type | For example: (values-of
 == tests/Lispish.Tests/ErrorCases/vec-immut.lsp
 both 1:7-1:12 warning bad-form: this is not an event | add! subscribes to a .NET event, as in (add! button.Click handler). To add to a set or a map, use conj.
 == tests/Lispish.Tests/ErrorCases/watch-not-function.lsp
-both 1:24-1:25 error wrong-type: this is an Integer | Give f a value that fits, or change its declared type.
+both 1:24-1:25 error wrong-type: this is an Integer | Pass a value of type Function in its place.
 == tests/Lispish.Tests/ErrorCases/watch-not-ref.lsp
-both 1:12-1:13 error wrong-type: this is an Integer | Give ref a value that fits, or change its declared type.
+both 1:12-1:13 error wrong-type: this is an Integer | Pass a value of type (or Agent Atom TRef) in its place.
 == tests/Lispish.Tests/ErrorCases/web-hook-with-two-functions.lsp
 strict 1:7-1:12 error strict: what setup returns is unknown | Write :returns and a type after its parameters.
 == tests/Lispish.Tests/ErrorCases/web-service-without-web.lsp
@@ -2252,4 +2256,4 @@ both 3:9-3:22 error wrong-type: this is a b/Order | Give o a value that fits, or
 == tests/Lispish.Tests/ErrorCases/wrong-type-rest-for-list.lsp
 strict 1:7-1:11 hint strict: save returns (List Integer), as worked out | Write it, so that it is checked and stays so.
 == tests/Lispish.Tests/ErrorCases/zero-pad-width.lsp
-both 1:20-1:23 error wrong-type: this is a String | Give width a value that fits, or change its declared type.
+both 1:20-1:23 error wrong-type: this is a String | Pass a value of type Integer in its place.

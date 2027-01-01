@@ -82,7 +82,7 @@ internal static partial class DotNet
         return type.GetGenericTypeDefinition().GetInterfaces().Select(i => Substitute(i, arguments, [])).Prepend(type);
     }
 
-    private static bool IsOverridable(MethodInfo method) => method is { IsVirtual: true, IsFinal: false }
+    internal static bool IsOverridable(MethodInfo method) => method is { IsVirtual: true, IsFinal: false }
         && (method.IsPublic || method.IsFamily || method.IsFamilyOrAssembly) && method.Name != "Finalize";
 
     private static System.Collections.Generic.List<Slot> AllSlots(Type baseType, IEnumerable<Type> interfaces)
@@ -189,7 +189,14 @@ internal static partial class DotNet
                     continue;
                 throw new EvalException(
                     $"{what}: {NameOf(clause)} has no member {property?.Name ?? member.Name} that takes these",
-                    member.At);
+                    member.At)
+                {
+                    Explain = _ => new Diagnostic("No inherited member takes these")
+                    {
+                        Primary = new Label(default, $"{NameOf(clause)} has no {property?.Name ?? member.Name} with these parameters"),
+                        Hint = $"Write the parameter types that {NameOf(clause)} gives it, or leave them out."
+                    }
+                };
             }
 
             var types = TypesOf(what, member);
