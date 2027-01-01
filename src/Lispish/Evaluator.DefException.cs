@@ -101,6 +101,25 @@ public sealed partial class Evaluator
     private static void RequireIdentifier(string name, Symbol symbol, string form = "defexception")
     {
         if (name.Length == 0 || char.IsDigit(name[0]) || !name.All(c => c == '_' || char.IsLetterOrDigit(c)))
-            throw new EvalException($"{form}: {symbol.Name} is not a valid C# name", symbol.Position);
+            throw new EvalException($"{form}: {symbol.Name} is not a valid C# name", symbol.Position)
+            {
+                Explain = _ => new Diagnostic("Bad name")
+                {
+                    Primary = new Label(default, $"{form} cannot take this name"),
+                    Text = "C# has to be able to write the name, so it is made of letters, digits and _, and does not start with a digit.",
+                    Hint = PascalCased(symbol.Name) is { } other
+                        ? $"Call it {other}."
+                        : "Call it something that starts with a letter."
+                }
+            };
+    }
+
+    // node-id as NodeId, or null where that is no name either.
+    private static string? PascalCased(string name)
+    {
+        var words = new string([.. name.Select(c => c == '_' || char.IsLetterOrDigit(c) ? c : ' ')])
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var joined = string.Concat(words.Select(w => char.ToUpperInvariant(w[0]) + w[1..]));
+        return joined.Length > 0 && !char.IsDigit(joined[0]) ? joined : null;
     }
 }
