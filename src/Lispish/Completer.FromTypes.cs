@@ -33,7 +33,7 @@ public sealed partial class Completer
     {
         var without = text[..form.Start] + (form.Closed ? text[form.End..] : "");
         var (closed, offset) = Closed(without, form.Start, form.Start, $"(do {string.Join(' ', expressions)})");
-        var found = Server.ForCheck(() => evaluator).TypesAt(closed, offset, Foreign);
+        var found = new Checker(() => evaluator).TypesAt(closed, offset, Foreign);
         return found.Count == expressions.Count ? found : [.. expressions.Select(_ => (TypeExpr?)null)];
     }
 
