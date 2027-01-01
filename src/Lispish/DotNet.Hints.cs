@@ -16,30 +16,46 @@ internal static partial class DotNet
         {
             Explain = where =>
             {
-                var near = TypesNamed(name[(name.LastIndexOf('.') + 1)..]);
+                var near = TypeNames.TrySplitGeneric(name, out var definition, out var arguments)
+                    ? GenericTypesNamed(definition[..definition.IndexOf('<')], arguments)
+                    : TypesNamed(name[(name.LastIndexOf('.') + 1)..]);
                 return new Diagnostic("Unknown .NET type")
                 {
                     Primary = new Label(default, $"no type is named {name}"),
-                    Hint = Suggest.DidYouMean(near),
+                    Hint = name == "Integer"
+                        ? "Integer is a whole number of any size, so it is no one .NET type. Write long, or System.Numerics.BigInteger."
+                        : BuiltInType.Named(name) is not null && near.Count == 0
+                        ? $"{name} is a type of Lispish's own. To check that a value is one, write (expect {name} value)."
+                        : Suggest.DidYouMean(near),
                     Fixes = FixEdits.Renames(where, name, near)
                 };
             }
         };
     }
 
-    // The full names of the types with a short name, those of System first.
-    internal static IReadOnlyList<string> TypesNamed(string name) => AppDomain.CurrentDomain.GetAssemblies()
-        .Where(a => !a.IsDynamic)
-        .SelectMany(ExportedTypes)
-        .Where(IsListed)
-        .Where(t => !t.IsNested && !t.IsGenericType && string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase))
-        .Select(t => t.FullName!)
-        .Distinct()
-        .OrderBy(n => !n.StartsWith("System.", StringComparison.Ordinal))
-        .ThenBy(n => n.Length)
-        .ThenBy(n => n, StringComparer.Ordinal)
-        .Take(3)
-        .ToList();
+    // The generic types of a short name that take these type arguments, each written in full with them.
+    private static IReadOnlyList<string> GenericTypesNamed(string name, IReadOnlyList<string> arguments) =>
+        FullNames(t => t.IsGenericTypeDefinition && t.Name == $"{name}`{arguments.Count}",
+            t => $"{t.Namespace}.{name}<{string.Join(",", arguments)}>");
+
+    // The full names of the types with a short name.
+    internal static IReadOnlyList<string> TypesNamed(string name) =>
+        FullNames(t => !t.IsGenericType && string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase), t => t.FullName!);
+
+    // The names of some of the types that are loaded, those of System first.
+    private static IReadOnlyList<string> FullNames(Func<Type, bool> wanted, Func<Type, string> written) =>
+        AppDomain.CurrentDomain.GetAssemblies()
+            .Where(a => !a.IsDynamic)
+            .SelectMany(ExportedTypes)
+            .Where(IsListed)
+            .Where(t => !t.IsNested && wanted(t))
+            .Select(written)
+            .Distinct()
+            .OrderBy(n => !n.StartsWith("System.", StringComparison.Ordinal))
+            .ThenBy(n => n.Length)
+            .ThenBy(n => n, StringComparer.Ordinal)
+            .Take(3)
+            .ToList();
 
     private static EvalException NotAMethod(Type type, string name, string dotted, string message) =>
         new(message, default)
