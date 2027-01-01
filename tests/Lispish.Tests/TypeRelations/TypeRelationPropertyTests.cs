@@ -111,7 +111,7 @@ public sealed class TypeRelationPropertyTests
 
         private bool Admits(TypeExpr type, SExprBase value) =>
             Asked("Accepts", Kind(type), $"{type} <- {Written(value)}",
-                () => (bool?)TypeRules.Accepts(value, type, _passes)) == true;
+                () => (bool?)Admit.Accepts(value, type, _passes)) == true;
 
         private T? Asked<T>(string question, string kinds, string example, Func<T?> ask) where T : struct
         {
