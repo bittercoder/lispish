@@ -13,7 +13,10 @@ internal sealed record Constraint(string name, string? doc, IReadOnlyList<TypeEx
     public string? Doc { get; } = doc;
 
     /// <summary>The types that it narrows.</summary>
-    public IReadOnlyList<TypeExpr> On { get; } = on;
+    public IReadOnlyList<TypeExpr> On => Reread?.Invoke() ?? on;
+
+    /// <summary>Reads <see cref="On"/> again, as a REPL can give one of its names another type.</summary>
+    public Func<IReadOnlyList<TypeExpr>?>? Reread { get; init; }
 
     public IReadOnlyList<ConstraintParameter> Parameters { get; } = parameters;
 
@@ -51,6 +54,10 @@ internal sealed record Constraint(string name, string? doc, IReadOnlyList<TypeEx
     public bool Narrows(TypeExpr type, string head) =>
         On.Any(o => o.Equals(TypeExpr.Any) || o.Equals(new NamedType(head))
             || !IsBuiltIn && (o.Equals(type) || Relations.Fits(type, o)));
+
+    // Whether it can follow a type written by this name. A built-in one asks what a deftype's name stands for.
+    public bool Suits(TypeExpr type, string written) =>
+        Narrows(type, IsBuiltIn && type is NamedType named ? named.Name : written);
 
     public static readonly IReadOnlyList<Constraint> BuiltIns =
     [
