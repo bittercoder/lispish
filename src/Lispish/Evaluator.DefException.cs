@@ -107,9 +107,10 @@ public sealed partial class Evaluator
                 {
                     Primary = new Label(default, $"{form} cannot take this name"),
                     Text = "C# has to be able to write the name, so it is made of letters, digits and _, and does not start with a digit.",
-                    Hint = PascalCased(symbol.Name) is { } other
-                        ? $"Call it {other}."
-                        : "Call it something that starts with a letter."
+                    // What follows the name, such as <A>, stays.
+                    Hint = PascalCased(name) is { } other && symbol.Name.StartsWith(name, StringComparison.Ordinal)
+                        ? $"Call it {other}{symbol.Name[name.Length..]}."
+                        : "Call it something made of letters, digits and _ that starts with a letter."
                 }
             };
     }
@@ -117,6 +118,9 @@ public sealed partial class Evaluator
     // node-id as NodeId, or null where that is no name either.
     private static string? PascalCased(string name)
     {
+        // A dot says where the name belongs, which joining the words would lose.
+        if (name.Contains('.')) return null;
+
         var words = new string([.. name.Select(c => c == '_' || char.IsLetterOrDigit(c) ? c : ' ')])
             .Split(' ', StringSplitOptions.RemoveEmptyEntries);
         var joined = string.Concat(words.Select(w => char.ToUpperInvariant(w[0]) + w[1..]));

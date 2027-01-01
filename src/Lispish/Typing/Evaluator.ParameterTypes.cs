@@ -563,6 +563,8 @@ public sealed partial class Evaluator
         DeclaredType { Record: not null } declared => declared.Arguments.Count == 0,
         DeclaredType { IsOnlyWritten: false } declared => Admit.IsOfOwnUnion(value, declared) && IsMarked(value, declared.Arguments),
         _ when TypeArguments.SumOf(type) is { } use => TypeArguments.IsOf(value, use) && IsMarked(value, use.Arguments),
+        // The columns of a frame may be given by a record, whose fields have tests that it does not show here.
+        NamedType { Name: "Frame" } named => named.Arguments.Count == 0,
         NamedType named => NoneHasTest(named.Arguments),
         UnionType union => NoneRunsTest(value, union.Choices),
         IntersectionType all => NoneRunsTest(value, all.All),

@@ -65,7 +65,7 @@ internal static partial class Admit
         {
             var inside = both.All
                 .Select(part => Held(value, part, written, passes)
-                    .Where(w => w is not { Trouble: Trouble.UnknownKey, Path.Count: 0 }).ToList())
+                    .Where(w => w.Trouble != Trouble.UnknownKey).ToList())
                 .FirstOrDefault(found => found.Count > 0);
             foreach (var wrong in inside ?? []) yield return wrong;
             yield break;

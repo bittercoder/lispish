@@ -108,6 +108,7 @@ public class CheapTypeCheckTests
     [InlineData("(defunion a (x) (y)) (defn a? [v] false) (defn f [(v :type a)] v) (f (x))")]
     [InlineData("(defunion a (x) (y)) (def c (x)) (defn x? [v] false) (defn f [(v :type a)] v) (f c)")]
     [InlineData("(expect (match-arg x :a Integer) 1)")]
+    [InlineData("(require lispish.frames :as f) (defrecord sale [(units :type (where Integer even? \"even\"))]) (defn g [(a :type (Frame sale))] a) (g (f/columns :units [3]))")]
     [InlineData("(defrecord String [n]) (expect String \"a\")")]
     [InlineData("(expect Integer \"a\")")]
     [InlineData("(defn f [x] (expect (List Integer) x)) (f (list 1)) (defrecord Integer [n]) (f (list 2))")]

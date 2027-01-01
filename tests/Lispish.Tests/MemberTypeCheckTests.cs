@@ -59,6 +59,10 @@ public sealed class MemberTypeCheckTests
     [InlineData("(defclass C (property Name string) (method M [this (o C)] void (println (.Name o) this)))")]
     public void Nothing_is_said_of_a_member_that_is_right(string source) => Assert.Empty(Found(Nap + Book + source));
 
+    [Fact]
+    public void A_nested_key_that_another_type_of_an_and_has_is_not_unknown() => Assert.Empty(Found(
+        "(defn f [(a :type (and {:a {:x Integer}} (where {:a {:y Integer}} (fn [v] true) \"d\")))] a)\n(f {:a {:x 1 :y 2}})"));
+
     [Theory]
     [InlineData("(defclass C ())")]
     [InlineData("(defclass C (:implements System.IDisposable ()))")]
