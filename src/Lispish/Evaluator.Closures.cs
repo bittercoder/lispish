@@ -459,7 +459,8 @@ public sealed partial class Evaluator
     // As the call wrote it, which may be through an alias, such as f/join for join.
     internal static string CalledName(ClosureValue closure, List? call) =>
         closure.Name is not { } name ? "the function"
-        : call?.First is Symbol { Name: var written } && written.EndsWith("/" + name, StringComparison.Ordinal) ? written
+        : call?.First is Symbol { Name: var written } && written.Length > name.Length
+          && written[^(name.Length + 1)] == '/' && written.EndsWith(name, StringComparison.Ordinal) ? written
         : name;
 
     // Where one of the pairs was written, if the call ends in them as they were written, as one through spawn need not.
