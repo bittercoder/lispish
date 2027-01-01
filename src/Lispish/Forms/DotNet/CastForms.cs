@@ -16,7 +16,10 @@ internal abstract class ConversionForm(string name) : BuiltInForm(name)
     public TypedValue Convert(EvalContext context, List form)
     {
         var name = Check(context, form);
-        var type = context.FindType(name, forPattern: true);
+        var written = context.ExpandAliases(name);
+        var type = !DotNet.TryFindType(written, out _) && BuiltInType.Converted(written) is { } own
+            ? own
+            : context.FindType(name, forPattern: true);
         var value = context.Eval(form[2]);
         try
         {

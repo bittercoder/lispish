@@ -23,7 +23,7 @@ internal sealed partial class Server
         // What is found is listed in the order that these find it.
         CheckRule[] rules =
         [
-            new ExpectedTypesRule(context), new CastTypesRule(context), new ConditionsRule(context), new CallsRule(context), new AssignmentsRule(context),
+            new ExpectedTypesRule(context), new NamedTypesRule(context), new ConditionsRule(context), new CallsRule(context), new AssignmentsRule(context),
             new ResultsRule(context), new ShapesRule(context), new WrittenTypesRule(context), new WorkedTypesRule(context),
             new LanguageClauseRule(context), new UnknownsRule(context), new MatchesRule(context)
         ];

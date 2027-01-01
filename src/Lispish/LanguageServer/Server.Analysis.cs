@@ -262,13 +262,30 @@ internal sealed partial class Server
         {
             if (unnecessary || range.End <= range.Start || range.End > expansion.Map.Length) return;
             var start = expansion.Map[range.Start];
-            if (start < 0) return;
+            if (start < 0)
+            {
+                if (code == "unknown-type" || message.StartsWith("unknown type ", StringComparison.Ordinal))
+                    AtTheCall(range, message, severity, code, whole);
+                return;
+            }
             for (var i = range.Start; i < range.End; i++)
                 if (expansion.Map[i] != start + i - range.Start) return;
             var at = new TextRange(start, start + range.End - range.Start);
             // What the written code was found to have wrong is not said again in other words.
             if (!written.Any(f => f.Code == code && f.Range == at))
                 add(at, message, severity, code, advice: advice, whole: whole is null ? null : () => whole() is { } said
+                    ? said with { Primary = said.Primary! with { At = PositionAt(original, at.Start), Length = at.End - at.Start } }
+                    : null);
+        }
+
+        // A type that a macro writes and there is none of has no place in the document but the call.
+        void AtTheCall(TextRange range, string message, int severity, string code, Func<Diagnostic?>? whole)
+        {
+            var origin = expansion.Origins[range.Start];
+            if (origin < 0 || Syntax.Of(original).Around(origin + 1) is not { Head: { } head } call) return;
+            var at = new TextRange(call.Start, call.End);
+            add(at, $"{message}, in the expansion of {original[head.Start..head.End]}", severity, code,
+                whole: whole is null ? null : () => whole() is { } said
                     ? said with { Primary = said.Primary! with { At = PositionAt(original, at.Start), Length = at.End - at.Start } }
                     : null);
         }

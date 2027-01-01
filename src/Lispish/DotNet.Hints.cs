@@ -13,15 +13,33 @@ internal static partial class DotNet
         {
             Explain = where =>
             {
-                var near = TypesNamed(name[(name.LastIndexOf('.') + 1)..]);
+                var near = TypeNames.TrySplitGeneric(name, out var definition, out var arguments)
+                    ? [.. GenericTypesNamed(definition[..definition.IndexOf('<')], arguments)]
+                    : TypesNamed(name[(name.LastIndexOf('.') + 1)..]);
                 return new Diagnostic("Unknown .NET type")
                 {
                     Primary = new Label(default, $"no type is named {name}"),
-                    Hint = Suggest.DidYouMean(near),
+                    Hint = name == "Integer"
+                        ? "Integer is a whole number of any size, so it is no one .NET type. Write long, or System.Numerics.BigInteger."
+                        : BuiltInType.Named(name) is not null && near.Count == 0
+                        ? $"{name} is a type of Lispish's own. To check that a value is one, write (expect {name} value)."
+                        : Suggest.DidYouMean(near),
                     Fixes = FixEdits.Renames(where, name, near)
                 };
             }
         };
+
+    // The generic types of a short name that take these type arguments, each written in full with them.
+    private static IEnumerable<string> GenericTypesNamed(string name, IReadOnlyList<string> arguments) =>
+        AppDomain.CurrentDomain.GetAssemblies()
+            .Where(a => !a.IsDynamic)
+            .SelectMany(ExportedTypes)
+            .Where(t => !t.IsNested && t.IsGenericTypeDefinition && t.Name == $"{name}`{arguments.Count}")
+            .Select(t => $"{t.Namespace}.{name}<{string.Join(",", arguments)}>")
+            .Distinct()
+            .OrderBy(n => !n.StartsWith("System.", StringComparison.Ordinal))
+            .ThenBy(n => n.Length)
+            .Take(3);
 
     // The full names of the types with a short name, those of System first.
     internal static IReadOnlyList<string> TypesNamed(string name) => AppDomain.CurrentDomain.GetAssemblies()
