@@ -32,8 +32,8 @@ internal static partial class Admit
         _ => true
     };
 
-    // Whether the value is a case that this very declaration of the union made, which its test need not be run to say.
-    // The union's test looks up each case's name?, which therefore has to be the one that defrecord made.
+    // Whether the value is a case of the union, where that can be told without running the union's test: one that this very
+    // declaration made, or, for a test that require made, one of a union of that name. A declaration's test looks up each case's name?, which therefore has to be the one that defrecord made.
     internal static bool IsOfOwnUnion(SExprBase value, DeclaredType type) =>
         type.Test is BuiltinFunction { TestsUnion: var (space, union) } && IsCaseOf(value, space, union)
         || type.Declared is { } use && value is RecordValue { Type: { Sum: { } sum, Scope: { } scope } made }

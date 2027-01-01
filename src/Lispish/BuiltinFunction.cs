@@ -25,7 +25,7 @@ public sealed record BuiltinFunction(string Name, Func<IReadOnlyList<SExprBase>,
     /// <summary>For the test that defrecord makes, such as <c>circle?</c>, the record type it tests for.</summary>
     internal RecordType? Tests { get; init; }
 
-    // The union whose cases it is the test of, where it was made without that union's declaration, as require makes one.
+    // Set on a union's test that is made without the union's declaration, as require makes one.
     internal (string Space, string Union)? TestsUnion { get; init; }
 
     // For the constructor that defrecord makes, the record that it makes.

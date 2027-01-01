@@ -339,8 +339,8 @@ public sealed partial class Evaluator
     private TypeExpr ReadWritten(SExprBase written, Environment env) =>
         TypeSyntax.Read(written, symbol => TypeNamedBy(symbol, env), name => ConstraintNamedBy(name, env));
 
-    // A type written with other than a name, as it was last read, and the names that it was read by.
-    private sealed record CachedType(TypeExpr Type, (Symbol Name, TypeExpr Meant)[] Names)
+    // The last reading of a compound type, and the names that the reading looked up.
+    private sealed record CachedType(TypeExpr Type, (Symbol Name, TypeExpr Meant)[]? Names)
     {
         public DeclaredParameter? Declared { get; set; }
     }
@@ -350,26 +350,36 @@ public sealed partial class Evaluator
     // expect reads its type each time that it is run. What was read is kept where each name in it is a built-in type's,
     // and answers again for as long as nothing gives one of them another meaning. A constraint of the program's own, or
     // any other name, is looked up each time.
-    private CachedType ReadOnce(SExprBase written, Environment env) =>
-        _typesRead.TryGetValue(written, out var kept) && StillMean(kept.Names, env) ? kept : ReadAndKeep(written, env);
+    private CachedType ReadOnce(SExprBase written, Environment env)
+    {
+        if (!_typesRead.TryGetValue(written, out var kept)) return ReadAndKeep(written, env);
+        // Without names, the type is one that has to be read each time.
+        if (kept.Names is null) return new CachedType(ReadWritten(written, env), null);
+        return StillMean(kept.Names, env) ? kept : ReadAndKeep(written, env);
+    }
 
-    // Apart, as what its lambdas read is allocated on entry.
+    // Separate from ReadOnce, so that a type that is kept allocates no closure.
     private CachedType ReadAndKeep(SExprBase written, Environment env)
     {
         var names = new System.Collections.Generic.List<(Symbol, TypeExpr)>();
         var keeps = true;
         var type = TypeSyntax.Read(written, symbol =>
         {
-            if (PlainType(symbol, env) is not { } plain) keeps = false;
-            else names.Add((symbol, plain));
+            if (PlainType(symbol, env) is { } plain)
+            {
+                names.Add((symbol, plain));
+                return plain;
+            }
+
+            keeps = false;
             return TypeNamedBy(symbol, env);
         }, name =>
         {
             keeps = false;
             return ConstraintNamedBy(name, env);
         });
-        var read = new CachedType(type, [.. names]);
-        if (keeps) _typesRead.AddOrUpdate(written, read);
+        var read = new CachedType(type, keeps ? [.. names] : null);
+        _typesRead.AddOrUpdate(written, read);
         return read;
     }
 

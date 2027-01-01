@@ -54,6 +54,7 @@ public sealed class MemberTypeCheckTests
     [InlineData("(defclass C (method nap [this (s string)] void s))")]
     [InlineData("(defclass C (method M [this] System.Nullable<int> nil) (method N [this] object nil))")]
     [InlineData("(defclass C (static M [] System.Threading.Tasks.Task nil) (static N [] System.Threading.Tasks.ValueTask nil) (static O [] System.Threading.Tasks.Task<string> nil))")]
+    [InlineData("(defclass C (static M [] System.Threading.Tasks.Task \"x\"))")]
     [InlineData("(defprotocol P (nap2 [s]))\n(extend Integer P (nap2 [s] (nap s)))")]
     [InlineData("(defclass B (constructor [this (b book)] nil))\n(defclass C (:extends B) (constructor [this (b book)] (:base b)))")]
     [InlineData("(defclass C (property Name string) (method M [this (o C)] void (println (.Name o) this)))")]

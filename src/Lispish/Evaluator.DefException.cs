@@ -115,15 +115,14 @@ public sealed partial class Evaluator
             };
     }
 
-    // node-id as NodeId, or null where that is no name either.
+    // node-id as NodeId, as a field's name is made, or null where that is no name either. A dot says where the name
+    // belongs, which joining the words would lose.
     private static string? PascalCased(string name)
     {
-        // A dot says where the name belongs, which joining the words would lose.
         if (name.Contains('.')) return null;
-
-        var words = new string([.. name.Select(c => c == '_' || char.IsLetterOrDigit(c) ? c : ' ')])
-            .Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        var joined = string.Concat(words.Select(w => char.ToUpperInvariant(w[0]) + w[1..]));
-        return joined.Length > 0 && !char.IsDigit(joined[0]) ? joined : null;
+        var made = DotNet.MemberName(name);
+        return made.Length > 0 && !char.IsDigit(made[0]) && made.All(c => c == '_' || char.IsLetterOrDigit(c))
+            ? made
+            : null;
     }
 }
