@@ -99,8 +99,10 @@ public class LibraryTypeTests
                     new CallSignature(name.Name, [])).Result;
                 // A function cannot declare the type variable that the table ties to an argument.
                 if (table is null or TypeVariable) continue;
-                compared++;
                 var written = TypeSyntax.Read(form[body + 1], s => new NamedType(TypeSyntax.Canonical(s.Name)));
+                // Nor can it declare a type that holds one, so it declares any type.
+                if (written.Equals(TypeExpr.Any) && Unify.HasVariables(table)) continue;
+                compared++;
                 if (written.ToString() != table.ToString())
                     differ.Add($"{module} {name.Name}: declares {written}, and the table says {table}");
             }

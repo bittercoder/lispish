@@ -22,6 +22,14 @@ public static class Brackets
         return best;
     }
 
+    // The text with what closes it put after it, or the text itself where it needs nothing. The closers go on a line of
+    // their own, as a comment would take a bracket that was put after it.
+    internal static string Closed(string source) =>
+        SourceReading.CapabilitiesOf(source).HasFlag(ReaderCapabilities.BracketCompletion)
+        && Missing(source + "\n") is { Length: > 0 } closers
+            ? source + "\n" + closers
+            : source;
+
     // The brackets that text that stops inside a list, map or set is missing.
     private static string? Missing(string source)
     {

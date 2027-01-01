@@ -278,6 +278,24 @@ internal sealed class Workspace
 
     public void SetOpen(string uri, string text) => Set(Canonical(uri), text, open: true);
 
+    /// <summary>Has a file hold other text until what is returned is disposed.</summary>
+    public IDisposable Lend(string uri, string text)
+    {
+        var key = Canonical(uri);
+        var before = _files.GetValueOrDefault(key);
+        Set(key, text, open: true);
+        return new Returned(() =>
+        {
+            if (before is null) _files.Remove(key);
+            else _files[key] = before;
+        });
+    }
+
+    private sealed class Returned(Action back) : IDisposable
+    {
+        public void Dispose() => back();
+    }
+
     /// <summary>A client closed a document: what is on disk is the file again, or nothing if it is not there.</summary>
     public void Close(string uri)
     {

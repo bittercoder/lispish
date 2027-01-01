@@ -1,0 +1,7 @@
+error: Unknown .NET type
+  ┌─ cast-integer.lsp:1:16
+  │
+1 │ (println (cast Integer (.Length "abc")))
+  │                ^^^^^^^ no type is named Integer
+
+Integer is a whole number of any size, so it is no one .NET type. Write long, or System.Numerics.BigInteger.

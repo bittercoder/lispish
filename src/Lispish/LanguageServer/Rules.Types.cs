@@ -62,11 +62,19 @@ internal sealed partial class Server
         }
     }
 
-    // A cast or an as that names no type, which fails when it runs.
-    private sealed class CastTypesRule(CheckContext context) : CheckRule(context)
+    // A cast, an as or a pattern of a match that names no type, and a pattern that match has none of the shape of. Each
+    // fails when it runs.
+    private sealed class NamedTypesRule(CheckContext context) : CheckRule(context)
     {
         public override void Run()
         {
+            foreach (var (form, headIsLocal, isStep, span) in Judged)
+                if (!headIsLocal && !isStep && !Skipped.Holds(span) && !Thrown.Holds(span)
+                    && form.First is Symbol { Name: "match" } match && TypeSource.IsLanguage(match))
+                    foreach (var clause in Inference.MatchClauses(form))
+                        if (clause.Pattern is not KeywordValue)
+                            Pattern(clause.Pattern, span);
+
             foreach (var (form, headIsLocal, _, span) in Judged)
                 if (!headIsLocal && form is { Count: 3, First: Symbol { Name: "cast" or "as" } conversion, Rest.First: Symbol { Package: null, Position.IsKnown: true } type }
                     && !Skipped.Holds(span) && !Thrown.Holds(span) && TypeSource.IsLanguage(conversion)
@@ -76,7 +84,7 @@ internal sealed partial class Server
 
         // A name with a dot may be of an assembly that is not loaded here.
         private bool NoSuchType(string name, TextRange at) =>
-            name.IndexOfAny(['.', '/']) < 0 && !DotNet.TryFindType(name, out _)
+            name.IndexOfAny(['.', '/']) < 0 && !DotNet.TryFindType(name, out _) && BuiltInType.Converted(name) is null
             && (TypeNames.TrySplitGeneric(name, out var definition, out var arguments)
                 ? arguments.Any(a => NoSuchType(a, at)) || Unheard(definition, at)
                 : Unheard(name, at));
@@ -89,6 +97,81 @@ internal sealed partial class Server
             && Context.Server.Session?.TryLookup(name, out _) != true
             && !Context.Server._workspace.Files.Any(f => f.Definitions.Any(d => d.Name == name))
             && !IsTypeVariable(name, at);
+
+        private void Pattern(SExprBase pattern, TextRange at)
+        {
+            if (pattern is VectorValue vector)
+            {
+                Patterns(BindingList.Items(vector)!.Where(p => p is not Symbol), at);
+                return;
+            }
+
+            if (pattern is not List { IsEmpty: false } list) return;
+            var parts = list.Rest.ToArray();
+            switch (list.First)
+            {
+                case KeywordValue:
+                    var written = new List([new Symbol("list"), .. list]).ToSyntax();
+                    Wrong(list, "a list in a pattern starts with list",
+                        $"match: a list is matched with {written}, got {list.ToSyntax()}",
+                        $"To match a list that starts with {list.First.ToSyntax()}, write {written}.");
+                    return;
+                // What follows these is a value, not a pattern.
+                case Symbol { Name: "quote" or "==" or "%empty" }:
+                    return;
+                case Symbol { Name: "or" or "and" or "not" or "list" or "cons" or "%cons" }:
+                    Patterns(parts, at);
+                    return;
+                case Symbol { Name: "?" }:
+                    Patterns(parts.Skip(1), at);
+                    return;
+                case Symbol { Name: "app" } when parts.Length == 2:
+                    Pattern(parts[1], at);
+                    return;
+                case Symbol { Name: "dict" }:
+                    Patterns(parts.Where((_, i) => i % 2 == 1), at);
+                    return;
+                case Symbol { Name: "number" or "integer" }:
+                    Patterns(parts, at);
+                    return;
+                case Symbol { Package: null, Position.IsKnown: true } type:
+                    // What has & in it is said to be wrong by what reads a list pattern.
+                    if (Context.Names.Known.Contains(type.Name) || parts.Any(p => p is Symbol { Name: "&" })) return;
+                    var builtIn = BuiltInType.Named(type.Name) is not null;
+                    var unknown = !builtIn && NoSuchType(type.Name, at);
+                    if (!unknown && !builtIn) return;
+                    if (parts.Length % 2 == 0 || parts.Where((_, i) => i % 2 == 1).Any(p => p is not KeywordValue))
+                        NotAPattern(list);
+                    else if (unknown)
+                        Emit(DotNet.UnknownType(type.Name, type.Position).Diagnostic, type.Position,
+                            $"unknown type {type.Name}", "unknown-type");
+                    return;
+                case StringValue or IntValue:
+                    NotAPattern(list);
+                    return;
+            }
+        }
+
+        private void Patterns(IEnumerable<SExprBase> patterns, TextRange at)
+        {
+            foreach (var pattern in patterns) Pattern(pattern, at);
+        }
+
+        private void NotAPattern(List pattern) =>
+            Wrong(pattern, $"{pattern.ToSyntax()} is not a pattern",
+                $"match: a type pattern is (Type name), got {pattern.ToSyntax()}",
+                "A type pattern is a type and one name, such as (String s).");
+
+        private void Wrong(List pattern, string label, string message, string hint)
+        {
+            if (pattern.Position.IsKnown)
+                Emit(new Diagnostic("Unknown pattern")
+                {
+                    Primary = new Label(pattern.Position, label),
+                    Text = message,
+                    Hint = hint
+                }, pattern.Position, message, "bad-form");
+        }
 
         // A class or a method may have type variables of its own, which .NET knows when it runs.
         private bool IsTypeVariable(string name, TextRange at)
