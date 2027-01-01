@@ -27,7 +27,7 @@ internal static class Relations
                 return parts.Any(p => p.Answer == Answer.Yes) ? Verdict.Yes
                     : parts.Any(p => p.Answer == Answer.No) ? No(given, wanted)
                     // A refusal is told whichever type of the and gives it.
-                    : parts.OrderByDescending(v => v.IsRefusal).First();
+                    : parts.OrderByDescending(p => p.IsRefusal).First();
             case (BoundedType bounded, _):
                 return Relate(bounded.Type, wanted);
             case (WhereType where, _):
