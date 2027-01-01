@@ -72,6 +72,43 @@ public sealed class CheckTests : IDisposable
         Assert.Equal((0, "Checked 1 file: no problems."), (Check().Code, Check().Output));
     }
 
+    private void Geometry(string main)
+    {
+        Project(main);
+        _folder.Write("geo.lsp", "(module geo (export Point Id))\n(defrecord Point [x])\n(deftype Id Integer)\n(defrecord Hidden [x])");
+    }
+
+    [Theory]
+    [InlineData("(require geo)\n(defn f [(p :type Point)] p)", "(require geo :refer (Point))")]
+    [InlineData("(require \"geo.lsp\")\n(defn f [(i :type Id)] i)", "(require \"geo.lsp\" :refer (Id))")]
+    [InlineData("(require geo :as g)\n(defn f [(p :type Point)] p)", "Write g/Point")]
+    [InlineData("(require geo)\n(defn f [(p :type geo/Point)] p)", "(require geo :refer (Point))")]
+    [InlineData("(require geo)\n(defn f [(p :type Hidden)] p)", "geo does not export Hidden")]
+    [InlineData("(require geo :refer (Point) :rename ((Point Spot)))\n(defn f [(p :type Point)] p)", "Write Spot.")]
+    public void A_type_that_a_require_does_not_name_is_reported(string main, string hint)
+    {
+        Geometry(main);
+
+        var (code, _, problems) = Check();
+
+        Assert.Equal(1, code);
+        Assert.Contains("no type has this name", problems);
+        Assert.Contains(hint, problems);
+    }
+
+    [Theory]
+    [InlineData("(require geo :refer (Point))\n(defn f [(p :type Point)] p)")]
+    [InlineData("(require geo :as g)\n(defn f [(p :type g/Point)] p)")]
+    [InlineData("(require geo :refer (Id))\n(defn f [(i :type Id)] i)")]
+    [InlineData("(require geo :as g)\n(defn f [(i :type g/Id)] i)")]
+    [InlineData("(require geo :refer (Point) :rename ((Point Spot)))\n(defn f [(p :type Spot)] p)")]
+    public void A_type_that_can_be_named_is_not_reported(string main)
+    {
+        Geometry(main);
+
+        Assert.Equal(0, Check("app.lsp").Code);
+    }
+
     [Fact]
     public void A_sound_project_has_no_problems()
     {

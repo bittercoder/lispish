@@ -36,6 +36,8 @@ public sealed class MatchCoverageTests
     [InlineData("(defn f [t] (match t (a (? even?)) 1 (b) 2))", "a")]
     [InlineData("(defrecord point [x y])\n(defn f [p] (match p (point true y) 1))", null)]
     [InlineData("(defrecord point [x y])\n(defn f [p] (match p (point x (a _)) 1))", "(point _ (b))")]
+    [InlineData("(defn f [t] (match t (a _) 1 (b) 2 nil 3))", null)]
+    [InlineData("(defn f [t] (match t (a _) 1 nil 3))", "b")]
     public void Run_and_check_agree(string source, string? missing)
     {
         var whole = Types + source;
@@ -54,6 +56,19 @@ public sealed class MatchCoverageTests
         Assert.Equal(expected, Assert.Single(found).Whole!.Text);
         Assert.Equal(expected, Assert.IsType<EvalException>(ran).Detail);
         Assert.Empty(Found(Fixed(whole, found[0])));
+    }
+
+    [Theory]
+    [InlineData("(defn f [(x :type (or AB nil))] :returns Any (match x (a v) v (b) 2))", "nil")]
+    [InlineData("(defn f [(x :type (or AB nil))] :returns Any (match x (a v) v))", "b and nil")]
+    [InlineData("(defn f [(x :type (or AB String))] :returns Any (match x (a v) v (b) 2))", "String")]
+    public void Strict_asks_for_what_a_declared_union_is_one_choice_with(string source, string missing)
+    {
+        var strict = "(language :types :strict)\n" + Types + source;
+        var found = Assert.Single(Found(strict), f => f.Severity == 1);
+        Assert.Equal($"match: not exhaustive, missing {missing}", found.Whole!.Text);
+        if (missing == "String") Assert.Empty(found.Fixes);
+        else Assert.DoesNotContain(Found(Fixed(strict, found)), f => f.Severity == 1 && f.Code != "strict");
     }
 
     [Theory]

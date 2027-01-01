@@ -86,7 +86,11 @@ internal sealed partial class Server
             var patterns = missing.Select(m => m.Pattern).Distinct().ToList();
             var start = index.Offset(form.Position);
             Fix[] fixes = [];
-            var writable = missing.All(m => m.Writable);
+            // A clause for a type, or for a case of another union, cannot stand beside the cases that are written.
+            var family = clauses.SelectMany(c => c.Pattern.Alternated).OfType<CoverPattern.Con>()
+                .FirstOrDefault(c => c.Ctor.Kind == CoverKind.Sum)?.Ctor.Family!.Id;
+            var writable = missing.All(m => m.Writable && (family is null || m.Ctor is not ({ Kind: CoverKind.Type }
+                or { Kind: CoverKind.Sum }) || m.Ctor.Family?.Id == family));
             if (writable && Parser.EndOfExpression(text, start) is { } end)
             {
                 var (line, character) = index.PositionOf(end - 1);
