@@ -31,9 +31,9 @@ export function shiftSpans(spans, before, after) {
     const moveEnd = at => at <= prefix ? at : at > removedEnd || removedEnd === prefix ? at + delta : prefix;
 
     return spans
-        .map(({ start, length, class: cls }) => {
-            const from = moveStart(start);
-            return { start: from, length: moveEnd(start + length) - from, class: cls };
+        .map(span => {
+            const from = moveStart(span.start);
+            return { ...span, start: from, length: moveEnd(span.start + span.length) - from };
         })
         .filter(span => span.length > 0);
 }

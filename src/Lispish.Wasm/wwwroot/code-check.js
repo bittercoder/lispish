@@ -8,6 +8,9 @@ const checkPause = 400; // how long typing stops before the program is checked
 const hoverPause = 150;
 const leaveGrace = 300; // for the pointer to get from the mark to the card
 
+// What is missing has no length, and is marked as one character.
+const endOf = problem => problem.start + Math.max(problem.length, 1);
+
 export function createCodeCheck(runtime, editor) {
     const { input } = editor;
     const marks = create('pre', { class: 'lispish-marks', 'aria-hidden': 'true' });
@@ -18,14 +21,14 @@ export function createCodeCheck(runtime, editor) {
 
     let problems = [];
     let text = ''; // what the problems are placed in
-    let checked; // the text that was last checked, which alone the fixes are of
+    let fresh = false; // whether the problems are of the text as it is, as their fixes have to be
     let visible = false;
     let waiting, hovering, leaving;
     let asked = 0; // goes up with each request and each close of the card
 
     function paint() {
         const spans = [];
-        const points = problems.map(p => [p.start, p.start + Math.max(p.length, 1), p.severity]);
+        const points = problems.map(p => [p.start, endOf(p), p.severity]);
         // Where marks cross, the worse one shows.
         const edges = [...new Set(points.flatMap(([from, to]) => [from, to]))].sort((a, b) => a - b);
         for (let i = 0; i + 1 < edges.length; i++) {
@@ -40,25 +43,38 @@ export function createCodeCheck(runtime, editor) {
             severity ? create('span', { class: 'lispish-problem-mark', 'data-severity': severity }, part) : part));
     }
 
+    // One check at a time, so that they don't pile up ahead of what else the editor asks.
+    let checking = false;
     async function check() {
-        const source = input.value;
-        if (!visible || source === checked) return;
-        let found;
-        try {
-            found = await runtime.check(source);
-        } catch {
-            return; // stopped, or the runtime has gone: it is asked again after the next edit
-        }
+        if (checking || !visible || fresh) return;
+        checking = true;
+        let source;
+        do {
+            source = input.value;
+            let found;
+            try {
+                found = await runtime.check(source);
+            } catch {
+                break; // stopped, or the runtime has gone: it is asked again after the next edit
+            }
 
-        if (input.value !== source) return;
-        problems = found;
-        text = checked = source;
-        paint();
+            if (input.value === source) {
+                problems = found;
+                text = source;
+                fresh = true;
+                paint();
+            }
+        } while (input.value !== source);
+        checking = false;
+    }
+
+    function stay() {
+        clearTimeout(hovering);
+        clearTimeout(leaving);
     }
 
     function close() {
-        clearTimeout(hovering);
-        clearTimeout(leaving);
+        stay();
         asked++;
         card.hidden = true;
     }
@@ -66,12 +82,10 @@ export function createCodeCheck(runtime, editor) {
     function changed() {
         if (input.value === text) return;
         close();
-        // Each keeps what is said of it until the next check.
-        problems = problems.flatMap(problem =>
-            shiftSpans([problem], text, input.value).map(({ start, length }) => ({ ...problem, start, length })));
+        problems = shiftSpans(problems, text, input.value);
         text = input.value;
         paint();
-        checked = undefined;
+        fresh = false;
         clearTimeout(waiting);
         waiting = setTimeout(check, checkPause);
     }
@@ -102,7 +116,7 @@ export function createCodeCheck(runtime, editor) {
             ...p.trim().split(/`([^`]+)`/).map((piece, j) => j % 2 ? create('code', {}, piece) : piece))));
 
     function problemPart(problem) {
-        const fixes = checked === input.value ? problem.fixes : [];
+        const fixes = fresh ? problem.fixes : [];
         return create('div', { class: 'lispish-problem', 'data-severity': problem.severity },
             create('p', { class: 'lispish-problem-message' }, problem.message),
             ...fixes.map(fix => {
@@ -120,7 +134,7 @@ export function createCodeCheck(runtime, editor) {
     async function show(offset, x, y) {
         const mine = ++asked;
         const source = input.value;
-        const here = problems.filter(p => offset >= p.start && offset < p.start + Math.max(p.length, 1));
+        const here = problems.filter(p => offset >= p.start && offset < endOf(p));
         let hover = null;
         try {
             hover = await runtime.hover(source, offset);
@@ -145,27 +159,23 @@ export function createCodeCheck(runtime, editor) {
     let pointed; // the offset that the card is of or is about to be
     function point({ clientX, clientY, buttons }) {
         if (buttons) return;
-        clearTimeout(leaving);
-        const offset = offsetAt(clientX, clientY);
-        if (offset === pointed && !card.hidden) return;
-        clearTimeout(hovering);
-        pointed = offset;
-        if (offset === undefined) return leave();
-        hovering = setTimeout(() => show(offset, clientX, clientY), hoverPause);
+        stay();
+        // Where the character is, is only looked for once the pointer rests, as it is dear to find.
+        hovering = setTimeout(() => {
+            const offset = offsetAt(clientX, clientY);
+            if (offset === undefined) return leave();
+            if (offset !== pointed || card.hidden) show(pointed = offset, clientX, clientY);
+        }, hoverPause);
     }
 
     function leave() {
-        clearTimeout(hovering);
-        clearTimeout(leaving);
+        stay();
         leaving = setTimeout(close, leaveGrace);
     }
 
     input.addEventListener('mousemove', point);
     input.addEventListener('mouseleave', leave);
-    card.addEventListener('mouseenter', () => {
-        clearTimeout(hovering);
-        clearTimeout(leaving);
-    });
+    card.addEventListener('mouseenter', stay);
     card.addEventListener('mouseleave', leave);
     input.addEventListener('input', changed);
     input.addEventListener('keydown', close);

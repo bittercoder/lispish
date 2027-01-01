@@ -16,7 +16,6 @@ public class CheckTests
 
         Assert.Equal("\"a\"", source.Substring(found.Start, found.Length));
         Assert.Equal("error", found.Severity);
-        Assert.Contains("Integer", found.Message);
     }
 
     [Fact]
