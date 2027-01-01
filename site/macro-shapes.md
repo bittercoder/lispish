@@ -81,6 +81,7 @@ List `:when`, `:let` or `:while` after the two words to allow them among the nam
 only checks them, so the macro has to give them their meaning. This one passes its bindings on to `doseq`.
 
 ```lisp
+(language :types :loose)   ; strict mode can't follow the names that a macro of your own binds
 (defmacro each-of [bindings & body]
   "Evaluates the body for each item, as doseq does, without :while."
   (declare (shape (:in-turn name items :when :let) & body))

@@ -7,9 +7,11 @@ can't work out.
 
 ## Start without types
 
-An order is a dictionary, and this first version has no types.
+An order is a dictionary, and this first version has no types. The line `(language :types :loose)` says that strict mode
+shouldn't ask for them yet.
 
 ```lisp
+(language :types :loose)   ; no types yet
 (defn cost [order]
   (* (:price order) (:cups order)))
 
@@ -21,6 +23,7 @@ Nothing says what an order holds. If `:cups` is a string, the program only notic
 multiplication inside the function, and doesn't mention the order.
 
 ```lisp
+(language :types :loose)   ; no types yet
 (defn cost [order]
   (* (:price order) (:cups order)))
 

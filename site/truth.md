@@ -67,7 +67,7 @@ a sequence, such as a number or a string, it throws. Use it to test for the end 
 ```
 
 ```lisp
-(defn length-of [items]
+(defn length-of [(items :type (List Integer))] :returns Integer
   (if (empty? items)
     0
     (+ 1 (length-of (rest items)))))

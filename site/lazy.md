@@ -34,7 +34,7 @@ An exception from the function is thrown where the item is read, which may be ou
 A function that calls itself inside `lazy-seq` makes a sequence with no end.
 
 ```lisp
-(defn numbers-from [n]
+(defn numbers-from [(n :type Integer)] :returns (Seq Integer)
   (lazy-seq (cons n (numbers-from (+ n 1)))))
 
 (take 5 (numbers-from 0))
@@ -52,7 +52,8 @@ A loop that ends in a [tail call](recursion.md) can walk a sequence of any lengt
 calls deep.
 
 ```lisp
-(defn find-over [limit items]
+(language :types :loose)   ; first returns nil for an empty sequence, and this one has no end
+(defn find-over [(limit :type Integer) (items :type (Seq Integer))] :returns Integer
   (if (> (first items) limit)
       (first items)
       (find-over limit (rest items))))
