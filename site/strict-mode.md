@@ -97,7 +97,6 @@ program with one of them can fail a type check when it runs, or give a wrong val
 - `set!` giving a `let` or `loop` name, or a method's parameter, a value of another type.
 - An `fn` with the wrong parameter type, written where `(fn [Integer] String)` is declared. A named function is reported.
 - A misspelled or missing .NET member, such as `(.ToUper s)`, or a .NET result of the wrong type.
-- A lazy sequence, such as the result of `map`, passed where a `(List T)` is declared. Declare `(Seq T)` to take it.
 - A function declared to return a type variable, such as `A`, that returns a call's result or a `let` name of another
   type, or does so inside `if`, `do` or `let`. A literal or a parameter of another type written as the last form is reported.
 

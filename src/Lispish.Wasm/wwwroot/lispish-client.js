@@ -233,5 +233,12 @@ export function createRuntime({ createWorker = newWorker } = {}) {
         /** The indentation for a new line at the cursor. */
         parinferIndent: (source, cursor) => help('ParinferIndent', source, cursor),
         highlight: async source => JSON.parse(await help('Highlight', source)),
+        /** What is wrong with a program: [{start, length, severity, message, fixes: [{title, source}]}]. */
+        check: async source => JSON.parse(await help('Check', source)),
+        /** What the name at an offset is, as {start, length, markdown}, or null. */
+        hover: async (source, offset) => {
+            const shown = await help('Hover', source, offset);
+            return shown ? JSON.parse(shown) : null;
+        },
     };
 }

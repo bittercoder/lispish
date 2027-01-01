@@ -11,6 +11,24 @@ lists the keys of the mode you're in.
 
 Add `?mode=repl` or `?mode=playground` to the page's address to open it in that mode.
 
+## Problems and hover
+
+The page checks your program when you pause typing, before you run it. A wavy line marks each error and warning, such
+as a misspelt name or an argument of the wrong type.
+
+```lisp
+(defn area [(width :type Integer)]
+  (* width width))
+(println (area 3))
+```
+
+If you change `3` to `"three"` on the Try It! page, `"three"` is marked. Point at it to read what's wrong.
+
+Where there's a fix, press **Apply fix** to change the program. **Ctrl+Z** (**Cmd+Z** on a Mac) undoes it. Point at any
+name to see what it is and how it's written.
+
+These are the checks that [your editor](editor-warnings.md) makes, in **Playground** mode's program. The REPL has none.
+
 ## Stepping through a program
 
 Click a line number to set a breakpoint, then press **Debug step by step**. The program runs to the end while the page

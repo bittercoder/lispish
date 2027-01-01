@@ -37,7 +37,7 @@
 (macroexpand-all [code Any])
 
 ; delayed, asynchronous and transactional work
-(lazy-seq [body (or Seq nil)])
+(lazy-seq [body (or Seq nil)] LazySeq)
 (await [task Any])
 (go [body Any])
 (<! [ch Chan])
