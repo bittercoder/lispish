@@ -7,8 +7,12 @@ public sealed partial class Evaluator
 
     internal SExprBase Expect(SExprBase type, SExprBase written, Environment env)
     {
-        var declared = Declare(TheValue, type, ReadType(type, env), type) with { At = default };
+        var asked = ReadType(type, env);
+        // What a fault is said of is only made where it may be needed, unless making it can itself report one.
+        var declared = asked is MatchType ? Declare(TheValue, type, asked, type) : null;
         var value = Eval(written, env);
+        if (declared is null && RunsNoTest(value, asked) && Admit.Accepts(value, asked)) return Converted(value, asked);
+        declared = (declared ?? Declare(TheValue, type, asked, type)) with { At = default };
         if (TryAdmit("expect", declared, value, env, written.Position, out var bound)) return bound;
         throw WrongInside("expect", TheValue, declared, value, env, written, written.Position)
               ?? WrongValue(declared, value, written.Position);
