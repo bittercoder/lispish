@@ -243,7 +243,11 @@ internal sealed partial class Inference(ITypeSource source)
             case Callable.Constructor made:
                 return new(Made(made.Record, arguments));
             case Callable.Program { Closure: var closure }:
-                if (closure.IsAsync) return null;
+                if (closure.IsAsync)
+                    // What is written to give a task may not give one inside another.
+                    return Awaited(head) is { } task && task.Type is not NamedType { Name: TypeNames.Task }
+                        ? task with { Type = new NamedType(TypeNames.Task, task.Type), Why = $"{head.Name} gives a Task of {Unify.Show(task.Type)}" }
+                        : null;
                 if (closure.TypeVariables.Count > 0 || closure.Types?.Each.Any(t => t?.Type is FunctionType) == true)
                     return Generically(head.Name, ParametersOf(closure), closure.Returns?.Type, arguments, call)
                         ?? (closure.Returns is null ? source.ResultOf(head) : null);

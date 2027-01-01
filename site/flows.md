@@ -53,6 +53,21 @@ its id and its descriptor.
 [Diagrams](flow-render.md#docstrings) show the first sentence, so make it say what the node does. In a descriptor or a
 pipeline step, pass the docstring as an option: `(flow/sink println :doc "Prints each one.")`.
 
+A flow has the type `Flow`. Write it on a function's parameter when the function takes a flow:
+
+```lisp
+(flow greet
+  (names (flow/source (list "Ada")))
+  (show  (flow/sink println) :in names))
+
+(defn nodes-of [(f :type Flow)] :returns Any
+  (:order f))
+
+(nodes-of greet)   ;=> [names show]
+```
+
+A `pipeline` has the same type.
+
 ## Inputs and other clauses
 
 An input reference is usually an id. `[id :port]` reads one output of a node that has several, and a list adds options
