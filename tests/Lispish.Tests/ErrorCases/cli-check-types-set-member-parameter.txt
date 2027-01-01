@@ -1,0 +1,18 @@
+error: Wrong type
+  ┌─ cli-check-types-set-member-parameter.lsp:3:13
+  │
+2 │   (method Add [this (n int)] int
+  │                        --- n is declared here
+3 │     (set! n "one")
+  │             ^^^^^ this is a String
+
+set! expects n to be:
+
+    Int32
+
+But it was given:
+
+    "one"
+
+Give n a value that fits, or change its declared type.
+Checked 1 file: 1 error.

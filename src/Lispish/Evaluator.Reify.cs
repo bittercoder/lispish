@@ -8,6 +8,7 @@ public sealed partial class Evaluator
 {
     // A class made for a form, and what each object of it needs: the functions, and how each method calls its own.
     internal sealed record Reified(Type Type, IReadOnlyList<SExprBase> Functions,
+        IReadOnlyList<ParameterSpec?[]> Taken,
         IReadOnlyList<(int Function, Func<MethodEntry, MethodEntry> Shape)> Entries);
 
     // By the form, so that evaluating it again doesn't make another class. A macro makes a new form each time it is
@@ -63,7 +64,7 @@ public sealed partial class Evaluator
     // The arguments are those given, if they have been evaluated already, as ones that await are.
     internal SExprBase Instantiate(List form, Environment env, Reified made, IReadOnlyList<SExprBase>? given)
     {
-        var functions = EvalMethods(made.Functions, env, new ClassScope { Type = made.Type });
+        var functions = EvalMethods(made.Functions, made.Taken, env, new ClassScope { Type = made.Type });
         object[] entries = made.Entries
             .Select(e => (object)e.Shape(new MethodEntry(this, functions[e.Function])))
             .ToArray();
@@ -93,7 +94,7 @@ public sealed partial class Evaluator
             var key = HasAttributes(spec) ? null : ((string, string)?)(form.ToSyntax(), types + Signature(spec));
             if (key is { } known && _reifiedByText.TryGetValue(known, out var shared))
             {
-                made = shared with { Functions = reader.Functions };
+                made = shared with { Functions = reader.Functions, Taken = reader.Taken };
                 return;
             }
 
@@ -101,7 +102,7 @@ public sealed partial class Evaluator
             var (typeName, type) = DotNet.DefineClass(LoadContext(), "reify", null, "Reified", _ => spec,
                 builder => bodies = new FieldBodies(builder));
             Made(typeName);
-            made = new Reified(type, reader.Functions, bodies!.Entries);
+            made = new Reified(type, reader.Functions, reader.Taken, bodies!.Entries);
             if (key is { } unknown) _reifiedByText.TryAdd(unknown, made);
         });
         return made!;

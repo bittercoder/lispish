@@ -94,12 +94,11 @@ program with one of them can fail a type check when it runs, or give a wrong val
 - A value that may be `nil`, or another type, such as an `(or String nil)` passed to a `String` parameter.
 - `(first xs)` of an empty list, which is `nil` even where the result is declared `Integer`.
 - A misspelled key of a map shape, such as `(:nam o)`.
-- `set!` giving a `let` or `loop` name, or a method's parameter, a value of another type.
-- An `fn` with the wrong parameter type, written where `(fn [Integer] String)` is declared. A named function is reported.
+- `set!` giving a `defmethod` parameter or a setter's value another type. It fails when it runs for a `defmethod`.
 - A misspelled member of a .NET value whose type may have subclasses, such as a `System.IO.Stream`. See
   [.NET members](editor-warnings.md#net-members).
-- A function declared to return a type variable, such as `A`, that returns a call's result or a `let` name of another
-  type, or does so inside `if`, `do` or `let`. A literal or a parameter of another type written as the last form is reported.
+- A function declared to return a type variable, such as `A`, that returns the result of a call which is given an `A`,
+  or returns another type from a form such as `cond` or `match`.
 
 `Int32` is a range that's checked, and arithmetic doesn't stay inside it: `(+ x 1)` is an `Integer`, so it may not fit
 a result declared `Int32`. Dividing two integers can give a ratio. Use `Integer` and `Number` for your own values, and

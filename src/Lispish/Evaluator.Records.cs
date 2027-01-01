@@ -168,7 +168,7 @@ public sealed partial class Evaluator
             reader.Names[name] = builder;
             var spec = reader.ReadClass(members.Rest);
             var scope = new ClassScope { Type = builder };
-            return (spec, new NamedBodies(this, EvalMethods(reader.Functions, env, scope)));
+            return (spec, new NamedBodies(this, EvalMethods(reader.Functions, reader.Taken, env, scope)));
         };
 
     // A record's field can be of the record itself, or of the union it is a case of, which have no names yet.
@@ -293,7 +293,7 @@ public sealed partial class Evaluator
     }
 
     private static BuiltinFunction CaseTest(string space, string union) => new(union + "?", (args, _) =>
-        Boolean(args[0] is RecordValue { Type.Union: { } of } && of.Name == union && (of.Space ?? "") == space));
+        Boolean(Admit.IsCaseOf(args[0], space, union))) { TestsUnion = (space, union) };
 
     // The record types by name, whichever scope defined them, for (record-fields "name"), which match reads at expansion.
     private readonly ConcurrentDictionary<string, RecordType> _recordTypes = new();
