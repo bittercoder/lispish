@@ -146,6 +146,9 @@ You can also write it as C# does. `Int32?` means the same as `(or Int32 nil)`, a
 ;=> ("standing" "seat 12")
 ```
 
+The `?` goes on the whole type or on an item of a Lispish type, as in `(List Int32?)`. It can't go inside a .NET name
+such as `List<Int32?>`.
+
 Class members take the same spellings. A member that returns `Int32?` can give `nil`, which one that returns `Int32`
 can't.
 

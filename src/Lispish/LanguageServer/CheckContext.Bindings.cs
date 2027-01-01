@@ -84,11 +84,13 @@ internal sealed partial class Server
                 }
                 else if (member is { Returns: null, Base: { } inherited }
                          && server.InheritedResult(file, lists, inherited, member.Property ?? member.Name,
-                             member.Property is null ? member.Parameters.Count - 1 : null) is (var given, var own))
+                             member.Property is null ? member.Parameters.Count - 1 : null,
+                             written => Read(written, quiet).Type is NamedType full ? full.Name : written.ToSyntax())
+                             is (var given, var own, var from))
                 {
                     // A setter gives nothing, whatever its property holds.
                     var gets = member.Property is null || member.Name == "get";
-                    Bodies.Add(gets ? member with { Returns = given, ReturnsElsewhere = !own } : member);
+                    Bodies.Add(gets ? member with { Returns = given, ReturnsElsewhere = !own, Base = from } : member);
                 }
                 else Bodies.Add(member);
                 var signature = word == "extend" && form is { Count: > 2 } && form[2] is Symbol extends

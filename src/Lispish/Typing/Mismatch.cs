@@ -92,17 +92,14 @@ internal sealed record Mismatch(Trouble Trouble, IReadOnlyList<PathStep> Path, S
                         return new(Trouble.UnknownKey, [], value, type) { Key = key };
                 return Each(map, shape, FindUnknownKey);
             case (MapValue map, IntersectionType all):
-                // A key is known where any of the types has it, so the shapes are judged as one.
-                var shapes = all.All.Select(Held).OfType<ShapeType>().ToList();
-                if (shapes.Count > 0)
-                {
-                    var entries = shapes.SelectMany(s => s.Entries).GroupBy(e => e.Key, (_, same) => same.Count() == 1
-                        ? same.First()
-                        : same.First() with { Type = new IntersectionType([.. same.Select(e => e.Type)]) });
-                    return FindUnknownKey(map, new ShapeType([.. entries]) { Open = shapes.Any(s => s.Open) });
-                }
-
-                return all.All.Select(part => FindUnknownKey(map, part)).FirstOrDefault(m => m is not null);
+                // A key is known where any of the types has it, so nothing is said unless the keys of each can be told.
+                var parts = all.All.Select(Held).ToList();
+                var shapes = parts.OfType<ShapeType>().ToList();
+                if (shapes.Count == 0 || parts.Any(p => p is not (ShapeType or NamedType { Name: "Map" }))) return null;
+                var entries = shapes.SelectMany(s => s.Entries).GroupBy(e => e.Key, (_, same) => same.Count() == 1
+                    ? same.First()
+                    : same.First() with { Type = new IntersectionType([.. same.Select(e => e.Type)]) });
+                return FindUnknownKey(map, new ShapeType([.. entries]) { Open = shapes.Any(s => s.Open) });
             case (MapValue map, NamedType { Name: "Map", Arguments: [_, var of] }):
                 return map.Items.Select(e => FindUnknownKey(e.Value, of)?.Within(new(0, e.Key))).FirstOrDefault(m => m is not null);
             case (VectorValue vector, TupleType tuple):

@@ -273,6 +273,9 @@ both 4:32-4:52 error wrong-type: this is (or a/Order b/Order) | Give s a value t
 strict 3:7-3:12 hint strict: greet returns Person, as worked out | Write it, so that it is checked and stays so.
 strict 4:7-4:11 hint strict: load returns Person, as worked out | Write it, so that it is checked and stays so.
 both 4:37-4:40 error wrong-type: this is declared Row | Give person a value that fits, or change one of the declared types.
+== tests/Lispish.Tests/ErrorCases/cli-check-shape-key-inferred.lsp
+strict 2:7-2:12 hint strict: greet returns Person, as worked out | Write it, so that it is checked and stays so.
+both 4:8-4:11 error wrong-type: this is (Map Keyword String) | Give person a value that fits, or change the declared type.
 == tests/Lispish.Tests/ErrorCases/cli-check-strict-inside/main.lsp
 strict 1:7-1:8 hint strict: f returns Integer, as worked out | Write it, so that it is checked and stays so.
 both 2:3-2:28 error bad-form: these are settings for a whole file | Write (language ...) by itself as the first form of its file, after (module ...) if there is one.

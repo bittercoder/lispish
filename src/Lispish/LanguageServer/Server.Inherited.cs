@@ -6,43 +6,49 @@ namespace Lispish.LanguageServer;
 internal sealed partial class Server
 {
     // Parameters is how many a method takes besides this, or null for a property. Own is whether the file itself wrote
-    // the type.
-    private (SExprBase Type, bool Own)? InheritedResult(
-        FileInfo file, SourceLists source, SExprBase from, string name, int? parameters, int depth = 0)
+    // the type. Expand gives the full name of a .NET type from the one that is written. From is object where the member
+    // is one that no clause names.
+    private (SExprBase Type, bool Own, SExprBase From)? InheritedResult(FileInfo file, SourceLists source, SExprBase from,
+        string name, int? parameters, Func<SExprBase, string> expand, int depth = 0)
     {
         var declared = from.ToSyntax();
+        var slash = declared.LastIndexOf('/');
         if (depth < 8)
             foreach (var (form, own) in ListsWithin(file, source))
             {
                 if (form is not { Count: > 2, First: Symbol { Name: "definterface" or "defclass" } } || form[1] is not Symbol named
-                    || named.Name != declared.Split('/')[^1])
+                    || named.Name != declared[(slash + 1)..] || slash > 0 && own)
                     continue;
                 var members = MembersOf(form);
                 if (parameters is null)
                 {
-                    if (members.Properties.TryGetValue(name, out var property)) return (property, own);
+                    if (members.Properties.TryGetValue(name, out var property)) return (property, own, from);
                 }
                 else
                 {
                     var found = members.All.Where(m => m.Name == name
                         && m.Parameters.Count - (m.HasSelf ? 1 : 0) == parameters).ToList();
                     if (found.Count > 0)
-                        return found.Count == 1 && found[0].Returns is { } returns ? (returns, own) : null;
+                        return found.Count == 1 && found[0].Returns is { } returns ? (returns, own, from) : null;
                 }
 
                 foreach (var clause in form.Skip(2).OfType<List>())
                     if (clause is { Count: > 1, First: KeywordValue { Name: "extends" or "implements" } }
-                        && InheritedResult(file, source, clause[1], name, parameters, depth + 1) is { } further)
+                        && InheritedResult(file, source, clause[1], name, parameters, expand, depth + 1) is { } further)
                         return further;
                 // A class with no base class of its own is an object.
-                return DotNetResult(typeof(object), name, parameters);
+                return DotNetResult(typeof(object), name, parameters) is { } inherited
+                    ? (inherited, false, new Symbol("System.Object"))
+                    : null;
             }
 
-        return DotNet.TryFindType(declared, out var type) ? DotNetResult(type, name, parameters) : null;
+        return DotNet.TryFindType(expand(from), out var type) && DotNetResult(type, name, parameters) is { } result
+            ? (result, false, from)
+            : null;
     }
 
     // Only a type that a value can plainly fail to be is given: a number, a string, a character or a Boolean.
-    private static (SExprBase Type, bool Own)? DotNetResult(Type type, string name, int? parameters)
+    private static SExprBase? DotNetResult(Type type, string name, int? parameters)
     {
         Type[] searched = type.IsInterface ? [type, .. type.GetInterfaces()] : [type];
         const BindingFlags members = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
@@ -54,7 +60,7 @@ internal sealed partial class Server
             .Distinct()
             .ToList();
         return results is [var result] && (result.IsPrimitive || result == typeof(string) || result == typeof(decimal))
-            ? (new Symbol(result.Name), false)
+            ? new Symbol(result.Name)
             : null;
     }
 }

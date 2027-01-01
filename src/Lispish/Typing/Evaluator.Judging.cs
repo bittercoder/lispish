@@ -505,9 +505,12 @@ public sealed partial class Evaluator
         {
             steps.AddRange(next.Path);
             why = next;
+            // Which of several types was meant cannot be told.
+            if (TypeSubstitution.WithoutNil(next.Wanted) is UnionType) return null;
         }
 
-        if (why is null || !steps.Any(s => s.Key is not null)) return null;
+        // A step with neither is the place of a type argument, which is no item of the value.
+        if (why is null || steps.Count == 0 || !steps.All(s => s.Key is not null || s.Field is not null)) return null;
         steps.Reverse();
         var where = string.Join(" of ", steps);
         return why.Kind == ReasonKind.MissingKey
