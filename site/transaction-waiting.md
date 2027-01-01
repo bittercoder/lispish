@@ -31,7 +31,7 @@ transaction changes one of the trefs that it read. You don't have to say which t
 ```lisp
 (def checking (tref 100))
 
-(defn withdraw [account n]
+(defn withdraw [(account :type (TRef Integer)) (n :type Integer)]
   (dosync
     (when (< @account n)
       (retry))
@@ -54,7 +54,7 @@ Read a tref before you call `retry`. If the transaction has read none, nothing c
 (def checking (tref 20))
 (def savings (tref 100))
 
-(defn withdraw [account n]
+(defn withdraw [(account :type (TRef Integer)) (n :type Integer)]
   (dosync
     (when (< @account n)
       (retry))
