@@ -3,6 +3,9 @@ namespace Lispish;
 /// <summary>How generic .NET type names, such as <c>Dictionary&lt;System.String,System.Int32&gt;</c>, are written.</summary>
 internal static class TypeNames
 {
+    // The .NET name of Task, which a program writes without importing it.
+    public const string Task = "System.Threading.Tasks.Task";
+
     /// <summary>
     /// Whether the comma at a position is part of a type name, rather than meaning unquote. It is when it lies in a
     /// <c>&lt;...&gt;</c> that follows a name, is closed, and has no spaces in it.

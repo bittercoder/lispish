@@ -201,6 +201,12 @@ internal sealed partial class Inference
             case "loop" when parts.Length > 2:
                 result = TypeOf(parts[^1]);
                 return true;
+            case "deref" when parts is [_, var target] && TypeOf(target) is { } cellOf && HeldBy(cellOf.Type) is { } item:
+                result = cellOf with { Type = item, Why = $"{Said(target)} holds {Unify.Show(item)}" };
+                return true;
+            case "await" when parts is [_, var task] && TypeOf(task) is { } held && HeldBy(held.Type, TypeNames.Task) is { } given:
+                result = held with { Type = given, Why = $"{Said(task)} gives {Unify.Show(given)}" };
+                return true;
             case "await" when parts is [_, List { IsEmpty: false, First: Symbol called }] && Awaited(called) is { } awaited:
                 result = awaited;
                 return true;
@@ -214,6 +220,10 @@ internal sealed partial class Inference
             case "swap!" when parts.Length > 2:
                 result = Swap(call);
                 return result is not null;
+            // Gives nil, which the signature says; what it writes is checked as a swap!'s is.
+            case "commute!" when parts.Length > 2:
+                Swap(call);
+                return false;
             case "apply" when parts.Length > 2:
                 result = Applied(parts[1], parts[2..]);
                 return true;
