@@ -15,11 +15,14 @@ makes the channels between them. These nodes are new:
 - `by-region` is a `pub`. It sends each order to whoever reads its region, such as `[by-region :eu]`.
 - `shipping` is a `merge` of the two packers.
 
+`(deftype Order ...)` names the keys an order has. Each function that takes an order declares it with `:type Order`.
+
 ```lisp
-(defn valid? [order] (if (> (get order :qty) 0) :ok :rejected))
-(defn price [order] (assoc order :price (* 10 (get order :qty))))
-(defn region [order] (get order :region))
-(defn pack [order] (assoc order :packed true))
+(deftype Order {:id Integer :qty Integer :region Keyword})
+(defn valid? [(order :type Order)] (if (> (get order :qty) 0) :ok :rejected))
+(defn price [(order :type Order)] (assoc order :price (* 10 (get order :qty))))
+(defn region [(order :type Order)] (get order :region))
+(defn pack [(order :type Order)] (assoc order :packed true))
 
 (def rejects (chan 10))
 (def shipped (chan 10))
@@ -54,13 +57,14 @@ Real price services fail now and then. Here the price of order 2 fails on its fi
 
 ```lisp
 (def calls (atom 0))
-(defn valid? [order] (if (> (get order :qty) 0) :ok :rejected))
-(defn price [order]
+(deftype Order {:id Integer :qty Integer :region Keyword})
+(defn valid? [(order :type Order)] (if (> (get order :qty) 0) :ok :rejected))
+(defn price [(order :type Order)]
   (when (and (= (get order :id) 2) (< (swap! calls inc) 2))
     (raise-error "price service busy"))
   (assoc order :price (* 10 (get order :qty))))
-(defn region [order] (get order :region))
-(defn pack [order] (assoc order :packed true))
+(defn region [(order :type Order)] (get order :region))
+(defn pack [(order :type Order)] (assoc order :packed true))
 
 (def rejects (chan 10))
 (def shipped (chan 10))
@@ -83,7 +87,7 @@ Real price services fail now and then. Here the price of order 2 fails on its fi
   (turned-away (flow/sink rejects :close-sink true) :in [check :rejected])
   (on-error price :retry 2 :backoff 1 :then :fail-flow))
 
-(defn-async ids [orders]
+(defn-async ids [(orders :type Chan)]
   (sort (map (fn [o] (get o :id)) (await (ch/into [] orders)))))
 
 (def running (flow/start fulfilment))
@@ -103,10 +107,11 @@ the order of `shipped` isn't fixed, and the example sorts by id.
 You can draw a flow without running it. `flow/->mermaid` returns the diagram as text, and `show-mermaid` draws it.
 
 ```lisp
-(defn valid? [order] (if (> (get order :qty) 0) :ok :rejected))
-(defn region [order] (get order :region))
-(defn price [order] order)
-(defn pack [order] order)
+(deftype Order {:id Integer :qty Integer :region Keyword})
+(defn valid? [(order :type Order)] (if (> (get order :qty) 0) :ok :rejected))
+(defn region [(order :type Order)] (get order :region))
+(defn price [(order :type Order)] order)
+(defn pack [(order :type Order)] order)
 
 (flow fulfilment
   (orders      (flow/source (list)))
@@ -133,10 +138,11 @@ To test the flow, give it known orders and keep what comes out. [`flow/with-fixt
 swaps the source and sinks. The rest of the pipeline is the real one.
 
 ```lisp
-(defn valid? [order] (if (> (get order :qty) 0) :ok :rejected))
-(defn price [order] (assoc order :price (* 10 (get order :qty))))
-(defn region [order] (get order :region))
-(defn pack [order] (assoc order :packed true))
+(deftype Order {:id Integer :qty Integer :region Keyword})
+(defn valid? [(order :type Order)] (if (> (get order :qty) 0) :ok :rejected))
+(defn price [(order :type Order)] (assoc order :price (* 10 (get order :qty))))
+(defn region [(order :type Order)] (get order :region))
+(defn pack [(order :type Order)] (assoc order :packed true))
 
 (flow fulfilment
   (orders      (flow/source (list)))
@@ -173,8 +179,8 @@ shows its state and each edge shows how full it is. This example holds the price
 ```lisp
 (def gate (promise-chan))
 (def inbox (chan 10))
-(defn-async wait-for [pred] (while (not (pred)) (<! (timeout 5))))
-(defn-async price [order] (<! gate) order)
+(defn-async wait-for [(pred :type Function)] (while (not= true (pred)) (<! (timeout 5))))
+(defn-async price [(order :type Integer)] (<! gate) order)
 
 (def running
   (flow/start
