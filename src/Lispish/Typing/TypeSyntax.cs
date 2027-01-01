@@ -153,6 +153,14 @@ internal static class TypeSyntax
         }
 
         TypeExpr[] Arguments() => [.. rest.Select(r => Read(r, naming))];
+        // The only case of a generic union, named as the union is, is held by its record, as check reads it. Applied to
+        // types, the name is the union's.
+        if (rest.Length > 0 && meant is DeclaredType
+            {
+                IsRecord: true,
+                Declared: { CaseName: null, Arguments.Count: 0, Definition: { Kind: TypeDefKind.Sum, Parameters.Count: > 0 } sum }
+            })
+            meant = sum.Reference();
         if (meant is GenericType open)
             return rest.Length == open.Variables.Count
                 ? open.Apply(Arguments())

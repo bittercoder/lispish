@@ -116,6 +116,7 @@ public sealed partial class Evaluator
             foreach (var old in unions.Cases.Where(c => c.Value == union).Select(c => c.Key).ToList())
                 unions.Cases.Remove(old);
             foreach (var name in cases) unions.Cases[name] = union;
+            unions.Generic.Remove(union);
             if (form.Count > 1 && form[1] is Symbol written && GenericName.Split(written.Name).Variables.Count > 0)
                 unions.Generic.Add(union);
         }

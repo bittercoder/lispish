@@ -68,12 +68,7 @@ internal sealed partial class Server
                     && TypeSyntax.Canonical(written.Name) is var spelled && spelled != written.Name)
                     Spelled(written, spelled);
                 var types = TypesIn(from, source);
-                // The only case of a generic union, named as the union is, is held by its record. Written as a type, the name
-                // is the union's, which takes the types.
-                if (types.GetValueOrDefault(written.Name) is { } own)
-                    return own.Declared is { CaseName: null, Arguments.Count: 0, Definition: { Kind: TypeDefKind.Sum, Parameters.Count: > 0 } sum }
-                        ? sum.Reference()
-                        : own;
+                if (types.GetValueOrDefault(written.Name) is { } own) return own;
                 if (Evaluator.TypeWithoutRunning(written, server.Session) is { } known) return known;
                 // A file of the language's own, which says what others of them it needs, sees their private types.
                 if (Evaluator.IsPrivateShape(written.Name) && source.Needs
