@@ -837,6 +837,19 @@ public sealed partial class Evaluator
         List.Cons(new BuiltinFunction(macro.Name, (args, at) => CheckResult(macro.Name, macro.Returns!, args[0], macro.Environment, at)),
             new List(code), call.Position);
 
+    // Null where the type is one that cannot be told, such as a type parameter of a generic method.
+    private DeclaredParameter? ReadAssigned(string name, SExprBase type, Environment env)
+    {
+        try
+        {
+            return ReadDefined(new Symbol(name), type, env);
+        }
+        catch (EvalException)
+        {
+            return null;
+        }
+    }
+
     // (set! name value), where the name has a declared type.
     internal SExprBase CheckAssigned(Symbol name, SExprBase value, List form, Environment env)
     {

@@ -9,6 +9,9 @@ public sealed record ClosureValue(
 {
     internal override string KindName => "Function";
 
+    // What set! holds a parameter to, by its place, where a call of the function does not check it.
+    internal Func<int, (DeclaredParameter Declared, Environment Scope)?>? Assigned { get; init; }
+
     // A function that a macro of the language wraps the program's code in, which recur passes over.
     internal bool IsHelper { get; init; }
 

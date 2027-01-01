@@ -168,7 +168,7 @@ public sealed partial class Evaluator
             reader.Names[name] = builder;
             var spec = reader.ReadClass(members.Rest);
             var scope = new ClassScope { Type = builder };
-            return (spec, new NamedBodies(this, EvalMethods(reader.Functions, env, scope)));
+            return (spec, new NamedBodies(this, EvalMethods(reader.Functions, reader.Taken, env, scope)));
         };
 
     // A record's field can be of the record itself, or of the union it is a case of, which have no names yet.

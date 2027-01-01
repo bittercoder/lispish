@@ -229,6 +229,14 @@ public sealed partial class Evaluator
             var specialisers = new LispType?[names.Length];
             specialisers[0] = type;
             var body = new ClosureValue(function.Name, names, [..method.Rest.Rest], env);
+            // The protocol's function checks the arguments, by the types that the protocol declares.
+            if (function.Signature is { } signature)
+                body = body with
+                {
+                    Assigned = at => signature.Each[at] is { } declared
+                        ? (declared with { Name = names[at] }, signature.Scope)
+                        : null
+                };
             methods.Add(function, new Method([..specialisers], body, method.Position));
         }
 
