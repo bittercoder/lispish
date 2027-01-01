@@ -383,16 +383,29 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
     // from is dropped, as the next edit asks again for all of it.
     let pending = Promise.resolve(); // the inference that is under way
     const infer = event => void (pending = inferring(event));
+    let held = ''; // the closing brackets that inference put after the cursor, while editing carries on in front of them
+    const closersAt = (value, at) => /^[)\]}]*/.exec(value.slice(at))[0];
 
     async function inferring(event) {
         const { value, selectionStart, selectionEnd } = input;
         const before = seen;
         seen = { value, cursor: selectionStart };
-        if (editing || event.isComposing || !warm || event.inputType?.startsWith('history')
+        if (editing) return;
+        const from = Math.min(selectionStart, before.cursor);
+        const atCursor = value.startsWith(held, selectionStart)
+            && value.slice(0, from) === before.value.slice(0, from)
+            && value.slice(selectionStart) === before.value.slice(before.cursor);
+        if (!atCursor) held = '';
+        if (event.isComposing || !warm || event.inputType?.startsWith('history')
             || selectionStart !== selectionEnd) return;
+        // A comment would take in the brackets that are waiting after the cursor, so they are inferred afresh, before it.
+        // A ';' in a string is taken for one too, which does no harm.
+        const dropped = /;[^\n]*$/.test(value.slice(0, selectionStart)) ? held : '';
+        const without = (text, at) => text.slice(0, at) + text.slice(at + dropped.length);
         let result;
         try {
-            result = await runtime.parinfer('smart', before.value, value, selectionStart, before.cursor);
+            result = await runtime.parinfer('smart', without(before.value, before.cursor),
+                without(value, selectionStart), selectionStart, before.cursor);
         } catch {
             return; // stopped, or the runtime has gone: it is left as it is
         }
@@ -403,6 +416,10 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
         const left = input.selectionStart;
         input.setSelectionRange(result.cursor, result.cursor);
         seen = { value: input.value, cursor: result.cursor };
+        const existing = closersAt(without(value, selectionStart), selectionStart);
+        const now = closersAt(input.value, result.cursor);
+        const kept = !dropped && existing.startsWith(held) ? held.length : 0;
+        held = now.endsWith(existing) ? now.slice(0, now.length - existing.length + kept) : '';
         // The edit's input event asked with the cursor where the edit left it, not where it has been put back.
         if (change && left !== result.cursor) suggest();
     }
