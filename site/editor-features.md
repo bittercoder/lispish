@@ -63,6 +63,8 @@ depends on which of these features your editor supports.
 - **Declare parameter types** from what a function does with them. With the cursor on the name or parameters of
   `(defn make-point [x y] (Point x y))`, where `Point` is a record with typed fields, the action gives `x` and `y` the types
   of those fields. A parameter is left alone if the function tests it, assigns it or only sometimes passes it on.
+- **Write a match** for a value that can be one of several things. Put the cursor on `s`, where it's a `Shape`, and the
+  action replaces `s` with a `match` on it that has a clause for each case. Each result starts as `nil`.
 
 A [built-in module](loading.md#built-in-modules) such as `lispish.frames` has completion, hover and parameter help. It
 has no file, so you can't go to its definitions, find references or rename them.
