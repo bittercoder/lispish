@@ -48,4 +48,17 @@ public class LineEditorParinferTests
     [Fact]
     public void ALineThatContinuesAString_IsNotIndented() =>
         Assert.Equal("more", Read("(print \"a", true, [.. Type("more"), Enter]));
+
+    [Theory]
+    [InlineData("", "(+ x 1 ;", "(+ x 1) ;")]
+    [InlineData("", "(g x ;; note", "(g x) ;; note")]
+    [InlineData("", "(a (b ;c", "(a (b)) ;c")]
+    [InlineData("(defn f [x]", "(* x 2 ; twice", "  (* x 2)) ; twice")]
+    public void ACommentTypedWhereBracketsAreWaiting_GoesAfterThem(string before, string typed, string line) =>
+        Assert.Equal(line, Read(before, true, [.. Type(typed), Enter]));
+
+    [Fact]
+    public void ASemicolonInAString_LeavesTheBracketsAfterIt() =>
+        Assert.Equal("(a \";\" b)", Read("", true, [.. Type("(a \";\" b"), Enter]));
+
 }
