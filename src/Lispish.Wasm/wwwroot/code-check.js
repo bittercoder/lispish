@@ -1,5 +1,5 @@
 // What the checker finds in the Playground's program: marks under what is wrong, and a card, shown where the pointer
-// is, with what is wrong there, the ways to put it right and what the name there is.
+// is or on F1 at the cursor, with what is wrong there, the ways to put it right and what the name there is.
 import { coded } from './doc-card.js';
 import { create } from './dom.js';
 import { segments, shiftSpans } from './highlight.js';
@@ -15,7 +15,7 @@ export function createCodeCheck(runtime, editor) {
     const { input } = editor;
     const marks = create('pre', { class: 'lispish-marks', 'aria-hidden': 'true' });
     editor.layers.insertBefore(marks, input);
-    const card = create('div', { class: 'lispish-hover-card', role: 'tooltip' });
+    const card = create('div', { class: 'lispish-hover-card', role: 'tooltip', tabindex: '-1' });
     card.hidden = true;
     editor.element.append(card);
 
@@ -76,6 +76,8 @@ export function createCodeCheck(runtime, editor) {
     function close() {
         stay();
         asked++;
+        // Hiding what has the focus would lose it.
+        if (card.contains(document.activeElement)) input.focus({ preventScroll: true });
         card.hidden = true;
     }
 
@@ -107,6 +109,15 @@ export function createCodeCheck(runtime, editor) {
             }
             at += node.data.length;
         }
+    }
+
+    async function showAtCursor() {
+        let offset = input.selectionStart;
+        // A cursor just after a name is about that name.
+        if (offset > 0 && /^[\s)\]}]?$/.test(input.value.charAt(offset))) offset--;
+        const rect = editor.placeOf(offset);
+        await show(pointed = offset, rect.left + 16, rect.top + rect.height / 2);
+        if (!card.hidden && document.activeElement === input) card.focus({ preventScroll: true });
     }
 
     // The text of a hover, which is Markdown: fenced blocks of code, and paragraphs that may have code in them.
@@ -170,6 +181,7 @@ export function createCodeCheck(runtime, editor) {
 
     function leave() {
         stay();
+        if (card.contains(document.activeElement)) return;
         leaving = setTimeout(close, leaveGrace);
     }
 
@@ -178,7 +190,19 @@ export function createCodeCheck(runtime, editor) {
     card.addEventListener('mouseenter', stay);
     card.addEventListener('mouseleave', leave);
     input.addEventListener('input', changed);
-    input.addEventListener('keydown', close);
+    input.addEventListener('keydown', event => {
+        close();
+        if (event.key !== 'F1' || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+        event.preventDefault();
+        showAtCursor();
+    });
+    card.addEventListener('keydown', event => {
+        if (event.key !== 'Escape') return;
+        close();
+    });
+    card.addEventListener('focusout', ({ relatedTarget }) => {
+        if (!card.contains(relatedTarget)) close();
+    });
     addEventListener('scroll', ({ target }) => {
         if (!card.contains(target)) close();
     }, true);

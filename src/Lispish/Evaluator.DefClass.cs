@@ -36,7 +36,7 @@ public sealed partial class Evaluator
                     reader.Names[name.Name] = builder;
                     return reader.ReadClass(members);
                 },
-                _ => new NamedBodies(this, EvalMethods(reader.Functions, env, scope)), closed);
+                _ => new NamedBodies(this, EvalMethods(reader.Functions, reader.Taken, env, scope)), closed);
             scope.Type = type;
             Replace($"{env.ModuleName}.{name.Name}", scope.Type.Assembly);
             env.DefineAlias(name.Name, Made(key));
@@ -68,11 +68,26 @@ public sealed partial class Evaluator
     }
 
     // The functions of a class's methods, which is where base and raise-event can be used.
-    private SExprBase[] EvalMethods(IReadOnlyList<SExprBase> functions, Environment env, ClassScope scope)
+    private SExprBase[] EvalMethods(IReadOnlyList<SExprBase> functions, IReadOnlyList<ParameterSpec?[]> taken,
+        Environment env, ClassScope scope)
     {
         var inside = new Environment(env) { Class = scope };
-        return functions.Select(f => Eval(f, inside)).ToArray();
+        return functions.Select((f, i) => Holding(Eval(f, inside), taken[i], inside)).ToArray();
     }
+
+    // A member's arguments are converted by .NET, so its written types are only what set! holds its parameters to.
+    private SExprBase Holding(SExprBase function, ParameterSpec?[] taken, Environment env) =>
+        function is ClosureValue closure && taken.Any(p => p?.Written is not null)
+            ? closure with
+            {
+                Assigned = ClosureValue.Remembered(closure.Parameters.Length, at =>
+                    at < taken.Length && taken[at] is { Written: { } written, Type: var type, Name: var name }
+                    && ReadAssigned(name, written, env) is { } declared
+                        // .NET takes nil for a reference.
+                        ? (type is { IsValueType: false } ? Nullable(declared) : declared, env)
+                        : null)
+            }
+            : function;
 
     // Reports what goes wrong in making a type at the form that asked for it.
     private static void Define(List form, string what, Action make)

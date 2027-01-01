@@ -12,7 +12,7 @@ internal sealed partial class Server
         public Spans Metadata { get; } = new();
         public System.Collections.Generic.List<Member> Bodies { get; } = [];
         public HashSet<List> BaseCalls { get; } = new(ReferenceEqualityComparer.Instance);
-        private readonly Dictionary<int, (Symbol Name, SExprBase Start)> _cells = [];
+        private readonly Dictionary<int, (Symbol Name, SExprBase Start, bool IsAgent)> _cells = [];
         private readonly HashSet<int> _boundCells = [];
 
 
@@ -71,6 +71,7 @@ internal sealed partial class Server
                 }
 
             BaseCalls.UnionWith(members.BaseCalls);
+            if (word == "defclass" && form.Count > 1 && form[1] is Symbol made) DeclareClass(made.Name, members, quiet);
             var properties = members.Properties.ToDictionary(p => p.Key, p => Read(p.Value, quiet).Type);
             foreach (var member in members.All)
             {
@@ -82,14 +83,22 @@ internal sealed partial class Server
                     Bodies.Add(member with { Returns = returns, ReturnsElsewhere = !own });
                 }
                 else Bodies.Add(member);
+                var signature = word == "extend" && form is { Count: > 2 } && form[2] is Symbol extends
+                    ? server.ProtocolFunction(file, lists, extends.Name.Split('/')[^1], member.Name)?.Signature?.Types
+                    : null;
                 for (var i = 0; i < member.Parameters.Count; i++)
                 {
                     var (name, type) = member.Parameters[i];
+                    // A method of extend takes what the protocol says.
+                    if ((type ?? (signature is not null && i < signature.Length ? signature[i] : null)) is { } written
+                        && name.Position.IsKnown)
+                        Assigned(_index.Offset(name.Position), AssignedType(name.Name, written, quiet, ofDotNet: type is not null));
                     if (DeclarationOf(name) is not { } at) continue;
                     var isSelf = i == 0 && member.HasSelf;
                     if (isSelf && properties.Count > 0 && member.Written.Position.IsKnown)
                     {
                         _selves[at] = properties;
+                        if (word == "defclass" && form[1] is Symbol own) _selfClasses[at] = own.Name;
                         var start = _index.Offset(member.Written.Position);
                         _chains.Add((new TextRange(start, Parser.EndOfExpression(text, start) ?? start + 1), name.Name, at));
                     }
@@ -99,6 +108,51 @@ internal sealed partial class Server
                         _declaredAt[at] = new DeclaredParameter(name.Name, meant, Unify.Show(meant), position);
                 }
             }
+        }
+
+        private void Assigned(int at, (DeclaredParameter, bool)? held)
+        {
+            if (held is { } known) _assignedAt[at] = known;
+        }
+
+        private (DeclaredParameter Declared, bool TakesNil)? AssignedType(
+            string name, SExprBase type, Func<Symbol, TypeExpr> named, bool ofDotNet)
+        {
+            var (meant, position) = Read(type, named);
+            if (meant.Equals(TypeExpr.Any)) return null;
+            // .NET takes nil for a reference. A C# name such as double is not one of Lispish's own.
+            var value = meant is NamedType { Arguments.Count: 0 } plain
+                        && (plain.Name == "Integer" || BuiltInType.Named(plain.Name)?.Carrier is { IsValueType: true }
+                            || DotNet.TryFindType(plain.Name, out var found) && found.IsValueType);
+            return (new DeclaredParameter(name, meant, Unify.Show(meant), position), ofDotNet && !value);
+        }
+
+        private void DeclareClass(string name, Members members, Func<Symbol, TypeExpr> named)
+        {
+            // A class that is defined twice may have another type for a property each time.
+            if (_classes.ContainsKey(name))
+            {
+                _classes[name] = [];
+                return;
+            }
+
+            var properties = _classes[name] = new(StringComparer.Ordinal);
+            foreach (var (property, type) in members.Properties)
+                if (AssignedType(property, type, named, ofDotNet: true) is { } assigned)
+                    properties[property] = assigned;
+        }
+
+        // What set! holds a property of an object to, where the class of the object is certain.
+        public (DeclaredParameter Declared, bool TakesNil)? AssignedProperty(Symbol owner, string property)
+        {
+            if (!owner.Position.IsKnown || (DeclarationOf(owner) ?? SelfBefore(owner)) is not { } at) return null;
+            var made = _selfClasses.GetValueOrDefault(at)
+                       ?? (_reassigned.Contains(owner.Name) ? null
+                           : _instances.GetValueOrDefault(at) ?? (KnownAs(owner)?.Type as NamedType)?.Name);
+            return made is not null && _classes.TryGetValue(made, out var properties)
+                   && properties.TryGetValue(property, out var held)
+                ? held
+                : null;
         }
 
         public (TypeExpr Type, SourcePosition At) Read(SExprBase written, Func<Symbol, TypeExpr> named)
@@ -157,6 +211,10 @@ internal sealed partial class Server
                         BindPattern(clauses[i].Pattern, () => Inference.LeftFor(Inference.TypeOf(matched), clauses.Take(earlier)));
                     }
                 }
+                else if (language && head.Name == "receive")
+                    // A message's type is not known, but a pattern that names a case says what its fields hold.
+                    foreach (var clause in Inference.MatchClauses(form, 1))
+                        BindPattern(clause.Pattern, () => null);
                 else if (!headIsLocal)
                     for (var argument = 0; argument < form.Count - 1; argument++)
                     {
@@ -190,7 +248,9 @@ internal sealed partial class Server
             else
             {
                 BindValue(name, value);
-                if (name is Symbol symbol) Cell(symbol, value);
+                if (name is not Symbol symbol) return;
+                Cell(symbol, value);
+                NoteInstance(symbol, value);
             }
         }
 
@@ -233,12 +293,22 @@ internal sealed partial class Server
             });
         }
 
-        // An atom that the file only reads and writes by name holds what is written to it.
+        private void NoteInstance(Symbol name, SExprBase value)
+        {
+            if (value is List { Count: >= 2, First: Symbol { Name: "new" } made } call && call[1] is Symbol type
+                && _typeSource.IsLanguage(made) && DeclarationOf(name) is { } at)
+                _instances[at] = type.Name;
+        }
+
+        // An atom or agent that the file only reads and writes by name holds what is written to it.
         private void Cell(Symbol name, SExprBase value)
         {
-            if (value is List { Count: >= 2, First: Symbol { Name: "atom" } atom } made && _typeSource.IsLanguage(atom)
+            // An agent's error handler is given the agent, and may write what cannot be followed. Any argument after the
+            // value can be one, so an agent that has them is left.
+            if (value is List { Count: >= 2, First: Symbol { Name: "atom" or "agent" } cell } made && _typeSource.IsLanguage(cell)
+                && (cell.Name == "atom" || made.Count == 2)
                 && DeclarationOf(name) is { } at && (file.ModuleName is null || !file.Exports.Contains(name.Name)))
-                _cells[at] = (name, made[1]);
+                _cells[at] = (name, made[1], cell.Name == "agent");
         }
 
         private void BindCells()
@@ -248,18 +318,29 @@ internal sealed partial class Server
             var uses = new Dictionary<int, int>();
             var writes = cells.ToDictionary(c => c.Key, _ => new System.Collections.Generic.List<List>());
             foreach (var (form, headIsLocal, _, _) in Judged)
-                if (!headIsLocal && form is { Count: >= 2, First: Symbol { Name: "deref" or "reset!" or "swap!" or "compare-and-set!" } head }
-                    && _typeSource.IsLanguage(head) && form[1] is Symbol target && Resolved(target) is { } at
-                    && writes.TryGetValue(at, out var written))
-                {
-                    uses[at] = uses.GetValueOrDefault(at) + 1;
-                    if (head.Name != "deref") written.Add(form);
-                }
+            {
+                if (headIsLocal || form is not { Count: >= 2, First: Symbol head }
+                    || head.Name is not ("deref" or "reset!" or "swap!" or "compare-and-set!" or "send" or "send-off"
+                        or "restart-agent" or "agent-error" or "await" or "await-for")
+                    || !_typeSource.IsLanguage(head)) continue;
+                // The agents that await and await-for are given are only waited for.
+                var waits = head.Name is "await" or "await-for";
+                var targets = waits ? form.Rest.Skip(head.Name == "await" ? 0 : 1) : [form[1]];
+                foreach (var target in targets.OfType<Symbol>())
+                    if (Resolved(target) is { } at && writes.TryGetValue(at, out var written)
+                        && (_cells[at].IsAgent
+                            ? waits || head.Name is "deref" or "send" or "send-off" or "restart-agent" or "agent-error"
+                            : head.Name is "deref" or "reset!" or "swap!" or "compare-and-set!"))
+                    {
+                        uses[at] = uses.GetValueOrDefault(at) + 1;
+                        if (!waits && head.Name is not ("deref" or "agent-error")) written.Add(form);
+                    }
+            }
 
-            foreach (var (at, (name, start)) in cells)
+            foreach (var (at, (name, start, isAgent)) in cells)
                 if (resolver.Resolve(at) is { } resolution
                     && resolution.Occurrences.Count(o => !o.IsDeclaration) == uses.GetValueOrDefault(at))
-                    Inference.BindCell(at, name, start, writes[at]);
+                    Inference.BindCell(at, name, start, isAgent ? "an agent" : "an atom", writes[at]);
         }
 
         private void BindValue(SExprBase name, SExprBase value)

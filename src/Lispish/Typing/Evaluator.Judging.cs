@@ -299,14 +299,108 @@ public sealed partial class Evaluator
         Judged(function, declared.Name, declared, given, call.Position,
             () => WrongType(function, declared, given, given.Position, call.Position)) is { } wrong ? wrong
         : JudgedItems(function, declared, given, declaredAs, isLanguage, judgements) is { } item ? item
-        : declaredAs(given) is { } from
-          && (given is VectorValue or SetValue or MapValue
-              // What a written collection holds has been judged item by item, so only its kind is left.
-              ? judgements.Reports(given, Head(from.Type), Head(declared.Type))
-              : given is Symbol or List && (judgements.Reports(given, from.Type, declared.Type)
-                  || from.Type.Spelling.Because is not null && Relations.Refuses(Head(from.Type), Head(declared.Type))))
-            ? WrongKnown(function, declared, given, from)
+        : declaredAs(given) is { } from && RaisedBy(given, from, declared.Type, judgements) is { } raised
+            ? Said(raised, function, declared, given, from)
             : null;
+
+    private static Question? RaisedBy(SExprBase given, DeclaredParameter from, TypeExpr wanted, Judgements judgements) =>
+        given switch
+        {
+            // What a written collection holds has been judged item by item, so only its kind is left.
+            VectorValue or SetValue or MapValue => judgements.Raised(given, Head(from.Type), Head(wanted), from.Lookup),
+            Symbol or List => judgements.Raised(given, from.Type, wanted, from.Lookup,
+                    declared: given is Symbol && from is { Why: null, Matched: false })
+                ?? (from.Type.Spelling.Because is not null && Relations.Refuses(Head(from.Type), Head(wanted)) ? Question.NeverFits : null),
+            _ => null
+        };
+
+    private static EvalException Said(Question raised, string function, DeclaredParameter declared, SExprBase given,
+        DeclaredParameter from) =>
+        raised is Question.MayBeNil or Question.NilFromLookup
+            ? MayBeNil(raised, function, declared, given, from)
+            : raised == Question.OtherChoice
+                ? OtherChoice(function, declared, given, from)
+                : WrongKnown(function, declared, given, from);
+
+    private static EvalException OtherChoice(string function, DeclaredParameter declared, SExprBase given,
+        DeclaredParameter from)
+    {
+        var expected = Description(declared.Type) ?? declared.Written;
+        var shown = Blame.ShownWithin(given, 60);
+        var result = declared.Name == TheResult;
+        var subject = result ? "the result" : declared.Name;
+        var message = $"{function}: {subject} must be {expected}, but {shown} may be another type";
+        var hint = "Test which it is first, with match or matches?"
+            + (!declared.At.IsKnown ? "."
+                : result ? $", or declare :returns {from.Type}."
+                : $", or declare {subject} as {from.Type}.");
+        return new EvalException(message, given.Position)
+        {
+            Explain = _ => new Diagnostic(TitleOf(Question.OtherChoice))
+            {
+                Primary = new Label(default, $"this may be another type, as it is {from.Type}"),
+                Secondary = from.At.IsKnown ? [new Label(from.At, $"{from.Name} is declared {from.Written}")] : [],
+                Text = message,
+                Hint = hint
+            }
+        };
+    }
+
+    internal static string TitleOf(Question raised) => raised switch
+    {
+        Question.MayBeNil => "May be nil",
+        Question.NilFromLookup => "Lookup may give nil",
+        Question.OtherChoice => "May be another type",
+        _ => "Wrong type"
+    };
+
+    private static EvalException MayBeNil(Question raised, string function, DeclaredParameter declared, SExprBase given,
+        DeclaredParameter from)
+    {
+        var expected = Description(declared.Type) ?? declared.Written;
+        var shown = Blame.ShownWithin(given, 60);
+        // Where nil is not a choice of the type itself, it is among what the type holds.
+        var itself = from.Type is UnionType union && union.Choices.Contains(TypeExpr.Nil);
+        var nil = itself ? "may be nil" : "may hold nil";
+        var result = declared.Name == TheResult;
+        var subject = result ? "the result" : declared.Name;
+        var message = $"{function}: {subject} must be {expected}, but {shown} {nil}";
+        var wider = TypeSubstitution.Union(declared.Type, TypeExpr.Nil);
+        // A built-in's parameter, or an item of what is written out, is not the reader's to declare.
+        var theirs = declared.At.IsKnown;
+        var hint = !itself ? $"Give a value for each nil with ?? where {shown} is made"
+                + (theirs ? $", or declare {subject} to take nil." : ".")
+            : result && theirs ? $"Give a value for nil, as in (?? {shown} fallback), or declare :returns {wider}."
+            : $"Give a value for nil, as in (?? {shown} fallback)"
+              + (theirs ? $", test it with some? or if-let, or declare {subject} as {wider}." : ", or test it with some? or if-let.");
+        var source = from.At.IsKnown ? from.Why ?? $"{from.Name} is declared {from.Written}" : null;
+        return new EvalException(message, given.Position)
+        {
+            Explain = _ => new Diagnostic(TitleOf(raised))
+            {
+                Primary = new Label(default, $"this {nil}, as it is {from.Type}"),
+                Secondary = source is null ? [] : [new Label(from.At, source)],
+                Text = message,
+                Hint = hint
+            }
+        };
+    }
+
+    internal static EvalException TypeChanged(Symbol name, TypeExpr began, TypeExpr given, SExprBase value)
+    {
+        var (was, now) = (Inference.Article(Unify.Show(began)), Inference.Article(Unify.Show(given)));
+        var message = $"set!: {name.Name} starts as {was}, but is given {now}";
+        return new EvalException(message, value.Position)
+        {
+            Explain = _ => new Diagnostic("Changed type")
+            {
+                Primary = new Label(default, $"this is {now}"),
+                Secondary = [new Label(name.Position, $"{name.Name} starts here as {was}")],
+                Text = message,
+                Hint = $"Give the new value another name, or start {name.Name} with a value of that type."
+            }
+        };
+    }
 
     private static EvalException WrongKnown(string function, DeclaredParameter declared, SExprBase given, DeclaredParameter known)
     {
@@ -375,10 +469,18 @@ public sealed partial class Evaluator
     {
         DeclaredParameter Expected(TypeExpr type) => declared with { Type = type, Written = type.ToString() };
 
-        if (Admit.WrittenRefusals(given, declared.Type, isLanguage, (item, type) => TypeSyntax.IsLiteral(item)
-                ? IsRefused(item, Expected(type))
-                : item is Symbol or List && declaredAs(item) is { } known && judgements.Reports(item, known.Type, type))
-            .FirstOrDefault() is not { } found)
+        var raised = new Dictionary<SExprBase, Question>(ReferenceEqualityComparer.Instance);
+        bool Reports(SExprBase item, TypeExpr type)
+        {
+            if (TypeSyntax.IsLiteral(item)) return IsRefused(item, Expected(type));
+            if (item is not (Symbol or List) || declaredAs(item) is not { } known
+                || judgements.Raised(item, known.Type, type, known.Lookup) is not { } question)
+                return false;
+            raised[item] = question;
+            return true;
+        }
+
+        if (Admit.WrittenRefusals(given, declared.Type, isLanguage, Reports).FirstOrDefault() is not { } found)
             return null;
 
         var wrong = found.Value;
@@ -387,7 +489,7 @@ public sealed partial class Evaluator
                 wrong.Position.IsKnown ? wrong.Position : given.Position, wrong.Position.IsKnown);
         var from = declaredAs(wrong)!;
         var named = Expected(found.Type) with { Name = Where(found, declared.Name), At = default };
-        return WrongKnown(function, named, wrong, from);
+        return Said(raised.GetValueOrDefault(wrong, Question.NeverFits), function, named, wrong, from);
     }
 
     // A container without what it holds, as one case of a match-arg that is a List is never a Map.

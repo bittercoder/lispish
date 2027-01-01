@@ -76,6 +76,14 @@ both 1:18-1:25 warning bad-form: await needs a task
 both 1:2-1:9 warning undefined-symbol: 'binding' is not defined | let names values for its body, as in (let [x 1] x).
 both 1:11-1:12 warning undefined-symbol: 'x' is not defined
 both 1:16-1:17 warning undefined-symbol: 'x' is not defined
+== tests/Lispish.Tests/ErrorCases/cast-generic-no-namespace.lsp
+both 1:16-1:25 error unknown-type: no type is named List<int> | Did you mean System.Collections.Generic.List<int>?
+== tests/Lispish.Tests/ErrorCases/cast-integer.lsp
+both 1:16-1:23 error unknown-type: no type is named Integer | Integer is a whole number of any size, so it is no one .NET type. Write long, or System.Numerics.BigInteger.
+== tests/Lispish.Tests/ErrorCases/cast-own-type.lsp
+both 1:16-1:23 error unknown-type: no type is named Keyword | Keyword is a type of Lispish's own. To check that a value is one, write (expect Keyword value).
+== tests/Lispish.Tests/ErrorCases/cast-unknown-in-macro.lsp
+both 2:10-2:20 error unknown-type: no type is named Intt, in the expansion of as-int
 == tests/Lispish.Tests/ErrorCases/catch-no-type.lsp
 both 1:23-1:24 warning undefined-symbol: 'e' is not defined
 both 1:25-1:26 hint unused: 'e' is never used
@@ -264,6 +272,18 @@ both 4:4-4:9 error strict: nothing here fits :green | Add a clause for :green, o
 == tests/Lispish.Tests/ErrorCases/cli-check-strict-match-union/main.lsp
 both 4:4-4:9 error incomplete-match: nothing here fits Square | Add a clause for (Square s), or :else with a result for the rest.
 both 4:24-4:25 hint unused: 'r' is never used
+== tests/Lispish.Tests/ErrorCases/cli-check-strict-may-be-nil/main.lsp
+both 3:70-3:75 error may-be-nil: this may be nil, as it is (or String nil) | Give a value for nil, as in (?? label fallback), test it with some? or if-let, or declare text as (or String nil).
+== tests/Lispish.Tests/ErrorCases/cli-check-strict-may-hold-nil/main.lsp
+both 3:78-3:84 error may-be-nil: this may hold nil, as it is (List (or String nil)) | Give a value for each nil with ?? where labels is made, or declare words to take nil.
+== tests/Lispish.Tests/ErrorCases/cli-check-strict-nil-condition/main.lsp
+both 2:64-2:68 error may-be-nil: this is declared (or Boolean nil) | To ask whether there is a value, write (some? done).
+== tests/Lispish.Tests/ErrorCases/cli-check-strict-nil-lookup/main.lsp
+both 2:64-2:77 error nil-lookup: this may be nil, as it is (or String nil) | Give a value for nil, as in (?? (first names) fallback), or declare :returns (or String nil).
+== tests/Lispish.Tests/ErrorCases/cli-check-strict-nil-result/main.lsp
+both 2:64-2:69 error may-be-nil: this may be nil, as it is (or String nil) | Give a value for nil, as in (?? label fallback), or declare :returns (or String nil).
+== tests/Lispish.Tests/ErrorCases/cli-check-strict-other-case/main.lsp
+both 2:64-2:66 error other-case: this may be another type, as it is (or String Symbol) | Test which it is first, with match or matches?, or declare :returns (or String Symbol).
 == tests/Lispish.Tests/ErrorCases/cli-check-strict-protocol/main.lsp
 both 4:21-4:24 error strict: nothing here gives string the methods of Show | Give it them with (extend string Show ...).
 == tests/Lispish.Tests/ErrorCases/cli-check-strict-reduce.lsp
@@ -277,6 +297,19 @@ both 3:6-3:7 error strict: the type of n is unknown until it runs | Declare what
 both 2:7-2:9 error strict: what id returns is unknown | Write :returns and a type after its parameters.
 == tests/Lispish.Tests/ErrorCases/cli-check-strict-unknown-value/main.lsp
 both 4:6-4:19 error strict: the type of (:size order) is unknown until it runs | Check it with expect, or ask with matches? before the call.
+== tests/Lispish.Tests/ErrorCases/cli-check-types-generic-result-call.lsp
+both 4:12-4:18 error wrong-type: this is a String, not A | Return a value of type A, or declare :returns String.
+== tests/Lispish.Tests/ErrorCases/cli-check-types-method-body.lsp
+strict 1:7-1:10 hint strict: add returns Integer, as worked out | Write it, so that it is checked and stays so.
+both 3:35-3:36 error wrong-type: this is declared String | Give total a value that fits, or change one of the declared types.
+== tests/Lispish.Tests/ErrorCases/cli-check-types-set-changed.lsp
+both 5:15-5:21 error wrong-type: this is a String | Give the new value another name, or start sum with a value of that type.
+== tests/Lispish.Tests/ErrorCases/cli-check-types-set-member-parameter.lsp
+both 3:13-3:18 error wrong-type: this is a String | Give n a value that fits, or change its declared type.
+== tests/Lispish.Tests/ErrorCases/cli-check-types-set-property.lsp
+both 3:21-3:26 error wrong-type: this is a String | Give Seats a value that fits, or change its declared type.
+== tests/Lispish.Tests/ErrorCases/cli-check-types-written-fn-parameter.lsp
+both 4:13-4:29 error wrong-type: this is called with an Integer | Give twice a function that takes an Integer.
 == tests/Lispish.Tests/ErrorCases/cli-pack-check-error/bad.lsp
 both 1:1-1:2 error parse: Unterminated list, missing ')'
 == tests/Lispish.Tests/ErrorCases/cli-publish-check-errors/main.lsp
@@ -485,6 +518,9 @@ both 1:25-1:33 warning bad-form: metadata cannot go on this | A target is one of
 both 1:32-1:45 warning bad-form: this has no :type | Write it as (name :type String).
 == tests/Lispish.Tests/ErrorCases/defprotocol-same-name.lsp
 both 1:20-1:24 warning bad-form: this is the protocol's name too | Name the function for what it does, as in (defprotocol Shown (show [x])).
+== tests/Lispish.Tests/ErrorCases/deftype-hyphen-name.lsp
+strict 1:7-1:8 hint strict: g returns Integer, as worked out | Write it, so that it is checked and stays so.
+both 2:12-2:19 warning bad-form: deftype cannot take this name | Call it NodeId.
 == tests/Lispish.Tests/ErrorCases/defunion-as-no-parameters.lsp
 both 1:27-1:30 warning bad-form: this union has no type parameters | Name the parameters, as in (defunion Shape<A> (circle ... :as (Shape Integer)) ...), or remove the :as.
 == tests/Lispish.Tests/ErrorCases/defunion-as-not-last.lsp
@@ -1225,6 +1261,8 @@ strict 1:7-1:16 error strict: what second-of returns is unknown | Write :returns
 == tests/Lispish.Tests/ErrorCases/match-function-fails.lsp
 strict 2:7-2:10 hint strict: run returns Keyword, as worked out | Write it, so that it is checked and stays so.
 strict 5:27-5:28 error strict: the type of n is unknown until it runs | Declare what n takes, or check it with expect or matches? before the call.
+== tests/Lispish.Tests/ErrorCases/match-keyword-head.lsp
+both 2:3-2:9 error bad-form: a list in a pattern starts with list | To match a list that starts with :a, write (list :a x).
 == tests/Lispish.Tests/ErrorCases/match-nested-missing.lsp
 both 2:2-2:7 error incomplete-match: nothing here fits (add (lit _) (add _ _)) and (add (add _ _) _) | The value is always the case lit, but match asks for every case of its union. Add :else with a result, or read the fields by their keys.
 strict 4:28-4:29 error strict: the type of a is unknown until it runs | Check it with expect, or ask with matches? before the call.
@@ -1239,11 +1277,14 @@ both 2:10-2:11 warning undefined-symbol: 'a' is not defined
 both 1:15-1:16 hint unused: 'a' is never used
 both 1:19-1:20 hint unused: 'b' is never used
 both 1:21-1:22 hint unused: 'c' is never used
+== tests/Lispish.Tests/ErrorCases/match-record-typo.lsp
+both 2:30-2:35 error unknown-type: no type is named piont
 == tests/Lispish.Tests/ErrorCases/match-rest-outside-list.lsp
 both 1:34-1:35 warning undefined-symbol: 'a' is not defined
 == tests/Lispish.Tests/ErrorCases/match-type-fallback-first.lsp
 both 1:39-1:40 warning bad-form: no case after this can be reached | Move _ and its result to the end.
 == tests/Lispish.Tests/ErrorCases/match-type-nested.lsp
+both 3:11-3:27 error bad-form: (f [b & more] c) is not a pattern | A type pattern is a type and one name, such as (String s).
 both 3:15-3:16 hint unused: 'b' is never used
 both 3:19-3:23 hint unused: 'more' is never used
 both 3:25-3:26 hint unused: 'c' is never used
@@ -1252,6 +1293,7 @@ both 1:21-1:63 warning bad-form: no _ case comes last | End it with _ and the re
 == tests/Lispish.Tests/ErrorCases/match-type-shape.lsp
 both 1:21-1:48 warning bad-form: this is not a type | match-type takes a type, the variables of its patterns, and then each pattern with its result, as in (match-type T [E] (List E) E _ T).
 == tests/Lispish.Tests/ErrorCases/match-type-vector.lsp
+both 1:10-1:26 error bad-form: (f [a & more] b) is not a pattern | A type pattern is a type and one name, such as (String s).
 both 1:14-1:15 hint unused: 'a' is never used
 both 1:18-1:22 hint unused: 'more' is never used
 == tests/Lispish.Tests/ErrorCases/match-type-wrong-argument.lsp
@@ -1389,6 +1431,10 @@ both 1:1001-1:1002 error parse: there are too many brackets open here | Give the
 both 1:6-1:52 warning bad-form: this is not a type | Write a generic type with angle brackets: System.Collections.Generic.List<System.Int32>.
 == tests/Lispish.Tests/ErrorCases/net-parallel.lsp
 strict 1:57-1:58 error strict: the type of i is unknown until it runs | Declare what i takes, or check it with expect or matches? before the call.
+== tests/Lispish.Tests/ErrorCases/net-prop-called.lsp
+both 2:2-2:9 warning unknown-member: String.Length is not a method | Write (.Length target) with nothing after the target.
+== tests/Lispish.Tests/ErrorCases/net-prop-unknown.lsp
+both 2:1-2:9 warning unknown-member: String has no public instance member named Lenght | Did you mean Length?
 == tests/Lispish.Tests/ErrorCases/net-static-prop.lsp
 both 1:1-1:16 warning unknown-member: 'System.Math' has no public static member 'Pii'
 == tests/Lispish.Tests/ErrorCases/net-throws-nested.lsp
@@ -1485,6 +1531,7 @@ both 1:8-1:9 error parse: Unterminated map, missing '}' | Line 2 is indented as 
 both 2:8-2:9 error parse: Unterminated vector, missing ']' | Line 3 is indented as if the vector opened on line 2 had been closed.
 == tests/Lispish.Tests/ErrorCases/parse-unclosed.lsp
 both 1:1-1:2 error parse: Unterminated list, missing ')' | Line 3 is indented as if the list opened on line 1 had been closed.
+strict 2:6-2:7 error strict: the type of x is unknown until it runs | Declare what x takes, or check it with expect or matches? before the call.
 == tests/Lispish.Tests/ErrorCases/parse-unquote-nothing.lsp
 both 1:18-1:19 error parse: Expected an expression after ~ | Write what the ~ applies to right after it, or take the ~ out.
 == tests/Lispish.Tests/ErrorCases/parse-vector-closed-by-paren.lsp
@@ -1930,6 +1977,8 @@ both 2:4-2:22 error wrong-type: this is (Frame {:a Int64}) | Give numbers a valu
 both 1:4-1:27 error wrong-type: this is a Pid | Give numbers a value that fits, or change the declared type.
 == tests/Lispish.Tests/ErrorCases/type-names-set.lsp
 both 1:4-1:8 error wrong-type: this is a Set | Give numbers a value that fits, or change its declared type.
+== tests/Lispish.Tests/ErrorCases/type-nil-plus.lsp
+strict 2:4-2:14 error nil-lookup: this may be nil, as it is (or Integer nil) | Give a value for nil, as in (?? (get m :b) fallback), or test it with some? or if-let.
 == tests/Lispish.Tests/ErrorCases/type-plus.lsp
 both 1:6-1:9 error wrong-type: this is a String | Give numbers a value that fits, or change its declared type.
 == tests/Lispish.Tests/ErrorCases/type-str-count.lsp
@@ -1973,6 +2022,8 @@ both 1:33-1:37 warning bad-form: this does not suit the type | Bound a length wi
 both 1:1-1:15 warning bad-form: this is not a name and then a type | Write a name and then the type, as in (deftype Port (Integer :min 1 :max 65535)).
 == tests/Lispish.Tests/ErrorCases/types-deftype-not-name.lsp
 both 1:1-1:23 warning bad-form: this is not a name and then a type | Write a name and then the type, as in (deftype Port (Integer :min 1 :max 65535)).
+== tests/Lispish.Tests/ErrorCases/types-deftype-private-generic.lsp
+both 1:10-1:17 warning bad-form: a private type is a plain name for a type | Leave out % from the name, or :distinct and the type variables.
 == tests/Lispish.Tests/ErrorCases/types-distinct-builtin.lsp
 both 1:10-1:16 warning bad-form: a type has this name already | Give the distinct type a name of its own.
 both 1:10-1:16 warning shadowed-type: 'String' hides the built-in type String here; lispish/String is still the built-in one
@@ -2037,6 +2088,8 @@ both 2:8-2:10 error wrong-type: this has no :city key | Add :city with a value o
 == tests/Lispish.Tests/ErrorCases/types-result-item.lsp
 both 1:7-1:12 warning shadowed-form: 'names' hides the built-in form 'names' here; lisp/names is still the built-in one
 both 1:49-1:50 error wrong-type: this is an Integer | Give a value that fits, or change the declared type.
+== tests/Lispish.Tests/ErrorCases/types-set-member-parameter.lsp
+both 3:13-3:18 error wrong-type: this is a String | Give n a value that fits, or change its declared type.
 == tests/Lispish.Tests/ErrorCases/types-shape-key.lsp
 both 1:24-1:30 warning bad-form: this is not a keyword | Write the key as a keyword and then its type, as in {:city String}.
 == tests/Lispish.Tests/ErrorCases/types-short-names-collide.lsp

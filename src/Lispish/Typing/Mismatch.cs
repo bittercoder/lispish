@@ -62,14 +62,23 @@ internal sealed record Mismatch(Trouble Trouble, IReadOnlyList<PathStep> Path, S
     public static bool HasShape(TypeExpr type) => type switch
     {
         ShapeType => true,
-        NamedType named => named.Arguments.Any(HasShape),
-        TupleType tuple => tuple.Items.Any(HasShape),
-        UnionType union => union.Choices.Any(HasShape),
+        NamedType named => AnyHasShape(named.Arguments),
+        TupleType tuple => AnyHasShape(tuple.Items),
+        UnionType union => AnyHasShape(union.Choices),
         BoundedType bounded => HasShape(bounded.Type),
         WhereType where => HasShape(where.Type),
-        IntersectionType all => all.All.Any(HasShape),
+        IntersectionType all => AnyHasShape(all.All),
         _ => false
     };
+
+    // Asked of every checked argument, so by index, which allocates nothing.
+    private static bool AnyHasShape(IReadOnlyList<TypeExpr> types)
+    {
+        for (var i = 0; i < types.Count; i++)
+            if (HasShape(types[i]))
+                return true;
+        return false;
+    }
 
     /// <summary>The first key of a written map that its shape does not have, or null.</summary>
     public static Mismatch? FindUnknownKey(SExprBase value, TypeExpr type)

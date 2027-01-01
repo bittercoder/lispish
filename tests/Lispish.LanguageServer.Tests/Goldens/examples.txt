@@ -3,7 +3,7 @@ strict 7:13-7:25 hint strict: enrich-order returns (Map Keyword Integer), as wor
 == examples/playground/010-hello.lsp
 strict 7:7-7:12 hint strict: greet returns String, as worked out | Write it, so that it is checked and stays so.
 == examples/playground/110-matching.lsp
-strict 9:7-9:15 hint strict: describe returns String, as worked out | Write it, so that it is checked and stays so.
+strict 8:7-8:15 hint strict: describe returns String, as worked out | Write it, so that it is checked and stays so.
 == examples/playground/140-errors.lsp
 both 16:10-16:17 warning undefined-symbol: 'greting' is not defined | Did you mean greeting?
 == examples/playground/148-metadata.lsp

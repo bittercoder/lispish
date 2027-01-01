@@ -1,0 +1,10 @@
+error: Wrong type
+  ┌─ cli-check-types-written-fn-parameter.lsp:4:13
+  │
+4 │ (twice (fn [(s :type String)] 1))
+  │             ^^^^^^^^^^^^^^^^ this is called with an Integer
+
+twice: the fn takes a String, but is given an Integer
+
+Give twice a function that takes an Integer.
+Checked 1 file: 1 error.

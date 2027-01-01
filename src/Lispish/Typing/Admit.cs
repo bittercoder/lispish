@@ -32,12 +32,16 @@ internal static partial class Admit
         _ => true
     };
 
-    // Whether the value is a case that this very declaration of the union made, which its test need not be run to say.
-    // The union's test looks up each case's name?, which therefore has to be the one that defrecord made.
+    // Whether the value is a case of the union, where that can be told without running the union's test: one that this very
+    // declaration made, or, for a test that require made, one of a union of that name. A declaration's test looks up each case's name?, which therefore has to be the one that defrecord made.
     internal static bool IsOfOwnUnion(SExprBase value, DeclaredType type) =>
-        type.Declared is { } use && value is RecordValue { Type: { Sum: { } sum, Scope: { } scope } made }
+        type.Test is BuiltinFunction { TestsUnion: var (space, union) } && IsCaseOf(value, space, union)
+        || type.Declared is { } use && value is RecordValue { Type: { Sum: { } sum, Scope: { } scope } made }
         && ReferenceEquals(sum, use.Definition) && ReferenceEquals(type.Test, sum.OwnTest)
         && scope.TryLookup(made.Predicate, out var test) && test is BuiltinFunction builtin && builtin.Tests == made;
+
+    internal static bool IsCaseOf(SExprBase value, string space, string union) =>
+        value is RecordValue { Type.Union: { } of } && of.Name == union && (of.Space ?? "") == space;
 
     // Lambdas are kept in methods of their own: what one reads is allocated on entry to the method that declares it,
     // whether or not it is reached.
@@ -57,13 +61,34 @@ internal static partial class Admit
         return true;
     }
 
-    private static bool AcceptsShape(MapValue map, ShapeType shape, Func<SExprBase, SExprBase, bool>? passes) =>
-        shape.Entries.All(e =>
-            map.Items.TryGetValue(new KeywordValue(e.Key), out var held) ? Accepts(held, e.Type, passes) : e.Optional);
+    private static bool AcceptsShape(MapValue map, ShapeType shape, Func<SExprBase, SExprBase, bool>? passes)
+    {
+        var keys = shape.Keys;
+        for (var i = 0; i < keys.Length; i++)
+        {
+            var entry = shape.Entries[i];
+            if (map.Items.TryGetValue(keys[i], out var held) ? !Accepts(held, entry.Type, passes) : !entry.Optional)
+                return false;
+        }
 
-    private static bool AcceptsTuple(SExprBase value, TupleType tuple, Func<SExprBase, SExprBase, bool>? passes) =>
-        TypeRules.Items(value) is { } items && items.Count() == tuple.Items.Count
-        && items.Zip(tuple.Items).All(p => Accepts(p.First, p.Second, passes));
+        return true;
+    }
+
+    private static bool AcceptsTuple(SExprBase value, TupleType tuple, Func<SExprBase, SExprBase, bool>? passes) => value switch
+    {
+        VectorValue vector => vector.Items.Length == tuple.Items.Count && AcceptsPlaces(vector.Items, tuple, passes),
+        _ => TypeRules.Items(value)?.ToArray() is { } items && items.Length == tuple.Items.Count
+             && AcceptsPlaces(items, tuple, passes)
+    };
+
+    private static bool AcceptsPlaces<T>(T items, TupleType tuple, Func<SExprBase, SExprBase, bool>? passes)
+        where T : IReadOnlyList<SExprBase>
+    {
+        for (var i = 0; i < tuple.Items.Count; i++)
+            if (!Accepts(items[i], tuple.Items[i], passes))
+                return false;
+        return true;
+    }
 
     private static bool MeetsAll(SExprBase value, TypeVariable variable) =>
         value is not NilValue && variable.Constraints.All(c => TypeRules.Meets(TypeRules.CarrierOf(value), c));
@@ -71,10 +96,18 @@ internal static partial class Admit
     // The bounds or the test of a type, for a value already found to be of what they are put on.
     internal static bool AcceptsOwn(SExprBase value, TypeExpr type, Func<SExprBase, SExprBase, bool>? passes) => type switch
     {
-        BoundedType bounded => bounded.Bounds.All(b => Within(value, b, passes)),
+        BoundedType bounded => AllWithin(value, bounded.Bounds, passes),
         WhereType where => passes?.Invoke(where.Test, value) ?? true,
         _ => true
     };
+
+    private static bool AllWithin(SExprBase value, IReadOnlyList<Bound> bounds, Func<SExprBase, SExprBase, bool>? passes)
+    {
+        for (var i = 0; i < bounds.Count; i++)
+            if (!Within(value, bounds[i], passes))
+                return false;
+        return true;
+    }
 
     private static bool AcceptsNamed(SExprBase value, NamedType type, Func<SExprBase, SExprBase, bool>? passes) => type.Name switch
     {
@@ -120,13 +153,26 @@ internal static partial class Admit
         _ => AcceptsFound(value, type.Name)
     };
 
-    private static bool AcceptsSet(SetValue set, NamedType type, Func<SExprBase, SExprBase, bool>? passes) =>
-        Remembered.Whole(set.Items, set.Count, type, passes, () => AllOf(set.Items, type, passes));
+    private static bool AcceptsSet(SetValue set, NamedType type, Func<SExprBase, SExprBase, bool>? passes)
+    {
+        if (Remembered.IsMarked(set.Items, type)) return true;
+        foreach (var item in set.Items)
+            if (!Accepts(item, type.Arguments[0], passes))
+                return false;
+        Remembered.Mark(set.Items, set.Count, type, passes);
+        return true;
+    }
 
     private static bool AcceptsMap(MapValue map, NamedType type, TypeExpr key, TypeExpr held,
-        Func<SExprBase, SExprBase, bool>? passes) =>
-        Remembered.Whole(map.Items, map.Count, type, passes,
-            () => map.Items.All(e => Accepts(e.Key, key, passes) && Accepts(e.Value, held, passes)));
+        Func<SExprBase, SExprBase, bool>? passes)
+    {
+        if (Remembered.IsMarked(map.Items, type)) return true;
+        foreach (var entry in map.Items)
+            if (!Accepts(entry.Key, key, passes) || !Accepts(entry.Value, held, passes))
+                return false;
+        Remembered.Mark(map.Items, map.Count, type, passes);
+        return true;
+    }
 
     // A .NET type, or else the name of a record.
     private static bool AcceptsFound(SExprBase value, string name) => TypeRules.Find(name) switch
