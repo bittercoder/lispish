@@ -1,0 +1,9 @@
+error: Not a method
+  ┌─ net-prop-called.lsp:2:1
+  │
+2 │ (.Length s 1)
+  │ ^^^^^^^^^^^^^ String.Length is read, not called
+
+String.Length is not a method
+
+Write (.Length target) with nothing after the target.
