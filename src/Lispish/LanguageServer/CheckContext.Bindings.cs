@@ -305,6 +305,7 @@ internal sealed partial class Server
         private void NarrowNames(System.Collections.Generic.List<(List Form, bool HeadIsLocal, bool IsStep, TextRange Span)> calls)
         {
             // Only once every name is bound, and before any type is asked for.
+            Inference.NarrowTopLevel(lists.Forms);
             foreach (var (form, headIsLocal, _, _) in calls)
                 if (!headIsLocal)
                 {

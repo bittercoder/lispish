@@ -217,11 +217,16 @@ internal sealed partial class Inference(ITypeSource source)
         if (_calls.TryGetValue(call, out var known)) return known;
         _calls[call] = null;
         var worked = Worked(call);
+        // A shape says what each of its keys holds, so get of one is judged as the keyword is.
         if (worked is not null && call.First is Symbol { Name: "first" or "second" or "last" or "nth" or "get" } lookup
-            && source.IsLanguage(lookup))
+            && source.IsLanguage(lookup) && !ReadsShapeKey(call))
             worked = worked with { LookedUp = worked.Type };
         return _calls[call] = RefineLookup(call, worked);
     }
+
+    private bool ReadsShapeKey(List call) =>
+        call is { Count: 3 or 4, First: Symbol { Name: "get" } } && call[2] is KeywordValue
+        && TypeOf(call[1]) is { } target && Intersection.ShapeIn(TypeSubstitution.WithoutNil(target.Type)) is not null;
 
     private Inferred? Worked(List call)
     {
@@ -398,13 +403,7 @@ internal sealed partial class Inference(ITypeSource source)
     {
         if (Field(key, target, arguments[0], key.Position) is not { } held) return null;
         if (arguments.Length == 3) return OrMissing(held, arguments[2], "get");
-        // get of nil, or of a key that may be left out, gives nil, and strict mode does not yet report what may be nil,
-        // so that is left unknown.
-        var bare = TypeSubstitution.WithoutNil(target.Type);
-        var shape = Intersection.ShapeIn(bare)!;
-        var absent = bare != target.Type
-            || shape.Entries.First(e => e.Key == key.Name).Optional;
-        return absent ? null : held;
+        return held;
     }
 
     private static bool HasFunction(TypeExpr type) =>
