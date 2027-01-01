@@ -31,6 +31,7 @@ public sealed class StrictFollowsTests
     [InlineData("(flow g (a (flow/source (list 1))) (b (flow/sink println) :in a))\n(defn name-of [(f :type Flow)] :returns Any (:name f))\n(name-of g)")]
     [InlineData("(pipeline p (flow/source (list 1)) (flow/sink println))\n(defn name-of [(f :type Flow)] :returns Any (:name f))\n(name-of p)")]
     [InlineData("(defendpoints Api (get \"/a/{id}\" [(id int) (q string)] string (str (need id) (text q))))")]
+    [InlineData("(defn name-of [(f :type Flow)] :returns Any (:name f))\n(name-of (flow/add-node (flow/graph 'x) 'a (flow/source (list 1))))")]
     public void It_is_followed(string source) => Assert.Empty(Errors(source));
 
     [Theory]
@@ -41,6 +42,7 @@ public sealed class StrictFollowsTests
     [InlineData("(defn-async f [] :returns String (let [t (one 1)] (text (await t))))")]
     [InlineData("(flow g (a (flow/source (list 1))) (b (flow/sink println) :in a))\n(need g)")]
     [InlineData("(defendpoints Api (get \"/a\" [(q string)] (str (need q))))")]
+    [InlineData("(defrecord Flow [x])\n(flow g (a (flow/source (list 1))) (b (flow/sink println) :in a))\n(defn f [(r :type Flow)] :returns Any (:x r))\n(f g)")]
     public void What_is_followed_is_checked(string source) => Assert.Equal("wrong-type", Assert.Single(Errors(source)).Code);
 
     [Theory]

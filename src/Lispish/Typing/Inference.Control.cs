@@ -211,7 +211,8 @@ internal sealed partial class Inference
                 return true;
             // Both give the graph that they define.
             case "flow" or "pipeline" when parts.Length > 2:
-                result = source.ReadType(new Symbol("Flow"), []) is { } graph ? new(graph, $"{head} gives a Flow") : null;
+                // The library's own Flow, whatever the program calls by that name.
+                result = source.GraphType is { } graph ? new(graph, $"{head} gives a Flow") : null;
                 return true;
             case "await" when parts is [_, var task] && TypeOf(task) is { } held && HeldBy(held.Type, TypeNames.Task) is { } given:
                 result = held with { Type = given, Why = $"{Said(task)} gives {Unify.Show(given)}" };

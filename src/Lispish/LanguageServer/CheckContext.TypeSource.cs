@@ -107,6 +107,7 @@ internal sealed partial class Server
                 var library = LibraryOnce(name);
                 return library is null || !server.LibraryClaims ? null : new Callable.Library(library);
             };
+            _typeSource.GraphType = (Evaluator.ValueWithoutRunning("Flow") as TypeAliasValue)?.Type;
             _typeSource.TestOf = head => GlobalName(head) is { } name ? TestOnce(name) : null;
             _typeSource.DotNetCall = call =>
             {
