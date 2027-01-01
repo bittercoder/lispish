@@ -83,8 +83,10 @@ internal static partial class DotNet
             // JSON that is not well formed is left to System.Text.Json, which says where.
             catch (JsonException) when (IsWellFormed(start))
             {
-                // An item inside a collection is of another type.
-                return Refuse(null);
+                // A value with no parts is the one that is wrong; otherwise it is something inside it.
+                return Refuse(start.TokenType is JsonTokenType.StartArray or JsonTokenType.StartObject
+                    ? null
+                    : ReadUntyped(ref start, owner, options));
             }
 
             // A property of type object is given .NET's own value, where there is one.

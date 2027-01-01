@@ -75,6 +75,7 @@ internal sealed partial class Server
         // Code that holds no values to judge. A verb that is a macro takes code, but one that is a function takes values like
         // any other.
         public Spans Skipped { get; private set; } = null!;
+        public Spans Servers { get; private set; } = null!;
 
         // What the file declares and binds, which is all that a question about a type needs.
         public void Read(bool asking = false)
@@ -130,6 +131,8 @@ internal sealed partial class Server
         public void Prepare()
         {
             Thrown = server.ExpectedToThrow(file, text, syntax);
+            Servers = new Spans(syntax.Top.Where(n => n.Head is { } head && Word(text, head) == "defserver")
+                .Select(n => new TextRange(n.Start, n.End)));
             Skipped = new Spans(Forms(text, syntax.Top, w => NotCalls.Contains(w) && !MemberForms.Contains(w))
                 .Concat(FrameVerbs(file, text, syntax.Top, name => LibraryOnce(name) is not null)));
         }

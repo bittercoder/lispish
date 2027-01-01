@@ -65,6 +65,17 @@ internal sealed partial class Server
                     if (TextDefinition.Of(text, node) is { Parameters: var parameters })
                         yield return new TextRange(parameters.Start, parameters.End);
                 }
+                // Only the name and what each clause binds are no call.
+                else if (word == "defserver")
+                {
+                    if (node.Children.Count > 1) yield return new TextRange(node.Children[1].Start, node.Children[1].End);
+                    foreach (var clause in node.Children.Skip(2).Where(c => c is { Head: not null, Children.Count: > 1 }))
+                    {
+                        var bound = Word(text, clause.Head!) == "init" ? 1 : 2;
+                        yield return new TextRange(clause.Children[1].Start,
+                            clause.Children[Math.Min(bound, clause.Children.Count - 1)].End);
+                    }
+                }
                 else
                 {
                     yield return new TextRange(node.Start, node.End);
@@ -186,7 +197,7 @@ internal sealed partial class Server
             name => !RunsItsArguments(file, name) && opaque(name));
         BadForms(file, text, lists, resolver, names, badlyFormed, unjudged, result, Add,
             ExpectedToThrow(file, text, syntax));
-        ShadowedForms(text, resolver, result, Add);
+        ShadowedForms(file, text, resolver, result, Add);
         TypeNamings(text, lists, syntax, result, Add);
         UndefinedNames(file, text, syntax, resolver, uses, unjudged, Add, names);
         DotNetNames(file, uses, resolver, unjudged, Add);
@@ -254,7 +265,7 @@ internal sealed partial class Server
     // A definition that takes a built-in form's name, which is allowed, but changes what the name means where the
     // definition is seen. A local says nothing unless it is called, as a parameter is often named new or types. A
     // reserved name cannot be taken at all.
-    private void ShadowedForms(string text, SymbolResolver resolver, List<Finding> findings, Report add)
+    private void ShadowedForms(FileInfo file, string text, SymbolResolver resolver, List<Finding> findings, Report add)
     {
         var called = resolver.LocalsUsed(range => IsHead(text, range.Start));
         foreach (var use in resolver.Uses.Where(u => u.IsDeclaration && u.Kind == UseKind.Code))
@@ -266,12 +277,17 @@ internal sealed partial class Server
                 if (!findings.Any(f => f.Code == "bad-form" && f.Range.Start <= use.Range.End && use.Range.Start <= f.Range.End))
                     add(use.Range, Evaluator.ReservedMessage(name), Warning, "bad-form");
             }
-            else if (Evaluator.CoreForms.Find(name) is not null && (!use.IsLocal || called.Contains(use.Range)))
+            else if (Evaluator.CoreForms.Find(name) is not null && (!use.IsLocal || called.Contains(use.Range))
+                     && !IsOnlyExported(name))
             {
                 add(use.Range, $"'{name}' hides the built-in form '{name}' here; lisp/{name} is still the built-in one",
                     Warning, "shadowed-form");
             }
         }
+
+        // Other files write a module's export after the module's name, so it hides the form from none of them.
+        bool IsOnlyExported(string name) => file.ModuleName is not null && file.ExportList.Contains(name)
+            && !resolver.Uses.Any(u => u.Name == name && !u.IsDeclaration && IsHead(text, u.Range.Start));
     }
 
     // The checks again on the document with its macros expanded, reporting only what lies inside an argument as written.

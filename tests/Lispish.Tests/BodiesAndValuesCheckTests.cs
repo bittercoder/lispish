@@ -17,6 +17,14 @@ public class BodiesAndValuesCheckTests
     [InlineData("(defmethod area [(s String)] (twice s))")]
     [InlineData("(defmethod area [(s String)] (set! s 1) s)")]
     [InlineData("(defmethod area [(s int)] (set! s \"a\") s)")]
+    [InlineData("(defmethod area [(k keyword)] (set! k 5) k)")]
+    [InlineData("(defunion U (a) (b)) (defclass E (method m [this (u U)] void (set! u 5)))")]
+    [InlineData("(defunion U (a) (b)) (defclass E (property P U)) (def e (new E)) (set! (.P e) 5)")]
+    [InlineData("(defenum color :red) (defclass E (property P color)) (def e (new E)) (set! (.P e) nil)")]
+    [InlineData("(defrecord R :struct [(x :type Integer)]) (defclass E (property P R)) (def e (new E)) (set! (.P e) nil)")]
+    [InlineData("(defserver s (init [(n :type Integer)] (set! n \"a\") n))")]
+    [InlineData("(defserver s (init [n] n) (tell :a state (twice \"a\") state))")]
+    [InlineData("(defserver s (init [&optional (n \"a\" :type Integer)] n))")]
     public void The_body_of_a_method_is_checked(string method) => Assert.Single(Found(Takes + method));
 
     [Theory]
@@ -24,7 +32,19 @@ public class BodiesAndValuesCheckTests
     [InlineData("(defmethod area [(n nil)] n)")]
     [InlineData("(defmethod area [(s int)] (set! s 2) (twice s))")]
     [InlineData("(defrecord R [(x :type Integer)]) (defmethod area [(r R)] (:x r))")]
+    [InlineData("(defunion U (a) (b)) (defclass E (property P U)) (def e (new E)) (set! (.P e) nil)")]
+    [InlineData("(defrecord R [(x :type Integer)]) (defclass E (property P R)) (def e (new E)) (set! (.P e) nil)")]
+    [InlineData("(defserver s (init [n] n) (call [:add a] state :when (> a 0) (reply a state)) (terminate why state (println why)))")]
+    [InlineData("(language :types :strict) (defserver s (init [n] n) (call [:add x] state (reply (twice x) state)))")]
     public void A_method_that_may_run_is_not_reported(string method) => Assert.Empty(Found(Takes + method));
+
+    [Theory]
+    [InlineData("(init [n] (.Nope \"s\"))")]
+    [InlineData("(init [n] n) (call [:add a] state (.Nope \"s\") state)")]
+    [InlineData("(init [n] n) (tell :a state (let [m \"q\"] (.Nope m)) state)")]
+    public void The_members_used_in_a_server_are_checked(string clauses) =>
+        Assert.Single(Server.ForCheck(() => new Evaluator()).CheckText("file:///check.lsp", $"(defserver s {clauses})"),
+            f => f.Message.Contains("Nope"));
 
     private const string Classes = """
         (defclass C
