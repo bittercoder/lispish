@@ -5,7 +5,7 @@ NuGet packages it uses and which file to run.
 
 ```lisp no-run
 (project todo
-  (:lispish "0.8")
+  (:lispish "{{series}}")
   (:packages ("Newtonsoft.Json" "13.0.3"))
   (:main "src/app.lsp"))
 ```
@@ -122,7 +122,7 @@ error: This Lispish is too old for the project
 2 │   (:lispish "99.0")
   │             ^^^^^^ the project needs Lispish 99.0
 
-The project needs Lispish 99.0 or later (below 100.0), and this is Lispish 0.8.0.
+The project needs Lispish 99.0 or later (below 100.0), and this is Lispish {{version}}.
 
 Install Lispish 99.0 or later, below 100.0. dotnet tool update --global lispish gets the latest release, and lispish-web is updated the same way.
 ```
@@ -132,7 +132,7 @@ Install Lispish 99.0 or later, below 100.0. dotnet tool update --global lispish 
 The [`lispish` image](installing.md#container-images) starts in `/app`. Mount a project there and it runs:
 
 ```sh
-docker run --rm -v "$PWD:/app" ghcr.io/bittercoder/lispish:0.8
+docker run --rm -v "$PWD:/app" ghcr.io/bittercoder/lispish:{{series}}
 ```
 
 The `lispish-web` image has no .NET SDK. A project that lists `:packages` has to be

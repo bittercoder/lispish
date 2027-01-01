@@ -22,7 +22,7 @@ The program is in `src/`, and `project.lsp` names the file that runs:
 
 ```lisp no-run
 (project shop
-  (:lispish "0.8")
+  (:lispish "{{series}}")
   (:main "src/app.lsp"))
 ```
 
