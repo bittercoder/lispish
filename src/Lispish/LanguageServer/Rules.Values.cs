@@ -82,7 +82,7 @@ internal sealed partial class Server
     {
         public override void Run()
         {
-            var starts = Strict ? Starts() : [];
+            var starts = new Lazy<Dictionary<int, (Symbol Name, SExprBase Value)>>(Starts);
             foreach (var (form, headIsLocal, _, span) in Judged)
             {
                 if (headIsLocal || Skipped.Holds(span) || Thrown.Holds(span)
@@ -94,9 +94,9 @@ internal sealed partial class Server
                 var at = declaration.Range.Start;
                 if (Context.DeclaredAt.GetValueOrDefault(at) is { } assigned)
                     JudgeDeclared(assigned, form, takesNil: false);
-                else if (Context.AssignedAt.GetValueOrDefault(at) is { } member)
-                    JudgeDeclared(member, form, Context.TakesNil.Contains(at));
-                else if (starts.TryGetValue(at, out var start))
+                else if (Context.AssignedAt.TryGetValue(at, out var member))
+                    JudgeDeclared(member.Declared, form, member.TakesNil);
+                else if (Strict && starts.Value.TryGetValue(at, out var start))
                     JudgeStarted(target, start, form);
             }
 

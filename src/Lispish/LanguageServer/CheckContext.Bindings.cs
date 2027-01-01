@@ -74,7 +74,7 @@ internal sealed partial class Server
                 }
                 else Bodies.Add(member);
                 var signature = word == "extend" && form is { Count: > 2 } && form[2] is Symbol extends
-                    ? server.ProtocolParameters(file, lists, extends.Name.Split('/')[^1], member.Name)
+                    ? server.ProtocolFunction(file, lists, extends.Name.Split('/')[^1], member.Name)?.Signature?.Types
                     : null;
                 for (var i = 0; i < member.Parameters.Count; i++)
                 {
@@ -99,18 +99,14 @@ internal sealed partial class Server
             }
         }
 
-        private static readonly HashSet<string> ValueTypeNames =
-        [
-            "Boolean", "Byte", "Char", "DateTime", "Decimal", "Double", "Guid", "Int16", "Int32", "Int64", "Integer", "SByte",
-            "Single", "TimeSpan", "UInt16", "UInt32", "UInt64"
-        ];
-
         private void Assignable(int at, Symbol name, SExprBase type, Func<Symbol, TypeExpr> named, bool ofDotNet)
         {
             var (meant, position) = Read(type, named);
             if (meant.Equals(TypeExpr.Any)) return;
-            _assignedAt[at] = new DeclaredParameter(name.Name, meant, Unify.Show(meant), position);
-            if (ofDotNet && !(meant is NamedType plain && ValueTypeNames.Contains(plain.Name))) TakesNil.Add(at);
+            // .NET takes nil for a reference.
+            var value = meant is NamedType plain
+                        && (plain.Name == "Integer" || BuiltInType.Named(plain.Name)?.Carrier is { IsValueType: true });
+            _assignedAt[at] = (new DeclaredParameter(name.Name, meant, Unify.Show(meant), position), ofDotNet && !value);
         }
 
         public (TypeExpr Type, SourcePosition At) Read(SExprBase written, Func<Symbol, TypeExpr> named)

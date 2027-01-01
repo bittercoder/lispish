@@ -73,7 +73,7 @@ public sealed partial class Evaluator
         var body = new ClosureValue(generic.Name, bound, [..form.Rest.Rest.Rest], env)
         {
             // A method is chosen for int by any whole number of 64 bits, which is more than the type int takes.
-            Assigned = ClosureValue.Remembered(bound.Length, at =>
+            Assigned = written.TrueForAll(w => w is null) ? null : ClosureValue.Remembered(bound.Length, at =>
                 written[at] is { } type
                 && ReadAssigned(bound[at], type.Name == "int" ? new Symbol("Int64") { Position = type.Position } : type, env)
                     is { } declared

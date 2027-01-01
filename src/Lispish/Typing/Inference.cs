@@ -584,7 +584,7 @@ internal sealed partial class Inference(ITypeSource source)
         if (Unify.HasVariables(type) || !Relations.Refuses(given, type)) return;
         Report(
             $"{caller}: {called} takes {Article(Unify.Show(type))}, but is given {Article(Unify.Show(given))}",
-            at, $"this is called with each item", new Inferred(given, origin?.Why, origin?.At ?? default),
+            at, "this is called with each item", new Inferred(given, origin?.Why, origin?.At ?? default),
             $"Give {caller} items of {Unify.Show(type)}, or a function that takes {Article(Unify.Show(given))}.");
     }
 

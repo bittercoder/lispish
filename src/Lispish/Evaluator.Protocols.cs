@@ -233,9 +233,9 @@ public sealed partial class Evaluator
             if (function.Signature is { } signature)
                 body = body with
                 {
-                    Assigned = at => signature.Each[at] is { } declared
+                    Assigned = ClosureValue.Remembered(names.Length, at => signature.Each[at] is { } declared
                         ? (declared with { Name = names[at] }, signature.Scope)
-                        : null
+                        : null)
                 };
             methods.Add(function, new Method([..specialisers], body, method.Position));
         }
