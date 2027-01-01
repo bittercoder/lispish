@@ -362,7 +362,7 @@ public sealed partial class Evaluator
                 wrong.Position.IsKnown ? wrong.Position : given.Position, wrong.Position.IsKnown);
         var from = declaredAs(wrong)!;
         var named = Expected(found.Type) with { Name = Where(found, declared.Name), At = default };
-        return from.Why is null ? WrongName(function, named, wrong, from) : WrongInferred(function, named, wrong, from);
+        return WrongKnown(function, named, wrong, from);
     }
 
     // A container without what it holds, as one case of a match-arg that is a List is never a Map.
