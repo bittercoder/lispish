@@ -174,7 +174,7 @@ internal sealed partial class Inference
         }
     }
 
-    // Binds an atom to what it is made of and what is written to it. The writes are every way that it changes.
+    // Binds an atom or agent to what it is made of and what is written to it. The writes are every way that it changes.
     public void BindCell(int at, Symbol name, SExprBase start, string kind, IReadOnlyList<List> writes) => _cells[at] = () =>
         Assuming(() =>
         {
@@ -185,7 +185,7 @@ internal sealed partial class Inference
                 Inferred? next = before;
                 foreach (var write in writes)
                 {
-                    // What a write reads of the atom is what it holds so far.
+                    // What a write reads of the cell is what it holds so far.
                     _cellTypes[at] = next;
                     switch (((Symbol)write.First).Name)
                     {
@@ -195,8 +195,12 @@ internal sealed partial class Inference
                         case "compare-and-set!" when write.Count == 4:
                             next = Widen(next, write[3]);
                             break;
-                        case "swap!" or "send" or "send-off" when write.Count > 2:
+                        case "swap!" when write.Count > 2:
                             next = Swapped(next, write);
+                            break;
+                        // An agent waits for a task that an action returns, and holds what the task gives.
+                        case "send" or "send-off" when write.Count > 2:
+                            next = Swapped(next, write) is { } sent && !IsTask(sent.Type) ? sent : null;
                             break;
                     }
 
@@ -206,9 +210,11 @@ internal sealed partial class Inference
                 return next;
             });
 
-            // An atom that only ever holds nil is waiting for something that is written elsewhere.
+            // A cell that only ever holds nil is waiting for something that is written elsewhere.
             return held?.Type.Equals(TypeExpr.Nil) == true ? null : held;
         });
+
+    private static bool IsTask(TypeExpr type) => Unify.Show(type).Contains("Task", StringComparison.Ordinal);
 
     // What a type that starts so comes to where each turn widens it, or null where it does not come to rest.
     private Inferred? Widest(Inferred start, Func<Inferred, Inferred?> turn)
@@ -336,10 +342,16 @@ internal sealed partial class Inference
             ? index is IntValue { Value: >= 0 and <= int.MaxValue } literal ? ItemOf(whole, (int)literal.Value) : null
             : ItemOf(whole);
         if (item is null) return null;
-        var missing = arguments.Length == 3 ? TypeOf(arguments[2])?.Type : TypeExpr.Nil;
+        return OrMissing(item, arguments.Length == 3 ? arguments[2] : null, "nth");
+    }
+
+    // The item, or what is given instead where there is none: nil where nothing is written.
+    private Inferred? OrMissing(Inferred item, SExprBase? instead, string verb)
+    {
+        var missing = instead is null ? TypeExpr.Nil : TypeOf(instead)?.Type;
         if (missing is null) return null;
         var joined = Unify.Join(item.Type, missing);
-        return joined.Equals(TypeExpr.Any) ? null : item with { Type = joined, Why = $"nth gives {Unify.Show(joined)}" };
+        return joined.Equals(TypeExpr.Any) ? null : item with { Type = joined, Why = $"{verb} gives {Unify.Show(joined)}" };
     }
 
     // What is left of a sequence after the items that a pattern names, which is nil where none are.

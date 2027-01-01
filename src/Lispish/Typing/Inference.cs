@@ -340,11 +340,8 @@ internal sealed partial class Inference(ITypeSource source)
                     NamedType { Name: "Vector", Arguments: [var element] } when arguments.Length == 3 => element,
                     _ => null
                 };
-                if (under is null || under.Equals(TypeExpr.Any)) return null;
-                if (arguments.Length == 2) return target with { Type = TypeSubstitution.Union(under, TypeExpr.Nil) };
-                if (TypeOf(arguments[2]) is not { } instead) return null;
-                var either = Unify.Join(under, instead.Type);
-                return either.Equals(TypeExpr.Any) ? null : target with { Type = either, Why = $"get gives {Unify.Show(either)}" };
+                return under is null || under.Equals(TypeExpr.Any) ? null
+                    : OrMissing(target with { Type = under }, arguments.Length > 2 ? arguments[2] : null, "get");
             default:
                 return null;
         }

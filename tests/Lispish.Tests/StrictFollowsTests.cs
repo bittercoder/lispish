@@ -21,6 +21,7 @@ public sealed class StrictFollowsTests
     [InlineData("(defn f [(m :type (Map Keyword Integer))] :returns Integer (need (get m :a 0)))")]
     [InlineData("(defn f [(v :type (Vector Integer))] :returns Integer (need (get v 3 0)))")]
     [InlineData("(def total (agent 0))\n(send total + 1)\n(send-off total inc)\n(defn f [] :returns Integer (await total) (need @total))")]
+    [InlineData("(def total (agent 0))\n(def other (agent 0))\n(send total + 1)\n(defn f [] :returns Integer (await-for 100 other total) (need @total))")]
     [InlineData("(defn f [(x :type Integer)] :returns (List Map) (check (need x)))")]
     [InlineData("(defn f [] :returns (List Map) (unknowns))")]
     [InlineData("(defn f [] :returns (List Map) (strict-check))")]
@@ -38,7 +39,9 @@ public sealed class StrictFollowsTests
     [InlineData("(def total (agent 0))\n(send total str)\n(text @total)")]
     [InlineData("(def total (agent 0))\n(restart-agent total \"a\")\n(text @total)")]
     [InlineData("(def total (agent 0))\n(defn give [a] :returns Any (send a str))\n(give total)\n(text @total)")]
-    [InlineData("(def total (agent 0))\n(send total (fn [x] (send (self) str) x))\n(text @total)")]
+    [InlineData("(def total (agent 0 :error-handler (fn [a e] (restart-agent a \"reset\"))))\n(send total / 0)\n(text @total)")]
+    [InlineData("(def total (agent 0 nil (fn [a e] (restart-agent a \"reset\"))))\n(send total / 0)\n(text @total)")]
+    [InlineData("(def page (agent \"\"))\n(send page (fn [_] (System.IO.File:ReadAllTextAsync \"x\")))\n(text @page)")]
     [InlineData("(defn f [(m :type (Map Keyword Integer))] :returns String (text (get m :a \"none\")))")]
     public void What_may_be_something_else_is_not_said_to_be_wrong(string source) =>
         Assert.DoesNotContain(Errors(source), f => f.Code == "wrong-type");

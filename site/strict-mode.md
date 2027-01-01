@@ -60,7 +60,7 @@ Lispish works out the types of `loop` names, names taken apart by a pattern, res
 [union](unions.md) gives its names the types of that case's fields.
 
 It also works out what `deref` returns for an atom or [agent](atoms.md#agents) that the file only uses by name. An
-agent isn't followed in a file that calls `(self)`.
+agent that's made with anything but its value, such as `:error-handler`, isn't followed.
 
 `await` of a call to a `defn-async` function has the type that the function declares with `:returns`.
 
