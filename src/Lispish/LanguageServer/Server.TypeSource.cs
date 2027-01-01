@@ -13,6 +13,8 @@ internal sealed partial class Server
 
         public Func<List, Inferred?> StaticResult { get; set; } = static _ => null;
 
+        public Func<List, Inferred?> MemberResult { get; set; } = static _ => null;
+
         public Func<Symbol, Callable?> CalleeOf { get; set; } = static _ => null;
         public Func<List, (CallSignature, List)?> DotNetCall { get; set; } = static _ => null;
 
@@ -45,6 +47,8 @@ internal sealed partial class Server
         bool ITypeSource.IsMacro(Symbol head) => IsMacro(head);
 
         Inferred? ITypeSource.StaticResult(List call) => StaticResult(call);
+
+        Inferred? ITypeSource.MemberResult(List call) => MemberResult(call);
 
         Callable? ITypeSource.CalleeOf(Symbol head) => CalleeOf(head);
         (CallSignature, List)? ITypeSource.DotNetCall(List call) => DotNetCall(call);

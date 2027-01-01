@@ -33,7 +33,7 @@ internal sealed partial class Server
 
         private readonly Dictionary<string, (ClosureValue Closure, bool Macro)?> _callees = new(StringComparer.Ordinal);
         private readonly TypeSource _typeSource = new();
-        private readonly Dictionary<string, RecordStaticType?> _called = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, DeclaredType?> _called = new(StringComparer.Ordinal);
 
         // Lets Evaluator's static members be named here, as they can in Server.
         private Evaluator Evaluator => server.Evaluator;
@@ -131,9 +131,9 @@ internal sealed partial class Server
 
         private Constraint? ConstraintNamed(string name) => _constraints.GetValueOrDefault(name);
 
-        public void Emit(Diagnostic diagnostic, SourcePosition position, string detail, string code)
+        public void Emit(Diagnostic diagnostic, SourcePosition position, string detail, string code, int normal = Error)
         {
-            if (server.SeverityOf(code, Error) is not (> 0 and var severity)) return;
+            if (server.SeverityOf(code, normal) is not (> 0 and var severity)) return;
             var found = Diagnostics.From(text, diagnostic, position, detail, severity, code);
             if (seen.Add((found.Range, found.Message, code))) findings.Add(found);
         }

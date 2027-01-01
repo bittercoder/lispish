@@ -2,7 +2,7 @@ error: No method takes these arguments
   ┌─ union-wrong-value.lsp:2:1
   │
 2 │ (new IntOrText :a)
-  │ ^^^^^^^^^^^^^^^^^^
+  │ ^^^^^^^^^^^^^^^^^^ new IntOrText does not take these arguments
 
 new IntOrText can be given:
 

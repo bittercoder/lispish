@@ -13,7 +13,7 @@ internal static class SumTypes
     // The type as it is with other arguments, spelled with them.
     public static TypeExpr Applied(TypeExpr type, TypeDefUse use)
     {
-        if (type is DeclaredType declared) return declared.WithArguments(use.Arguments).Declaring(use);
+        if (type is DeclaredType { IsOnlyWritten: false } declared) return declared.WithArguments(use.Arguments).Declaring(use);
         if (use.Arguments.Count == 0) return type.Declaring(use);
         var written = type.ToString();
         var head = written.StartsWith('(') ? written[1..written.IndexOf(' ')] : written;
@@ -37,7 +37,7 @@ internal static class SumTypes
     // What a name that is bound to a case is: a value of the union, which may be given another of its cases.
     public static TypeExpr Widened(TypeExpr type) => type switch
     {
-        RecordStaticType { Declared: { CaseName: not null, Definition: { Kind: TypeDefKind.Sum, Cases.Count: > 1 } sum } use } =>
+        DeclaredType { IsRecord: true, Declared: { CaseName: not null, Definition: { Kind: TypeDefKind.Sum, Cases.Count: > 1 } sum } use } =>
             Union(sum, use.Arguments),
         // Left as it is where nothing widens, which keeps the name that deftype gave it.
         UnionType union when union.Choices.Select(Widened).ToArray() is var wider

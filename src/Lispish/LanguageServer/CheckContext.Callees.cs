@@ -6,7 +6,7 @@ internal sealed partial class Server
     private sealed partial class CheckContext
     {
         // Null too where the name is defined more than once.
-        public RecordStaticType? RecordCalled(string name)
+        public DeclaredType? RecordCalled(string name)
         {
             if (_called.TryGetValue(name, out var known)) return known;
             var origin = server._crossFile.OriginOf(file, name);
@@ -17,7 +17,7 @@ internal sealed partial class Server
             var types = !once ? null
                 : defining.Uri == file.Uri ? Records()
                 : TypesIn(defining, new SourceLists(defining.Text));
-            return _called[name] = types?.GetValueOrDefault(own) as RecordStaticType;
+            return _called[name] = types?.GetValueOrDefault(own) is DeclaredType { IsRecord: true } record ? record : null;
         }
 
         public (ClosureValue Closure, bool Macro)? CalleeOnce(string name) =>

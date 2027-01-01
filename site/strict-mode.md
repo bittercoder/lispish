@@ -95,7 +95,8 @@ program with one of them can fail a type check when it runs, or give a wrong val
 - `(first xs)` of an empty list, which is `nil` even where the result is declared `Integer`.
 - A misspelled key of a map shape, such as `(:nam o)`.
 - `set!` giving a `defmethod` parameter or a setter's value another type. It fails when it runs for a `defmethod`.
-- A misspelled or missing .NET member, such as `(.ToUper s)`, or a .NET result of the wrong type.
+- A misspelled member of a .NET value whose type may have subclasses, such as a `System.IO.Stream`. See
+  [.NET members](editor-warnings.md#net-members).
 - A function declared to return a type variable, such as `A`, that returns the result of a call which is given an `A`,
   or returns another type from a form such as `cond` or `match`.
 

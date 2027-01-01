@@ -77,7 +77,7 @@ public sealed partial class Completer
         if (depth > MaxTypeDepth) return null;
         var held = Mismatch.Held(type);
         var keys = new Dictionary<string, string>();
-        if (held is RecordStaticType record)
+        if (held is DeclaredType { IsRecord: true } record)
         {
             foreach (var entry in ComputedTypes.ShapeOf(record)?.Entries ?? []) keys.TryAdd(":" + entry.Key, "field of " + record.Name);
             return keys;
@@ -105,7 +105,7 @@ public sealed partial class Completer
                 }
 
                 return keys;
-            case RecordStaticType or { Declared: not null } when !ReferenceEquals(expanded, held):
+            case DeclaredType { IsRecord: true } or { Declared: not null } when !ReferenceEquals(expanded, held):
                 return KeysOf(text, expanded, depth + 1);
             default:
                 return null;

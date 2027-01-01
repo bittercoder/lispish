@@ -218,6 +218,19 @@ public sealed partial class Evaluator
 
     private readonly ConcurrentDictionary<Type, string> _recordClassNames = new();
 
+    // The class of a generic union is the same whatever it is applied to, so Tree<Integer> is the class of Tree.
+    internal string? GenericUnionName(string written, Environment env)
+    {
+        if (!TypeNames.TrySplitGeneric(written, out _, out var arguments)) return null;
+        var name = WithoutTypeArguments(written);
+        return _genericUnions.TryGetValue((env.ModuleName ?? "", name), out var variables)
+               && variables.Count == arguments.Count
+               && arguments.All(a => BuiltInType.All.ContainsKey(a)
+                                     || DotNet.TryFindType(ExpandArgument(a, env, null, null), out _))
+            ? name
+            : null;
+    }
+
     // The name that the class of a record or union of records is found by, where a .NET type's name is written.
     internal string? RecordClassName(string name, Environment env)
     {

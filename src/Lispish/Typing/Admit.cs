@@ -14,6 +14,7 @@ internal static partial class Admit
         _ when TypeArguments.SumOf(type) is { } use => TypeArguments.IsOf(value, use)
             && (use.Arguments.Count == 0 || AcceptsArguments((RecordValue)value, use.Arguments, passes)),
         NamedType named => AcceptsNamed(value, named, passes),
+        DeclaredType { IsOnlyWritten: true } known => value is RecordValue made && made.Type.Name == known.Name,
         DeclaredType declared => (declared.Record is { } own
             ? value is RecordValue made && made.Type == own
             : IsOfOwnUnion(value, declared) || (passes?.Invoke(declared.Test!, value) ?? true))
@@ -27,7 +28,6 @@ internal static partial class Admit
         ShapeType shape => value is MapValue map && AcceptsShape(map, shape, passes),
         TupleType tuple => AcceptsTuple(value, tuple, passes),
         FunctionType => Evaluator.IsCallable(value),
-        RecordStaticType known => value is RecordValue made && made.Type.Name == known.Name,
         TypeVariable variable => variable.Constraints.Count == 0 || MeetsAll(value, variable),
         _ => true
     };

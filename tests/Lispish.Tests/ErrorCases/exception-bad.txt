@@ -2,7 +2,7 @@ error: No method takes these arguments
   ┌─ exception-bad.lsp:2:8
   │
 2 │ (throw (new Oops))
-  │        ^^^^^^^^^^
+  │        ^^^^^^^^^^ new Oops does not take these arguments
 
 new Oops can be given:
 

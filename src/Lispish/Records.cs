@@ -1,4 +1,6 @@
+using System.Reflection;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
 using System.Text;
@@ -165,12 +167,12 @@ public sealed record RecordValue(RecordType Type, ImmutableArray<SExprBase> Valu
     internal override bool MayBeSequence => IsSequence;
 
     // A union's class says which case was written, which it cannot do for a struct.
-    private bool IsCase => HasObject && Type is { Union: not null, IsStruct: false };
+    internal bool IsCase => HasObject && Type is { Union: not null, IsStruct: false };
 
     // Whether .NET would write the record's object wrongly, or could not make it, for what this record or one that it
     // holds has: a BigInteger in a field of type Integer, or, in the browser, where classes and fields are without their
     // JSON attributes, a union's case or any BigInteger.
-    private bool WritesByHand() => OperatingSystem.IsBrowser() && IsCase
+    internal bool WritesByHand() => OperatingSystem.IsBrowser() && IsCase
         || RuntimeHelpers.TryEnsureSufficientExecutionStack()
         && Values.Where((value, i) => value is RecordValue { HasObject: true } held && held.WritesByHand()
             || value is BigIntValue && (OperatingSystem.IsBrowser()
@@ -192,12 +194,45 @@ public sealed record RecordValue(RecordType Type, ImmutableArray<SExprBase> Valu
         if (IsCase) writer.WriteString("$type", Type.Name);
         for (var i = 0; i < Values.Length; i++)
         {
-            writer.WritePropertyName(HasObject ? DotNet.MemberName(Type.Fields[i]) : Type.Fields[i]);
+            writer.WritePropertyName(HasObject ? PropertyName(DotNet.MemberName(Type.Fields[i]), options) : Type.Fields[i]);
             LispJson.WriteValue(writer, Values[i], options);
         }
 
+        if (OperatingSystem.IsBrowser() && HasObject && Type.Members is not null) WriteComputed(writer, options);
+
         writer.WriteEndObject();
         return true;
+    }
+
+    private static string PropertyName(string name, JsonSerializerOptions options) =>
+        options.PropertyNamingPolicy?.ConvertName(name) ?? name;
+
+    // The properties that :members works out, which .NET would write with the object.
+    private void WriteComputed(Utf8JsonWriter writer, JsonSerializerOptions options)
+    {
+        object? made;
+        try
+        {
+            made = TryMakeObject();
+        }
+        // A record with an integer too large for its class has no object to ask.
+        catch (EvalException)
+        {
+            return;
+        }
+
+        if (made is null) return;
+        var fields = Type.Fields.Select(DotNet.MemberName).ToHashSet();
+        foreach (var property in made.GetType().GetProperties(BindingFlags.Instance | BindingFlags.Public))
+        {
+            if (fields.Contains(property.Name) || property.GetIndexParameters().Length > 0
+                || property.GetMethod is not { IsPublic: true }
+                || property.IsDefined(typeof(JsonIgnoreAttribute))) continue;
+            writer.WritePropertyName(property.GetCustomAttribute<JsonPropertyNameAttribute>()?.Name
+                                     ?? PropertyName(property.Name, options));
+            LispJson.WriteValue(writer, DotNet.ToLispish(
+                property.GetValue(made, BindingFlags.DoNotWrapExceptions, null, null, null)), options);
+        }
     }
 
     // A record whose class was not made before its evaluator was disposed has no object.

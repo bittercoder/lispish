@@ -100,7 +100,7 @@ internal sealed partial class Server
 
         // What a call gives, as far as its arguments pick it.
         private static DeclaredParameter? ResultOf(ClosureValue function, List call) =>
-            function.Returns is { Type.Match: { } match } all && match.ResultOf(function, all.Type, call) is { } chosen
+            function.Returns is { Type.Spelling.Match: { } match } all && match.ResultOf(function, all.Type, call) is { } chosen
                 ? all with { Type = chosen }
                 : function.Returns;
     }

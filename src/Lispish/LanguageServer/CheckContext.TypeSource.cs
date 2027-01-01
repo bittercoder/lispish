@@ -15,6 +15,7 @@ internal sealed partial class Server
         {
             SetUpNames();
             SetUpCalls();
+            SetUpMembers();
             SetUpReports();
         }
 
@@ -98,7 +99,7 @@ internal sealed partial class Server
                 if (!head.Position.IsKnown || !byStart.TryGetValue(_index.Offset(head.Position), out var use)
                     || use.IsLocal || _reassigned.Contains(use.Name))
                     return null;
-                if (Records().GetValueOrDefault(use.Name) is RecordStaticType record)
+                if (Records().GetValueOrDefault(use.Name) is DeclaredType { IsRecord: true } record)
                     return new Callable.Constructor(record);
                 var found = CalleeOnce(use.Name);
                 if (found is var (closure, macro)) return macro ? null : new Callable.Program(closure);
@@ -139,6 +140,39 @@ internal sealed partial class Server
                     return null;
                 return new(result, $"{head.ToSyntax()} returns {Unify.Show(result)}");
             };
+        }
+
+        // The namespaces that the file imports, or null where one may bring extension methods that are not loaded here.
+        public string[]? Imports { get; private set; }
+
+        private void SetUpMembers()
+        {
+            var imported = new System.Collections.Generic.List<string>(server.Session?.Imports() ?? []);
+            foreach (var space in lists.Forms.SelectMany(ImportedAlone))
+            {
+                // A type brings no extension methods. What is not loaded here may be a namespace that the run loads.
+                if (DotNet.Children(space).Count > 0) imported.Add(space);
+                else if (!DotNet.TryFindType(space, out _)) return;
+            }
+
+            if (!imported.All(n => n == "System" || n.StartsWith("System.", StringComparison.Ordinal))) return;
+            var namespaces = imported.ToArray();
+            Imports = namespaces;
+            _typeSource.MemberResult = call =>
+                call is { Count: > 1, First: Symbol head } && !_reassigned.Contains(head.Name)
+                && Inference.TypeOf(call[1]) is { } target && DotNet.ExactTypes(target.Type) is { } types
+                && DotNet.MemberResult(types, head.Name[1..], call.Count - 2, namespaces) is { } result
+                    ? new(result, $"{head.Name} returns {Unify.Show(result)}")
+                    : null;
+        }
+
+        // What each (import name) names, wherever it is written.
+        private static IEnumerable<string> ImportedAlone(SExprBase code)
+        {
+            if (code is not List { IsEmpty: false } list) return [];
+            return list is { Count: 2, First: Symbol { Name: "import" } } && list[1] is Symbol { Package: null } name
+                ? [name.Name]
+                : list.SelectMany(ImportedAlone);
         }
 
         private void SetUpReports()
