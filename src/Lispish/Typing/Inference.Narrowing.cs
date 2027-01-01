@@ -28,11 +28,20 @@ internal sealed partial class Inference
         ["integer?"] = (new NamedType("Integer"), true),
         ["string?"] = (new NamedType("String"), true),
         ["keyword?"] = (new NamedType("Keyword"), true),
+        ["chan?"] = (new NamedType("Chan"), true),
+        ["pid?"] = (new NamedType("Pid"), true),
         ["symbol?"] = (new NamedType("Symbol"), false),
         ["list?"] = (new NamedType("List"), false),
         ["vector?"] = (new NamedType("Vector"), false),
         ["hash-map?"] = (new NamedType("Map"), false),
         ["set?"] = (new NamedType("Set"), false)
+    };
+
+    private static TypeExpr? Shared(TypeExpr proved) => proved switch
+    {
+        NamedType { Name: "List" } => new NamedType("Seq", TypeExpr.Any),
+        NamedType { Name: "Map" } => new NamedType("Map", TypeExpr.Any, TypeExpr.Any),
+        _ => null
     };
 
     // What holds of names where a test gave true, or false.
@@ -158,12 +167,9 @@ internal sealed partial class Inference
                 return found is null ? null : Some(found);
             case Holds.Is:
                 if (fact.Type!.Equals(TypeExpr.Any)) return found;
-                // What list? holds of may be of several types, but each is a sequence.
-                if (fact.Type is NamedType { Name: "List" } && fact.Value is not null && (found?.Type.Equals(TypeExpr.Any) ?? true))
-                    return new(new NamedType("Seq", TypeExpr.Any), found?.Why, found?.At ?? default);
-                // Likewise hash-map?, whose values are all maps.
-                if (fact.Type is NamedType { Name: "Map" } && fact.Value is not null && (found?.Type.Equals(TypeExpr.Any) ?? true))
-                    return new(new NamedType("Map", TypeExpr.Any, TypeExpr.Any), found?.Why, found?.At ?? default);
+                // What list? or hash-map? holds of may be of several types, but each is a sequence, or a map.
+                if (fact.Value is not null && (found?.Type.Equals(TypeExpr.Any) ?? true) && Shared(fact.Type) is { } shared)
+                    return new(shared, found?.Why, found?.At ?? default);
                 // The members that are of the type say more than it does, such as what a union is applied to.
                 if (found is not null && Kept(found.Type, m => Within(m, fact.Type), out var within))
                     return found with { Type = within, Matched = fact.Matched };

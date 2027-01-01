@@ -29,7 +29,7 @@
   (doseq [option options]
     (unless (equals option :keep-open) (%unknown-option "onto-chan!" option (list :keep-open) nil)))
   (%outside-transaction "onto-chan!")
-  (%onto-chan (expect Chan ch) coll (not (empty? options))))
+  (%onto-chan ch coll (not (empty? options))))
 
 (defn-async %onto-chan [(ch :type Chan) coll keep-open?] :returns Boolean
   (let [accepted (atom true)]

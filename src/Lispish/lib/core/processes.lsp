@@ -1,8 +1,5 @@
 (needs async match errors)
 
-; A server, which is what call and tell are given.
-(defn %server? [x] :returns Boolean (or (pid? x) (keyword? x)))
-
 ; The clauses of a receive as a match that says whether a message fits one: each result is true, and nothing else is false.
 (defn %receive-accepting [(parsed :type (or Seq nil))] :returns (or Seq nil)
   (concat (expect (or Seq nil) (apply concat (map (fn [(clause :type (or Seq nil))]
@@ -101,11 +98,11 @@
 (defn call
   "Asks a server, which is a pid or a registered name, and waits for its answer: 5 seconds unless told. It is an error if the server ends before it answers, or does not in time."
   [server request &optional (timeout 5000)] :returns Any
-  (check-arg server (%server? server) "a pid or a registered name")
+  (check-arg server (or (pid? server) (keyword? server)) "a pid or a registered name")
   (check-arg timeout (or (nil? timeout) (and (integer? timeout) (not (neg? timeout))))
              "a number of milliseconds, 0 or more, or nil for no limit")
   (%outside-transaction-wait "call")
-  (%ask (expect (or Pid Keyword) server) request timeout))
+  (%ask server request timeout))
 
 (defn-async %ask [(server :type (or Pid Keyword)) request timeout] :returns Any
   (if (%in-process?)
@@ -151,6 +148,6 @@
 (defn tell
   "Tells a server, which is a pid or a registered name, something, and does not wait."
   [server message]
-  (check-arg server (%server? server) "a pid or a registered name")
-  (send (expect (or Pid Keyword) server) (list :tell message))
+  (check-arg server (or (pid? server) (keyword? server)) "a pid or a registered name")
+  (send server (list :tell message))
   :ok)

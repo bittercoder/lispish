@@ -2799,11 +2799,11 @@ strict 250:111-250:116 error strict: the type of items is unknown until it runs 
 strict 251:24-251:31 error strict: the type of pattern is unknown until it runs | Declare what pattern takes, or check it with expect or matches? before the call.
 strict 253:7-253:22 error strict: what %match-distinct returns is unknown | Write :returns and a type after its parameters.
 == src/Lispish/lib/core/processes.lsp
-both 69:15-69:21 hint unused: 'accept' is never used
-strict 80:7-80:12 hint strict: reply returns (List Keyword), as worked out | Write it, so that it is checked and stays so.
-strict 85:7-85:14 hint strict: noreply returns (List Keyword), as worked out | Write it, so that it is checked and stays so.
-strict 90:7-90:18 hint strict: stop-server returns (List Keyword), as worked out | Write it, so that it is checked and stays so.
-strict 151:7-151:11 hint strict: tell returns Keyword, as worked out | Write it, so that it is checked and stays so.
+both 66:15-66:21 hint unused: 'accept' is never used
+strict 77:7-77:12 hint strict: reply returns (List Keyword), as worked out | Write it, so that it is checked and stays so.
+strict 82:7-82:14 hint strict: noreply returns (List Keyword), as worked out | Write it, so that it is checked and stays so.
+strict 87:7-87:18 hint strict: stop-server returns (List Keyword), as worked out | Write it, so that it is checked and stays so.
+strict 148:7-148:11 hint strict: tell returns Keyword, as worked out | Write it, so that it is checked and stays so.
 == src/Lispish/lib/core/sequences.lsp
 strict 5:7-5:23 hint strict: %collection-hint returns (or String nil), as worked out | Write it, so that it is checked and stays so.
 strict 18:7-18:11 error strict: what last returns is unknown | Write :returns and a type after its parameters.

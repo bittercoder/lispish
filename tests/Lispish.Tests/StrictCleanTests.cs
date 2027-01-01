@@ -79,7 +79,7 @@ public sealed class StrictCleanTests : IDisposable
     private static readonly bool RuntimeHasUnionTypes =
         typeof(object).Assembly.GetType("System.Runtime.CompilerServices.UnionAttribute") is not null;
 
-    private static string Root()
+    internal static string Root()
     {
         var folder = new DirectoryInfo(AppContext.BaseDirectory);
         while (!File.Exists(Path.Combine(folder.FullName, "Lispish.slnx"))) folder = folder.Parent!;

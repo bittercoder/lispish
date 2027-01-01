@@ -31,9 +31,7 @@ public sealed class StrictModeTests
     [MemberData(nameof(CleanLibraries))]
     public void A_built_in_library_is_strict_clean(string name)
     {
-        var root = AppContext.BaseDirectory;
-        while (!File.Exists(System.IO.Path.Combine(root!, "Lispish.slnx"))) root = System.IO.Path.GetDirectoryName(root);
-        Assert.Empty(Errors(File.ReadAllText(System.IO.Path.Combine(root!, "src/Lispish/lib/core", name + ".lsp"))));
+        Assert.Empty(Errors(File.ReadAllText(System.IO.Path.Combine(StrictCleanTests.Root(), "src/Lispish/lib/core", name + ".lsp"))));
     }
 
     // The types added for strict mode are checked when these run.
@@ -52,6 +50,8 @@ public sealed class StrictModeTests
     [InlineData("(defn f [x] (check-on-error x (number? x) \"a number\" (+ x 1)))")]
     [InlineData("(defn f [x] :returns Any (if (list? x) (first x) x))")]
     [InlineData("(defmacro f [x] (if (and (list? x) (not (empty? x))) (first x) x))")]
+    [InlineData("(defn f [x] :returns Any (check-arg x (or (pid? x) (keyword? x)) \"a pid\") (send x 1))")]
+    [InlineData("(defn f [x] :returns Boolean (if (chan? x) (close! x) false))")]
     [InlineData("(defn f [x] :returns Boolean (if (hash-map? x) (empty? (keys x)) false))")]
     [InlineData("(defn f [x] :returns Boolean (not (and (number? x) (neg? x))))")]
     [InlineData("(defn f [x] :returns Boolean (not (or (nil? x) (pid? x))))")]
