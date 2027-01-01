@@ -230,7 +230,7 @@ internal sealed partial class Server
                     BindCalled(called, form);
                 if (form.First is not Symbol head) continue;
                 var language = !headIsLocal && _typeSource.IsLanguage(head);
-                BindRest(form, head);
+                BindParameters(form, head);
                 if (head.Name == "let" && form.Count > 1 && BindingList.Items(form[1]) is { } bindings)
                     for (var i = 0; i + 1 < bindings.Count; i += 2)
                         BindEach(bindings[i], bindings[i + 1]);
@@ -262,7 +262,7 @@ internal sealed partial class Server
                     foreach (var clause in Inference.MatchClauses(form, 1))
                         BindPattern(clause.Pattern, () => null);
                 else if (language && head.Name is "->" or "->>" && form.Count > 2)
-                    BindThreaded(Inference.Threaded([.. form], last: head.Name == "->>"));
+                    BindThreaded(form, last: head.Name == "->>");
                 // A step is bound with the thread that it is in, which has the value that it is given first.
                 else if (!headIsLocal && !isStep)
                     BindGiven(form);
@@ -297,19 +297,12 @@ internal sealed partial class Server
             }
         }
 
-        // Each call of a thread, from the last step inwards.
-        private void BindThreaded(SExprBase? threaded)
+        private void BindThreaded(List form, bool last)
         {
-            while (threaded is List { IsEmpty: false } call)
-            {
+            foreach (var (_, call, _) in Steps(form, last))
                 if (call.First is List { Count: >= 3, First: Symbol { Name: "fn" or "lambda" } } called)
                     BindCalled(called, call);
                 else BindGiven(call);
-                // The threaded value is the first argument or the last, and is itself a step where it is a call.
-                var arguments = call.Rest.ToArray();
-                threaded = arguments.Select(a => a as List)
-                    .LastOrDefault(a => a is { IsEmpty: false, First: Symbol { Name: not ("fn" or "lambda") } });
-            }
         }
 
         // A function that is called where it is written takes the arguments of that call.
@@ -354,8 +347,8 @@ internal sealed partial class Server
             Inference.BindLoop(loop, carried);
         }
 
-        // The rest parameter of a function is a list of what its type says.
-        private void BindRest(List form, Symbol head)
+        // The names in a function's vector patterns, and its rest parameter, which is a list of what its type says.
+        private void BindParameters(List form, Symbol head)
         {
             var word = Evaluator.Unprefixed(head.Name);
             var parameters = DefinitionHeads.IsLambda(word) && form.Count > 1 ? BindingList.Items(form[1])

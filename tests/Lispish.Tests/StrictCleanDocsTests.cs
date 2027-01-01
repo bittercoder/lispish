@@ -37,8 +37,10 @@ public sealed class StrictCleanDocsTests
                 continue;
             if (!RuntimeHasUnionTypes && code.Any(l => NeedsUnionTypes.IsMatch(l))) continue;
 
+            var strict = Look(code, "strict");
+            if (strict.Count == 0) continue;
             var loose = Look(code, "loose");
-            problems.AddRange(Look(code, "strict").Where(message => !loose.Remove(message))
+            problems.AddRange(strict.Where(message => !loose.Remove(message))
                 .Select(message => $"site/{page} line {line}: {message}"));
         }
 

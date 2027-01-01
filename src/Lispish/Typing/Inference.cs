@@ -627,8 +627,8 @@ internal sealed partial class Inference(ITypeSource source)
                 ? further with { Type = SumTypes.Widened(further.Type) }
                 : null;
         var target = arguments[0];
-        if (TypeOf(target) is { } cell && HeldBy(cell.Type) is { } item)
-            return cell with { Type = item, Why = $"{Said(target)} holds {Unify.Show(item)}" };
+        if (DeclaredHeld(target) is { } held)
+            return held with { Why = $"{Said(target)} holds {Unify.Show(held.Type)}" };
         return target is Symbol name ? CellOf(name) : null;
     }
 
