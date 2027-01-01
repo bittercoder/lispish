@@ -92,12 +92,12 @@ public class DotNetInstanceMemberTests
     public void Members(string source, string expected) => Assert.Equal(expected, Eval(source));
 
     [Theory]
-    [InlineData("System.String has no public instance member named Nope", "(.Nope \"a\")")]
+    [InlineData("String has no public instance member named Nope", "(.Nope \"a\")")]
     [InlineData("No .Substring method takes (\"x\")", "(.Substring \"abc\" \"x\")")]
     [InlineData(".Length needs an object to be used on", "(.Length)")]
     [InlineData("Cannot use .Length on nil", "(.Length nil)")]
     [InlineData("Cannot use .Length on (1 2)", "(.Length '(1 2))")]
-    [InlineData("System.String.Length is not a method", "(.Length \"a\" 1)")]
+    [InlineData("String.Length is not a method", "(.Length \"a\" 1)")]
     [InlineData(".Substring failed: startIndex cannot be larger than length of string.",
         "(.Substring \"a\" 5)")]
     public void Errors(string message, string source) => Fails(message, source);
