@@ -1,0 +1,7 @@
+error: Not an exception
+  ┌─ catch-a-type-that-is-no-exception.lsp:2:10
+  │
+2 │   (catch String e (println e))
+  │          ^^^^^^ String is not a type of exception
+
+catch takes a type of exception, such as System.Exception, which catches them all.

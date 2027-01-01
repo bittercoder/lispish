@@ -202,10 +202,24 @@ internal sealed partial class Server
                        ?? (_reassigned.Contains(owner.Name) ? null
                            : _instances.GetValueOrDefault(at) ?? ClassWritten(at, property)
                              ?? (KnownAs(owner)?.Type as NamedType)?.Name);
-            return made is not null && _classes.TryGetValue(made, out var properties)
+            return made is not null && (_classes.TryGetValue(made, out var properties) || TryReadRequired(made, out properties))
                    && properties.TryGetValue(property, out var held)
                 ? held
                 : null;
+        }
+
+        // The class of a required file, read the first time that one of its objects is written to. Where it is declared is
+        // in the other file, so there is no place in this one to point at.
+        private bool TryReadRequired(string name, out Dictionary<string, (DeclaredParameter, bool)> properties)
+        {
+            _classes[name] = properties = new(StringComparer.Ordinal);
+            if (server.ClassIn(file, name) is not var (owner, source, members)) return false;
+
+            var named = Named(owner, source, quiet: true);
+            foreach (var (property, type) in members.Properties)
+                if (AssignedType(property, type, named, ofDotNet: true) is var (declared, takesNil))
+                    properties[property] = (declared with { At = default }, takesNil);
+            return true;
         }
 
         // A parameter may be given a subclass, which can declare the property again with another type.
