@@ -1,0 +1,7 @@
+error: Wrong record
+  ┌─ record-json-plain.lsp:2:1
+  │
+2 │ (System.Text.Json.JsonSerializer:Deserialize<r> "{\"X\":\"a\"}")
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the JSON for x is a String
+
+Give X JSON that reads as BigInteger, or change the type of x.
