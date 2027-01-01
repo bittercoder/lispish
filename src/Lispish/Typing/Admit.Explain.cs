@@ -60,6 +60,17 @@ internal static partial class Admit
             yield break;
         }
 
+        // Each type of an and may say where inside. Only a shape alone can tell that a key is not one it has.
+        if (held is IntersectionType both)
+        {
+            var inside = both.All
+                .Select(part => Held(value, part, written, passes)
+                    .Where(w => w is not { Trouble: Trouble.UnknownKey, Path.Count: 0 }).ToList())
+                .FirstOrDefault(found => found.Count > 0);
+            foreach (var wrong in inside ?? []) yield return wrong;
+            yield break;
+        }
+
         switch (value, held)
         {
             case (FrameValue frame, NamedType { Name: "Frame", Arguments: [var applied] }) when FrameSchema.Columns(applied) is { } columns:

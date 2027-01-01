@@ -34,6 +34,11 @@ public sealed class MemberTypeCheckTests
     [InlineData("(defclass C (method M [this] string 1.5))")]
     [InlineData("(defclass C (method M [this] bool [1]))")]
     [InlineData("(reify (property Name string) (method M [this] void (nap (.Name this))))")]
+    [InlineData("(defclass C (method M [this] int nil))")]
+    [InlineData("(defclass C (method M [this] bool nil))")]
+    [InlineData("(defclass C (method M [this] Integer nil))")]
+    [InlineData("(defclass C (method M [this] System.DateTime nil))")]
+    [InlineData("(defclass C (static M [] System.Threading.Tasks.Task<int> nil))")]
     [InlineData("(println (:base (book \"x\")))\n(defrecord book [title])")]
     public void A_wrong_value_in_a_member_is_found(string source) => Assert.Single(Found(Nap + source));
 
@@ -47,6 +52,8 @@ public sealed class MemberTypeCheckTests
     [InlineData("(defclass C (method M [this (n int)] int (nap n)))")]
     [InlineData("(defclass C (method M [this] double 2) (method N [this] string nil) (method O [this] void (nap 1)))")]
     [InlineData("(defclass C (method nap [this (s string)] void s))")]
+    [InlineData("(defclass C (method M [this] System.Nullable<int> nil) (method N [this] object nil))")]
+    [InlineData("(defclass C (static M [] System.Threading.Tasks.Task nil) (static N [] System.Threading.Tasks.ValueTask nil) (static O [] System.Threading.Tasks.Task<string> nil))")]
     [InlineData("(defprotocol P (nap2 [s]))\n(extend Integer P (nap2 [s] (nap s)))")]
     [InlineData("(defclass B (constructor [this (b book)] nil))\n(defclass C (:extends B) (constructor [this (b book)] (:base b)))")]
     [InlineData("(defclass C (property Name string) (method M [this (o C)] void (println (.Name o) this)))")]

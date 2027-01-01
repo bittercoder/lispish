@@ -199,6 +199,14 @@ internal static partial class DotNet
         };
     }
 
+    // Whether what a method's body gives is dropped, as that of one that returns void is.
+    internal static bool DropsResult(Type returns) => returns == typeof(void);
+
+    // Whether a method's body may give nil, as Returned converts it. A task takes what its value does.
+    internal static bool TakesNilResult(Type returns) =>
+        (TaskValue(returns) ?? returns) is var value
+        && (DropsResult(value) || !value.IsValueType || Nullable.GetUnderlyingType(value) is not null);
+
     // What a method gives back, and writes to its out and ref parameters, from what its function gave.
     private static object? Returned(
         MethodEntry entry, SExprBase result, Type returns, Type?[]? byRef, object?[] arguments)
