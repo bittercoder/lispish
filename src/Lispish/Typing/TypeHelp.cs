@@ -12,7 +12,8 @@ internal static class TypeHelp
     {
         using var stream = typeof(TypeHelp).Assembly.GetManifestResourceStream("Lispish.TypeOperators.lsp")!;
         using var reader = new StreamReader(stream);
-        return Parser.ParseAll(reader.ReadToEnd()).Cast<List>().Select(form => form.ToArray()).ToDictionary(
+        return Parser.ParseAll(reader.ReadToEnd()).Cast<List>()
+            .Select(quoted => ((List)quoted.ToArray()[1]).ToArray()).ToDictionary(
             parts => ((Symbol)parts[1]).Name,
             parts => new Entry(
                 $"({string.Join(' ', ((VectorValue)parts[3]).Items.Select(word => word.ToSyntax()).Prepend(((Symbol)parts[1]).Name))})",
