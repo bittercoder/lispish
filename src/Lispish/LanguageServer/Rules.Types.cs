@@ -93,7 +93,6 @@ internal sealed partial class Server
 
         private void CatchPattern(SExprBase pattern, TextRange at)
         {
-            var unknown = false;
             try
             {
                 TryForm.CheckExceptionPattern(pattern, symbol =>
@@ -105,7 +104,6 @@ internal sealed partial class Server
                     // A name in lower case is most likely a variable, and is reported as one that is not defined.
                     if (symbol.Position.IsKnown && char.IsUpper(symbol.Name[0]) && NoSuchType(symbol.Name, at))
                     {
-                        unknown = true;
                         Emit(DotNet.UnknownType(symbol.Name, symbol.Position).Diagnostic, symbol.Position,
                             $"unknown type {symbol.Name}", "unknown-type");
                     }
@@ -113,7 +111,7 @@ internal sealed partial class Server
                     return null;
                 }, properties: true);
             }
-            catch (EvalException error) when (!unknown && error.Position.IsKnown)
+            catch (EvalException error) when (error.Position.IsKnown)
             {
                 Emit(error.Diagnostic, error.Position, error.Detail, "bad-form");
             }

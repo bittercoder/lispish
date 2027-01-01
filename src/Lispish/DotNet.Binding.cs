@@ -569,7 +569,6 @@ internal static partial class DotNet
             .Select(inner => inner is EvalException { InnerException: { } cause } ? cause : inner))
         : e;
 
-    /// <summary>Reads a property or field of an object, as a type that it has declares it.</summary>
     public static bool HasReadableMember(Type type, string name) => ReadableMember(type, name) is not null;
 
     public static IReadOnlyList<string> ReadableMemberNames(Type type) =>
@@ -582,6 +581,7 @@ internal static partial class DotNet
     private static MemberInfo? ReadableMember(Type type, string name) =>
         InstanceMembersOf(type, name).FirstOrDefault(m => m is FieldInfo or PropertyInfo { GetMethod.IsPublic: true });
 
+    /// <summary>Reads a property or field of an object, as a type that it has declares it.</summary>
     public static bool TryReadMember(object receiver, Type type, string name, out SExprBase value)
     {
         var member = ReadableMember(type, name);

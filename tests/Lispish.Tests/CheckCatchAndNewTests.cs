@@ -17,6 +17,10 @@ public class CheckCatchAndNewTests
     public void A_catch_pattern_that_cannot_match_is_reported(string code, string says) =>
         Assert.Contains(says, Assert.Single(Found(code)).Message);
 
+    [Fact]
+    public void Every_alternative_of_an_or_is_reported() =>
+        Assert.Equal(2, Found("(try 1 (catch (or Nope String) e 2))").Count);
+
     [Theory]
     [InlineData("(try 1 (catch System.Exception e 2))")]
     [InlineData("(try 1 (catch (System.ArgumentException :ParamName \"x\" :Message \"m\") e 2))")]
