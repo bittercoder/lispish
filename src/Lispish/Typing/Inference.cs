@@ -339,11 +339,14 @@ internal sealed partial class Inference(ITypeSource source)
                 return Nth(arguments);
             case "get" when arguments.Length >= 2:
                 if (TypeOf(arguments[0]) is not { } target) return null;
-                if (target.Type is NamedType { Name: "Map", Arguments: [_, var value] })
-                    return arguments.Length == 2 && !value.Equals(TypeExpr.Any)
-                        ? target with { Type = TypeSubstitution.Union(value, TypeExpr.Nil) }
-                        : null;
-                return null;
+                var under = target.Type switch
+                {
+                    NamedType { Name: "Map", Arguments: [_, var value] } => value,
+                    NamedType { Name: "Vector", Arguments: [var element] } when arguments.Length == 3 => element,
+                    _ => null
+                };
+                return under is null || under.Equals(TypeExpr.Any) ? null
+                    : OrMissing(target with { Type = under }, arguments.Length > 2 ? arguments[2] : null, "get");
             default:
                 return null;
         }

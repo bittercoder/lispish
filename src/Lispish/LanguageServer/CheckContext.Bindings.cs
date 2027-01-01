@@ -12,7 +12,7 @@ internal sealed partial class Server
         public Spans Metadata { get; } = new();
         public System.Collections.Generic.List<Member> Bodies { get; } = [];
         public HashSet<List> BaseCalls { get; } = new(ReferenceEqualityComparer.Instance);
-        private readonly Dictionary<int, (Symbol Name, SExprBase Start)> _cells = [];
+        private readonly Dictionary<int, (Symbol Name, SExprBase Start, bool IsAgent)> _cells = [];
         private readonly HashSet<int> _boundCells = [];
 
 
@@ -174,6 +174,10 @@ internal sealed partial class Server
                         BindPattern(clauses[i].Pattern, () => Inference.LeftFor(Inference.TypeOf(matched), clauses.Take(earlier)));
                     }
                 }
+                else if (language && head.Name == "receive")
+                    // A message's type is not known, but a pattern that names a case says what its fields hold.
+                    foreach (var clause in Inference.MatchClauses(form, 1))
+                        BindPattern(clause.Pattern, () => null);
                 else if (!headIsLocal)
                     for (var argument = 0; argument < form.Count - 1; argument++)
                     {
@@ -250,12 +254,15 @@ internal sealed partial class Server
             });
         }
 
-        // An atom that the file only reads and writes by name holds what is written to it.
+        // An atom or agent that the file only reads and writes by name holds what is written to it.
         private void Cell(Symbol name, SExprBase value)
         {
-            if (value is List { Count: >= 2, First: Symbol { Name: "atom" } atom } made && _typeSource.IsLanguage(atom)
+            // An agent's error handler is given the agent, and may write what cannot be followed. Any argument after the
+            // value can be one, so an agent that has them is left.
+            if (value is List { Count: >= 2, First: Symbol { Name: "atom" or "agent" } cell } made && _typeSource.IsLanguage(cell)
+                && (cell.Name == "atom" || made.Count == 2)
                 && DeclarationOf(name) is { } at && (file.ModuleName is null || !file.Exports.Contains(name.Name)))
-                _cells[at] = (name, made[1]);
+                _cells[at] = (name, made[1], cell.Name == "agent");
         }
 
         private void BindCells()
@@ -265,18 +272,29 @@ internal sealed partial class Server
             var uses = new Dictionary<int, int>();
             var writes = cells.ToDictionary(c => c.Key, _ => new System.Collections.Generic.List<List>());
             foreach (var (form, headIsLocal, _, _) in Judged)
-                if (!headIsLocal && form is { Count: >= 2, First: Symbol { Name: "deref" or "reset!" or "swap!" or "compare-and-set!" } head }
-                    && _typeSource.IsLanguage(head) && form[1] is Symbol target && Resolved(target) is { } at
-                    && writes.TryGetValue(at, out var written))
-                {
-                    uses[at] = uses.GetValueOrDefault(at) + 1;
-                    if (head.Name != "deref") written.Add(form);
-                }
+            {
+                if (headIsLocal || form is not { Count: >= 2, First: Symbol head }
+                    || head.Name is not ("deref" or "reset!" or "swap!" or "compare-and-set!" or "send" or "send-off"
+                        or "restart-agent" or "agent-error" or "await" or "await-for")
+                    || !_typeSource.IsLanguage(head)) continue;
+                // The agents that await and await-for are given are only waited for.
+                var waits = head.Name is "await" or "await-for";
+                var targets = waits ? form.Rest.Skip(head.Name == "await" ? 0 : 1) : [form[1]];
+                foreach (var target in targets.OfType<Symbol>())
+                    if (Resolved(target) is { } at && writes.TryGetValue(at, out var written)
+                        && (_cells[at].IsAgent
+                            ? waits || head.Name is "deref" or "send" or "send-off" or "restart-agent" or "agent-error"
+                            : head.Name is "deref" or "reset!" or "swap!" or "compare-and-set!"))
+                    {
+                        uses[at] = uses.GetValueOrDefault(at) + 1;
+                        if (!waits && head.Name is not ("deref" or "agent-error")) written.Add(form);
+                    }
+            }
 
-            foreach (var (at, (name, start)) in cells)
+            foreach (var (at, (name, start, isAgent)) in cells)
                 if (resolver.Resolve(at) is { } resolution
                     && resolution.Occurrences.Count(o => !o.IsDeclaration) == uses.GetValueOrDefault(at))
-                    Inference.BindCell(at, name, start, writes[at]);
+                    Inference.BindCell(at, name, start, isAgent ? "an agent" : "an atom", writes[at]);
         }
 
         private void BindValue(SExprBase name, SExprBase value)
