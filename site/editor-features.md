@@ -10,6 +10,9 @@ depends on which of these features your editor supports.
 - **Completion** offers built-in names, .NET types and members, your definitions, `alias/` for a module's exports,
   the static members of your classes (`Class:`), local names and keywords such as `:refer`. The chosen item shows its
   signature and documentation.
+- **Completion from types** offers the members of a value after `(.` and its keys after `(:`, as in `(:| order)` with
+  the cursor at `|`. In `match`, `case` and `=` it offers the cases or values that the other side can have. At an
+  argument, names whose type fits the parameter come first. This needs a type that's declared or can be inferred.
 - **Parameter help** shows the function you're calling after a space or `(`, and marks the current parameter. It covers
   special forms and the forms inside `defclass`, `definterface` and `reify`. A function held in a parameter or `let`
   has none.
@@ -18,7 +21,7 @@ depends on which of these features your editor supports.
 - **Calls that pass arguments on** show the other function's parameters. After `(spawn supervisor `, you see what
   `supervisor` takes. This works for `spawn`, `spawn-link`, `spawn-monitor` and `child`.
 - **Types** are suggested where you write one, such as a `property`, a return type, `new`, `cast` or after `:type` on a
-  parameter. The words a [type](typed-parameters.md) is built from have their own parameter help, as in
+  parameter. Your own types, `String`, `Integer` and `Boolean` come first. The words a [type](typed-parameters.md) is built from have their own parameter help, as in
   `(Integer [:min n] [:max n])`.
 - **Values** of a parameter that [takes a set](value-sets.md) are offered at the argument, with their descriptions.
   Parameter help lists them too.

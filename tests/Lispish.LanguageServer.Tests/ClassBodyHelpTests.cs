@@ -166,10 +166,10 @@ public class ClassBodyHelpTests
         var items = Items("(defn incr [x] x)\n(defclass Person)\n(defclass C (property P in|");
         Assert.DoesNotContain("incr", items.Select(i => (string)i!["label"]!));
         Assert.DoesNotContain("inc", items.Select(i => (string)i!["label"]!));
-        Assert.Equal(7, (int?)items.Single(i => (string?)i!["label"] == "int")!["kind"]);
+        Assert.Equal(7, (int?)items.Single(i => (string?)i!["label"] == "Int32")!["kind"]);
         var all = Labels("(defn incr [x] x)\n(defclass Person)\n(defclass C (property P |");
         Assert.Contains("Person", all);
-        Assert.Contains("string", all);
+        Assert.Contains("String", all);
         Assert.DoesNotContain("incr", all);
         Assert.DoesNotContain("map", all);
         Assert.Contains("map", Labels("(defclass C (property P (ma|"));

@@ -120,6 +120,17 @@ public sealed partial class Evaluator
         return found.Select(t => (t.Key, t.Value.Space, t.Value.Kind));
     }
 
+    // The types that the session has declared, which are not from .NET or built in. A class, interface, enum or
+    // exception is an alias of the .NET type that was made for it.
+    internal IEnumerable<(string Name, string? Space, string Kind)> ProgramTypesInScope()
+    {
+        var env = _replScope ?? _global;
+        return TypesInScope(env).Where(t => t.Space is null
+            ? t.Kind == "union" || TakenInSession(t.Name)
+            : !_core.TryLookupAlias(t.Name, out _) && env.TryLookupAlias(t.Name, out var full)
+              && DotNet.TryFindType(full, out var type) && DotNet.IsProgramMade(type));
+    }
+
     // The scope of a loaded module, the program's own before a package's.
     internal Environment? ModuleScope(string name) => ModuleNamed(name)?.Scope;
 

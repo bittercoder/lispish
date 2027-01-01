@@ -552,6 +552,31 @@ describe('the Playground', { timeout: 300_000 }, () => {
         assert.deepEqual(errors, []);
     });
 
+    test('members, keys and cases are offered from types, closed or half written', async () => {
+        const input = await startRepl();
+        const list = page.locator('.lispish-suggestions:visible');
+        const typeAt = async (code, after) => {
+            await input.fill('');
+            await input.fill(code);
+            await input.evaluate((area, at) => area.setSelectionRange(at, at), after);
+            await input.press('Control+Space');
+        };
+        const union = '(defunion Shape (circle r) (sq s))\n';
+        for (const [code, mark, expected] of [
+            ['(defn f [(s :type String)] (.| s))', '|', 'ToUpper'],
+            ['(defn f [(s :type String)] (.| s', '|', 'ToUpper'],
+            [`${union}(defn f [(s :type Shape)] (match s (|)))`, '|', 'circle r'],
+            [`${union}(defn f [(s :type Shape)] (match s (|`, '|', 'circle r'],
+            ['(defn f [(o :type (one-of :a :b))] (= o :|', '|', ':a'],
+            ['(defrecord Order [id total])\n(defn f [(o :type Order)] (:| o))', '|', ':total'],
+        ]) {
+            await typeAt(code.replace(mark, ''), code.indexOf(mark));
+            await shows(list, expected);
+            await input.press('Escape');
+        }
+        assert.deepEqual(errors, []);
+    });
+
     test('types are offered and explained where they are written, closed or half written', async () => {
         const input = await startRepl();
         const list = page.locator('.lispish-suggestions:visible');
