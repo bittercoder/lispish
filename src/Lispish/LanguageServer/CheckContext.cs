@@ -135,13 +135,21 @@ internal sealed partial class Server
             if (seen.Add((found.Range, found.Message, code))) findings.Add(found);
         }
 
+        // An error that was made elsewhere says what it is by its title.
         public void Report(EvalException error) => Report(error,
-            error.Diagnostic.Title == Evaluator.TitleOf(Question.MayBeNil) ? Question.MayBeNil : Question.NeverFits);
+            NilQuestions.FirstOrDefault(q => error.Diagnostic.Title == Evaluator.TitleOf(q), Question.NeverFits));
+
+        private static readonly Question[] NilQuestions = [Question.MayBeNil, Question.NilFromLookup];
 
         public void Report(EvalException error, Question raised) =>
             Emit(error.Diagnostic, error.Position, error.Detail, CodeOf(raised));
 
-        public static string CodeOf(Question raised) => raised == Question.MayBeNil ? "may-be-nil" : "wrong-type";
+        public static string CodeOf(Question raised) => raised switch
+        {
+            Question.MayBeNil => "may-be-nil",
+            Question.NilFromLookup => "nil-lookup",
+            _ => "wrong-type"
+        };
 
         private void Spelled(Symbol written, string spelled)
         {

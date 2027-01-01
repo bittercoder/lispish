@@ -42,7 +42,6 @@ internal sealed class Policy
     public bool Asks(Question question) => question switch
     {
         Question.NeverFits => true,
-        Question.NilFromLookup => false,
         _ => _strict
     };
 

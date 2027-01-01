@@ -29,7 +29,7 @@ public class JudgementTests
     [Fact]
     public void A_refusal_is_asked_in_every_mode_and_the_rest_only_in_strict()
     {
-        Assert.Equal([Question.NilFromLookup], Enum.GetValues<Question>().Where(q => !Policy.Strict.Asks(q)));
+        Assert.All(Enum.GetValues<Question>(), question => Assert.True(Policy.Strict.Asks(question)));
         Assert.Equal([Question.NeverFits], Enum.GetValues<Question>().Where(Policy.Loose.Asks));
     }
 }
