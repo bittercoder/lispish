@@ -454,7 +454,10 @@ internal static class Relations
             if (!entry.Optional && key is not null)
             {
                 if (Relate(new NamedType("Keyword"), key).Answer == Answer.No) return No(given, wanted);
-                if (Relate(value!, entry.Type) is { Answer: Answer.No } never) return No(given, wanted, At(never.Why, at));
+                var under = Relate(value!, entry.Type);
+                if (under.Answer == Answer.No) return No(given, wanted, At(under.Why, at));
+                if (IsRefusal(under))
+                    unsure = Telling(unsure, Maybe(ReasonKind.ItemsNeverFit, given, wanted, At(under.Why, at)));
             }
 
             if (!entry.Optional || !AdmitsAll(entry.Type)) unsure ??= Missing(at);
@@ -468,14 +471,17 @@ internal static class Relations
 
     private static Verdict ShapeIntoMap(ShapeType given, TypeExpr key, TypeExpr value, TypeExpr wanted)
     {
+        Verdict? unfit = null;
         foreach (var entry in given.Entries.Where(e => !e.Optional))
         {
             var at = new PathStep(0, new KeywordValue(entry.Key));
             if (Relate(new NamedType("Keyword"), key).Answer == Answer.No) return No(given, wanted);
-            if (Relate(entry.Type, value) is { Answer: Answer.No } never) return No(given, wanted, At(never.Why, at));
+            var held = Relate(entry.Type, value);
+            if (held.Answer == Answer.No) return No(given, wanted, At(held.Why, at));
+            if (IsRefusal(held)) unfit ??= Maybe(ReasonKind.ItemsNeverFit, given, wanted, At(held.Why, at));
         }
 
-        return Maybe(ReasonKind.NotAll, given, wanted);
+        return unfit ?? Maybe(ReasonKind.NotAll, given, wanted);
     }
 
     // Any function is admitted where one is wanted, so only the types that cannot go wrong in a call are a yes.
