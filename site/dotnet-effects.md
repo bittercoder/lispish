@@ -1,7 +1,7 @@
 # Effects of .NET calls
 
-Reflection doesn't say what a .NET method changes. `declare-dotnet` does, so that [`effect-of`](effects.md) and
-`(declare pure)` can tell what your calls do.
+Lispish can't tell from a .NET method's signature whether it changes something. So a function that calls it usually has
+an `:unknown` [effect](effects.md), and can't be declared pure. With `declare-dotnet`, you say what the method does:
 
 ```lisp
 (declare-dotnet System.Guid
@@ -12,8 +12,9 @@ Reflection doesn't say what a .NET method changes. `declare-dotnet` does, so tha
 ;=> :effects
 ```
 
-`:effect` is `:pure`, `:reads` or `:effects`. Write the type's full name. A member that nothing is said of stays `:unknown`. An `:effect` after the
-type covers every member that has no line of its own.
+Write the type's full name, then a line for each member. `:effect` can be `:pure`, `:reads` or `:effects`. A member
+that you don't declare stays `:unknown`. To set a default for all members of a type, write `:effect` after the type
+name:
 
 ```lisp
 (declare-dotnet System.IO.Path
@@ -22,40 +23,41 @@ type covers every member that has no line of its own.
   (member GetFullPath [path] :effect :reads))
 ```
 
-`[path]` picks the overload with those parameters. `(of action)` gives a member the effect of the function it takes as
-`action`.
+If a method has overloads, `[path]` chooses the one with those parameters. If a method calls a function that you pass
+to it, write `(of action)` as the effect. `action` is the name of that parameter.
 
-An instance member, such as `.Trim`, is known only where the receiver's type is certain: a string that is written out, or
-a parameter with a declared type.
+For an instance member such as `.Trim`, Lispish has to know the type of the object. It knows the type of a string written directly in the code, and of a parameter with a declared type.
 
-Lispish declares some members itself, such as those of `System.String` and `System.Math`. Your editor and `check` warn of a
-declaration of a member that .NET doesn't have.
+Lispish already includes declarations for some types, such as `System.String` and `System.Math`. If you declare a member
+that doesn't exist, your editor and `lispish check` warn you.
 
 ## Type packages
 
-A library can carry declarations for another library's types, in [its `.lsp` files](making-libraries.md). Listing the
-package in `project.lsp` is enough.
+A package can include declarations for another library's types, in [its `.lsp` files](making-libraries.md). To use them,
+list the package in `project.lsp`.
 
-Your program's declarations win over a package's, and a package's over Lispish's own. Where two packages disagree, the
-more cautious effect is used, and your editor warns at a call written `Type:Member`.
+If declarations conflict, yours take priority over a package's, and a package's over Lispish's. If two packages disagree,
+the more cautious effect is used. Your editor also warns you about the disagreement at calls written as `Type:Member`.
 
-A file can name the versions of an assembly that it describes. Its declarations are ignored for other versions.
+A file of declarations can say which versions of an assembly it describes. It's ignored for other versions. The version
+range below is only an example:
 
 ```lisp
 (declare-dotnet-assembly "Wolverine.Http" :versions "[3.0,4.0)")
 ```
 
-The version range is an example.
+
 
 ## Trusting a package
 
-`:effect :pure` is a claim that nothing checks, and your editor runs pure checks as you type. So it runs a .NET method
-only where Lispish itself says that it is pure. A program's or a package's claim changes warnings and hints.
+Nothing verifies that a method you declare `:pure` really is. This matters because your editor runs pure checks while
+you type. So it only runs .NET methods that Lispish itself marks as pure. Your declarations, and a package's, only change
+warnings and hints.
 
-To let the editor run what a package calls pure, name the package in your own editor settings. In VS Code:
+If you trust a package and want your editor to run its pure methods, add it to your editor settings. In VS Code:
 
 ```json
 "lispish.types.trustedPackages": ["acme.wolverine.types"]
 ```
 
-It can't be set by a workspace or a project file.
+A workspace or a project file can't change this setting.

@@ -1,7 +1,8 @@
 # Types on parameters
 
-A parameter written `(name :type T)` only takes values of the type `T`. A wrong value fails as the function is called,
-with the argument underlined and the declaration shown.
+A function that greets someone by name makes no sense if it's given the number 42. Write `(name :type T)` to make a
+parameter accept only values of the type `T`. A wrong value causes an error at the call. The error underlines the
+argument and shows the declaration.
 
 ```lisp
 (defn greet [(name :type String)]
@@ -13,13 +14,15 @@ with the argument underlined and the declaration shown.
 ;error> name must be String, but was given 42, an Integer
 ```
 
-[Types](types.md) are optional, and you can write one on any of the parameters of `defn`, `fn`, `defn-async` and `defmacro`. `def`
-takes one too, as in `(def (port :type Int32) 8080)`, and checks the value it binds, and any that `set!` gives it later.
+[Types](types.md) are optional. You can add one to any parameter of `defn`, `fn`, `defn-async` or `defmacro`.
+
+`def` accepts a type too, as in `(def (port :type Int32) 8080)`. The value is checked, and so is any value that you later
+assign with `set!`.
 
 ## What a function returns
 
-Write `:returns` and a type after the parameters to say what a function gives back. It goes on `defn`, `fn`,
-`defn-async` and `defmacro`, and the result is checked each time:
+Write `:returns` and a type after the parameters to say what a function returns. You can use it with `defn`, `fn`,
+`defn-async` and `defmacro`. The result is checked on every call:
 
 ```lisp
 (defn total [(prices :type (List Int32))] :returns Int32
@@ -29,23 +32,25 @@ Write `:returns` and a type after the parameters to say what a function gives ba
 ;=> 5
 ```
 
-For `defn-async` it is the type of what `await` gives. For a macro it is the type of what a call of it gives.
+For `defn-async`, the type describes what `await` returns. For a macro, it describes what a call of the macro
+returns.
 
-In an editor, the "Add :returns" action writes it for you where the last form is a literal, or a call of a function
-in the file that says what it returns.
+Your editor can write `:returns` for you with the "Add :returns" action. It's offered when the function's last
+expression is a literal, or calls a function in the file that declares its return type.
 
 ## Known and unknown
 
-Signature help and editor doc cards say how sure a result is. `doc` shows a result only when it is known:
+In your editor, the help shown while you type a call says what a function returns, and how much is known about it.
+`doc` shows a return type only when it's known.
 
-| They say | It means |
+| The editor shows | Meaning |
 | --- | --- |
-| `Returns Int32.` | The type is declared, so a call that uses it wrongly is reported before running. |
+| `Returns Int32.` | The type is declared. Using the result wrongly is reported before running. |
 | `Returns (where ...), checked when it runs.` | The type has a `where` test, which only running can answer. |
 | `Returns: unknown until it runs, ...` | Nothing declares it. |
 
-`(unknowns)` lists what has no declared type in what you have defined, and `(unknowns my.module)` in a loaded module.
-Each entry says what to write. Those that Lispish can work out come first:
+To find what's still missing a type, call `(unknowns)`. It lists your own definitions, and `(unknowns my.module)` lists
+those of a loaded module. Each entry says what to write. The ones that Lispish can work out come first:
 
 ```lisp
 (defn answer [] 42)
@@ -56,14 +61,16 @@ Each entry says what to write. Those that Lispish can work out come first:
 
 ## .NET and nil
 
-.NET says which of its parameters and properties take `null`. Lispish refuses `nil` for one that does not, so
-`(new System.Uri nil)` fails at the call. An assembly that says nothing takes `nil` as before.
+.NET libraries can mark which parameters and properties accept `null`. Lispish follows these marks, so
+`(new System.Uri nil)` causes an error at the call. Some libraries have no marks, and then `nil` is accepted.
 
 ## Before it runs
 
-Your editor and [`lispish check`](tools.md) report a value that can't fit, in the words that running would use. They
-judge what is written out, such as `"ten"` or `:lihgt`, names whose type you declared, and what can be worked out, such
-as each item of `[1 (name)]` where `name` returns a `String`:
+Your editor and [`lispish check`](tools.md) can report a wrong value without running the program. They can check:
+
+- a value written in the code, such as `"ten"` or `:lihgt`
+- a name whose type you declared
+- a value whose type they can work out, such as each item of `[1 (name)]` where `name` returns a `String`
 
 ```lisp no-run
 (defn wait [(seconds :type Integer)] seconds)
@@ -71,11 +78,11 @@ as each item of `[1 (name)]` where `name` returns a `String`:
 (wait "ten")   ; error: this is a String
 ```
 
-They say nothing where they can't be sure which function is called: a local of the same name or a name that
-is defined twice. Types are also [worked out](type-variables.md) through calls. A `suggest` list is never reported.
+Nothing is reported when it isn't certain which function is called. This happens if a local variable has the same name
+as the function, or the name is defined twice. A [`suggest` list](value-sets.md) is never reported.
 
-At the REPL, `(check form)` gives the same findings as data, and `(infer expression)` gives the type that an expression
-would give. Neither runs what you give it:
+At the REPL, `(check form)` returns the same reports as data. `(infer expression)` returns the type that an expression
+would have. Neither one runs your code:
 
 ```lisp
 (defn wait [(seconds :type Integer)] seconds)
@@ -88,7 +95,7 @@ would give. Neither runs what you give it:
 
 ## Types of the core library
 
-The functions of the core library have types too, and `doc` shows them:
+The built-in functions have types too, and `doc` shows them:
 
 ```lisp
 (doc take)
@@ -97,9 +104,10 @@ The functions of the core library have types too, and `doc` shows them:
 ;out> Gives a lazy sequence of the first n items of coll, or all of them if there are fewer.
 ```
 
-Your editor and `lispish check` judge a call of one as they judge yours, so `(take "two" [1 2])` is reported. These
-types add no check as the program runs: each function checks its own arguments. Some names have no types yet, such as
-special forms and macros. The types of the data frame and DuckDB libraries show in `doc`, `signature` and `infer`, and
-`lispish check` does not yet judge calls of their functions.
+Your editor and `lispish check` use these types, so `(take "two" [1 2])` is reported. The types add no check while the
+program runs, because each function checks its own arguments.
 
-The [list of types](type-names.md) has every name you can write, and how to bound one.
+Some names have no types yet, such as special forms and built-in macros. The data frame and DuckDB libraries show their types in `doc`,
+`signature` and `infer`. `lispish check` doesn't yet check calls of their functions.
+
+The [list of types](type-names.md) has every name you can write.
