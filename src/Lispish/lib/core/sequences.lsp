@@ -24,8 +24,8 @@
           (empty? (rest items)) (first items)
           :else (%last (rest items)))))
 
-(defn %last [(items :type (or Seq nil))] :returns Any
-  (if (empty? (rest items)) (first items) (%last (rest items))))
+(defn %last [items] :returns Any
+  (if (empty? (rest (%assume (or Seq nil) items))) (first (%assume (or Seq nil) items)) (%last (rest (%assume (or Seq nil) items)))))
 
 (defn some
   "The first value other than nil and false that pred gives for an item of coll, or nil if there is none."
@@ -34,12 +34,12 @@
   (check-arg coll (%seqable? coll) "a collection" :hint (%collection-hint coll))
   (%some pred (%assume (or Seq nil) (cached-seq coll))))
 
-(defn %some [pred (items :type (or Seq nil))] :returns Any
-  (if (empty? items)
+(defn %some [pred items] :returns Any
+  (if (empty? (%assume (or Seq nil) items))
       nil
-      (let [found (pred (first items))]
+      (let [found (pred (first (%assume (or Seq nil) items)))]
         (if (or (equals found nil) (equals found false))
-            (%some pred (rest items))
+            (%some pred (rest (%assume (or Seq nil) items)))
             found))))
 
 (defn any?
@@ -47,23 +47,23 @@
   [pred coll] :returns Boolean
   (check-arg pred (%function? pred) "a function")
   (check-arg coll (%seqable? coll) "a collection" :hint (%collection-hint coll))
-  (%any? pred (%assume (or Seq nil) (cached-seq coll))))
+  (%assume Boolean (%any? pred (%assume (or Seq nil) (cached-seq coll)))))
 
-(defn %any? [pred (items :type (or Seq nil))] :returns Boolean
-  (cond (empty? items) false
-        (%answer "any?" (pred (first items))) true
-        :else (%any? pred (rest items))))
+(defn %any? [pred items] :returns Any
+  (cond (empty? (%assume (or Seq nil) items)) false
+        (%answer "any?" (pred (first (%assume (or Seq nil) items)))) true
+        :else (%any? pred (rest (%assume (or Seq nil) items)))))
 
 (defn every?
   "True if pred is true of every item of coll, as it is of none."
   [pred coll] :returns Boolean
   (check-arg pred (%function? pred) "a function")
   (check-arg coll (%seqable? coll) "a collection" :hint (%collection-hint coll))
-  (%every? pred (%assume (or Seq nil) (cached-seq coll))))
+  (%assume Boolean (%every? pred (%assume (or Seq nil) (cached-seq coll)))))
 
-(defn %every? [pred (items :type (or Seq nil))] :returns Boolean
-  (cond (empty? items) true
-        (%answer "every?" (pred (first items))) (%every? pred (rest items))
+(defn %every? [pred items] :returns Any
+  (cond (empty? (%assume (or Seq nil) items)) true
+        (%answer "every?" (pred (first (%assume (or Seq nil) items)))) (%every? pred (rest (%assume (or Seq nil) items)))
         :else false))
 
 ; (reduce f items) or (reduce f initial items) folds the items into one value: f is given the total so far and the next
@@ -77,8 +77,8 @@
   (if (empty? coll)
       (check-arg x (%seqable? x) "a collection" :hint (%collection-hint x))
       (check-arg coll (%seqable? (first coll)) "a collection" :hint (%collection-hint (first coll))))
-  (let [loop (fn [total (items :type (or Seq nil))]
-               (if (empty? items) total (loop (f total (first items)) (rest items))))]
+  (let [loop (fn [total items]
+               (if (empty? (%assume (or Seq nil) items)) total (loop (f total (first (%assume (or Seq nil) items))) (rest (%assume (or Seq nil) items)))))]
     (if (empty? coll)
         (let [items (%assume (or Seq nil) (cached-seq x))]
           (if (empty? items) nil (loop (first items) (rest items))))
@@ -112,14 +112,15 @@
   (%check-each colls c (%seqable? c) "a collection" :hint (%collection-hint c))
   (%concat colls))
 
-(defn %concat [(colls :type (or Seq nil))] :returns LazySeq
+(defn %concat [colls] :returns Any
   (lazy-seq
-   (if (empty? colls)
+   (if (empty? (%assume (or Seq nil) colls))
        nil
-       (let [items (%assume (or Seq nil) (cached-seq (first colls)))]
+       (let [items (%assume (or Seq nil) (cached-seq (first (%assume (or Seq nil) colls))))]
          (if (empty? items)
-             (%concat (rest colls))
-             (cons (first items) (%concat (cons (rest items) (rest colls)))))))))
+             (%concat (rest (%assume (or Seq nil) colls)))
+             (cons (first items)
+                   (%assume LazySeq (%concat (cons (rest items) (rest (%assume (or Seq nil) colls)))))))))))
 
 ; The traditional name.
 (def append concat)
@@ -140,7 +141,7 @@
 (defmethod count [(x list)] (.Count x))
 
 (defmethod count [(x lazy-seq)]
-  (let [loop (fn [(items :type (or Seq nil)) (n :type Integer)] (if (empty? items) n (loop (rest items) (+ n 1))))]
+  (let [loop (fn [items n] (if (empty? (%assume (or Seq nil) items)) n (loop (rest (%assume (or Seq nil) items)) (+ (%assume Integer n) 1))))]
     (loop x 0)))
 
 (defmethod count [(x enumerable)] (.Count x))
@@ -160,9 +161,9 @@
   "The items of the lists and vectors inside coll, at any depth, in order. Sets, maps, strings and .NET collections are not looked into."
   [coll] :returns LazySeq
   (check-arg coll (%seqable? coll) "a collection" :hint (%collection-hint coll))
-  (%flatten coll))
+  (%assume LazySeq (%flatten coll)))
 
-(defn %flatten [coll] :returns LazySeq
+(defn %flatten [coll] :returns Any
   (lazy-seq
    (let [items (%assume (or Seq nil) (cached-seq coll))]
      (if (empty? items)
@@ -170,14 +171,14 @@
          (let [x (first items)]
            (if (nested? x)
                (concat (%flatten x) (%flatten (rest items)))
-               (cons x (%flatten (rest items)))))))))
+               (cons x (%assume LazySeq (%flatten (rest items))))))))))
 
 (defn reverse
   "A list of the items of coll in the opposite order."
   [coll] :returns Any
   (check-arg coll (%seqable? coll) "a collection" :hint (%collection-hint coll))
-  (let [loop (fn [(items :type (or Seq nil)) (done :type Seq)]
-               (if (empty? items) done (loop (rest items) (cons (first items) done))))]
+  (let [loop (fn [items done]
+               (if (empty? (%assume (or Seq nil) items)) done (loop (rest (%assume (or Seq nil) items)) (cons (first (%assume (or Seq nil) items)) (%assume Seq done)))))]
     (loop (%assume (or Seq nil) (cached-seq coll)) (list))))
 
 ;  Clojure writes (nth coll index). The index may also be written first.
@@ -194,10 +195,10 @@
 
 (defn %indexable? [x] :returns Boolean (or (%seqable? x) (%string? x)))
 
-(defn %nth [coll (index :type Integer) not-found] :returns Any
-  (cond (neg? index) not-found
+(defn %nth [coll index not-found] :returns Any
+  (cond (neg? (%assume Integer index)) not-found
         (or (vector? coll) (%string? coll)) (%at coll index not-found)
-        :else (let [tail (drop index (%assume (or Seq nil) coll))]
+        :else (let [tail (drop (%assume Integer index) (%assume (or Seq nil) coll))]
                 (if (empty? tail) not-found (first tail)))))
 
 ; An item of a vector or string, whose length is known.
@@ -224,22 +225,22 @@
 
 ; The items of what f gives for each item, one after another. Each item costs one link, however many parts there have
 ; been, and a part that is :%stop ends the sequence, as for's :while asks.
-(defn %for-each [f (items :type (or Seq nil))] :returns LazySeq
+(defn %for-each [f items] :returns Any
   (lazy-seq (%for-from f items)))
 
-(defn %for-from [f (items :type (or Seq nil))] :returns Seq
-  (if (empty? items)
+(defn %for-from [f items] :returns Any
+  (if (empty? (%assume (or Seq nil) items))
       '()
-      (let [part (f (first items))]
+      (let [part (f (first (%assume (or Seq nil) items)))]
         (cond (equals part :%stop) '()
-              (empty? (%assume (or Seq nil) part)) (%for-from f (rest items))
-              :else (%for-emit (%assume (or Seq nil) (cached-seq part)) f (rest items))))))
+              (empty? (%assume (or Seq nil) part)) (%for-from f (rest (%assume (or Seq nil) items)))
+              :else (%for-emit (cached-seq part) f (rest (%assume (or Seq nil) items)))))))
 
-(defn %for-emit [(part :type (or Seq nil)) f (items :type (or Seq nil))] :returns Seq
-  (cons (first part)
-        (%assume LazySeq (lazy-seq (if (empty? (rest part))
+(defn %for-emit [part f items] :returns Any
+  (cons (first (%assume (or Seq nil) part))
+        (%assume LazySeq (lazy-seq (if (empty? (rest (%assume (or Seq nil) part)))
                                        (%for-from f items)
-                                       (%for-emit (rest part) f items))))))
+                                       (%for-emit (rest (%assume (or Seq nil) part)) f items))))))
 
 (defn %mapcat-part [f part]
   (if (%seqable? part)
@@ -261,10 +262,10 @@
   (check-arg coll (%seqable? coll) "a collection" :hint (%collection-hint coll))
   (%take-while pred (%assume (or Seq nil) (cached-seq coll))))
 
-(defn %take-while [pred (items :type (or Seq nil))] :returns LazySeq
+(defn %take-while [pred items] :returns Any
   (lazy-seq
-   (when (and (not (empty? items)) (%answer "take-while" (pred (first items))))
-     (cons (first items) (%take-while pred (rest items))))))
+   (when (and (not (empty? (%assume (or Seq nil) items))) (%answer "take-while" (pred (first (%assume (or Seq nil) items)))))
+     (cons (first (%assume (or Seq nil) items)) (%assume LazySeq (%take-while pred (rest (%assume (or Seq nil) items))))))))
 
 (defn distinct
   "A lazy sequence of the items of coll without the ones that came before."
@@ -272,14 +273,15 @@
   (check-arg coll (%seqable? coll) "a collection" :hint (%collection-hint coll))
   (%distinct #{} (%assume (or Seq nil) (cached-seq coll))))
 
-(defn %distinct [(seen :type Set) (items :type (or Seq nil))] :returns LazySeq
+(defn %distinct [seen items] :returns Any
   (lazy-seq (%distinct-from seen items)))
 
 ; Passing over an item already seen is a tail call, so a long run of them takes no stack.
-(defn %distinct-from [(seen :type Set) (items :type (or Seq nil))] :returns Seq
-  (cond (empty? items) '()
-        (%seen? seen (first items)) (%distinct-from seen (rest items))
-        :else (cons (first items) (%distinct (%assume Set (conj seen (first items))) (rest items)))))
+(defn %distinct-from [seen items] :returns Any
+  (cond (empty? (%assume (or Seq nil) items)) '()
+        (%seen? (%assume Set seen) (first (%assume (or Seq nil) items))) (%distinct-from seen (rest (%assume (or Seq nil) items)))
+        :else (cons (first (%assume (or Seq nil) items))
+                    (%assume LazySeq (%distinct (conj (%assume Set seen) (first (%assume (or Seq nil) items))) (rest (%assume (or Seq nil) items)))))))
 
 ; What the patterns of let and of parameters are written out as.
 (defn %pattern-sequence [value] :returns Any
@@ -296,10 +298,10 @@
                    :title "Value that does not fit the pattern" :label "this pattern takes a map apart"
                    :hint "A map pattern takes a map, a .NET dictionary or nil.")))
 
-(defn %pattern-item [value (index :type Integer)] :returns Any (%nth value index nil))
+(defn %pattern-item [value index] :returns Any (%nth value index nil))
 
-(defn %pattern-rest [value (from :type Integer)]
-  (let [left (drop from (%assume (or Seq nil) value))]
+(defn %pattern-rest [value from]
+  (let [left (drop (%assume Integer from) (%assume (or Seq nil) value))]
     (if (empty? left) nil left)))
 
 ; The arguments after & as a map, for a function that takes :name value pairs.

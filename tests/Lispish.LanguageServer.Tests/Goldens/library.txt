@@ -560,11 +560,11 @@ strict 87:7-87:18 hint strict: stop-server returns (List Keyword), as worked out
 strict 148:7-148:11 hint strict: tell returns Keyword, as worked out | Write it, so that it is checked and stays so.
 == src/Lispish/lib/core/sequences.lsp
 strict 5:7-5:23 hint strict: %collection-hint returns (or String nil), as worked out | Write it, so that it is checked and stays so.
-strict 209:7-209:13 hint strict: remove returns (LazySeq Any), as worked out | Write it, so that it is checked and stays so.
-strict 244:7-244:19 hint strict: %mapcat-part returns (or Seq nil), as worked out | Write it, so that it is checked and stays so.
-strict 301:7-301:20 hint strict: %pattern-rest returns (or (LazySeq Any) nil), as worked out | Write it, so that it is checked and stays so.
-strict 306:7-306:23 hint strict: %pattern-options returns (or (Map Any Any) Map), as worked out | Write it, so that it is checked and stays so.
-strict 322:7-322:25 hint strict: %pattern-field-key returns (or Nothing nil), as worked out | Write it, so that it is checked and stays so.
+strict 210:7-210:13 hint strict: remove returns (LazySeq Any), as worked out | Write it, so that it is checked and stays so.
+strict 245:7-245:19 hint strict: %mapcat-part returns (or Seq nil), as worked out | Write it, so that it is checked and stays so.
+strict 303:7-303:20 hint strict: %pattern-rest returns (or (LazySeq Any) nil), as worked out | Write it, so that it is checked and stays so.
+strict 308:7-308:23 hint strict: %pattern-options returns (or (Map Any Any) Map), as worked out | Write it, so that it is checked and stays so.
+strict 324:7-324:25 hint strict: %pattern-field-key returns (or Nothing nil), as worked out | Write it, so that it is checked and stays so.
 == src/Lispish/lib/core/servers.lsp
 strict 73:7-73:22 hint strict: %server-article returns String, as worked out | Write it, so that it is checked and stays so.
 strict 77:7-77:20 hint strict: %server-shape returns String, as worked out | Write it, so that it is checked and stays so.
