@@ -37,7 +37,13 @@ internal sealed partial class Server
         form is { Count: > 1, First: Symbol { Name: "defprotocol" } } && form[1] is Symbol name && name.Name == protocol;
 
     // The type that a function of a protocol is declared to return, as written, and whether the file itself wrote it.
-    private (SExprBase? Returns, bool Own) ProtocolResult(FileInfo file, SourceLists source, string protocol, string function)
+    private (SExprBase? Returns, bool Own) ProtocolResult(FileInfo file, SourceLists source, string protocol, string function) =>
+        ProtocolFunction(file, source, protocol, function) is var (signature, own) ? (signature?.Returns, own) : (null, false);
+
+    // What a function of a protocol is declared as, or null where no protocol here has it. The signature is null where it
+    // cannot be read, which the form's own check reports.
+    private (ProtocolFunctionSyntax? Signature, bool Own)? ProtocolFunction(
+        FileInfo file, SourceLists source, string protocol, string function)
     {
         foreach (var (form, own) in ListsWithin(file, source))
         {
@@ -46,17 +52,19 @@ internal sealed partial class Server
                 if (signature is { Count: > 1, First: Symbol name } && name.Name == function)
                     try
                     {
-                        return (Evaluator.ReadSignature(signature).Returns, own);
+                        var read = Evaluator.ReadSignature(signature);
+                        return (new ProtocolFunctionSyntax(read.Types, read.Returns), own);
                     }
                     catch (EvalException)
                     {
-                        // The form's own check says what is wrong with it.
                         return (null, own);
                     }
         }
 
-        return (null, false);
+        return null;
     }
+
+    private sealed record ProtocolFunctionSyntax(SExprBase?[]? Types, SExprBase? Returns);
 
     // The types, by the names that extend writes for them, that are given a protocol, or null where the program does not
     // declare it, as one of the language's is given to types that no text shows.

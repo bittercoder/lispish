@@ -16,6 +16,8 @@ internal sealed partial class Server
         private IReadOnlyDictionary<string, Constraint> _constraints = new Dictionary<string, Constraint>();
         private readonly Dictionary<string, Dictionary<string, TypeExpr>> _programs = [];
         private readonly Dictionary<int, DeclaredParameter> _declaredAt = [];
+        // What set! holds the parameters of methods and members to, by where each is declared.
+        private readonly Dictionary<int, (DeclaredParameter Declared, bool TakesNil)> _assignedAt = [];
         private readonly Dictionary<int, TypeExpr> _parametersAt = [];
         // The types of the properties and fields that the first parameter of a member has, by where it is declared.
         private readonly Dictionary<int, IReadOnlyDictionary<string, TypeExpr>> _selves = [];
@@ -53,6 +55,7 @@ internal sealed partial class Server
         public HashSet<string> Reassigned => _reassigned;
         public TypeSource TypeSource => _typeSource;
         public Dictionary<int, DeclaredParameter> DeclaredAt => _declaredAt;
+        public Dictionary<int, (DeclaredParameter Declared, bool TakesNil)> AssignedAt => _assignedAt;
         public Inference Inference { get; private set; } = null!;
 
         // What is written to raise, which is not judged.

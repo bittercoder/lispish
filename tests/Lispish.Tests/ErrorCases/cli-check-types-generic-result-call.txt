@@ -1,0 +1,12 @@
+error: Wrong result
+  ┌─ cli-check-types-generic-result-call.lsp:4:12
+  │
+3 │ (defn pick<A> [(x :type A)] :returns A
+  │                                      - the result is declared here
+4 │   (if true (word) x))
+  │            ^^^^^^ this is a String, not A
+
+A stands for whatever type the caller uses, so only a value that came in as A can be returned.
+
+Return a value of type A, or declare :returns String.
+Checked 1 file: 1 error.
