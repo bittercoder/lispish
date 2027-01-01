@@ -62,7 +62,9 @@ C# checks types when you compile. A Lispish program runs without that step.
 
 Running a program doesn't check the whole of it first. A wrong call throws when it's reached, and one that's never
 reached doesn't. Run [`lispish check`](tools.md) in your build to find wrong values ahead of time.
-[`publish`](publishing.md) checks the project before it builds.
+
+
+[`lispish publish`](publishing.md) checks the project first, and stops on an error.
 
 A value of unknown type passes `lispish check`. *Strict mode* reports it, and is the closest thing to what you're used
 to in C#. Turn it on for a file with `(language :types :strict)` at the top:
@@ -127,7 +129,9 @@ var longer = book with { Pages = 420 };
 ```
 
 A *shape* has no C# equivalent. It types the keys of a dictionary, so you can check plain data without making a class
-for it. `deftype` gives it a name. See [shapes](shapes.md).
+for it.
+
+`deftype` gives it a name. See [shapes](shapes.md).
 
 ```lisp
 (deftype Address {:city String :zip (Optional String)})
@@ -143,8 +147,9 @@ for it. `deftype` gives it a name. See [shapes](shapes.md).
 
 ## Unions
 
-A [union](unions.md) is a fixed set of cases, like a closed set of records. A `match` has to cover every case. A C#
-`switch` over records needs a `_` arm to compile without a warning, so a new record goes unnoticed.
+A [union](unions.md) is a fixed set of cases, like a closed set of records. A `match` has to cover every case. In C#,
+a `switch` over an ordinary record hierarchy needs a `_` arm, so a new record goes unnoticed. C# 15's `closed` and
+`union` types close that gap, and Lispish can declare [both](closed-classes.md) [kinds](union-types.md) for .NET.
 
 ```compare csharp
 abstract record Payment;
