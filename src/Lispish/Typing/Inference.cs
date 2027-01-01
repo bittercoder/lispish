@@ -467,11 +467,12 @@ internal sealed partial class Inference(ITypeSource source)
             bindings.Match(type, given.Type, given);
         }
 
+        // Whether a function given here is called with the items of another argument.
+        var items = wanted.Any(w => w?.Type is { } other && ItemsOf(other, "Seq") is not null);
         for (var i = 0; i < arguments.Length; i++)
         {
             if (wanted[i]?.Type is not { } type || FunctionOf(type) is not { } function) continue;
             var (given, origin) = GivenTo(name, function, bindings, arguments, i);
-            var items = wanted.Any(w => w?.Type is { } other && ItemsOf(other, "Seq") is not null);
             if (ResultOf(name, arguments[i], given, origin, call, items) is not { } gave)
             {
                 // What it gives may be anything, so what else is bound to the variable says too little.

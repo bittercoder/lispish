@@ -92,7 +92,7 @@ internal sealed partial class Server
                     // A method of extend takes what the protocol says.
                     if ((type ?? (signature is not null && i < signature.Length ? signature[i] : null)) is { } written
                         && name.Position.IsKnown)
-                        Assignable(_index.Offset(name.Position), name, written, quiet, ofDotNet: type is not null);
+                        Assigned(_index.Offset(name.Position), AssignedType(name.Name, written, quiet, ofDotNet: type is not null));
                     if (DeclarationOf(name) is not { } at) continue;
                     var isSelf = i == 0 && member.HasSelf;
                     if (isSelf && properties.Count > 0 && member.Written.Position.IsKnown)
@@ -110,9 +110,9 @@ internal sealed partial class Server
             }
         }
 
-        private void Assignable(int at, Symbol name, SExprBase type, Func<Symbol, TypeExpr> named, bool ofDotNet)
+        private void Assigned(int at, (DeclaredParameter, bool)? held)
         {
-            if (AssignedType(name.Name, type, named, ofDotNet) is { } assigned) _assignedAt[at] = assigned;
+            if (held is { } known) _assignedAt[at] = known;
         }
 
         private (DeclaredParameter Declared, bool TakesNil)? AssignedType(
@@ -120,8 +120,7 @@ internal sealed partial class Server
         {
             var (meant, position) = Read(type, named);
             if (meant.Equals(TypeExpr.Any)) return null;
-            // .NET takes nil for a reference.
-            // A C# name such as double is not one of Lispish's own.
+            // .NET takes nil for a reference. A C# name such as double is not one of Lispish's own.
             var value = meant is NamedType { Arguments.Count: 0 } plain
                         && (plain.Name == "Integer" || BuiltInType.Named(plain.Name)?.Carrier is { IsValueType: true }
                             || DotNet.TryFindType(plain.Name, out var found) && found.IsValueType);
@@ -146,16 +145,14 @@ internal sealed partial class Server
         // What set! holds a property of an object to, where the class of the object is certain.
         public (DeclaredParameter Declared, bool TakesNil)? AssignedProperty(Symbol owner, string property)
         {
-            if (!owner.Position.IsKnown) return null;
-            var at = DeclarationOf(owner) ?? SelfBefore(owner);
-            if (at is { } declaration && _selfClasses.GetValueOrDefault(declaration) is { } own)
-                return Held(own, property);
-            if (at is not { } bound || _reassigned.Contains(owner.Name)) return null;
-            var made = _instances.GetValueOrDefault(bound) ?? (KnownAs(owner)?.Type as NamedType)?.Name;
-            return made is null ? null : Held(made, property);
-
-            (DeclaredParameter, bool)? Held(string name, string key) =>
-                _classes.TryGetValue(name, out var properties) && properties.TryGetValue(key, out var held) ? held : null;
+            if (!owner.Position.IsKnown || (DeclarationOf(owner) ?? SelfBefore(owner)) is not { } at) return null;
+            var made = _selfClasses.GetValueOrDefault(at)
+                       ?? (_reassigned.Contains(owner.Name) ? null
+                           : _instances.GetValueOrDefault(at) ?? (KnownAs(owner)?.Type as NamedType)?.Name);
+            return made is not null && _classes.TryGetValue(made, out var properties)
+                   && properties.TryGetValue(property, out var held)
+                ? held
+                : null;
         }
 
         public (TypeExpr Type, SourcePosition At) Read(SExprBase written, Func<Symbol, TypeExpr> named)

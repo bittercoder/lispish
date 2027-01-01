@@ -23,8 +23,7 @@ internal sealed partial class Server
                 if (parameter is not List { Count: 2, First: Symbol { Position.IsKnown: true } name } pair
                     || pair[1] is not Symbol type)
                     continue;
-                // As when it runs, int is any whole number of 64 bits.
-                var written = type.Name == "int" ? new Symbol("Int64") { Position = type.Position } : type;
+                var written = Evaluator.Specialised(type);
                 var (meant, position) = Read(written, Named(file, lists, quiet: true));
                 if (meant.Equals(TypeExpr.Any)) continue;
                 var at = _index.Offset(name.Position);
