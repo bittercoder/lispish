@@ -90,7 +90,7 @@ program with one of them can fail a type check when it runs, or give a wrong val
 - A misspelled or missing .NET member, such as `(.ToUper s)`, or a .NET result of the wrong type.
 - A lazy sequence, such as the result of `map`, passed where a `(List T)` is declared. Declare `(Seq T)` to take it.
 - A function declared to return a type variable, such as `A`, that returns a call's result or a `let` name of another
-  type, or does so in one branch of an `if`. A literal or a parameter of another type is reported.
+  type, or does so inside `if`, `do` or `let`. A literal or a parameter of another type written as the last form is reported.
 
 `Int32` is a range that's checked, and arithmetic doesn't stay inside it: `(+ x 1)` is an `Integer`, so it may not fit
 a result declared `Int32`. Dividing two integers can give a ratio. Use `Integer` and `Number` for your own values, and
