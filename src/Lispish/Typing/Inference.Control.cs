@@ -219,7 +219,7 @@ internal sealed partial class Inference
                 result = awaited;
                 return true;
             // Each gives a list of maps that describe what was asked about.
-            case "check" or "unknowns" or "strict-check" or "signature":
+            case "check" or "unknowns" or "strict-check" or "signature" or "types" or "explain":
                 result = new(new NamedType("List", new NamedType("Map")));
                 return true;
             case "deref" when parts is [_, Symbol cell] && CellOf(cell) is { } held:
