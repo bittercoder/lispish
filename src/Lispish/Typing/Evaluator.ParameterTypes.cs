@@ -716,7 +716,7 @@ public sealed partial class Evaluator
                 Text = declared.Type.Spelling.Because is { } reason ? $"{reason}." : null,
                 Secondary = declared.At.IsKnown ? [new Label(declared.At, $"{declared.Name} is declared here")] : [],
                 ExpectedIntro = $"{name} expects {declared.Name} to be:",
-                Expected = expected,
+                Expected = WithDefinition(declared.Type, expected),
                 ActualIntro = "But it was given:",
                 Actual = shown,
                 Hint = Advice(declared, given)
@@ -735,7 +735,7 @@ public sealed partial class Evaluator
                 Text = returns.Type.Spelling.Because is { } reason ? $"{reason}, so the result is {returns.Type}." : null,
                 Secondary = returns.At.IsKnown ? [new Label(returns.At, "the result is declared here")] : [],
                 ExpectedIntro = $"{name} declares that it returns:",
-                Expected = said.Expected,
+                Expected = WithDefinition(returns.Type, said.Expected),
                 ActualIntro = "But this gives:",
                 Actual = said.Shown,
                 Hint = $"Make {name} give a value that fits, or change its :returns."
@@ -830,6 +830,13 @@ public sealed partial class Evaluator
         UnionType { Choices: [WhereType where, var other] } when other.Equals(TypeExpr.Nil) => $"{where.Description}, or nil",
         _ => null
     };
+
+    // A name that deftype gave says nothing of what fits, so the type it was given to follows it.
+    private static string WithDefinition(TypeExpr type, string expected) =>
+        type.Spelling.Alias == expected && type.WorkedOut != expected
+        && !expected.StartsWith('(')
+            ? $"{expected}, which is {type.WorkedOut}"
+            : expected;
 
     private static string Advice(DeclaredParameter declared, SExprBase given) =>
         declared.BuiltIn
@@ -938,7 +945,7 @@ public sealed partial class Evaluator
                         ? $"the protocol {owner} declares the result here" : "the result is declared here")]
                     : [],
                 ExpectedIntro = $"{name} declares that it returns:",
-                Expected = expected,
+                Expected = WithDefinition(returns.Type, expected),
                 ActualIntro = "But it gave:",
                 Actual = shown,
                 Hint = given is NilValue

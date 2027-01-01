@@ -1,0 +1,7 @@
+error: Unknown union case
+  ┌─ dotnet-json-unknown-case.lsp:2:1
+  │
+2 │ (System.Text.Json.JsonSerializer:Deserialize<shape> "{\"$type\":\"blob\",\"radius\":1}")
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ "$type" is "blob" in this JSON
+
+The cases of shape are "circle" and "dot". Write one of them as the value of "$type".

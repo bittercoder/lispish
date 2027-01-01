@@ -1,0 +1,9 @@
+error: Type variables on a record
+  ┌─ defrecord-type-variables.lsp:1:12
+  │
+1 │ (defrecord cell<A> [value])
+  │            ^^^^^^^ a record takes no type variables
+
+A union takes type variables. A union with one case, named as the union is, holds fields as a record does.
+
+Write (defunion cell<A> (cell (value :type A))), with your own fields in place of value.
