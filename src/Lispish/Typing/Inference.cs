@@ -406,8 +406,9 @@ internal sealed partial class Inference(ITypeSource source)
 
     // What a written map holds under a key that is written too.
     private Inferred? Entry(Inferred target, SExprBase key) =>
-        key is KeywordValue or StringValue && target.Written?.Items.TryGetValue(key, out var held) == true
-            ? TypeOf(held)
+        key is KeywordValue or StringValue && target.Written is { } map && map.Items.TryGetValue(key, out var held)
+            && TypeOf(held) is { } found
+            ? found with { Type = SumTypes.Widened(found.Type) }
             : null;
 
     // (get m :k) of a shape is (:k m), or with a default one or the other.

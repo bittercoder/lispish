@@ -392,8 +392,14 @@ internal sealed partial class Inference
         if (!DotNet.TryFindWritten(head, out var type)) return null;
         var found = type.GetProperties().Where(p => p.Name == property && p.GetIndexParameters().Length == 0)
             .Select(p => p.PropertyType).Distinct().ToList();
-        return found is [var held] && (held.IsPrimitive || held == typeof(string) || held == typeof(decimal))
-            ? Blamed.TypeName(held)
+        // Only a type whose values have that name in Lispish.
+        return found is not [var held] ? null
+            : held == typeof(int) || held == typeof(long) ? "Integer"
+            : held == typeof(string) ? "String"
+            : held == typeof(bool) ? "Boolean"
+            : held == typeof(double) ? "Double"
+            : held == typeof(decimal) ? "Decimal"
+            : held == typeof(char) ? "Char"
             : null;
     }
 
