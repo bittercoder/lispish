@@ -17,6 +17,9 @@ internal static class Scanning
         _ => 0
     };
 
+    /// <summary>Whether a script's first line, such as #!/usr/bin/env lispish, starts here. It is a comment.</summary>
+    public static bool StartsShebang(ReadOnlySpan<char> text, int at) => at == 0 && text.StartsWith("#!");
+
     /// <summary>The length of the \ or #\ that the text starts with, which begins a character, or 0.</summary>
     public static int CharacterPrefix(ReadOnlySpan<char> text) => text switch
     {

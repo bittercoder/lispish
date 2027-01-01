@@ -106,6 +106,29 @@ public sealed class ScriptTests : IDisposable
         Assert.Contains("main.lsp:2:6", errors);
     }
 
+    [Theory]
+    [InlineData("#!/usr/bin/env lispish\n(println 1)")]
+    [InlineData("#!/usr/bin/env lispish\n(language :types :strict)\n(println 1)")]
+    public void Check_takes_a_first_line_starting_with_a_shebang_as_a_comment(string source)
+    {
+        var said = new StringWriter();
+        Assert.Equal(0, Check.Run(_folder.Write("main.lsp", source), said, said));
+        Assert.Equal("Checked 1 file: no problems.", said.ToString().Trim());
+    }
+
+    [Fact]
+    public void Editing_tools_take_a_first_line_starting_with_a_shebang_as_a_comment()
+    {
+        const string source = "#!/usr/bin/env -S lispish (x\n(say 1)\n";
+        var line = source.IndexOf('\n');
+        Assert.All(Highlighter.Classify(source)[..line], style => Assert.Equal(Style.Comment, style));
+        Assert.Equal(source, Formatter.Format(source));
+        Assert.Single(Parser.ParseAll(source));
+        const string unindented = "#!/usr/bin/env -S lispish \"(\n(say\n1)";
+        Assert.Equal("#!/usr/bin/env -S lispish \"(\n(say)\n1",
+            Parinfer.Apply(Parinfer.Mode.Indent, unindented, unindented, unindented.Length).Text);
+    }
+
     [Fact]
     public void An_error_stops_the_script_and_names_the_file()
     {

@@ -213,7 +213,7 @@ public class FlowInspectTests : IDisposable
               (loop []
                 (cond (< (burst) 500) true
                       (> (.ElapsedMilliseconds tries) 15000) false
-                      :else (do (<!! (timeout 200)) (recur)))))
+                      :else (do (<! (timeout 200)) (recur)))))
             (flow/stop fl)
             quick
             """));

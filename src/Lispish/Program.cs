@@ -44,7 +44,7 @@ var main = new Thread(() =>
                 terminal: !Console.IsInputRedirected);
             break;
         case Command.Lsp:
-            status = new Server(JsonRpc.OnStandardStreams()).Run();
+            status = Server.Serve();
             break;
         case Command.Dap:
             Adapter.RunOnStandardStreams();

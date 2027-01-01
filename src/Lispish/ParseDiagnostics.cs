@@ -538,7 +538,7 @@ internal static class ParseDiagnostics
             var c = text[i];
             var next = i + 1 < text.Length ? text[i + 1] : '\0';
             if (readers.At(i).IsBlank(c)) MoveTo(i + 1);
-            else if (c == ';')
+            else if (c == ';' || Scanning.StartsShebang(text, i))
             {
                 var newline = text.IndexOf('\n', i);
                 MoveTo(newline < 0 ? text.Length : newline);

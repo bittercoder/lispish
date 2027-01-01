@@ -34,10 +34,10 @@
   (property Items List<Todo>)
   (property Clock System.Func<System.DateTime>))
 
-(defn next-id [store] (+ 1 (.Count (.Items store))))
+(defn next-id [(store :type TodoStore)] :returns Integer (+ 1 (.Count (.Items store))))
 
-(defn find-todo [store id]
-  (first (filter (fn [todo] (= (.Id todo) id)) (.Items store))))
+(defn find-todo [(store :type TodoStore) (id :type Integer)] :returns (or Todo nil)
+  (first (filter (fn [(todo :type Todo)] (= (.Id todo) id)) (.Items store))))
 
 ; ---- services
 
@@ -57,7 +57,7 @@
 
   ; {id} is read into the parameter of the same name. Returning nil is a 404.
   (get "/{id}" [(id int) (store TodoStore)] Todo
-    (find-todo store id))
+    (find-todo store (expect Integer id)))
 
   ; The parameter of a class type is the JSON body. CreationResponse is a 201 with a Location header.
   (post "" [(body NewTodo) (store TodoStore)] Wolverine.Http.CreationResponse
@@ -68,7 +68,7 @@
   ; A method that returns void is a 204. Attributes go first in the body.
   (delete "/{id}" [(id int) (store TodoStore)] void
     (:meta (Tags "todos"))
-    (.RemoveAll (.Items store) (fn [todo] (= (.Id todo) id)))))
+    (.RemoveAll (.Items store) (fn [(todo :type Todo)] (= (.Id todo) id)))))
 
 (defendpoints MiscEndpoints
   ; Parameters that are not in the route come from the query string.
