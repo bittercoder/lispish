@@ -21,7 +21,7 @@ internal sealed partial class Server
         if (Definitions.Find(text, FormsFor(uri)).FirstOrDefault(d => d.Name == name && d.Aliased is not null) is { } own)
             return (_workspace.Find(uri), own);
         return _workspace.Find(uri) is { } file && _crossFile.OriginOf(file, name) is { } origin
-            && origin.File.Definitions.FirstOrDefault(d => d.Name == origin.Name && d.Aliased is not null) is { } there
+            && origin.File.Named(origin.Name).FirstOrDefault(d => d.Aliased is not null) is { } there
                 ? (origin.File, there)
                 : null;
     }
