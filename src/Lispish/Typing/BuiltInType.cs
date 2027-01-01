@@ -55,6 +55,11 @@ internal sealed record BuiltInType(string Name, Type? Carrier, BuiltinType?[]? K
         new("Plan", null)
     }.ToDictionary(t => t.Name, StringComparer.Ordinal);
 
+    // The .NET type that a name of Lispish's is another way to write, such as String. Integer is none, as it is long or
+    // BigInteger.
+    public static Type? Converted(string name) =>
+        Named(name) is { Member: true, Carrier: { } carrier } found && found.Name == carrier.Name ? carrier : null;
+
     /// <summary>The type that a name stands for, which may be written as <c>lispish/Name</c>.</summary>
     public static BuiltInType? Named(string name) =>
         All.GetValueOrDefault(name.StartsWith(Own, StringComparison.Ordinal) ? name[Own.Length..] : name);
