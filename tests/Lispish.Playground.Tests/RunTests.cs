@@ -188,14 +188,14 @@ public class RunTests
         await PlaygroundSession.RunOnceAsync(
             """
             (defn-async later []
-              (await (System.Threading.Tasks.Task:Delay 50))
+              (await (System.Threading.Tasks.Task:Delay 2000))
               (System.Console:WriteLine "late"))
             (def task (later))
             """,
             output => { if (output.Kind == OutputKind.Printed) printed.TrySetResult(output.Text); });
 
         Assert.False(printed.Task.IsCompleted); // the run did not wait for it
-        Assert.Equal("late\n", await printed.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
+        Assert.Equal("late\n", await printed.Task.WaitAsync(TimeSpan.FromMinutes(1), TestContext.Current.CancellationToken));
     }
 
     [Fact]

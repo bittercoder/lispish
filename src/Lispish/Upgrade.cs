@@ -31,6 +31,9 @@ internal static partial class Upgrade
             var (text, written) = Read(file);
             var changed = written.Value == target ? text : Changed(text, written, target);
             var (modern, rewritten) = WithoutStrictClause(changed);
+            // 0.9 made strict mode the default.
+            var loose = Crosses(written.Value, target, 0, 9) ? WithLooseTypes(modern) : null;
+            modern = loose ?? modern;
             if (modern != text) Folders.Rewrite(file, modern);
 
             int? locked = null;
@@ -53,6 +56,9 @@ internal static partial class Upgrade
                 : $"{Project.FileName}: (:lispish \"{written.Value}\") is now (:lispish \"{target}\").");
             if (rewritten)
                 output.WriteLine($"{Project.FileName}: (:strict) is now {Project.RetiredStrictReplacement}.");
+            if (loose is not null)
+                output.WriteLine($"{Project.FileName}: added {LooseClause}, so that check and editors report what they did "
+                                 + "before. Remove it to use strict mode.");
             if (locked > 0)
                 output.WriteLine($"Restored {Suggest.Plural(locked.Value, "package")}, and {Restore.LockName} is current.");
             var others = Images(Path.GetDirectoryName(file)!, target).ToList();
@@ -91,6 +97,30 @@ internal static partial class Upgrade
         return Parser.EndOfExpression(text, start) is { } end
             ? (text[..start] + Project.RetiredStrictReplacement + text[end..], true)
             : (text, false);
+    }
+
+    private const string LooseClause = "(:language :types :loose)";
+
+    // Whether an upgrade goes from before a release to it or past it.
+    private static bool Crosses(string from, string to, int major, int minor) =>
+        VersionRequirement.Parse(from)?.IsBefore(major, minor) == true
+        && VersionRequirement.Parse(to)?.IsBefore(major, minor) == false;
+
+    // The text with the clause after the last one of the project; null where the project already says how it is judged.
+    private static string? WithLooseTypes(string text)
+    {
+        if (SourceReading.ReadAll(text) is not [List { IsEmpty: false } project, ..]
+            || project.Rest.OfType<List>().ToList() is not { Count: > 0 } clauses
+            || clauses.Any(c => c is { IsEmpty: false, First: KeywordValue { Name: "language" } }))
+            return null;
+        var index = new TextIndex(text);
+        if (Parser.EndOfExpression(text, index.Offset(clauses[^1].Position)) is not { } end) return null;
+        // A comment on the last clause's line stays with it.
+        var newline = text.IndexOf('\n', end);
+        if (newline >= 0 && text[end..newline].TrimStart().StartsWith(';'))
+            end = text[newline - 1] == '\r' ? newline - 1 : newline;
+        var ending = text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
+        return text[..end] + ending + "  " + LooseClause + text[end..];
     }
 
     private static int UpgradeLibrary(Library library, string target, TextWriter output)
@@ -162,15 +192,22 @@ internal static partial class Upgrade
         See https://lispish.bittercoder.net/upgrading.html#from-07
         """;
 
+    private const string StrictByDefault09 =
+        """
+        Lispish 0.9 makes strict mode the default: lispish check and editors also report what they can't tell, such as a
+        value of unknown type. Programs run the same. To keep a script or a library as it was, write
+        (language :types :loose) at the top of each file.
+        See https://lispish.bittercoder.net/upgrading.html#from-08
+        """;
+
     // Oldest first, which is the order they are read in.
     private static readonly (int Major, int Minor, string Note)[] Notes =
-        [(0, 6, SyntaxChange), (0, 8, BreakingChanges08)];
+        [(0, 6, SyntaxChange), (0, 8, BreakingChanges08), (0, 9, StrictByDefault09)];
 
     private static void WriteNotes(TextWriter output, IReadOnlyCollection<(string From, string To)> moved)
     {
         foreach (var (major, minor, note) in Notes)
-            if (moved.Any(m => VersionRequirement.Parse(m.From)?.IsBefore(major, minor) == true
-                               && VersionRequirement.Parse(m.To)?.IsBefore(major, minor) == false))
+            if (moved.Any(m => Crosses(m.From, m.To, major, minor)))
                 output.WriteLine(note);
     }
 

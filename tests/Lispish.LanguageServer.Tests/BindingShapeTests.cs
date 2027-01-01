@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 namespace Lispish.LanguageServer.Tests;
 
 /// <summary>What an editor does with a macro of the file's own that declares names bound in turn.</summary>
+[LooseByDefault]
 public class BindingShapeTests
 {
     private const string Uri = "file:///a.lsp";

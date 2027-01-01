@@ -234,6 +234,8 @@ internal sealed partial class Server
         using (_workspace.Lend(uri, closed.Text))
         {
             _formsFor.Clear();
+            // What only strict mode asks is about a program that is all there.
+            using var nothingMore = AskingNothingMore();
             found = Examine(uri, closed.Text);
         }
 

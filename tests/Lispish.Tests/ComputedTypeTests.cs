@@ -126,6 +126,7 @@ public class ComputedTypeEditorTests
     public void The_hint_shows_the_case(string call, string said) => Assert.Contains(said, Line(ToData + call)!.Result);
 }
 
+[LooseByDefault]
 public class ComputedTypeCheckTests
 {
     private const string Order = "(deftype Order {:id Int32 :total Decimal})\n";

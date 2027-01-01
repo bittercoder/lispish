@@ -2,6 +2,7 @@ using Lispish.LanguageServer;
 
 namespace Lispish.LanguageServer.Tests;
 
+[LooseByDefault]
 public class IntersectionCheckTests
 {
     private static IEnumerable<string> Check(string source)

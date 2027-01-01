@@ -10,6 +10,7 @@ internal sealed partial class Server
         _requests["textDocument/documentSymbol"] = parameters => WithFlowSymbols(
             TextOf(parameters), FormsFor(UriOf(parameters)));
         _requests["textDocument/definition"] = Definition;
+        _requests["textDocument/typeDefinition"] = TypeDefinition;
         _requests["textDocument/references"] = References;
         _requests["textDocument/documentHighlight"] = DocumentHighlight;
         _requests["textDocument/prepareRename"] = PrepareRename;
@@ -48,10 +49,14 @@ internal sealed partial class Server
             var index = new TextIndex(text);
             var range = parameters!["range"]!;
             var uri = UriOf(parameters);
-            return CodeActions.For(uri, text,
-                index.Offset((int)range["start"]!["line"]!, (int)range["start"]!["character"]!),
-                index.Offset((int)range["end"]!["line"]!, (int)range["end"]!["character"]!),
-                FindingsOf(uri, text), FormsFor(uri));
+            var start = index.Offset((int)range["start"]!["line"]!, (int)range["start"]!["character"]!);
+            var end = index.Offset((int)range["end"]!["line"]!, (int)range["end"]!["character"]!);
+            var findings = FindingsOf(uri, text);
+            return CodeActions.For(uri, text, start, end, findings, FormsFor(uri),
+                // Lazy, so that nothing is worked out for a document that has no actions.
+                DeclareParameterTypes(uri, text, start, end)
+                    .Concat(WriteMatch(uri, text, start, end))
+                    .Concat(WriteFunction(uri, text, start, end, findings)));
         };
         _requests["textDocument/semanticTokens/full"] = parameters => SemanticTokens(parameters, range: false);
         _requests["textDocument/semanticTokens/range"] = parameters => SemanticTokens(parameters, range: true);

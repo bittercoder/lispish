@@ -180,6 +180,8 @@ internal sealed class SymbolResolver
     {
         private readonly Dictionary<string, Binding> _names = [];
 
+        public bool IsRoot => parent is null;
+
         public void Add(Binding binding) => _names[binding.Name] = binding;
 
         public Binding? Find(string name) => _names.TryGetValue(name, out var found) ? found : parent?.Find(name);
@@ -762,7 +764,10 @@ internal sealed class SymbolResolver
                     return true;
                 case "flow" or "pipeline" when count >= 2:
                     Reference(items[0], scope);
-                    DeclareGlobal(items[1], declaration: top);
+                    // Written inside a form at the top, as in (def g (flow x ...)), it is still defined for the document.
+                    DeclareName(items[1], scope, top || scope.IsRoot);
+                    // A flow is often the value of the form it is in, so is not unused for want of its name.
+                    if (!top && !scope.IsRoot) Reference(items[1], scope);
                     if (head == "pipeline") Pipeline(items, 2, scope);
                     else
                     {

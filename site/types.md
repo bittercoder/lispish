@@ -21,14 +21,15 @@ Every value in Lispish has a type, whether or not you write one in your code. Ad
 ## Writing types down
 
 You don't have to write types in your code. Without them, a wrong value causes an error only when something can't use
-it. In this function, `(double "4")` would report an error at `*`, inside the function:
+it. Here `double` is given the string `"4"`. Nothing complains at the call. The error comes from `*`, inside the
+function:
 
 ```lisp
 (language :types :loose)   ; strict mode would ask what n takes
 (defn double [n] (* 2 n))
 
-(double 4)
-;=> 8
+(double "4")
+;error> The * function expects arguments of this type
 ```
 
 Write `(name :type T)` to say what a parameter takes. Write `:returns T` to say what the function returns. A wrong
@@ -38,7 +39,7 @@ value is then reported at the call, which is usually closer to the mistake.
 (defn double [(n :type Integer)] :returns Integer
   (* 2 n))
 
-(double "4")
+(double "4")   ; the same call, now with a type on n
 ;error> n must be Integer, but was given "4", a String
 ```
 
@@ -49,7 +50,7 @@ value is then reported at the call, which is usually closer to the mistake.
 | As you write | Your editor reports values it can tell won't fit |
 | Before running, if you ask | [`lispish check`](typed-parameters.md#before-it-runs) reports the same kind of problem |
 | As the program runs | Each declared parameter and result, at every call |
-| In [strict mode](strict-mode.md) | The editor and `lispish check` also report types they can't work out |
+| In [strict mode](strict-mode.md), which is on by default | The editor and `lispish check` also report types they can't work out |
 
 Running a program doesn't check the whole of it first. A wrong call fails when the program reaches it, and one that is
 never reached doesn't fail. The editor and `lispish check` can find it, but they can't find every mistake. A value read

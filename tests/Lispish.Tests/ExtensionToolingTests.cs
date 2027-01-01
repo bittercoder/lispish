@@ -3,6 +3,7 @@ using Lispish.Extension.Tests;
 namespace Lispish.Tests;
 
 /// <summary>What the tools make of what an extension adds, going by the evaluator that has it.</summary>
+[LooseByDefault]
 public class ExtensionToolingTests
 {
     private static Evaluator With()

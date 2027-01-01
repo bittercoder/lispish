@@ -3,6 +3,7 @@ using Lispish;
 namespace Lispish.Tests;
 
 /// <summary>(import Namespace.Type) lets the type be written by its own name.</summary>
+[LooseByDefault]
 public class ImportTypeTests
 {
     private static string Eval(string source)

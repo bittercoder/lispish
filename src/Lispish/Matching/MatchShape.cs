@@ -1,7 +1,7 @@
 namespace Lispish;
 
-// What is wrong with the patterns of a match beyond what they leave out: cases of two sums together, a type or nil
-// beside a case, and a case or type that is matched twice.
+// What is wrong with the patterns of a match beyond what they leave out: cases of two sums together, a type beside a
+// case, and a case or type that is matched twice.
 internal static class MatchShape
 {
     public static string? Wrong(IReadOnlyList<CoverClause> clauses)
@@ -12,10 +12,8 @@ internal static class MatchShape
         {
             var first = cases[0].Ctor;
             var union = first.Family!.Id[(first.Family.Id.LastIndexOf('/') + 1)..];
-            var other = alternatives.FirstOrDefault(p => p is CoverPattern.OfType
-                || p is CoverPattern.Con { Ctor.Kind: CoverKind.Nil });
-            if (other is not null)
-                return $"{(other is CoverPattern.OfType type ? type.Name : "nil")} is not a case of {union}";
+            if (alternatives.OfType<CoverPattern.OfType>().FirstOrDefault() is { } other)
+                return $"{other.Name} is not a case of {union}";
             if (cases.FirstOrDefault(c => c.Ctor.Family!.Id != first.Family.Id) is { } stray)
             {
                 var id = stray.Ctor.Family!.Id;

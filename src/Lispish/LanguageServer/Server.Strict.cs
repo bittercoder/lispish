@@ -6,6 +6,22 @@ internal sealed partial class Server
 {
     private bool _allStrict;
 
+    // Set while what is judged is code that nobody finished or wrote, of which strict mode asks nothing.
+    private bool _asksNothingMore;
+
+    // Until what this returns is disposed.
+    private Asking AskingNothingMore()
+    {
+        var asking = new Asking(this, _asksNothingMore);
+        _asksNothingMore = true;
+        return asking;
+    }
+
+    private readonly struct Asking(Server server, bool before) : IDisposable
+    {
+        public void Dispose() => server._asksNothingMore = before;
+    }
+
     /// <summary>Has every text that is checked held to strict mode, whatever it says.</summary>
     public Server AsStrict()
     {
@@ -18,6 +34,7 @@ internal sealed partial class Server
     // The file's own (language ...) comes before its project's (:language ...), which comes before the default.
     private bool IsStrict(FileInfo file, string text, SourceLists lists)
     {
+        if (_asksNothingMore) return false;
         if (_allStrict) return true;
         bool? own;
         try

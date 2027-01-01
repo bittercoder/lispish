@@ -2,11 +2,15 @@ using System.Text.Json.Nodes;
 
 namespace Lispish.LanguageServer;
 
+/// <summary>A change of the text that is offered by name.</summary>
+internal sealed record Refactoring(string Title, string Kind, (int From, int To, string NewText)[] Edits);
+
 /// <summary>The quick fixes and small refactors offered for a range of a document.</summary>
 internal static class CodeActions
 {
     public static JsonArray For(
-        string uri, string text, int start, int end, IReadOnlyList<Finding> findings, FormRegistry forms)
+        string uri, string text, int start, int end, IReadOnlyList<Finding> findings, FormRegistry forms,
+        IEnumerable<Refactoring> refactorings)
     {
         // What is offered here is written as s-expressions.
         if (!SourceReading.CapabilitiesOf(text).HasFlag(ReaderCapabilities.SourceFixes)) return [];
@@ -66,6 +70,8 @@ internal static class CodeActions
         }
 
         AddReturns(text, syntax, Touches, (at, type) => Add($"Add :returns {type}", "refactor.rewrite", (at, at, " :returns " + type)));
+
+        foreach (var refactoring in refactorings) Add(refactoring.Title, refactoring.Kind, refactoring.Edits);
 
         var format = Formatting.RangeEdits(text, start, end, forms);
         if (format.Count > 0)

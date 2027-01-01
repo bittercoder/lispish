@@ -151,7 +151,7 @@ internal sealed partial class Server
                 || DotNet.TryConvert(value, target, out _) && !(value is NilValue && DotNet.RefusesNil(found)))
                 return;
             Refuse(value.Position, $"{owner}.{name} cannot be set to {value.ToSyntax()}",
-                $"Give {name} a value of type {DotNet.NameOf(target)}.");
+                $"Give {name} a value of type {Blamed.TypeName(target)}.");
         }
 
         private void Refuse(SourcePosition at, string message, string hint) =>

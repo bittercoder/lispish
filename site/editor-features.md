@@ -41,6 +41,8 @@ depends on which of these features your editor supports.
   and for a [protocol](protocols.md)'s function its parameters and which protocol it's in.
 - **Go to definition**, **find references** and highlighting respect scope, so a local and a global with the same name
   are told apart. Quoted text isn't searched, and .NET members aren't followed.
+- **Go to type definition** goes from a value to where its type is declared. In `(defn area [(s :type Shape)] s)`,
+  it goes from `s` to the `defunion` of `Shape`. The type can be declared or inferred.
 - **Outline** lists a file's definitions. **Symbol search** covers the workspace and finds names that contain your
   letters in order.
 - **Reference counts** appear above definitions. In VS Code, click one to list the references.
@@ -58,6 +60,13 @@ depends on which of these features your editor supports.
 - **Rename** a local in its scope, or a global everywhere it's used, including export lists and importing files.
 - **Quick fixes** put right what an error or warning found, such as a missing `)` or a misspelt name. You can also
   add a definition to a module's export list, or format just the form you're in.
+- **Write a function** from a call of a name that isn't defined. For `(area width "cm")`, the quick fix writes
+  `(defn area [width (a :type String)] nil)` above the form that calls it, with the types of the arguments where they're known.
+- **Declare parameter types** from what a function does with them. With the cursor on the name or parameters of
+  `(defn make-point [x y] (Point x y))`, where `Point` is a record with typed fields, the action gives `x` and `y` the types
+  of those fields. A parameter is left alone if the function tests it, assigns it or only sometimes passes it on.
+- **Write a match** for a value that can be one of several things. Put the cursor on `s`, where it's a `Shape`, and the
+  action replaces `s` with a `match` on it that has a clause for each case. Each result starts as `nil`.
 
 A [built-in module](loading.md#built-in-modules) such as `lispish.frames` has completion, hover and parameter help. It
 has no file, so you can't go to its definitions, find references or rename them.

@@ -67,12 +67,10 @@ reached doesn't. Run [`lispish check`](tools.md) in your build to find wrong val
 
 [`lispish publish`](publishing.md) checks the project first, and stops on an error.
 
-`lispish check` says nothing about a value whose type it can't work out. *Strict mode* reports it, and is the closest
-thing to what you're used to in C#. Turn it on for a file with `(language :types :strict)` at the top:
+*Strict mode* is on by default. `lispish check` and your editor report a value whose type they can't work out, which
+is close to what you're used to in C#:
 
 ```lisp
-(language :types :strict)
-
 (defn twice [(n :type Integer)] :returns Integer
   (* n 2))
 
@@ -80,7 +78,8 @@ thing to what you're used to in C#. Turn it on for a file with `(language :types
 ;=> 8
 ```
 
-For a whole [project](projects.md), add `(:language :types :strict)` to `project.lsp`. Strict mode only changes what's reported. Your program runs the same way. It still
+Strict mode only changes what's reported, so your program runs the same way. To turn it off, write
+`(language :types :loose)` at the top of a file. Strict mode still
 [misses some mistakes](strict-mode.md#what-it-doesnt-find), such as a misspelled key of a dictionary.
 
 ## nil

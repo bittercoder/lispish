@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 namespace Lispish.LanguageServer.Tests;
 
 /// <summary>The names of the modules that ship with Lispish, which there are no files of.</summary>
+[LooseByDefault]
 public class BuiltInModuleTests
 {
     private const string Uri = "file:///a.lsp";

@@ -339,12 +339,11 @@ internal static class TypeSyntax
     {
         var name = ":" + keyword.Name;
         var head = Canonical(((Symbol)list.First).Name);
-        // A built-in one is asked of what a deftype's name stands for. That cannot be told where a type is read without
-        // the program.
+        // What a deftype's name stands for cannot be told where a type is read without the program.
         var stands = type is NamedType named ? named.Name : head;
         var unknown = head != "Any" && (type.Equals(TypeExpr.Any)
             || naming.Constraints is null && !BuiltInType.All.ContainsKey(stands));
-        if (!unknown && !constraint.Narrows(type, constraint.IsBuiltIn ? stands : head))
+        if (!unknown && !constraint.Suits(type, head))
             throw Unsuited(constraint, keyword, head);
         if (values.Length < constraint.Parameters.Count) throw Miscounted(constraint, list);
 

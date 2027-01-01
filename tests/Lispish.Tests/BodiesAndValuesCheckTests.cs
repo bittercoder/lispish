@@ -21,6 +21,7 @@ public class BodiesAndValuesCheckTests
     [InlineData("(defunion U (a) (b)) (defclass E (method m [this (u U)] void (set! u 5)))")]
     [InlineData("(defunion U (a) (b)) (defclass E (property P U)) (def e (new E)) (set! (.P e) 5)")]
     [InlineData("(defenum color :red) (defclass E (property P color)) (def e (new E)) (set! (.P e) nil)")]
+    [InlineData("(deftype R :distinct Integer) (defclass E (property P R)) (def e (new E)) (set! (.P e) nil)")]
     [InlineData("(defrecord R :struct [(x :type Integer)]) (defclass E (property P R)) (def e (new E)) (set! (.P e) nil)")]
     [InlineData("(defserver s (init [(n :type Integer)] (set! n \"a\") n))")]
     [InlineData("(defserver s (init [n] n) (tell :a state (twice \"a\") state))")]
@@ -118,6 +119,7 @@ public class BodiesAndValuesCheckTests
     public void A_branch_that_may_give_the_type_variable_is_not_reported(string code) => Assert.Empty(Found(code));
 
     [Theory]
+    [InlineData("distinct", "(load \"shapes.lsp\")", 1)]
     [InlineData(":struct ", "(load \"shapes.lsp\")", 1)]
     [InlineData(":struct ", "(require \"shapes.lsp\")", 1)]
     [InlineData("", "(load \"shapes.lsp\")", 0)]
@@ -125,7 +127,7 @@ public class BodiesAndValuesCheckTests
     public void Nil_is_refused_by_a_property_of_a_struct_record_of_another_file(string kind, string loads, int reports)
     {
         var folder = Directory.CreateTempSubdirectory().FullName;
-        File.WriteAllText(Path.Combine(folder, "shapes.lsp"), $"(defrecord R {kind}[(x :type Integer)])\n");
+        File.WriteAllText(Path.Combine(folder, "shapes.lsp"), kind == "distinct" ? "(deftype R :distinct Integer)\n" : $"(defrecord R {kind}[(x :type Integer)])\n");
         File.WriteAllText(Path.Combine(folder, "others.lsp"), "(module others (export R))\n(defrecord R :struct [(x :type Integer)])\n");
         File.WriteAllText(Path.Combine(folder, "main.lsp"),
             $"{loads}\n(defclass E (property P R))\n(def e (new E))\n(set! (.P e) nil)\n");

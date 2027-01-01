@@ -143,7 +143,8 @@ public class JsonFieldTests
     {
         var message = Refusal(field, json);
 
-        Assert.Contains(part, message);
+        // Before .NET 11 the serializer names the record, not the type of the field it could not read.
+        Assert.Contains(System.Environment.Version.Major < 11 ? part.Replace("to Integer.", "to r.") : part, message);
         Assert.DoesNotContain("LispishDefined", message);
         Assert.DoesNotContain("_v", message);
         Assert.DoesNotContain("System.Int64", message);

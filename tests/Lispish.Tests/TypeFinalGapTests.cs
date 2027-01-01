@@ -2,6 +2,7 @@ using Lispish.LanguageServer;
 
 namespace Lispish.Tests;
 
+[LooseByDefault]
 public sealed class TypeFinalGapTests
 {
     private const string Colours = "(defenum Colour :red :green)\n(defn take-all [(cs :type (List Colour))] cs)\n";

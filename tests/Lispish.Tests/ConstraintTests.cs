@@ -3,6 +3,7 @@ using Lispish.LanguageServer;
 namespace Lispish.Tests;
 
 /// <summary>What <c>defconstraint</c> declares, when a program runs.</summary>
+[LooseByDefault]
 public sealed class ConstraintTests
 {
     private const string Multiple =
@@ -79,6 +80,43 @@ public sealed class ConstraintTests
         var completed = new Completer(evaluator).Complete(text, before.Length + source.IndexOf('|') switch { < 0 => source.Length, var at => at });
 
         Assert.Contains(":left", completed.Items);
+    }
+
+    [Theory]
+    [InlineData("(Integer :max 10)")]
+    [InlineData("(where Integer even? \"even\")")]
+    public void Only_constraints_that_are_taken_are_offered_after_a_narrowed_named_type(string stands)
+    {
+        using var evaluator = new Evaluator();
+        var text = Multiple + $"(deftype Small {stands})\n(defn f [(x :type (Small :";
+
+        var found = new Completer(evaluator).Complete(text, text.Length);
+
+        Assert.Equal([":multiple-of"], found.Items);
+    }
+
+    [Fact]
+    public void A_constraint_on_a_named_type_follows_a_new_definition_of_it()
+    {
+        using var evaluator = new Evaluator();
+        evaluator.EvalAll("(deftype Id Integer)\n(defconstraint short :on Id [] :check (fn [v] true))");
+        evaluator.EvalAll("(deftype Id String)");
+
+        evaluator.EvalAll("(defn f [(x :type (Id :short))] x)");
+
+        Assert.Equal("\"a\"", evaluator.EvalAll("(f \"a\")").ToSyntax());
+    }
+
+    [Fact]
+    public void A_constraint_redefined_on_itself_is_still_read()
+    {
+        using var evaluator = new Evaluator();
+        evaluator.EvalAll("(defconstraint a :on Integer [] :check (fn [v] true))");
+        evaluator.EvalAll("(defconstraint a :on (Integer :a) [] :check (fn [v] true))");
+
+        var refused = Assert.Throws<EvalException>(() => evaluator.EvalAll("(defn f [(x :type (Integer :a))] x)"));
+
+        Assert.Contains("and Integer is not one", refused.Message);
     }
 
     [Theory]

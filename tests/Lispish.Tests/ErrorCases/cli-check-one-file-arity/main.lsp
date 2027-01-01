@@ -1,3 +1,4 @@
+(language :types :loose)
 (defn area [width height] (* width height))
 (area 3)
 (defn greet [name &optional greeting] name)

@@ -156,7 +156,8 @@ internal sealed class CoverType
         var found = new Dictionary<string, CoverCtor>(StringComparer.Ordinal);
         foreach (var member in members)
         {
-            if (member.Equals(TypeExpr.Any)) return null;
+            // A union that a program declares is equal to Any, and has cases to list.
+            if (member.Equals(TypeExpr.Any) && member.Declared is null) return null;
             foreach (var ctor in CtorsOf(member) ?? [new CoverCtor($"type:{member}", 1, null, member.ToString()) { Sort = CoverKind.Type, Type = member }])
             {
                 // Two instances of one sum have the same cases, whose fields may hold different things.

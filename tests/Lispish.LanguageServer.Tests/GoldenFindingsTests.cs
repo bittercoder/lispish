@@ -9,6 +9,7 @@ namespace Lispish.LanguageServer.Tests;
 /// shows in the diff of <c>Goldens/</c>. A line starts with <c>both</c>, <c>check</c> (not said under strict mode) or
 /// <c>strict</c> (said only under it). Re-record with <c>scripts/record-goldens.sh</c>.
 /// </summary>
+[LooseByDefault]
 public sealed class GoldenFindingsTests
 {
     private const string ErrorCases = "tests/Lispish.Tests/ErrorCases";
