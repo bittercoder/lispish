@@ -123,7 +123,7 @@ internal sealed partial class Server
     private MacroTemplate? FindTemplate(FileInfo file, string name, Dictionary<string, Syntax> syntaxes)
     {
         if (_crossFile.OriginOf(file, name) is not { File.IsBuiltIn: false } origin) return null;
-        if (origin.File.Definitions.Where(d => d.Name == origin.Name && d.SymbolKind != 6).ToList() is not [{ Form: "defmacro" } definition]) return null;
+        if (origin.File.Named(origin.Name).Where(d => d.SymbolKind != 6).ToList() is not [{ Form: "defmacro" } definition]) return null;
         if (!syntaxes.TryGetValue(origin.File.Uri, out var syntax)) syntaxes[origin.File.Uri] = syntax = Syntax.Of(origin.File.Text);
         return syntax.Top.FirstOrDefault(n => n.Kind == NodeKind.List && n.Start == definition.Start) is { } form
             ? TemplateOf(origin.File.Text, form)

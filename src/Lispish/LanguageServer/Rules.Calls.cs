@@ -38,7 +38,7 @@ internal sealed partial class Server
         {
             if (Thrown.Holds(span)) return;
             var callee = Context.CalleeOnce(name);
-            if (name == "with" && callee is null && File.Definitions.All(d => d.Name != "with")) CheckCopy(written);
+            if (name == "with" && callee is null && !File.Named("with").Any()) CheckCopy(written);
             if (callee is null && Context.RecordCalled(name) is { } record && written.Count - 1 == record.Fields.Count)
             {
                 foreach (var (field, argument) in record.Fields.Zip(written.Rest))
@@ -87,7 +87,7 @@ internal sealed partial class Server
                 return BindingList.Items(lambda[1]);
             if (given is not Symbol { Position.IsKnown: true } name
                 || !ByStart.TryGetValue(Index.Offset(name.Position), out var use) || use.IsLocal || Reassigned.Contains(use.Name)
-                || File.Definitions.Where(d => d.Name == use.Name && d.SymbolKind != 6).Take(2).ToList() is not [{ Broken: false } definition]
+                || File.Named(use.Name).Where(d => d.SymbolKind != 6).Take(2).ToList() is not [{ Broken: false } definition]
                 || Lists.At(definition.Start) is not { Count: > 2, First: Symbol head } form)
                 return null;
             var word = Evaluator.Unprefixed(head.Name);
@@ -108,7 +108,7 @@ internal sealed partial class Server
             // A function of the file that has a record's name is what is called, not the record.
             if (call.Count < 3
                 || call[1] is List { IsEmpty: false, First: Symbol made }
-                    && File.Definitions.Any(d => d.Name == made.Name && d.Form is not ("defrecord" or "defunion"))
+                    && File.Named(made.Name).Any(d => d.Form is not ("defrecord" or "defunion"))
                 || KnownAs(call[1])?.Type is not DeclaredType { IsRecord: true } record)
                 return;
             var fields = record.Fields.Select(f => f.Name).ToList();

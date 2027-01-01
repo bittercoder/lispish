@@ -12,7 +12,7 @@ internal sealed partial class Server
             var origin = server._crossFile.OriginOf(file, name);
             var (defining, own) = origin is { } found ? (found.File, found.Name) : (file, name);
             var once = !defining.IsBuiltIn
-                && defining.Definitions.Where(d => d.Name == own && d.SymbolKind != 6).Take(2).ToList()
+                && defining.Named(own).Where(d => d.SymbolKind != 6).Take(2).ToList()
                     is [{ Form: "defrecord" or "defunion" }];
             var types = !once ? null
                 : defining.Uri == file.Uri ? Records()
@@ -29,7 +29,7 @@ internal sealed partial class Server
         // The signature of the library's function that a name calls, where the file has no other by it.
         private CallSignature? Library(string name) =>
             server._crossFile.OriginOf(file, name) is { } origin ? Shipped(origin, name)
-            : file.Definitions.All(d => d.Name != name)
+            : !file.Named(name).Any()
               && (server.Session is null || Evaluator.ValueWithoutRunning(name, server.Session) == Evaluator.ValueWithoutRunning(name))
               && Evaluator.LibrarySignature(name) is { } signature && !Members().Contains(name)
                 ? signature
@@ -39,7 +39,7 @@ internal sealed partial class Server
         private CallSignature? Shipped(Origin origin, string name)
         {
             if (!origin.File.IsBuiltIn) return null;
-            var definition = origin.File.Definitions.FirstOrDefault(d => d.Name == origin.Name && d.SymbolKind == Definitions.Function);
+            var definition = origin.File.Named(origin.Name).FirstOrDefault(d => d.SymbolKind == Definitions.Function);
             if (definition is null || SignatureOfDefinition(origin.File.Text, definition) is not { } written) return null;
             var typed = RequiredLibraries.Typed(origin.File.ModuleName!, definition, written) with { Name = name };
             return typed.Parameters.Any(p => p.Type is not null) || typed.Result is not null ? typed : null;
@@ -50,7 +50,7 @@ internal sealed partial class Server
         {
             if (_made.TryGetValue(name, out var known)) return known;
             _made[name] = null;
-            var definitions = file.Definitions.Where(d => d.Name == name && d.SymbolKind != 6).Take(2).ToList();
+            var definitions = file.Named(name).Where(d => d.SymbolKind != 6).Take(2).ToList();
             return _made[name] = definitions is [{ Broken: false } definition] && lists.At(definition.Start) is { } form
                 ? Inference.DefinedBy(form, name)
                 : null;
@@ -72,7 +72,7 @@ internal sealed partial class Server
             // What ships with Lispish has its types in the tables, which its source only adds to for options.
             if (origin?.File.IsBuiltIn == true) return null;
             var (defining, own) = origin is { } found ? (found.File, found.Name) : (file, name);
-            var definitions = defining.Definitions.Where(d => d.Name == own && d.SymbolKind != 6).Take(2).ToList();
+            var definitions = defining.Named(own).Where(d => d.SymbolKind != 6).Take(2).ToList();
             if (definitions is [var definition])
             {
                 if (definition.Broken) return null;
