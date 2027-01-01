@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Collections.Concurrent;
 using System.Numerics;
@@ -599,6 +600,17 @@ internal static partial class DotNet
     [GeneratedRegex(@"^The given key '(.*)' was not present in the dictionary\.$", RegexOptions.Singleline)]
     private static partial Regex MissingKey();
 
+    [GeneratedRegex(@"System\.Nullable`1\[([^\]]+)\]")]
+    private static partial Regex NullableName();
+
+    [GeneratedRegex(@"(?<=could not be converted to )[\w.]+(?=\. Path:)")]
+    private static partial Regex ConvertedTo();
+
+    // System.Text.Json names types as .NET does, which for a record's class or a number is not what the program wrote.
+    private static string WithoutClassNames(string message) => ConvertedTo().Replace(
+        NullableName().Replace(message, "$1").Replace(ClassNamespace + ".", ""),
+        named => BuiltInType.All.Values.FirstOrDefault(t => t.Carrier?.FullName == named.Value)?.Name ?? named.Value);
+
     // .NET's message, without what is about the parameters of its methods, which a program does not see.
     private static string Worded(Exception e) => e switch
     {
@@ -607,6 +619,7 @@ internal static partial class DotNet
             $"the dictionary has no key {new StringValue(key.Groups[1].Value).ToSyntax()}",
         AggregateException { InnerExceptions: [var only] } => Worded(only),
         ArgumentException => ParameterNotes().Replace(e.Message, ""),
+        JsonException or NotSupportedException => WithoutClassNames(e.Message),
         _ => e.Message
     };
 
