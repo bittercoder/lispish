@@ -145,6 +145,7 @@ public class JsonFieldTests
 
         Assert.Contains(part, message);
         Assert.DoesNotContain("LispishDefined", message);
+        Assert.DoesNotContain("_v", message);
         Assert.DoesNotContain("System.Int64", message);
     }
 }

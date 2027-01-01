@@ -603,12 +603,17 @@ internal static partial class DotNet
     [GeneratedRegex(@"System\.Nullable`1\[([^\]]+)\]")]
     private static partial Regex NullableName();
 
+    // A record that is defined again has its class numbered.
+    [GeneratedRegex($@"\b{ClassNamespace}\.(\w+?)(?:_v\d+)?\b")]
+    private static partial Regex ClassName();
+
     [GeneratedRegex(@"(?<=could not be converted to )[\w.]+(?=\. Path:)")]
     private static partial Regex ConvertedTo();
 
     // System.Text.Json names types as .NET does, which for a record's class or a number is not what the program wrote.
     private static string WithoutClassNames(string message) => ConvertedTo().Replace(
-        NullableName().Replace(message, "$1").Replace(ClassNamespace + ".", ""),
+        ClassName().Replace(NullableName().Replace(message, "$1"), "$1"),
+        // Integer and Int64 are both held as a long, and the first listed is the one that programs write.
         named => BuiltInType.All.Values.FirstOrDefault(t => t.Carrier?.FullName == named.Value)?.Name ?? named.Value);
 
     // .NET's message, without what is about the parameters of its methods, which a program does not see.

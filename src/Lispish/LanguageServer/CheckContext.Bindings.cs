@@ -310,13 +310,14 @@ internal sealed partial class Server
             if (value is List { Count: >= 2, First: Symbol { Name: "atom" or "agent" } cell } made && _typeSource.IsLanguage(cell)
                 && (cell.Name == "atom" || made.Count == 2)
                 && DeclarationOf(name) is { } at
-                && (file.ModuleName is null ? !NamedInAnotherLoadedFile(name.Name) : !file.Exports.Contains(name.Name)))
+                && (file.ModuleName is null ? !SharedWithAnotherFile(name.Name, at) : !file.Exports.Contains(name.Name)))
                 _cells[at] = (name, made[1], cell.Name == "agent");
         }
 
         // A file with no module shares its globals with the files that are loaded with it, which may write to them.
-        private bool NamedInAnotherLoadedFile(string name) =>
-            (_loadedWith ??= [.. LoadedWith()]).Any(other => Mentions(other.Text, Syntax.Of(other.Text).Top, name));
+        private bool SharedWithAnotherFile(string name, int at) =>
+            file.Definitions.Any(d => d.NameStart == at)
+            && (_loadedWith ??= [.. LoadedWith()]).Any(other => Mentions(other.Text, Syntax.Of(other.Text).Top, name));
 
         private static bool Mentions(string text, IEnumerable<Node> nodes, string name) =>
             nodes.Any(n => n.Kind == NodeKind.Atom

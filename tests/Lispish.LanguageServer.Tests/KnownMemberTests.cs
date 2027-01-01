@@ -116,6 +116,15 @@ public class KnownMemberTests
     }
 
     [Fact]
+    public void ALocalAtomIsTypedWhateverOtherFilesName()
+    {
+        var found = Check("(defn show [] (let [cell (atom 0)] (.Length (deref cell))))", "lib.lsp",
+            ("main.lsp", "(load \"lib.lsp\")\n(def cell 1)"));
+
+        Assert.Contains("named Length", Assert.Single(found));
+    }
+
+    [Fact]
     public void AnAtomThatNoOtherFileNamesIsStillTyped()
     {
         var found = Check(Shared, "lib.lsp", ("main.lsp", "(load \"lib.lsp\")\n(def cells 1)\n(show)"));
