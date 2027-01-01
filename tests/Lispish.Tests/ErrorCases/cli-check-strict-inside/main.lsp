@@ -1,4 +1,4 @@
 (defn f []
-  (strict)
+  (language :types :strict)
   1)
 (println "hi")

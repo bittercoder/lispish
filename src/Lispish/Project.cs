@@ -14,7 +14,7 @@ internal sealed record Project(
 
     private static string Shape => $"(project name (:lispish \"{Today}\") (:main \"app.lsp\"))";
 
-    private static readonly string[] Clauses = ["lispish", "packages", "main", "strict"];
+    private static readonly string[] Clauses = ["lispish", "packages", "main", "language"];
 
     /// <summary>The project file, as a full path.</summary>
     public required string File { get; init; }
@@ -31,8 +31,8 @@ internal sealed record Project(
     /// <summary>The id and version of each package.</summary>
     public IReadOnlyList<(string Id, string Version)> Listed => [.. Packages.Select(p => (p.Id.Value, p.Version.Value))];
 
-    /// <summary>Whether every file of the project is in strict mode.</summary>
-    public bool Strict { get; init; }
+    /// <summary>Whether (:language ...) asks for strict types; null if the project does not say.</summary>
+    public bool? Strict { get; init; }
 
     // Where the project starts, for what is missing from it.
     private SExprBase Form { get; init; } = null!;
@@ -210,13 +210,14 @@ internal sealed record Project(
                 throw Refuse(item, $"project: expected a clause such as (:main \"app.lsp\"), not {item.ToSyntax()}",
                     "Not a clause", "this is not a clause",
                     $"Each part of a project is a list that starts with a keyword, as in {Shape}.");
+            if (word.Name == "strict" && met) throw RetiredStrict(clause);
             if (!Clauses.Contains(word.Name))
             {
                 if (!met) continue;
                 string[] near = [.. Suggest.Similar(word.Name, Clauses).Select(n => ":" + n)];
                 throw Refuse(word, $"project: unknown clause :{word.Name}", "Unknown clause",
                     $"project has no :{word.Name} clause",
-                    Suggest.DidYouMean(near) ?? "Its clauses are :lispish, :packages, :main and :strict.",
+                    Suggest.DidYouMean(near) ?? "Its clauses are :lispish, :packages, :main and :language.",
                     at => FixEdits.Renames(at, ":" + word.Name, near));
             }
 
@@ -239,19 +240,27 @@ internal sealed record Project(
                 "this project does not say which file to run",
                 "Add the file to run, as in (:main \"app.lsp\").");
 
-        var strict = found.GetValueOrDefault("strict");
-        if (strict is { Count: > 1 })
-            throw Refuse(strict[1], "project: :strict takes nothing, as in (:strict)", "Wrong strict clause",
-                "nothing goes here", "Write (:strict) to turn strict mode on, and leave the clause out to have it off.");
+        var language = found.GetValueOrDefault("language");
+        if (language is not null && met && LanguageClause.Wrong(language, inProject: true) is { } wrong) throw wrong;
 
         var packages = found.GetValueOrDefault("packages");
         var path = MainFile(main, file, needsMain);
         return new Project(name, requires, packages is null ? [] : ReadPackages(packages), path)
         {
-            Strict = strict is not null, File = file, RequiresWritten = written, MainWritten = (StringValue)main[1], PackagesClause = packages,
+            Strict = language is null ? null : LanguageClause.Strict(language), File = file, RequiresWritten = written, MainWritten = (StringValue)main[1], PackagesClause = packages,
             Form = form.First
         };
     }
+
+    /// <summary>What is said of (:strict), which (:language ...) replaced.</summary>
+    internal static EvalException RetiredStrict(List clause) =>
+        Refuse(clause, $"project: :strict is no longer a clause; write {RetiredStrictReplacement}", "Old clause",
+            $"this is written {RetiredStrictReplacement}", "Write it as:",
+            at => FixEdits.Rewrite(at, clause,
+                new List([new KeywordValue("language"), new KeywordValue("types"), new KeywordValue("strict")]),
+                "Write it with :language", Confidence.Certain) is { } fix ? [fix] : []);
+
+    internal const string RetiredStrictReplacement = "(:language :types :strict)";
 
     private static string Today => VersionRequirement.ForNewProject(LispishVersion.Current);
 

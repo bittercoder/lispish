@@ -1,30 +1,20 @@
 namespace Lispish;
 
-/// <summary>
-/// (strict) puts the file that it is written in into strict mode. It only says what <c>lispish check</c> and an editor
-/// ask of the file, and does nothing as the program runs.
-/// </summary>
+/// <summary>(strict), which (language :types :strict) replaced.</summary>
 internal sealed class StrictForm() : BuiltInForm("strict")
 {
     protected override Evaluator.SpecialForm Describe() => new("(strict)",
-        "Puts this file into strict mode: results are declared or worked out, a value of unknown type is not given to a typed parameter without expect or matches?, and a match covers every case. check and the editor report what does not; running does the same as before.")
+        "The old way to ask for strict mode. Write (language :types :strict).")
     {
-        CheckStatically = static (context, form) => Require(form, context.WrittenIn),
+        Check = static (context, form) => OldForms.RefuseHead(form, context),
         Example = "(strict)",
         Parts = [],
-        Arity = new(0, 0, "")
+        Arity = Evaluator.Arity.Unchecked
     };
-
-    private static void Require(List form, Environment env)
-    {
-        if (form.Count != 1)
-            throw Evaluator.BadForm("strict expects (strict)", form, env, form[1], "strict takes nothing");
-    }
 
     public override Step Evaluate(EvalContext context, List list)
     {
-        Require(list, context.WrittenIn);
-        context.RequireTopLevel(list);
+        OldForms.RefuseHead(list, context);
         return Step.Value(NilValue.Instance);
     }
 }

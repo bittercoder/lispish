@@ -1,0 +1,106 @@
+namespace Lispish;
+
+// Whether a value is of a type, asked at run time, by expect and matches?, and of what is written. This file decides by
+// recursion; Admit.Deep.cs decides what a generic union holds without the thread's stack, and
+// Admit.Explain.cs says what does not fit, and where.
+internal static partial class Admit
+{
+    /// <summary>
+    /// Whether the value is of the type. <paramref name="passes"/> runs a test that was written, as of where; without it,
+    /// such a test is taken to pass.
+    /// </summary>
+    public static bool Accepts(SExprBase value, TypeExpr type, Func<SExprBase, SExprBase, bool>? passes = null) => type switch
+    {
+        _ when TypeArguments.SumOf(type) is { } use => TypeArguments.IsOf(value, use)
+            && (use.Arguments.Count == 0 || AcceptsArguments((RecordValue)value, use.Arguments, passes)),
+        NamedType named => AcceptsNamed(value, named, passes),
+        DeclaredType declared => (declared.Record is { } own
+            ? value is RecordValue made && made.Type == own
+            : passes?.Invoke(declared.Test!, value) ?? true)
+            && (declared.Arguments.Count == 0 || value is not RecordValue { Type.Sum: not null } applied
+                || AcceptsArguments(applied, declared.Arguments, passes)),
+        UnionType union => union.Choices.Any(c => Accepts(value, c, passes)),
+        IntersectionType all => all.All.All(c => Accepts(value, c, passes)),
+        ValuesType values => values.Open || values.Has(value),
+        BoundedType bounded => Accepts(value, bounded.Type, passes) && AcceptsOwn(value, bounded, passes),
+        WhereType where => Accepts(value, where.Type, passes) && AcceptsOwn(value, where, passes),
+        ShapeType shape => value is MapValue map && shape.Entries.All(e =>
+            map.Items.TryGetValue(new KeywordValue(e.Key), out var held) ? Accepts(held, e.Type, passes) : e.Optional),
+        TupleType tuple => TypeRules.Items(value) is { } items && items.Count() == tuple.Items.Count
+            && items.Zip(tuple.Items).All(p => Accepts(p.First, p.Second, passes)),
+        FunctionType => Evaluator.IsCallable(value),
+        RecordStaticType known => value is RecordValue made && made.Type.Name == known.Name,
+        TypeVariable variable => variable.Constraints.Count == 0
+            || value is not NilValue && variable.Constraints.All(c => TypeRules.Meets(TypeRules.CarrierOf(value), c)),
+        _ => true
+    };
+
+    // The bounds or the test of a type, for a value already found to be of what they are put on.
+    internal static bool AcceptsOwn(SExprBase value, TypeExpr type, Func<SExprBase, SExprBase, bool>? passes) => type switch
+    {
+        BoundedType bounded => bounded.Bounds.All(b => Within(value, b, passes)),
+        WhereType where => passes?.Invoke(where.Test, value) ?? true,
+        _ => true
+    };
+
+    private static bool AcceptsNamed(SExprBase value, NamedType type, Func<SExprBase, SExprBase, bool>? passes) => type.Name switch
+    {
+        "Any" => true,
+        "nil" => value is NilValue,
+        "Nothing" => false,
+        _ when value is NilValue => false,
+        "Object" => true,
+        "Integer" or "BigInteger" => value is IntValue or BigIntValue or ByteValue,
+        "Ratio" => value is RatioValue or IntValue or BigIntValue or ByteValue,
+        "Number" => value is IntValue or BigIntValue or ByteValue or RatioValue or FloatValue or DoubleValue or DecimalValue,
+        "Keyword" => value is KeywordValue,
+        "Symbol" => value is Symbol,
+        "List" => value is List list && (type.Arguments is not [var item] || Remembered.Cells(list, item, passes)),
+        "Vector" => value is VectorValue vector && (type.Arguments is not [var item] || Remembered.Array(vector.Items, 0, item, passes)),
+        "Array" when type.Arguments.Count > 0 => value is DotNetObject { Value: System.Array } && AllOf(TypeRules.Items(value)!, type, passes),
+        "Set" => value is SetValue set && (type.Arguments is not [var item]
+            || Remembered.Whole(set.Items, set.Count, type, passes, () => AllOf(set.Items, type, passes))),
+        // A lazy sequence is not run to see what is in it.
+        "LazySeq" => value is LazySeq,
+        // What is walked without a list of its items is not run to see what is in it.
+        "Seq" => type.Arguments is [var item] && value is ISequence sequence && Lispish.Sequences.IsSequence(value)
+            ? Remembered.Sequence(sequence, item, passes)
+            : TypeRules.Items(value) is { } items ? AllOf(items, type, passes)
+            : TypeRules.IsWalkedOnce(value) || type.Arguments.Count == 0 && Evaluator.IsSeqable(value),
+        "Map" => value is MapValue map && (type.Arguments is not [var key, var held]
+            || Remembered.Whole(map.Items, map.Count, type, passes,
+                () => map.Items.All(e => Accepts(e.Key, key, passes) && Accepts(e.Value, held, passes)))),
+        "Function" => Evaluator.IsCallable(value),
+        "Atom" => value is AtomCell,
+        "TRef" => value is TRefCell,
+        "Pid" => value is PidValue,
+        "Ref" => value is RefValue,
+        "Chan" => value is ChanValue,
+        "Agent" => value is AgentCell,
+        "Frame" => value is FrameValue frame && (type.Arguments is not [var columns] || FrameSchema.Columns(columns) is not { } wanted
+            || FrameSchema.Find(frame, wanted, type, passes) is null),
+        "GroupedFrame" => value is GroupedFrameValue,
+        // A plan has not run, so its columns are not yet there to look at.
+        "Plan" => value is LazyFrameValue,
+        "Boolean" => value is BooleanValue,
+        "String" => value is StringValue,
+        "Char" => value is CharacterValue,
+        _ => AcceptsFound(value, type.Name)
+    };
+
+    // A .NET type, or else the name of a record.
+    private static bool AcceptsFound(SExprBase value, string name) => TypeRules.Find(name) switch
+    {
+        null => value is RecordValue record && record.Type.Name == name,
+        { IsGenericTypeDefinition: true } open => value is DotNetObject { Value: { } held } && TypeRules.Is(held.GetType(), open),
+        { } found => DotNet.TryConvert(value, found, out _)
+    };
+
+    private static bool AllOf(IEnumerable<SExprBase> items, NamedType type, Func<SExprBase, SExprBase, bool>? passes) =>
+        type.Arguments is not [var item] || items.All(i => Accepts(i, item, passes));
+
+    private static bool Within(SExprBase value, Bound bound, Func<SExprBase, SExprBase, bool>? passes) =>
+        (bound.Constraint?.Native ?? (EditorLimits.IsReading ? bound.Constraint?.Proven : null)) is { } holds
+            ? holds(value, bound.Values)
+        : bound.Test is null || passes is null || passes(bound.Test, value);
+}

@@ -238,7 +238,7 @@ internal sealed partial class Inference
         if (columns.Open || !written.Position.IsKnown) return null;
         var names = columns.Entries.Select(e => e.Key).ToList();
         var list = string.Join(" ", names.Select(n => ":" + n));
-        source.UnknownColumn($"{verb}: there is no column :{name}; the columns are {list}", written.Position,
+        UnknownColumn($"{verb}: there is no column :{name}; the columns are {list}", written.Position,
             $"there is no column :{name}; the columns are {list}",
             Suggest.DidYouMeanKeyword(name, names) ?? (names.Count == 0 ? "The frame has no columns." : $"The columns are {list}."),
             name, [.. Suggest.Similar(name, names)], from);
@@ -265,7 +265,7 @@ internal sealed partial class Inference
         var type = ExpressionType(verb, test, columns, from);
         if (type is null || !(ReadsRow(test) || TypeSyntax.IsLiteral(test))) return;
         if (Unify.Never(NotNil(type), new NamedType("Boolean")))
-            source.Report($"{verb}: the test must be Boolean, but {Said(test)} is {Article(Unify.Show(type))}",
+            Report($"{verb}: the test must be Boolean, but {Said(test)} is {Article(Unify.Show(type))}",
                 PositionOf(test, call), $"the test must be Boolean, but this is {Article(Unify.Show(type))}", from,
                 "Compare it with something, as in (> :units 0).");
     }
@@ -386,7 +386,7 @@ internal sealed partial class Inference
         // Equality of unlike values is only ever false, and ordering them fails; either is a mistake.
         var column = left.Written is KeywordValue || right.Written is not KeywordValue ? left : right;
         var other = column.Written == left.Written ? right : left;
-        source.Report(
+        Report(
             $"{op}: {Said(column.Written)} is {Article(Unify.Show(column.Type!))}, compared with {Article(Unify.Show(other.Type!))}",
             PositionOf(other.Written, call),
             $"{Said(column.Written)} is {Article(Unify.Show(column.Type!))}, compared with {Article(Unify.Show(other.Type!))}", from,
@@ -406,7 +406,7 @@ internal sealed partial class Inference
             }
 
             if (Group(type) is "string" or "boolean")
-                source.Report($"{op}: {Said(arg)} is {Article(Unify.Show(type))}, but a number is needed",
+                Report($"{op}: {Said(arg)} is {Article(Unify.Show(type))}, but a number is needed",
                     PositionOf(arg, call), $"{Said(arg)} is {Article(Unify.Show(type))}, but a number is needed", from, "Give a number, or convert it first.");
             types.Add(type);
         }

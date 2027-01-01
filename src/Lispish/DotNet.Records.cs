@@ -235,7 +235,7 @@ internal static partial class DotNet
         {
             // The browser's runtime cannot read an attribute whose type is in the assembly it is on.
             if (types[i].IsValueType || OperatingSystem.IsBrowser()) return;
-            var allowsNil = record.Types[i] is not { } declared || TypeRules.Accepts(NilValue.Instance, declared.Type, static (_, _) => false);
+            var allowsNil = record.Types[i] is not { } declared || Admit.Accepts(NilValue.Instance, declared.Type, static (_, _) => false);
             set(new CustomAttributeBuilder(nullable, [(byte)(allowsNil ? 2 : 1)]));
         }
 

@@ -52,6 +52,26 @@ public sealed partial class Evaluator
         return new(name, fields.MoveToImmutable(), types.MoveToImmutable(), isStruct, members);
     }
 
+    // How the entries of a record's (:meta ...) are written. What their keys are is only known when it runs.
+    private static void CheckRecordMetadata(List form)
+    {
+        var clauses = WithoutMeta(WithoutRecordDoc(form).Left).Clauses;
+        foreach (var item in WrittenFields(form))
+            if (MetaClause.Strip(item).Clause is { } said) clauses.Add(said);
+        foreach (var clause in clauses)
+        {
+            var skipped = clause.Count > 1 ? clause[1] switch
+            {
+                KeywordValue { Name: "union" } => 3,
+                KeywordValue { Name: "case" or "later" } => 2,
+                _ => 1
+            } : 1;
+            foreach (var entry in clause.ToArray().Skip(skipped))
+                foreach (var argument in MetaEntry(entry).Call.Rest)
+                    RequireLiteral(argument);
+        }
+    }
+
     // The fields of a defrecord as written, for what reads them without running it.
     internal static IEnumerable<SExprBase> WrittenFields(List form)
     {
@@ -360,7 +380,7 @@ public sealed partial class Evaluator
             if (type.Types[i] is not { } declared) continue;
             if (!Fits(values[i], declared.Type, type.Scope!, default))
             {
-                var found = Mismatch.Find(values[i], declared.Type, written: false);
+                var found = Admit.FirstRefusal(values[i], declared.Type, written: false);
                 if (found is { Trouble: Trouble.MissingKey or Trouble.Count })
                     throw EvalException.Blaming(
                         $"{type.Name}: {Where(found, declared.Name)} {Lacks(found)}",

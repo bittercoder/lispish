@@ -141,7 +141,7 @@ public sealed partial class Evaluator
     internal FormRegistry EditingForms => _forms.WithMacros(ShapeInSession, TakenInSession);
 
     // Whether the session has given a name to something of its own, whatever the library has by it.
-    private bool TakenInSession(string name) =>
+    internal bool TakenInSession(string name) =>
         TryGlobalValue(name, out var value)
         && !(_core.TryLookup(name, out var library) && ReferenceEquals(library, value));
 

@@ -55,34 +55,51 @@ public sealed partial class Evaluator
     },
             signature: ["x", "types"], doc: "The names of the case types of the union x that none of the types covers. It is empty for anything that is not a union.");
 
-    // (defunion-types Name Type...) makes a union type of existing types, with the name for the current scope. What
-    // defunion expands to, where its cases are types.
-    internal Symbol EvalDefunionTypes(List form, Environment env)
+    // How a defunion-types is written, without finding the types that it names.
+    internal static (Symbol Name, bool IsStruct, System.Collections.Generic.List<List> Members,
+        System.Collections.Generic.List<Symbol> Cases) ReadDefunionTypes(List form)
     {
         if (form.Count < 3 || form[1] is not Symbol { Package: null } name)
             throw new EvalException("defunion-types expects (defunion-types Name Type...)", form.Position);
-        RequireBindable(name, env);
-        foreach (var part in name.Name.Split('.')) RequireIdentifier(part, name, "defunion");
-        if (!DotNet.HasUnionTypes)
-            throw new EvalException("defunion: union types over .NET types need .NET 11 or later", form.Position);
 
-        var cases = new System.Collections.Generic.List<Type>();
-        var symbols = new System.Collections.Generic.List<Symbol>();
         var items = form.Rest.Rest;
         var isStruct = items is { IsEmpty: false, First: KeywordValue { Name: "struct" } };
         if (isStruct) items = items.Rest;
         var members = items.OfType<List>().Where(l => l is { IsEmpty: false, First: KeywordValue { Name: "members" } }).ToList();
         if (members.Count > 1)
             throw new EvalException("defunion: write the members of the union once, in one (:members ...)", members[1].Position);
+        var symbols = new System.Collections.Generic.List<Symbol>();
         foreach (var written in items.Where(i => !members.Contains(i)))
         {
             if (written is not Symbol { Package: null } caseName)
                 throw new EvalException($"defunion: expected the name of a type, got {written.ToSyntax()}", written.Position);
-            var type = DotNet.FindType(ExpandTypeName(caseName, env), caseName.Position);
-            if (cases.Contains(type))
-                throw new EvalException($"defunion: duplicate case type: {caseName.Name}", caseName.Position);
-            cases.Add(type);
+            if (symbols.Any(s => s.Name == caseName.Name)) throw DuplicateCaseType(caseName);
             symbols.Add(caseName);
+        }
+
+        return (name, isStruct, members, symbols);
+    }
+
+    private static EvalException DuplicateCaseType(Symbol name) =>
+        Misshapen($"defunion: duplicate case type: {name.Name}", name, "this type is already a case",
+            "Name each type once.");
+
+    // (defunion-types Name Type...) makes a union type of existing types, with the name for the current scope. What
+    // defunion expands to, where its cases are types.
+    internal Symbol EvalDefunionTypes(List form, Environment env)
+    {
+        var (name, isStruct, members, symbols) = ReadDefunionTypes(form);
+        RequireBindable(name, env);
+        foreach (var part in name.Name.Split('.')) RequireIdentifier(part, name, "defunion");
+        if (!DotNet.HasUnionTypes)
+            throw new EvalException("defunion: union types over .NET types need .NET 11 or later", form.Position);
+
+        var cases = new System.Collections.Generic.List<Type>();
+        foreach (var caseName in symbols)
+        {
+            var type = DotNet.FindType(ExpandTypeName(caseName, env), caseName.Position);
+            if (cases.Contains(type)) throw DuplicateCaseType(caseName);
+            cases.Add(type);
         }
 
         var declaration = TypeDef.Choice(env.ModuleName ?? "", name.Name,

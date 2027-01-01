@@ -46,6 +46,12 @@ internal interface ITypeSource
     // The shape of the macro that a name calls here, or null.
     Evaluator.SpecialForm? ShapeOf(Symbol head);
 
+    // Whether a name calls a macro of the program's, whose code is not read here.
+    bool IsMacro(Symbol head);
+
+    // What .NET says that a call of a static method gives, or null.
+    Inferred? StaticResult(List call);
+
     // The function of lispish.frames that a name calls here, by its own name, or null.
     string? FrameVerb(Symbol head);
 
@@ -66,7 +72,7 @@ internal sealed partial class Inference(ITypeSource source)
 
     private readonly Dictionary<int, Inferred?> _bound = [];
 
-    private readonly Dictionary<List, Inferred?> _calls = new(ReferenceEqualityComparer.Instance);
+    private Dictionary<List, Inferred?> _calls = new(ReferenceEqualityComparer.Instance);
 
     // What is being worked out, so that a definition in terms of itself ends.
     private readonly HashSet<int> _working = [];
@@ -111,6 +117,7 @@ internal sealed partial class Inference(ITypeSource source)
 
     public Inferred? TypeOf(SExprBase code)
     {
+        if (_given.TryGetValue(code, out var given)) return given;
         if (_depth > 40) return null;
         _depth++;
         try
@@ -140,6 +147,7 @@ internal sealed partial class Inference(ITypeSource source)
         if (!_bindings.TryGetValue(declaration, out var work) || !_working.Add(declaration)) return null;
         found = work();
         _working.Remove(declaration);
+        _probedBindings?.Add(declaration);
         return _bound[declaration] = found;
     }
 
@@ -179,6 +187,7 @@ internal sealed partial class Inference(ITypeSource source)
         if (call.First is not Symbol head) return null;
         if (source.DotNetCall(call) is { Signature: { Result: { } given } dotNet })
             return new(given, $"{dotNet.Name} returns {Unify.Show(given)}");
+        if (head.Package is not null && source.StaticResult(call) is { } stated) return stated;
         if (head.Name is ['.', .. var member] && arguments is [Symbol self] && source.Property(self, member) is { } property)
             return property;
         if (source.IsLanguage(head) && Form(head.Name, call, out var formed)) return formed;
@@ -302,6 +311,8 @@ internal sealed partial class Inference(ITypeSource source)
                 foreach (var added in arguments.Skip(1))
                     held = Unify.Join(held, TypeOf(added)?.Type ?? TypeExpr.Any);
                 return into with { Type = new NamedType(container.Name, held) };
+            case "nth" when arguments.Length is 2 or 3:
+                return Nth(arguments);
             case "get" when arguments.Length >= 2:
                 if (TypeOf(arguments[0]) is not { } target) return null;
                 if (target.Type is NamedType { Name: "Map", Arguments: [_, var value] })
@@ -349,6 +360,14 @@ internal sealed partial class Inference(ITypeSource source)
         if (signature.Name == "reduce" && given == 2 && parameters is [var f, var x, ..])
             return [f, x with { Name = "coll", Type = new UnionType(new NamedType("Seq", new TypeVariable("A")), TypeExpr.Nil) }];
         return parameters;
+    }
+
+    // What the types of the arguments settle of the variables in what is wanted of them.
+    public static Func<TypeVariable, TypeExpr?> Settled(IEnumerable<(TypeExpr Wanted, TypeExpr Given)> arguments)
+    {
+        var bindings = new Bindings();
+        foreach (var (wanted, given) in arguments) bindings.Match(wanted, given, new(given));
+        return variable => bindings[variable.Name]?.Type;
     }
 
     private sealed class Bindings
@@ -442,7 +461,7 @@ internal sealed partial class Inference(ITypeSource source)
 
             var asked = bindings.Apply(function.Result);
             if (!Unify.HasVariables(function.Result) && Unify.Never(gave.Type, function.Result))
-                source.Report(
+                Report(
                     $"{name}: {parameters[i].Name} must give {Unify.Show(asked)}, but {Said(arguments[i])} gives {Unify.Show(gave.Type)}",
                     PositionOf(arguments[i], call), $"this gives {Unify.Show(gave.Type)}", gave,
                     asked.ToString() == "Boolean"
@@ -551,7 +570,7 @@ internal sealed partial class Inference(ITypeSource source)
             if (parameter?.Type is not { } type) continue;
             var from = new Inferred(given[i], origin?.Why, origin?.At ?? default);
             if (callee is Callable.Program && !Unify.HasVariables(type) && Unify.Never(given[i], type))
-                source.Report(
+                Report(
                     $"{caller}: {name.Name} takes {Article(Unify.Show(type))}, but is given {Article(Unify.Show(given[i]))}",
                     PositionOf(name, call), $"this is called with each item", from,
                     $"Give {caller} items of {Unify.Show(type)}, or a function that takes {Article(Unify.Show(given[i]))}.");
@@ -580,7 +599,7 @@ internal sealed partial class Inference(ITypeSource source)
             var names = Suggest.Join([.. lacking.Select(c => c.Name)], "and");
             var hint = Suggest.DidYouMean(near);
             if (cases is [{ } only])
-                source.Report($"{only.Name} has no key :{key.Name}", at, $"{Said(written)} is {Article(only.Name)}", target,
+                Report($"{only.Name} has no key :{key.Name}", at, $"{Said(written)} is {Article(only.Name)}", target,
                     hint ?? (all.Count == 0
                         ? $"{only.Name} has no keys."
                         : $"{only.Name} has {Suggest.Join([.. all.Select(f => ":" + f)])}."));
@@ -590,12 +609,12 @@ internal sealed partial class Inference(ITypeSource source)
                 var message = $"{names} {(lacking.Count == 1 ? "has" : "have")} no key :{key.Name}";
                 // Where no case has it, running always throws, and no test of the case would help.
                 if (lacking.Count == cases.Count)
-                    source.Report(message, at, $"nothing that {said} can be has :{key.Name}", target,
+                    Report(message, at, $"nothing that {said} can be has :{key.Name}", target,
                         hint ?? (all.Count == 0
                             ? "None of its cases has keys."
                             : $"Its cases have {Suggest.Join([.. all.Select(f => ":" + f)], "and")}."));
                 else
-                    source.ReportStrict(message, at, $"{said} may be {Article(lacking[0].Name)}, which has no :{key.Name}",
+                    ReportStrict(message, at, $"{said} may be {Article(lacking[0].Name)}, which has no :{key.Name}",
                         target, hint ?? $"Take {said} apart with match, or ask with {lacking[0].Name}? first.");
             }
 

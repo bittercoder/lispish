@@ -94,9 +94,9 @@ internal static partial class DotNet
     // sequence is not run to see what is in it.
     private static bool IsOfDeclared(SExprBase value, TypeExpr type) => (value, type) switch
     {
-        (_, BoundedType bounded) => IsOfDeclared(value, bounded.Type) && TypeRules.AcceptsOwn(value, bounded, null),
+        (_, BoundedType bounded) => IsOfDeclared(value, bounded.Type) && Admit.AcceptsOwn(value, bounded, null),
         (_, WhereType where) => IsOfDeclared(value, where.Type),
-        (NilValue, _) => TypeRules.Accepts(value, type),
+        (NilValue, _) => Admit.Accepts(value, type),
         (_, UnionType union) => union.Choices.Any(c => IsOfDeclared(value, c)),
         (DotNetObject { Value: IDictionary entries }, NamedType { Name: "Map", Arguments: [var key, var held] }) =>
             entries.Keys.Cast<object>().All(k => IsOfDeclared(ToLispish(k), key) && IsOfDeclared(ToLispish(entries[k]), held)),
@@ -108,8 +108,43 @@ internal static partial class DotNet
             TypeRules.Items(value)!.All(i => IsOfDeclared(i, item)),
         // A .NET object that stands for a declared type is as much as .NET says.
         (DotNetObject, DeclaredType) => true,
-        _ => TypeRules.Accepts(value, type)
+        _ => Admit.Accepts(value, type)
     };
+
+    // What every static method of the name that takes so many arguments is said by .NET to give, where that is a value
+    // that Lispish has a type for.
+    internal static TypeExpr? StaticResult(Type type, string member, int count)
+    {
+        var fitting = StaticMembers(type, member).OfType<MethodInfo>()
+            .Where(m => !m.IsGenericMethod
+                && DotNetDeclarations.Takes([.. m.GetParameters().Where(p => !IsOutOnly(p))], count))
+            .ToArray();
+        // What is passed by reference is given back beside the result.
+        if (fitting.Any(m => m.GetParameters().Any(p => p.ParameterType.IsByRef && !p.IsIn))) return null;
+        var results = fitting.Select(ResultType).Distinct().ToArray();
+        return results is [var one] ? one : null;
+
+        static TypeExpr? ResultType(MethodInfo method)
+        {
+            var returned = method.ReturnType;
+            var valued = Nullable.GetUnderlyingType(returned);
+            var name = Type.GetTypeCode(valued ?? returned) switch
+            {
+                _ when (valued ?? returned).IsEnum => null,
+                TypeCode.Boolean => "Boolean",
+                TypeCode.Int16 or TypeCode.Int32 or TypeCode.Int64 => "Integer",
+                TypeCode.Double => "Double",
+                TypeCode.Decimal => "Decimal",
+                TypeCode.Char => "Char",
+                TypeCode.String => "String",
+                _ => returned == typeof(System.Numerics.BigInteger) ? "Integer" : null
+            };
+            if (name is null) return null;
+            TypeExpr result = new NamedType(name);
+            var nullable = valued is not null || returned == typeof(string) && !GivesValue(method);
+            return nullable ? TypeSubstitution.Union(result, TypeExpr.Nil) : result;
+        }
+    }
 
     /// <summary>
     /// The signature that the attributes of the public members of a name declare for a call of a number of arguments, or

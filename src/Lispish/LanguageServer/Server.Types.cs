@@ -37,7 +37,7 @@ internal sealed partial class Server
         var typeSource = new TypeSource();
         var called = new Dictionary<string, RecordStaticType?>(StringComparer.Ordinal);
         // A question is of the types alone, whatever mode its file is in.
-        var strict = question is null && SeverityOf("strict", Error) > 0 && IsStrict(file, lists);
+        var strict = question is null && SeverityOf("strict", Error) > 0 && IsStrict(file, text, lists);
         var inference = new Inference(typeSource) { Reassigned = reassigned, Strict = strict };
 
         void Emit(Diagnostic diagnostic, SourcePosition position, string detail, string code)
@@ -87,6 +87,8 @@ internal sealed partial class Server
         var writtenResults = new System.Collections.Generic.List<(ClosureValue Closure, List Form, SExprBase Last)>();
         // Those that give a type variable, of which a case of a match may say what it is.
         var variableResults = new System.Collections.Generic.List<(ClosureValue Closure, List Form, List Last)>();
+        // Those that return a type variable, which only a value of it can be.
+        var genericResults = new System.Collections.Generic.List<(ClosureValue Closure, SExprBase Last)>();
 
         // Each definition of the document, for the names of its types and its defaults.
         foreach (var (written, _, _, _) in resolver.Calls)
@@ -155,6 +157,9 @@ internal sealed partial class Server
                 && body.Last() is (Symbol or List or VectorValue or SetValue or MapValue) and var last
                 && !(body.First is Symbol { Name: var macro } && Evaluator.Unprefixed(macro) == "defmacro"))
                 writtenResults.Add((closure, body, last));
+            if (closure is { Returns.Type: TypeVariable }
+                && !(body.First is Symbol { Name: var maker } && Evaluator.Unprefixed(maker) == "defmacro"))
+                genericResults.Add((closure, body.Last()));
             if (closure is { Returns.Type: TypeVariable } && body.Last() is List branching)
                 variableResults.Add((closure, body, branching));
             if (closure.Types is null) continue;
@@ -215,6 +220,9 @@ internal sealed partial class Server
                 ? held
                 : OfSession(symbol);
         typeSource.Property = Property;
+        typeSource.IsMacro = head =>
+            head.Position.IsKnown && byStart.TryGetValue(index.Offset(head.Position), out var use) && !use.IsLocal
+            && (callees.TryGetValue(use.Name, out var known) ? known : callees[use.Name] = Callee(use.Name)) is { Macro: true };
         typeSource.BindingOf = DeclarationOf;
         // Asked of every call, so remembered by name.
         var languages = Remembered(name => file.Definitions.All(d => d.Name != name) && _crossFile.OriginOf(file, name) is null);
@@ -310,6 +318,15 @@ internal sealed partial class Server
             return DotNet.DeclaredSignature(type, member, instance, call.Count - 1 - taken, name) is { } signature
                 ? (signature, BindingList.Build([head, .. call.Skip(1 + taken)], call.Position))
                 : null;
+        };
+        typeSource.StaticResult = call =>
+        {
+            if (call.First is not Symbol { Package: { } package } head || reassigned.Contains(head.Name)
+                || Named(file, lists, quiet: true)(new Symbol(package) { Position = head.Position }) is not NamedType { Name: var typeName }
+                || BuiltInType.All.ContainsKey(typeName) || !DotNet.TryFindType(typeName, out var type)
+                || DotNet.StaticResult(type, head.Name, call.Count - 1) is not { } result)
+                return null;
+            return new(result, $"{head.ToSyntax()} returns {Unify.Show(result)}");
         };
         void Judged(string title, string code, string message, SourcePosition at, string label, Inferred origin, string hint) =>
             Emit(new Diagnostic(title)
@@ -446,17 +463,22 @@ internal sealed partial class Server
                 ? new(type, $"{name} is declared {type}")
                 : null;
 
+        var cells = new Dictionary<int, (Symbol Name, SExprBase Start)>();
+
         // What each name is bound to, for its type to be worked out from where it is asked.
         foreach (var (form, headIsLocal, _, _) in judged)
         {
             if (form.First is not Symbol head) continue;
             var language = !headIsLocal && typeSource.IsLanguage(head);
+            BindRest(form, head);
             if (head.Name == "let" && form.Count > 1 && BindingList.Items(form[1]) is { } bindings)
                 for (var i = 0; i + 1 < bindings.Count; i += 2)
-                    BindValue(bindings[i], bindings[i + 1]);
+                    BindEach(bindings[i], bindings[i + 1]);
+            else if (language && head.Name == "loop" && form.Count > 2 && BindingList.Items(form[1]) is { } looped)
+                BindLoop(form, [.. looped]);
             else if (form.Count == 3 && Evaluator.Unprefixed(head.Name) is var definer && DefinitionHeads.IsDefine(definer)
                      && !DefinitionHeads.IsAsync(definer))
-                BindValue(form[1] is List annotated && TypeSyntax.IsAnnotated(annotated)
+                BindEach(form[1] is List annotated && TypeSyntax.IsAnnotated(annotated)
                     ? TypeSyntax.Split(annotated).Parameter
                     : form[1], form[2]);
             else if (!headIsLocal && inference.BindShaped(form, BindPattern, BindValue)) continue;
@@ -485,6 +507,8 @@ internal sealed partial class Server
                 }
         }
 
+        BindCells();
+
         // Only once every name is bound, and before any type is asked for.
         foreach (var (form, headIsLocal, _, _) in judged)
             if (!headIsLocal)
@@ -492,6 +516,83 @@ internal sealed partial class Server
                 inference.Narrow(form);
                 inference.NarrowShaped(form);
             }
+
+        void BindEach(SExprBase name, SExprBase value)
+        {
+            if (Destructuring.IsPattern(name)) BindPattern(name, () => inference.TypeOf(value));
+            else
+            {
+                BindValue(name, value);
+                if (name is Symbol symbol) Cell(symbol, value);
+            }
+        }
+
+        void BindLoop(List loop, IReadOnlyList<SExprBase> bindings)
+        {
+            var carried = new System.Collections.Generic.List<(int At, Symbol Name, SExprBase Start)?>();
+            for (var i = 0; i + 1 < bindings.Count; i += 2)
+                if (bindings[i] is Symbol symbol && DeclarationOf(symbol) is { } at)
+                    carried.Add((at, symbol, bindings[i + 1]));
+                else
+                {
+                    BindPattern(bindings[i], () => null);
+                    carried.Add(null);
+                }
+
+            inference.BindLoop(loop, carried);
+        }
+
+        // The rest parameter of a function is a list of what its type says.
+        void BindRest(List form, Symbol head)
+        {
+            var word = Evaluator.Unprefixed(head.Name);
+            var parameters = DefinitionHeads.IsLambda(word) && form.Count > 1 ? BindingList.Items(form[1])
+                : DefinitionHeads.IsDefn(word) && word != "defmacro" && form.Count > DefnLayout.ParametersAt(form)
+                    ? BindingList.Items(form[DefnLayout.ParametersAt(form)])
+                    : null;
+            if (parameters is null) return;
+            var rest = Array.FindIndex(parameters.ToArray(), Evaluator.IsRestMarker);
+            if (rest < 0 || rest + 1 >= parameters.Count) return;
+            var (written, type) = parameters[rest + 1] is List annotated && TypeSyntax.IsAnnotated(annotated)
+                ? TypeSyntax.Split(annotated)
+                : (parameters[rest + 1], null);
+            if (written is not Symbol name || DeclarationOf(name) is not { } at) return;
+            // That it is a list is plain from the &, so no hint says so.
+            obvious.Add(at);
+            inference.Bind(at, () =>
+            {
+                var item = type is not null && typeSource.ReadType(type, []) is { } read ? read : TypeExpr.Any;
+                return new(new NamedType("List", item), $"{name.Name} gathers the arguments after &");
+            });
+        }
+
+        // An atom that the file only reads and writes by name holds what is written to it.
+        void Cell(Symbol name, SExprBase value)
+        {
+            if (value is List { Count: >= 2, First: Symbol { Name: "atom" } atom } made && typeSource.IsLanguage(atom)
+                && DeclarationOf(name) is { } at && (file.ModuleName is null || !file.Exports.Contains(name.Name)))
+                cells[at] = (name, made[1]);
+        }
+
+        void BindCells()
+        {
+            if (cells.Count == 0) return;
+            var uses = new Dictionary<int, int>();
+            var writes = cells.Keys.ToDictionary(at => at, _ => new System.Collections.Generic.List<List>());
+            foreach (var (form, headIsLocal, _, _) in judged)
+                if (!headIsLocal && form is { Count: >= 2, First: Symbol { Name: "deref" or "reset!" or "swap!" or "compare-and-set!" } head }
+                    && typeSource.IsLanguage(head) && form[1] is Symbol target && DeclarationOf(target) is { } at
+                    && writes.TryGetValue(at, out var written))
+                {
+                    uses[at] = uses.GetValueOrDefault(at) + 1;
+                    if (head.Name != "deref") written.Add(form);
+                }
+
+            foreach (var (at, (name, start)) in cells)
+                if (resolver.Resolve(at) is { } resolution
+                    && resolution.Occurrences.Count(o => !o.IsDeclaration) == uses.GetValueOrDefault(at))
+                    inference.BindCell(at, name, start, writes[at]);
+        }
 
         void BindValue(SExprBase name, SExprBase value)
         {
@@ -593,6 +694,7 @@ internal sealed partial class Server
                 foreach (var wrong in Evaluator.UnfitArguments(closure, written, macro ? _ => null : KnownAs,
                          typeSource.IsLanguage))
                     Report(wrong);
+                if (!macro) JudgeArities(closure, written);
                 if (closure.Rules is { } rules && Evaluator.BrokenRule(
                         CallSignature.Of(closure.Name ?? name, closure.Written()) with { Rules = rules }, written) is { } broken)
                     Emit(broken.Diagnostic, broken.Position, broken.Detail, "argument-rule");
@@ -606,6 +708,62 @@ internal sealed partial class Server
                 if (library.Rules.Count > 0 && Evaluator.BrokenRule(library, written) is { } broken)
                     Emit(broken.Diagnostic, broken.Position, broken.Detail, "argument-rule");
             }
+        }
+
+        // A function given where one that is called with another number of arguments is declared.
+        void JudgeArities(ClosureValue closure, List call)
+        {
+            if (closure.Types is not { } types) return;
+            foreach (var (place, argument) in Evaluator.Placed(closure, call))
+                if (types.Each[place] is { } declared
+                    && Mismatch.Held(declared.Type) is FunctionType { Rest: null, Keys: null } asked
+                    && ParametersOf(argument) is { } parameters
+                    && Evaluator.UnfitArity(Evaluator.CalledName(closure, call), declared, asked, argument, parameters) is { } wrong)
+                    Report(wrong);
+        }
+
+        // The parameters of a function that is written where it is given, or is the program's.
+        IEnumerable<SExprBase>? ParametersOf(SExprBase given)
+        {
+            if (given is List { Count: >= 3, First: Symbol { Name: "fn" or "lambda" } } lambda)
+                return BindingList.Items(lambda[1]);
+            if (given is not Symbol { Position.IsKnown: true } name
+                || !byStart.TryGetValue(index.Offset(name.Position), out var use) || use.IsLocal || reassigned.Contains(use.Name)
+                || file.Definitions.Where(d => d.Name == use.Name && d.SymbolKind != 6).Take(2).ToList() is not [{ Broken: false } definition]
+                || lists.At(definition.Start) is not { Count: > 2, First: Symbol head } form)
+                return null;
+            var word = Evaluator.Unprefixed(head.Name);
+            if (DefinitionHeads.IsDefn(word))
+                return form.Count > DefnLayout.ParametersAt(form)
+                    ? TextDefinition.Parameters(form, word) is List made ? made : null
+                    : null;
+            // Not (define (name a) (fn ...)), which gives a function rather than being it.
+            return DefinitionHeads.IsDefine(word) && (form[1] is Symbol || form[1] is List named && TypeSyntax.IsAnnotated(named))
+                   && form[2] is List { Count: >= 3, First: Symbol { Name: "fn" or "lambda" } } bound
+                ? BindingList.Items(bound[1])
+                : null;
+        }
+
+        foreach (var (form, headIsLocal, _, span) in judged)
+            if (!headIsLocal && !skipped.Holds(span) && !thrown.Holds(span)
+                && form is { Count: 3, First: Symbol { Name: "set!" } setter } && typeSource.IsLanguage(setter)
+                && form[1] is Symbol { Position.IsKnown: true } target
+                && resolver.Resolve(index.Offset(target.Position)) is { Declaration: { } declaration } resolution
+                && resolution.Occurrences.Count(o => o.IsDeclaration) == 1
+                && declaredAt.GetValueOrDefault(declaration.Range.Start) is { } assigned
+                && Evaluator.Unfit("set!", assigned, form[2], form, KnownAs, typeSource.IsLanguage) is { } refused)
+                Report(refused);
+
+        foreach (var (closure, last) in genericResults)
+        {
+            if (!last.Position.IsKnown || thrown.Holds(new TextRange(index.Offset(last.Position), index.Offset(last.Position))))
+                continue;
+            var literal = TypeSyntax.IsLiteral(last) || last is VectorValue or MapValue or SetValue;
+            var given = last is Symbol && !literal ? DeclaredAs(last)?.Type : null;
+            if (!literal && (given is null || given.Equals(TypeExpr.Any) || given.Equals(closure.Returns!.Type)
+                             || given is not TypeVariable && Unify.HasVariables(given)))
+                continue;
+            Report(Evaluator.NotOfVariable(closure.Name ?? "the function", closure.Returns!, last, given));
         }
 
         foreach (var (closure, form, last) in writtenResults)
@@ -651,7 +809,7 @@ internal sealed partial class Server
                 || thrown.Holds(new TextRange(index.Offset(member.Written.Position), index.Offset(member.Written.Position)))
                 || KnownAs(last) is { } given && !ConvertsNot(given.Type, meant))
                 continue;
-            if (Evaluator.Unfit(member.Name, new DeclaredParameter("returns", meant, Unify.Show(meant), member.ReturnsElsewhere ? default : at), last, member.Written,
+            if (Evaluator.Unfit(member.Name, new DeclaredParameter(Evaluator.TheResult, meant, Unify.Show(meant), member.ReturnsElsewhere ? default : at), last, member.Written,
                     KnownAs, typeSource.IsLanguage) is { } wrong)
                 Report(wrong);
         }
@@ -722,14 +880,12 @@ internal sealed partial class Server
                 && !baseCalls.Contains(form))
                 inference.TypeOf(form);
 
-        // One that is inside something does not turn the mode on, so it is said wherever it is.
+        // A clause that is not at the start says nothing, so it is said wherever it is.
         foreach (var (form, headIsLocal, _, span) in judged)
-            if (!headIsLocal && form.First is Symbol { Name: "strict" } word && typeSource.IsLanguage(word)
-                && syntax.Top.All(n => n.Start != span.Start))
-            {
-                var wrong = Evaluator.StrictOutOfPlace(form);
+            if (!headIsLocal && form.First is Symbol head && Evaluator.Unprefixed(head.Name) == "language"
+                && typeSource.IsLanguage(head)
+                && LanguageClause.Misplaced(form, text, span.Start) is { } wrong)
                 Emit(wrong.Diagnostic, wrong.Position, wrong.Detail, "bad-form");
-            }
 
         if (strict)
             StrictRules(new StrictFile(file, text, index, lists, resolver, inference, typeSource, KnownAs, DeclarationOf,
@@ -997,6 +1153,10 @@ internal sealed partial class Server
 
         public Func<Symbol, int?> BindingOf { get; set; } = static _ => null;
 
+        public Func<Symbol, bool> IsMacro { get; set; } = static _ => false;
+
+        public Func<List, Inferred?> StaticResult { get; set; } = static _ => null;
+
         public Func<Symbol, Callable?> CalleeOf { get; set; } = static _ => null;
         public Func<List, (CallSignature, List)?> DotNetCall { get; set; } = static _ => null;
 
@@ -1025,6 +1185,10 @@ internal sealed partial class Server
         Inferred? ITypeSource.Declared(Symbol name) => Declared(name);
 
         int? ITypeSource.BindingOf(Symbol name) => BindingOf(name);
+
+        bool ITypeSource.IsMacro(Symbol head) => IsMacro(head);
+
+        Inferred? ITypeSource.StaticResult(List call) => StaticResult(call);
 
         Callable? ITypeSource.CalleeOf(Symbol head) => CalleeOf(head);
         (CallSignature, List)? ITypeSource.DotNetCall(List call) => DotNetCall(call);

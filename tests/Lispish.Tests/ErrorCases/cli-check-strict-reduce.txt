@@ -1,0 +1,12 @@
+error: Unknown value
+  ┌─ cli-check-strict-reduce.lsp:2:29
+  │
+2 │ (defn total [x] (reduce + 0 x))
+  │                             ^ the type of x is unknown until it runs
+
+reduce: coll takes a sequence or nil, and the type of x is unknown until it runs
+
+Declare what x takes, or check it with expect or matches? before the call.
+
+    (defn total [(x :type (or Seq nil))] (reduce + 0 x))
+Checked 1 file: 1 error.

@@ -70,19 +70,19 @@
 ; item. Without an initial value the first item is the start, and no items at all give nil.
 (defn reduce
   "Folds the items into one value: f is given the total so far and the next item. Without an initial value the first item is the start, and no items give nil."
-  [f x & more]
-  (unless (or (empty? more) (empty? (rest more)))
+  [f x & coll]
+  (unless (or (empty? coll) (empty? (rest coll)))
     (%too-many "reduce" "(reduce f items) or (reduce f initial items)"))
   (check-arg f (%function? f) "a function")
-  (if (empty? more)
+  (if (empty? coll)
       (check-arg x (%seqable? x) "a collection" :hint (%collection-hint x))
-      (check-arg more (%seqable? (first more)) "a collection" :hint (%collection-hint (first more))))
+      (check-arg coll (%seqable? (first coll)) "a collection" :hint (%collection-hint (first coll))))
   (let [loop (fn [total items]
                (if (empty? items) total (loop (f total (first items)) (rest items))))]
-    (if (empty? more)
+    (if (empty? coll)
         (let [items (cached-seq x)]
           (if (empty? items) nil (loop (first items) (rest items))))
-        (loop x (cached-seq (first more))))))
+        (loop x (cached-seq (first coll))))))
 
 ; (range), (range end), (range start end) or (range start end step): numbers counting up, or down for a negative
 ; step, stopping before end. With no end it never stops, so take what is needed.

@@ -79,7 +79,7 @@ public sealed class MatchCoverageTests
     [Theory]
     [InlineData("(defn f [(xs :type (List Integer))] :returns Integer (match xs (System.Collections.IEnumerable l) 1))")]
     [InlineData("(defunion Box<T> (box (v :type T)))\n(defn f [(x :type (or (Box Integer) (Box String)))] :returns Integer (match x (box (System.String s)) 1 (box v) 2))")]
-    public void Strict_says_nothing_of_what_it_cannot_tell(string source) => Assert.Empty(Found("(strict)\n" + source));
+    public void Strict_says_nothing_of_what_it_cannot_tell(string source) => Assert.Empty(Found("(language :types :strict)\n" + source));
 
     [Fact]
     public void Types_of_the_programs_own_are_not_taken_to_cover_each_other() => Assert.Empty(Found("""
@@ -97,7 +97,7 @@ public sealed class MatchCoverageTests
     public void Strict_asks_for_what_the_declared_type_shows(string source, string missing)
     {
         Assert.Empty(Found(source));
-        var strict = "(strict)\n" + source;
+        var strict = "(language :types :strict)\n" + source;
         var found = Assert.Single(Found(strict));
         Assert.Equal($"match: not exhaustive, missing {missing}", found.Whole!.Text);
         Assert.DoesNotContain(Found(Fixed(strict, found)), f => f.Whole!.Title == "Match does not cover every case");
@@ -107,7 +107,7 @@ public sealed class MatchCoverageTests
     [InlineData("(defn f [(x :type (or String Int32))] :returns Integer (match x (System.String s) 1 (System.Uri u) 2 :else 3))", "(System.Uri u)")]
     public void Strict_warns_of_a_clause_that_the_type_rules_out(string source, string clause)
     {
-        var found = Assert.Single(Found("(strict)\n" + source));
+        var found = Assert.Single(Found("(language :types :strict)\n" + source));
         Assert.Equal(2, found.Severity);
         Assert.Contains($"fits {clause}", found.Whole!.Text);
     }
@@ -136,7 +136,7 @@ public sealed class MatchCoverageTests
     public void The_suggested_clause_runs(string setup, string type, string value)
     {
         var other = type == "String" ? "Boolean System.Boolean" : "String System.String";
-        var source = $"(strict)\n{setup}\n(defn f [(x :type (or {other.Split(' ')[0]} {type}))] "
+        var source = $"(language :types :strict)\n{setup}\n(defn f [(x :type (or {other.Split(' ')[0]} {type}))] "
             + $"(match x ({other.Split(' ')[1]} s) s))";
         var found = Assert.Single(Found(source), f => f.Whole!.Title == Uncovered);
 
@@ -152,7 +152,7 @@ public sealed class MatchCoverageTests
     public void No_clause_is_offered_for_a_type_that_cannot_head_a_pattern()
     {
         var found = Assert.Single(Found(
-            "(strict)\n(defn f [(x :type (or String {:a Integer}))] (match x (System.String s) s))"), f => f.Whole!.Title == Uncovered);
+            "(language :types :strict)\n(defn f [(x :type (or String {:a Integer}))] (match x (System.String s) s))"), f => f.Whole!.Title == Uncovered);
 
         Assert.Empty(found.Fixes);
     }
@@ -186,7 +186,7 @@ public sealed class MatchCoverageTests
     private static void Judges(string source, string? missing, string call)
     {
         var expected = missing is null ? null : $"match: not exhaustive, missing {missing}";
-        foreach (var mode in new[] { "", "(strict)\n" })
+        foreach (var mode in new[] { "", "(language :types :strict)\n" })
         {
             var found = Found(mode + source).Where(f => f.Severity == 1).Select(f => f.Whole!.Text).ToList();
             Assert.Equal(expected is null ? [] : [expected], found);
@@ -236,7 +236,7 @@ public sealed class MatchCoverageTests
             (defn f [(v :type V)] :returns Integer (match v (Sh s) 1))
             """;
         var expected = missing is null ? null : $"match: not exhaustive, missing {missing}";
-        var found = Found("(strict)\n" + source).Where(f => f.Severity == 1).Select(f => f.Whole!.Text);
+        var found = Found("(language :types :strict)\n" + source).Where(f => f.Severity == 1).Select(f => f.Whole!.Text);
         Assert.Equal(expected is null ? [] : [expected], found);
 
         using var evaluator = new Evaluator();

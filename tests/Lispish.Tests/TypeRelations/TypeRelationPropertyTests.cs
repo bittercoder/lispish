@@ -44,6 +44,16 @@ public sealed class TypeRelationPropertyTests
         }
     }
 
+    [Fact]
+    public void RelateAgreesWithAdmission()
+    {
+        using var samples = new TypeSamples();
+        var found = new Failures(samples);
+        found.CheckRelate();
+
+        Assert.Equal("", found.Listed());
+    }
+
     private static string SourceFolder([CallerFilePath] string file = "") => Path.GetDirectoryName(file)!;
 
     private sealed class Failures
@@ -73,6 +83,30 @@ public sealed class TypeRelationPropertyTests
                     if (!Admits(given, member)) Fail("Accepts refuses a member", Kind(given), $"{given} <- {Written(member)}");
 
                 for (var b = 0; b < _samples.Length; b++) Pair(a, b);
+            }
+        }
+
+        public void CheckRelate()
+        {
+            for (var a = 0; a < _samples.Length; a++)
+            for (var b = 0; b < _samples.Length; b++)
+            {
+                var (given, wanted) = (_samples[a].Type, _samples[b].Type);
+                var (kinds, pair) = ($"{Kind(given)} -> {Kind(wanted)}", $"{given} -> {wanted}");
+                if (Asked("Relate", kinds, pair, () => (Answer?)Relations.Relate(given, wanted).Answer) is { } answer)
+                {
+                    var missed = _taken[a].Where(i => !_admitted[b][i]).ToList();
+                    var shared = _taken[a].Where(i => _admitted[b][i]).ToList();
+                    if (answer == Answer.Yes && missed.Count > 0)
+                        Fail("Relate says Yes, a value is refused", kinds, $"{pair}: {Written(_values[missed[0]])}");
+                    if (answer == Answer.No && shared.Count > 0)
+                        Fail("Relate says No, a value fits both", kinds, $"{pair}: {Written(_values[shared[0]])}");
+                }
+
+                var either = new UnionType(given, wanted);
+                if (Asked("Relate", kinds, pair, () => (Answer?)Relations.Relate(given, either).Answer) is { } widened
+                    && widened != Answer.Yes)
+                    Fail("Relate does not say Yes of a type into a union with it", kinds, $"{given} -> {either}: {widened}");
             }
         }
 
@@ -111,7 +145,7 @@ public sealed class TypeRelationPropertyTests
 
         private bool Admits(TypeExpr type, SExprBase value) =>
             Asked("Accepts", Kind(type), $"{type} <- {Written(value)}",
-                () => (bool?)TypeRules.Accepts(value, type, _passes)) == true;
+                () => (bool?)Admit.Accepts(value, type, _passes)) == true;
 
         private T? Asked<T>(string question, string kinds, string example, Func<T?> ask) where T : struct
         {

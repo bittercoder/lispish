@@ -52,6 +52,8 @@ internal sealed partial class Server
 
         var bindings = new HashSet<int>(); // lists of fstr and $ that start with a name they bind
         var calls = resolver.Calls;
+        var unions = new Evaluator.NotedUnions();
+        var top = forms.Select(f => index.Offset(f.Position)).ToHashSet();
         // The resolver reads another parse, so the lists are told apart by where they are written.
         foreach (var (written, local, step, canWait) in calls.OrderBy(c => index.Offset(c.Form.Position)))
         {
@@ -82,9 +84,13 @@ internal sealed partial class Server
                 continue;
 
             // Where not every name the program has can be told, only a reserved name is sure to mean the form.
+            unions.AtTop = top.Contains(range.Start);
+            // A record replaces a case of its name.
+            if (unions.AtTop && name is "defrecord" && written.Count > 1 && written[1] is Symbol record)
+                unions.Cases.Remove(record.Name);
             if (macro is null && !own
                 && (names.Complete || Evaluator.IsReserved(head.Name) || OldForms.IsOldHead(head.Name)))
-                Report(list => Evaluator.ShapeError(list, Scope(), own: false), written);
+                Report(list => Evaluator.ShapeError(list, Scope(), own: false, unions), written);
         }
 
         // (defun name (a b) body), which is one mistake, so nothing inside it is reported.

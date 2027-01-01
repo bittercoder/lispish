@@ -13,23 +13,30 @@ internal sealed partial class Server
         return this;
     }
 
-    private readonly Dictionary<string, (DateTime Written, bool Strict)> _strictProjects = [];
+    private readonly Dictionary<string, (DateTime Written, bool? Strict)> _strictProjects = [];
 
-    private bool IsStrict(FileInfo file, SourceLists lists)
+    // The file's own (language ...) comes before its project's (:language ...), which comes before the default.
+    private bool IsStrict(FileInfo file, string text, SourceLists lists)
     {
         if (_allStrict) return true;
+        bool? own;
         try
         {
-            if (lists.Forms.Any(f => f is List { Count: 1, First: Symbol { Name: "strict" } })) return true;
+            own = LanguageClause.StrictIn(lists.Forms, text);
         }
         catch (ParseException)
         {
-            return false;
+            own = null;
         }
 
+        return own ?? ProjectStrict(file) ?? LanguageClause.DefaultTypes == "strict";
+    }
+
+    private bool? ProjectStrict(FileInfo file)
+    {
         if (!Uri.TryCreate(file.Uri, UriKind.Absolute, out var uri) || !uri.IsFile
             || Path.GetDirectoryName(uri.LocalPath) is not { } folder || Project.FindAbove(folder) is not { } project)
-            return false;
+            return null;
         try
         {
             var written = File.GetLastWriteTimeUtc(project);
@@ -40,8 +47,8 @@ internal sealed partial class Server
         catch (Exception e) when (e is EvalException or IOException or UnauthorizedAccessException)
         {
             // The project file says for itself what is wrong with it, and is not read again until it changes.
-            _strictProjects[project] = (File.GetLastWriteTimeUtc(project), false);
-            return false;
+            _strictProjects[project] = (File.GetLastWriteTimeUtc(project), null);
+            return null;
         }
     }
 
@@ -210,7 +217,8 @@ internal sealed partial class Server
             if (wanted is DeclaredType { Protocol: { } protocol }) Satisfies(function, parameter, protocol, argument);
             if (!Asks(wanted) || argument is not (Symbol or List { IsEmpty: false }) || !argument.Position.IsKnown) return;
             var composed = ReferenceEquals(argument, threaded);
-            if (knownAs(argument) is { } known && !known.Type.Equals(TypeExpr.Any)) return;
+            var held = knownAs(argument)?.Type;
+            if (held is not null && !held.Equals(TypeExpr.Any)) return;
             int? declaration = null;
             if (argument is Symbol symbol)
             {
@@ -234,6 +242,19 @@ internal sealed partial class Server
                         [new Edit(named.Position, named.Name.Length, $"({named.Name} :type {wanted})")], Confidence.Likely)
                     : new Fix($"Check it with (expect {wanted} ...)",
                         [new Edit(argument.Position, written.Length, $"(expect {wanted} {written})")], Confidence.Likely));
+            if (held is not null && SomeCaseOf(held, wanted) is var (union, one))
+            {
+                var may = $"{said} is {Inference.Article(union)}, which may not be {Inference.Article(one)}";
+                Add(new Diagnostic("Value that may not fit")
+                {
+                    Primary = new Label(shownAt, may),
+                    Text = $"{function.Name}: {parameter} takes {Inference.Article(Unify.Show(wanted))}, and {may}",
+                    Hint = $"Take it apart with match, or check it with {one}? or expect before the call.",
+                    Fixes = fixes
+                }, shownAt, Error);
+                return;
+            }
+
             Add(new Diagnostic("Unknown value")
             {
                 Primary = new Label(shownAt, $"the type of {said} is unknown until it runs"),
@@ -244,6 +265,14 @@ internal sealed partial class Server
                 Fixes = fixes
             }, shownAt, Error);
         }
+
+        // A union and the case of it that is wanted, where that is what is known of a value and asked of it. A union with
+        // no type parameters has no type to judge by, only its declaration.
+        static (string Union, string Case)? SomeCaseOf(TypeExpr held, TypeExpr wanted) =>
+            held.Declared is { Definition: { Kind: TypeDefKind.Sum } sum, CaseName: null }
+            && wanted.Declared is { CaseName: { } one } use && SumTypes.SameDefinition(sum, use.Definition)
+                ? (sum.Name, one)
+                : null;
 
         // A value of a known type that the file gives no methods to. Others may give it them later.
         void Satisfies(Symbol function, string parameter, string protocol, SExprBase argument)

@@ -44,6 +44,7 @@ public sealed partial class Evaluator
         foreach (var signature in Signatures(form))
         {
             var read = ReadSignature(signature);
+            RequireApart((Symbol)form[1], read.Function, read.Parameters, signature);
             foreach (var type in read.Types ?? [])
                 if (type is not null) TypeSyntax.Read(type);
             if (read.Returns is not null) TypeSyntax.Read(read.Returns);
@@ -89,6 +90,17 @@ public sealed partial class Evaluator
         return (function, parameters, types, returns, doc);
     }
 
+    private static void RequireApart(Symbol protocol, Symbol function, List parameters, SExprBase signature)
+    {
+        if (parameters.IsEmpty)
+            throw new EvalException(
+                $"defprotocol: {function.Name} needs at least one parameter", signature.Position);
+        if (function.Name == protocol.Name)
+            throw Misshapen($"defprotocol: a function cannot have the same name as the protocol: {protocol.Name}",
+                function, "this is the protocol's name too",
+                "Name the function for what it does, as in (defprotocol Shown (show [x])).");
+    }
+
     // The type that a protocol's name stands for: whatever satisfies? says is one. The protocol is asked for as a value is
     // judged, as a signature may name the one that it is part of before it is made.
     private DeclaredType ProtocolType(string written, string name, Func<ProtocolValue> protocol) => new(written, null,
@@ -123,15 +135,9 @@ public sealed partial class Evaluator
         foreach (var signature in signatures)
         {
             var (function, parameters, types, returns, doc) = ReadSignature(signature);
-            if (parameters.IsEmpty)
-                throw new EvalException(
-                    $"defprotocol: {function.Name} needs at least one parameter", signature.Position);
+            RequireApart(name, function, parameters, signature);
             RequireBindable(function, env);
             RequireParameterNames(parameters, "defprotocol", env);
-            if (function.Name == name.Name)
-                throw new EvalException(
-                    $"defprotocol: a function cannot have the same name as the protocol: {name.Name}",
-                    function.Position);
             if (functions.Any(f => f.Name == function.Name))
                 throw new EvalException($"defprotocol: duplicate function: {function.Name}", function.Position);
             if (env.TryLookup(function.Name, out var existing) && existing is GenericFunction)
@@ -180,6 +186,15 @@ public sealed partial class Evaluator
     {
         if (form.Count < 3)
             throw Misshapen("extend expects (extend type protocol (function [parameter...] body...)...)", form);
+    }
+
+    // Without running, what records there are is not known, so only a name that no record is likely to have is refused.
+    internal static void RequireExtendType(List form)
+    {
+        RequireExtendParts(form);
+        if (form[1] is Symbol { Package: null, Name: "String" or "Boolean" or "System.String" or "System.Int32"
+                or "System.Int64" or "System.Double" or "System.Boolean" } type)
+            RefuseExtendedType(type, "extend");
     }
 
     // (extend type protocol (function [parameter...] body...)...) adds a method to every function of the protocol,

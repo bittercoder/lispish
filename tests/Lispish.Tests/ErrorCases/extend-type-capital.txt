@@ -1,0 +1,9 @@
+error: Unknown type
+  ┌─ extend-type-capital.lsp:2:9
+  │
+2 │ (extend String Shout (shout [s] s))
+  │         ^^^^^^ extend knows no type by this name
+
+extend writes this type as string.
+
+    (extend string Shout (shout [s] s))

@@ -31,6 +31,9 @@ public sealed partial class SignatureHelper(Evaluator evaluator)
 {
     private readonly FormRegistry? _forms;
 
+    // The types found while answering one question, as each way of calling asks after the same arguments.
+    private readonly Dictionary<(string, int, string), TypeExpr?> _asked = [];
+
     /// <summary>The forms there are, and the shapes of the macros that the text may call.</summary>
     internal FormRegistry Forms
     {
@@ -83,7 +86,7 @@ public sealed partial class SignatureHelper(Evaluator evaluator)
 
     private Completer Completer => new(evaluator)
     {
-        Imported = Imported, Forms = Forms, RequiredConstraints = RequiredConstraints
+        Imported = Imported, Forms = Forms, RequiredConstraints = RequiredConstraints, Asked = _asked
     };
 
     /// <summary>The signature of the innermost call around the cursor, or null outside a call.</summary>
@@ -124,6 +127,8 @@ public sealed partial class SignatureHelper(Evaluator evaluator)
 
     private IEnumerable<(IReadOnlyList<SignatureLine> Lines, int Chosen)> CallsAround(string text, int cursor)
     {
+        // What a session has may have changed since the last question.
+        _asked.Clear();
         cursor = Math.Clamp(cursor, 0, text.Length);
         // In the braces of a template, what is written is code. InTemplate keeps offsets, and the calls around the
         // template are found there too.
@@ -191,11 +196,16 @@ public sealed partial class SignatureHelper(Evaluator evaluator)
                 continue;
             }
 
-            if (locals.Contains(name)) continue;
-
-            if (FormHelp.MemberForm(text, list) is null && completer.InheritedSignature(text, list, cursor) is { } inherited)
+            // A method that is being declared or written is named by its type, whatever else has the name.
+            if (MemberLine(text, list, cursor) is { } member)
             {
-                yield return ([inherited], 0);
+                yield return ([member], 0);
+                continue;
+            }
+
+            if (locals.Contains(name))
+            {
+                if (LocalFunctionLine(text, list, name, cursor) is { } local) yield return ([local], 0);
                 continue;
             }
 
@@ -222,6 +232,7 @@ public sealed partial class SignatureHelper(Evaluator evaluator)
                     ? DefinedIn(text, syntax, target) ?? Elsewhere?.Invoke(target, function.Start) ?? RequiredOrSession(text, target)
                     : null);
             if (forwarded is { } passed) (ways, chosenWay) = ([passed.Signature], 0);
+            ways = [.. ways.Select(way => Filled(way, text, list, cursor))];
             var excluded = ExcludedAt(ways[chosenWay], text, list, cursor);
             var shownWays = ways.Select(w => (w.Name, Parameters: FormHelp.ShownOptions([.. w.Words]))).ToList();
             if (excluded is not null)
@@ -419,7 +430,9 @@ public sealed partial class SignatureHelper(Evaluator evaluator)
     {
         var written = Math.Max(0, call.Children.Skip(1).Count(c => c.End < cursor) - method.Skip);
         var chosen = method.Overloads.FindIndex(o => o.Count > written || o.Count > 0 && o[^1].StartsWith("& "));
-        if (chosen < 0) chosen = method.Overloads.Count - 1;
+        // Those that can fit come first, so the first of the longest is one of them where any is.
+        var most = method.Overloads.Max(o => o.Count);
+        if (chosen < 0) chosen = method.Overloads.FindIndex(o => o.Count == most);
 
         var name = (method.Skip == 1 ? "." : "") + method.Name;
         var hint = method.Overloads.Count > 1 ? $"{method.Overloads.Count} overloads" : null;
@@ -473,7 +486,7 @@ public sealed partial class SignatureHelper(Evaluator evaluator)
             else if ((TextDefinition.Case(text, form, name) ?? TextDefinition.Of(text, form)) is { } definition
                 && text[definition.Name.Start..definition.Name.End] == name)
                 return SignatureOf(name, text, definition);
-        return null;
+        return ProtocolText.Find(text, syntax, name)?.Signature;
     }
 
     internal static CallSignature SignatureOf(string name, string text, TextDefinition.Found definition)
@@ -491,9 +504,12 @@ public sealed partial class SignatureHelper(Evaluator evaluator)
             return ComputedTypes.Resolve(
                 word == "defmacro" ? signature.Returning(ResultWritten(text, definition)) : signature, named);
         var result = ResultWritten(text, definition);
+        var written = definition.Name.Start;
+        while (written < text.Length && !Highlighter.EndsName(text, written)) written++;
         return ComputedTypes.Resolve(signature.Returning(result) with
         {
-            IsFunction = true, CanDeclareResult = result is null, IsAwaited = DefinitionHeads.IsAsync(word)
+            IsFunction = true, CanDeclareResult = result is null, IsAwaited = DefinitionHeads.IsAsync(word),
+            TypeVariables = GenericName.Split(text[definition.Name.Start..written]).Variables
         }, named);
     }
 

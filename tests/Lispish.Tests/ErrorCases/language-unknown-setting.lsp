@@ -1,0 +1,1 @@
+(language :type :strict)

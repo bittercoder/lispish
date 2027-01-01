@@ -18,6 +18,18 @@ public class EditorHelpTests
     }
 
     [Theory]
+    [MemberData(nameof(EditorHelpRows.AllOrdered), MemberType = typeof(EditorHelpRows))]
+    public void The_playground_puts_them_first(int index, bool closed)
+    {
+        var (setup, code, cursor, first) = EditorHelpRows.OrderedRow(index, closed);
+        var session = new PlaygroundSession(_ => { });
+
+        var found = session.Complete(setup + code, setup.Length + cursor);
+
+        Assert.Equal(first.Order(), found.Items.Take(first.Length).Order());
+    }
+
+    [Theory]
     [InlineData("(defn f [(x :type (or String (List Integer)))] x)")]
     [InlineData("(defn f [(x :type (or String (List Integer")]
     public void Types_are_coloured_as_types(string source)

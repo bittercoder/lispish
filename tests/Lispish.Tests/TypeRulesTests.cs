@@ -39,18 +39,18 @@ public class TypeRulesTests
     [InlineData("\"x\"", "System.IComparable", true)]
     [InlineData("100000000000000000000", "Integer", true)]
     public void AValueIsAcceptedByTheNameOfItsType(string value, string type, bool accepted) =>
-        Assert.Equal(accepted, TypeRules.Accepts(Read(value), T(type)));
+        Assert.Equal(accepted, Admit.Accepts(Read(value), T(type)));
 
     [Fact]
     public void AValueIsHeldToWhatIsKnownBeyondItsCarrier()
     {
-        Assert.True(TypeRules.Accepts(Read(":one-for-all"), Strategy));
-        Assert.False(TypeRules.Accepts(Read(":one-4-one"), Strategy));
-        Assert.False(TypeRules.Accepts(Read("-1"), new BoundedType(T("Integer"), new Bound("min", new IntValue(0)))));
-        Assert.True(TypeRules.Accepts(Read("'(1 2)"), T("List", T("Integer"))));
-        Assert.False(TypeRules.Accepts(Read("'(1 \"2\")"), T("List", T("Integer"))));
-        Assert.True(TypeRules.Accepts(Read("{:city \"x\" :more 1}"), new ShapeType(new ShapeEntry("city", T("String")))));
-        Assert.False(TypeRules.Accepts(Read("{:city 1}"), new ShapeType(new ShapeEntry("city", T("String")))));
+        Assert.True(Admit.Accepts(Read(":one-for-all"), Strategy));
+        Assert.False(Admit.Accepts(Read(":one-4-one"), Strategy));
+        Assert.False(Admit.Accepts(Read("-1"), new BoundedType(T("Integer"), new Bound("min", new IntValue(0)))));
+        Assert.True(Admit.Accepts(Read("'(1 2)"), T("List", T("Integer"))));
+        Assert.False(Admit.Accepts(Read("'(1 \"2\")"), T("List", T("Integer"))));
+        Assert.True(Admit.Accepts(Read("{:city \"x\" :more 1}"), new ShapeType(new ShapeEntry("city", T("String")))));
+        Assert.False(Admit.Accepts(Read("{:city 1}"), new ShapeType(new ShapeEntry("city", T("String")))));
     }
 
     [Theory]

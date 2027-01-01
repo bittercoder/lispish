@@ -29,7 +29,9 @@ internal static partial class Upgrade
 
             var bytes = File.ReadAllBytes(file);
             var (text, written) = Read(file);
-            if (written.Value != target) Folders.Rewrite(file, Changed(text, written, target));
+            var changed = written.Value == target ? text : Changed(text, written, target);
+            var (modern, rewritten) = WithoutStrictClause(changed);
+            if (modern != text) Folders.Rewrite(file, modern);
 
             int? locked = null;
             try
@@ -49,6 +51,8 @@ internal static partial class Upgrade
             output.WriteLine(written.Value == target
                 ? $"{Project.FileName} already asks for Lispish {target}."
                 : $"{Project.FileName}: (:lispish \"{written.Value}\") is now (:lispish \"{target}\").");
+            if (rewritten)
+                output.WriteLine($"{Project.FileName}: (:strict) is now {Project.RetiredStrictReplacement}.");
             if (locked > 0)
                 output.WriteLine($"Restored {Suggest.Plural(locked.Value, "package")}, and {Restore.LockName} is current.");
             var others = Images(Path.GetDirectoryName(file)!, target).ToList();
@@ -73,6 +77,20 @@ internal static partial class Upgrade
             errors.WriteLine(DiagnosticRenderer.Render(e, color));
             return 1;
         }
+    }
+
+    // (:strict) written as (:language ...), which replaced it, with the rest of the text as it was.
+    private static (string Text, bool Rewritten) WithoutStrictClause(string text)
+    {
+        var index = new TextIndex(text);
+        var clause = SourceReading.ReadAll(text) is [List { IsEmpty: false } project, ..]
+            ? project.Rest.OfType<List>().FirstOrDefault(c => c is { Count: 1, First: KeywordValue { Name: "strict" } })
+            : null;
+        if (clause is null) return (text, false);
+        var start = index.Offset(clause.Position);
+        return Parser.EndOfExpression(text, start) is { } end
+            ? (text[..start] + Project.RetiredStrictReplacement + text[end..], true)
+            : (text, false);
     }
 
     private static int UpgradeLibrary(Library library, string target, TextWriter output)

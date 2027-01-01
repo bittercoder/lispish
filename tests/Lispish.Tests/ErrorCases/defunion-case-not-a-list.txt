@@ -1,0 +1,9 @@
+error: Not a case
+  ┌─ defunion-case-not-a-list.lsp:1:1
+  │
+1 │ (defunion shape 5 (circle radius))
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ each case is a list
+
+defunion: expected (case field...), got 5
+
+Write each case as its name and its fields in parentheses, as in (circle radius).

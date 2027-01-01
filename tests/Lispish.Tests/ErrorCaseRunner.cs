@@ -237,8 +237,12 @@ public static partial class ErrorCaseRunner
             // What check alone finds is never thrown, so it is asked for again as an editor has it.
             if (reported.Count == 0 && @case.Name.StartsWith("cli-check-", StringComparison.Ordinal))
             {
-                var errors = LanguageServer.Server.ForCheck(() => new Evaluator())
-                    .CheckText("file:///main.lsp", source).Where(f => f.Severity == 1).ToList();
+                var server = LanguageServer.Server.ForCheck(() => new Evaluator());
+                var main = Path.Combine(folder, "main.lsp");
+                // What is required is only found from a file.
+                if (File.Exists(main)) server.Reach(main);
+                var errors = (File.Exists(main) ? server.Check(main).Findings : server.CheckText("file:///main.lsp", source))
+                    .Where(f => f.Severity == 1).ToList();
                 nextStep = errors.Count > 0 && errors.All(f => f.Whole is { Hint: not null });
             }
 

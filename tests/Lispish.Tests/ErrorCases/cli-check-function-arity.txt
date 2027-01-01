@@ -1,0 +1,13 @@
+error: Wrong number of parameters
+  ┌─ main.lsp:3:8
+  │
+1 │ (defn greet [(f :type (fn [Integer] String))] (f 1))
+  │                       --------------------- f is called with 1 argument
+  ⋮
+3 │ (greet join)
+  │        ^^^^ join takes 2 arguments
+
+greet: f must be (fn [Integer] String), but join takes 2 arguments, not 1
+
+Give a function that takes 1 argument, or change the type of f.
+Checked 1 file: 1 error.

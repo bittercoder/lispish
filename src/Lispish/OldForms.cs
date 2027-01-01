@@ -11,7 +11,8 @@ internal static class OldForms
         ["define-async"] = "defn-async",
         ["lambda"] = "fn",
         ["async-lambda"] = "fn-async",
-        ["=>"] = "fn"
+        ["=>"] = "fn",
+        ["strict"] = "language"
     };
 
     /// <summary>Whether a name, with or without lisp/, is one that another has taken the place of.</summary>
@@ -22,7 +23,12 @@ internal static class OldForms
     {
         var old = Evaluator.Unprefixed(name);
         if (!Heads.TryGetValue(old, out var replacement)) return null;
-        var use = old == "define" ? "`def` to bind a value, or `defn` to define a function" : $"`{replacement}` instead";
+        var use = old switch
+        {
+            "define" => "`def` to bind a value, or `defn` to define a function",
+            "strict" => "`(language :types :strict)` instead",
+            _ => $"`{replacement}` instead"
+        };
         return new("obsolete", $"This is the old form. Use {use}.");
     }
 
@@ -49,6 +55,7 @@ internal static class OldForms
         var written = prefix + replacement;
         var shape = name switch
         {
+            "strict" => $"({written} :types :strict)",
             "define" or "define-async" when function => $"({written} name [parameter...] body...)",
             "define" => $"({written} name value)",
             _ => $"({written} [parameter...] body...)"
@@ -62,7 +69,7 @@ internal static class OldForms
                 var fix = FixFor(form, name, written, function);
                 return new Diagnostic("Old form")
                 {
-                    Primary = new Label(default, $"this is written {written}"),
+                    Primary = new Label(default, $"this is written {(name == "strict" ? shape : written)}"),
                     Hint = fix is null ? $"Write it as {shape}." : "Write it as:",
                     Fixes = fix is null ? [] : [fix]
                 };
@@ -112,6 +119,12 @@ internal static class OldForms
     private static Fix? FixFor(List form, string old, string written, bool function)
     {
         var items = form.ToArray();
+        if (old == "strict")
+            return items.Length == 1
+                ? FixEdits.Rewrite(form.Position, form,
+                    new List([new Symbol(written), new KeywordValue("types"), new KeywordValue("strict")]),
+                    "Write it with language", Confidence.Certain)
+                : null;
         if (items.Length < (old == "define" && !function ? 3 : 2)) return null;
         items[0] = new Symbol(written);
 

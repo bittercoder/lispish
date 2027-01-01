@@ -101,7 +101,7 @@
 (mapcat<A,R> [f (fn [A] (or (Seq R) nil)) coll (or (Seq A) nil) colls (or Seq nil)] (Seq R))
 (filter<A> [pred (fn [A] Boolean) coll (or (Seq A) nil)] (Seq A))
 (remove<A> [pred (fn [A] Boolean) coll (or (Seq A) nil)] (Seq A))
-(reduce<S,A> [f (fn [S A] S) x S more (or (Seq A) nil)] S)
+(reduce<S,A> [f (fn [S A] S) x S coll (or (Seq A) nil)] S)
 (some<A,R> [pred (fn [A] R) coll (or (Seq A) nil)] (or R nil))
 (every?<A> [pred (fn [A] Boolean) coll (or (Seq A) nil)] Boolean)
 (any?<A> [pred (fn [A] Boolean) coll (or (Seq A) nil)] Boolean)

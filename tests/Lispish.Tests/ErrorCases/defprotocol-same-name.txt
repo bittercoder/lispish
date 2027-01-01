@@ -1,0 +1,7 @@
+error: Wrong part
+  ┌─ defprotocol-same-name.lsp:1:20
+  │
+1 │ (defprotocol show (show [x]))
+  │                    ^^^^ this is the protocol's name too
+
+Name the function for what it does, as in (defprotocol Shown (show [x])).
