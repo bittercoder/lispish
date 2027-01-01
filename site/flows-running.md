@@ -4,7 +4,7 @@
 returns a *running flow*, which you pass to the other functions on this page.
 
 ```lisp
-(defn shout [s] (.ToUpper s))
+(defn shout [(s :type String)] (.ToUpper s))
 
 (flow greeting
   (names (flow/source (list "ann" "bob")))
@@ -77,7 +77,7 @@ The default, `:fail-flow`, ends the flow. Every node is cancelled and every chan
 error.
 
 ```lisp
-(defn halve [x] (if (odd? x) (raise-error "odd") (/ x 2)))
+(defn halve [(x :type Integer)] (if (odd? x) (raise-error "odd") (/ x 2)))
 
 (def failed
   (flow/start
@@ -102,7 +102,7 @@ a `FlowFailed`, with `Node`, `Item`, `Attempts` and `Cause`.
 
 ```lisp
 (def dead (chan 10))
-(defn halve [x] (if (odd? x) (raise-error "odd") (/ x 2)))
+(defn halve [(x :type Integer)] (if (odd? x) (raise-error "odd") (/ x 2)))
 
 (flow lenient
   (defaults :on-error :dead-letter :dead-letter dead)

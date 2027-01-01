@@ -29,9 +29,9 @@ Each example here adds one [media type](media-types.md) to the plain text.
 
 ```lisp
 (require lispish.frames :as f)
-(defrecord scores [team points])
+(defrecord scores [(team :type String) (points :type (Vector Integer))])
 
-(defn table-of [s]
+(defn table-of [(s :type scores)] :returns Any
   (let [rows (map (fn [i p] (vector (inc i) p)) (range 0 (count (:points s))) (:points s))]
     (get (:bundle (show-frame (f/rows ["round" "points"] rows))) "application/x-lispish-table")))
 
@@ -50,10 +50,10 @@ Each example here adds one [media type](media-types.md) to the plain text.
 The chart is an SVG document with a rectangle for each score:
 
 ```lisp
-(defn bar [i p]
+(defn bar [(i :type Integer) (p :type Integer)] :returns String
   (str "<rect x='" (* i 12) "' y='" (- 50 (* p 8)) "' width='10' height='" (* p 8) "' fill='#36c'/>"))
 
-(defn chart [points]
+(defn chart [(points :type (Vector Integer))] :returns String
   (str "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 " (* 12 (count points)) " 50'>"
        (join (map bar (range 0 (count points)) points))
        "</svg>"))

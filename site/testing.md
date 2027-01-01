@@ -8,6 +8,7 @@ A test is a `deftest` from the `lispish.testing` module: a name in quotes, then 
 unless what you give it is true.
 
 ```lisp
+(language :types :loose)   ; the second test passes the wrong type on purpose
 (require lispish.testing :refer (deftest is throws?))
 
 (defn total [prices] (reduce + 0 prices))
