@@ -7,8 +7,12 @@ public sealed partial class Evaluator
 
     internal SExprBase Expect(SExprBase type, SExprBase written, Environment env)
     {
-        var declared = Declare(TheValue, type, ReadType(type, env), type) with { At = default };
+        var asked = ReadType(type, env);
+        // Only a written form can make Declare report a fault, so for a name it waits until a fault needs it.
+        var declared = type is Symbol ? null : Declare(TheValue, type, asked, type);
         var value = Eval(written, env);
+        if (RunsNoTest(value, asked) && Admit.Accepts(value, asked)) return Converted(value, asked);
+        declared = (declared ?? Declare(TheValue, type, asked, type)) with { At = default };
         if (TryAdmit("expect", declared, value, env, written.Position, out var bound)) return bound;
         throw WrongInside("expect", TheValue, declared, value, env, written, written.Position)
               ?? WrongValue(declared, value, written.Position);
