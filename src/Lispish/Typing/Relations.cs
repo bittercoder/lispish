@@ -18,7 +18,7 @@ internal static class Relations
         {
             case (UnionType union, _):
                 return OfChoices(union, wanted);
-            case (ValuesType { Open: false } values, _):
+            case (ValuesType { Open: false, IsEnum: false } values, _):
                 return OfValues(values, wanted);
             case (_, IntersectionType all):
                 return OfAll(all.All.Select(t => Relate(given, t)), given, wanted);
@@ -47,8 +47,7 @@ internal static class Relations
         return (given, wanted) switch
         {
             (TupleType held, TupleType asked) => Tuples(held, asked),
-            (TupleType held, NamedType { Name: "Seq", Arguments: [var item] }) =>
-                Items(held.Items.Select((t, i) => (new PathStep(i), t, item)), given, wanted),
+            (TupleType held, NamedType { Name: "Seq", Arguments: [var item] }) => TupleIntoSeq(held, item, wanted),
             (_, ShapeType shape) => IntoShape(given, shape),
             (ShapeType shape, NamedType { Name: "Map", Arguments: [var key, var value] }) => ShapeIntoMap(shape, key, value, wanted),
             (FunctionType held, FunctionType asked) => Functions(held, asked),
@@ -71,8 +70,11 @@ internal static class Relations
         : ReasonKind.NotAll;
 
     private static bool Same(TypeExpr a, TypeExpr b) =>
-        ReferenceEquals(a, b) || a.GetType() == b.GetType() && a.Equals(b) && (a, b) switch
+        ReferenceEquals(a, b) || a.GetType() == b.GetType() && a.Equals(b) && a.WorkedOut == b.WorkedOut && (a, b) switch
         {
+            // Two declarations can be written alike, as two modules' Shape are.
+            (NamedType x, NamedType y) => x.Name == y.Name && Equals(x.Declared?.Definition, y.Declared?.Definition),
+            (ValuesType x, ValuesType y) => x.IsEnum == y.IsEnum,
             (TypeVariable x, TypeVariable y) => x.Constraints.SequenceEqual(y.Constraints),
             (DeclaredType x, DeclaredType y) => ReferenceEquals(x.Record, y.Record),
             _ => true
@@ -163,9 +165,8 @@ internal static class Relations
     private static ValueClasses SomeDotNet(NamedType type)
     {
         // A name that nothing here has may be a record, or an interface or protocol that a program declares.
-        if (!TypeRules.TryFindConstraint(type.Name, out var found) && !BuiltInType.All.ContainsKey(type.Name))
+        if (DotNetNamed(type.Name) is not { } found)
             return type.Declared is { Definition.Kind: TypeDefKind.Record } ? ValueClasses.Record : ValueClasses.Everything;
-        if (found is null) found = BuiltInType.All[type.Name].Carrier!;
         var some = Probes.Of(type).Some;
         // A number or text converts to no object of another type than these.
         if (found.IsPrimitive || found == typeof(decimal) || found == typeof(string)) return some;
@@ -176,6 +177,11 @@ internal static class Relations
         if (found.IsInterface) some |= ValueClasses.Everything & ~ValueClasses.Nil & ~Scalars;
         return some;
     }
+
+    private static Type? DotNetNamed(string name) =>
+        BuiltInType.All.GetValueOrDefault(name)?.Carrier
+        ?? (DotNet.TryFindType(name, out var closed) ? closed
+            : TypeRules.TryFindConstraint(name, out var open) ? open : null);
 
     // The classes of which every value is of the type; fewer than there are is safe, and more is not.
     private static ValueClasses Every(TypeExpr type) => type switch
@@ -188,10 +194,9 @@ internal static class Relations
         NamedType { Arguments.Count: > 0 } => ValueClasses.None,
         NamedType { Name: "Keyword" or "Symbol" or "Function" or "Atom" or "TRef" or "Pid" or "Ref" or "Chan" or "Agent"
             or "Frame" or "GroupedFrame" or "Plan" } named => SomeNamed(named),
-        NamedType named => BuiltInType.All.ContainsKey(named.Name) || TypeRules.TryFindConstraint(named.Name, out _)
-            ? Probes.Of(named).Every
-            : ValueClasses.None,
-        TypeVariable => Probes.Of(type).Every,
+        // The probes of a collection or a keyword hold nothing, so they say nothing of the others of its class.
+        NamedType named when DotNetNamed(named.Name) is not null => Probes.Of(named).Every & Scalars,
+        TypeVariable => Probes.Of(type).Every & Scalars,
         _ => ValueClasses.None
     };
 
@@ -287,9 +292,17 @@ internal static class Relations
         return unsure ?? Verdict.Yes;
     }
 
+    // A tuple with places is never empty, so one that never fits leaves no value in common.
+    private static Verdict TupleIntoSeq(TupleType given, TypeExpr item, TypeExpr wanted)
+    {
+        var verdict = Items(given.Items.Select((t, i) => (new PathStep(i), t, item)), given, wanted);
+        return verdict.Why?.Kind == ReasonKind.ItemsNeverFit ? No(given, wanted, verdict.Why.Because) : verdict;
+    }
+
     private static Verdict Named(NamedType given, NamedType wanted, ValueClasses have)
     {
         var sameHead = given.Name == wanted.Name || wanted.Name == "Seq" && Collections.Contains(given.Name);
+        // A lazy sequence arrives whatever it holds, but each item is checked as it is used, so its items are compared too.
         if (sameHead && wanted.Arguments.Count > 0)
         {
             // The columns of a frame are all there are, which is not how one shape takes another.
@@ -303,7 +316,7 @@ internal static class Relations
         if (sameHead && wanted.Arguments.Count == 0 && given.Name == wanted.Name) return Verdict.Yes;
 
         var kind = Partly(given, have, Some(wanted));
-        if (!TypeRules.TryFindConstraint(given.Name, out var from) || !TypeRules.TryFindConstraint(wanted.Name, out var to))
+        if (DotNetNamed(given.Name) is not { } from || DotNetNamed(wanted.Name) is not { } to)
             return Maybe(kind, given, wanted);
         // What converts to the one need not convert to the other, whatever .NET says of the two.
         if (to.IsAssignableFrom(from) && (have & ~ValueClasses.Held & ~Every(wanted)) == ValueClasses.None)
@@ -338,7 +351,7 @@ internal static class Relations
                 new(null, sum, declared.Arguments),
             RecordStaticType known => new(known.Name,
                 known.Declared?.Definition is { Kind: TypeDefKind.Sum } sum ? sum : null, known.Declared?.Arguments ?? []),
-            NamedType named when !BuiltInType.All.ContainsKey(named.Name) && !TypeRules.TryFindConstraint(named.Name, out _) =>
+            NamedType named when !BuiltInType.All.ContainsKey(named.Name) && DotNetNamed(named.Name) is null =>
                 new(named.Name, null, []) { Unsure = named.Declared is not { Definition.Kind: TypeDefKind.Record } },
             _ => null
         };

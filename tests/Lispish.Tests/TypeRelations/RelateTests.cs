@@ -35,8 +35,15 @@ public sealed class RelateTests
     [InlineData("System.Version", "System.Text.StringBuilder", "No")]
     // A name that nothing here has may be an interface that a program declares.
     [InlineData("Named", "Priced", "Maybe")]
+    [InlineData("System.Collections.Generic.List<System.Int32>", "System.Collections.Generic.List<System.String>", "Maybe")]
+    [InlineData("Vector", "System.Int32[]", "Maybe")]
+    [InlineData("Keyword", "System.ConsoleKey", "Maybe")]
     public void ByName(string given, string wanted, string answer) =>
         Assert.Equal(answer, Relations.Relate(Named(given), Named(wanted)).Answer.ToString());
+
+    [Fact]
+    public void ATupleThatNeverFitsASequenceSharesNothingWithIt() =>
+        Assert.Equal(Answer.No, Relations.Relate(new TupleType(Integer), Named("Seq", String)).Answer);
 
     [Fact]
     public void AValueThatMayBeNilSaysSo()
