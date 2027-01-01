@@ -1,6 +1,8 @@
 # Effects
 
-Lispish works out what a function does besides returning a result. You don't write anything for it.
+Some functions only compute a result. Others print, write to a file or change shared data. The difference matters when
+code might run twice, or when your editor wants to run a function while you type. A function's *effect* is what it does
+besides returning a result. Lispish works it out, so you don't declare anything:
 
 ```lisp
 (defn total [prices] (reduce + 0 prices))
@@ -15,17 +17,22 @@ Lispish works out what a function does besides returning a result. You don't wri
 ;=> :pure
 ```
 
+`effect-of` returns one of four effects:
+
 | Effect | The function |
 | --- | --- |
-| `:pure` | only works out a result from its arguments |
+| `:pure` | only computes a result from its arguments |
 | `:reads` | also reads something that can change, such as an atom |
 | `:effects` | writes, sends or changes something |
-| `:unknown` | calls something that Lispish can't tell about |
+| `:unknown` | calls something whose effect Lispish doesn't know |
 
-A function has the effect of what it calls. `:unknown` covers most .NET calls, macros of your own, and a function that
-calls a function that is only known when it runs. [`declare-dotnet`](dotnet-effects.md) says what .NET calls do. A pure function can still throw, or never end.
+A function has the effects of the functions it calls. The effect is `:unknown` for most .NET calls and your own macros.
+It's also `:unknown` if a function calls one that's only known when the program runs. Use
+[`declare-dotnet`](dotnet-effects.md) to say what a .NET call does.
 
-`effect-of` doesn't run the function. Its `:because` names the calls:
+A pure function can still throw an exception, or run forever.
+
+`effect-of` doesn't run the function. To find out why a function has an effect, look at `:because`:
 
 ```lisp
 (defn shout [x] (println x))
@@ -36,7 +43,7 @@ calls a function that is only known when it runs. [`declare-dotnet`](dotnet-effe
 
 ## Functions that take a function
 
-A function that calls what it is given has that function's effect as well. `:of` names the parameters.
+A function that calls one of its arguments also has that argument's effect. `:of` lists those parameters:
 
 ```lisp
 (defn each-squared [f xs] (map f (map (fn [x] (* x x)) xs)))
@@ -48,13 +55,14 @@ A function that calls what it is given has that function's effect as well. `:of`
 ;=> :effects
 ```
 
-This works for `map`, `filter`, `remove`, `mapcat`, `reduce`, `some`, `every?`, `any?` and `take-while`, and for functions
-of your own that call a required parameter. Other functions that take a function, such as `sort-by` and `apply`, are
-unknown.
+This works for `map`, `filter`, `remove`, `mapcat`, `reduce`, `some`, `every?`, `any?` and `take-while`. It also works
+for your own functions that call a required parameter. Other functions that take a function, such as `sort-by` and
+`apply`, have an unknown effect.
 
 ## Saying a function is pure
 
-`(declare pure)` at the start of a body makes it an error for the function to be anything else.
+If a function has to stay pure, write `(declare pure)` at the start of its body. It's then an error for the function to
+have any other effect.
 
 ```lisp
 (defn area [w h]
@@ -70,14 +78,17 @@ unknown.
 ;error> area: declared pure, but calls println
 ```
 
-A function that is called before it is defined is left to your editor, which reads the whole file.
+If a function calls another that's defined later in the file, your editor can still check it, because it reads the
+whole file.
 
 ## In a transaction
 
-A `dosync` that is retried runs again. Your editor warns of a call in one that would be repeated, such as `println`, or a
-`swap!` of an atom. Put it in [`after-commit`](transactions.md) to run it once. A call whose effect isn't known gets no warning.
+A [transaction](transactions.md) (`dosync`) can be retried, so its body may run more than once. Your editor warns you
+about calls inside it that shouldn't be repeated, such as `println` or `swap!` on an atom. Move them into
+[`after-commit`](transactions.md) so that they run once. There's no warning for a call whose effect is unknown.
 
 ## Checks your editor runs
 
-Your editor runs the `:check` of a [constraint](constraints.md) on a value you write out, but only where the check is
-pure. It gives up after a short time, and the program then reports the value when it runs.
+Your editor can check a value against your own [constraint](constraints.md) while you type. It does this only if the
+constraint's `:check` is pure, and the value is written directly in the code. It stops a check that takes too long. In
+that case, you see the error when the program runs.

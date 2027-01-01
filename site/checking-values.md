@@ -1,7 +1,7 @@
 # Checking values
 
-Use `expect` where a value arrives from somewhere that declares nothing about it, such as parsed JSON. It returns the
-value if it is of the [type](typed-parameters.md), and throws if it isn't.
+A value from parsed JSON or a file could be anything. Check it where it arrives, before the rest of your program uses
+it. `expect` returns the value if it fits a [type](typed-parameters.md), and throws if it doesn't.
 
 ```lisp
 (defrecord order [id total])
@@ -10,7 +10,7 @@ value if it is of the [type](typed-parameters.md), and throws if it isn't.
 (expect (List Integer) (list 1 "two"))   ;error> expect: item 2 of the value must be Integer, but is "two", a String
 ```
 
-The error names the item or key that doesn't fit. There's no unchecked cast.
+The error names the item or key that doesn't fit. Lispish has no way to assign a type to a value without checking it.
 
 ## Testing a value
 
@@ -21,8 +21,9 @@ The error names the item or key that doesn't fit. There's no unchecked cast.
 (matches? {:total Decimal} {:total "12.50"})   ;=> false
 ```
 
-Inside a `when`, `if`, `and` or `cond` that tests it, the name is known to have that type.
-[`lispish check`](typed-parameters.md) uses it, and completion offers the members of a .NET type.
+When you call `matches?` as the test of a `when`, `if`, `and` or `cond`, Lispish knows the value's type in the code that
+runs after the test passes. [`lispish check`](typed-parameters.md) uses this. Your editor also suggests the members of a
+.NET type:
 
 ```lisp
 (defn host-of [address]
@@ -32,7 +33,7 @@ Inside a `when`, `if`, `and` or `cond` that tests it, the name is known to have 
 
 ## What doesn't fit
 
-`explain` lists everything in a value that doesn't fit, where `expect` throws for the first.
+`expect` stops at the first problem. To get all of them, for example to show a user what to fix, call `explain`:
 
 ```lisp
 (def found (first (explain (List {:total Decimal}) (list {:total "12.50"}))))
@@ -41,10 +42,14 @@ Inside a `when`, `if`, `and` or `cond` that tests it, the name is known to have 
 (:type found)   ;=> String
 ```
 
-`:at` is the path to what's wrong, and positions count from 0. A key that isn't there is named by `:missing`. `:meant`
-holds what you probably meant when something is spelled nearly right.
+Each problem is a dictionary. `:at` is the path to the wrong value, with list positions counted from 0. `:got` is the
+value and `:type` is its type.
 
-`fits?` compares two types. It returns `true` if every value of the first may be used as the second.
+For a missing key, `:missing` names it. If the value has a key that looks like a misspelling of it, `:meant` holds that
+key. Checking `{:totl 1M}` against `{:total Decimal}` returns `:missing :total` and `:meant :totl`.
+
+`fits?` compares two types instead of a value and a type. It returns `true` if every value of the first type can be used
+as the second.
 
 ```lisp
 (fits? Integer Number)   ;=> true
@@ -53,19 +58,19 @@ holds what you probably meant when something is spelled nearly right.
 
 ## Lazy sequences and large lists
 
-The items of a lazy sequence are checked as they're used, so a sequence with no end can be expected. An item that
-doesn't fit throws when you reach it.
+A lazy sequence produces items only when you ask for them, and may never end. So `expect` checks each item when it's
+used. An item that doesn't fit throws at that point.
 
 ```lisp
 (def squares (expect (LazySeq Integer) (map (fn [n] (* n n)) (range))))
 (first (rest squares))   ;=> 1
 ```
 
-`matches?` and `explain` don't look at items a lazy sequence hasn't made. A lazy sequence held inside something else,
-such as under a key of a dictionary, isn't checked as it's used.
+`matches?` and `explain` don't check items that the sequence hasn't produced yet. A lazy sequence inside another value, such as under a dictionary key, doesn't have its items checked.
 
-A list, vector, dictionary or set remembers the type it was found to fit. A recursive function with a `(List Integer)`
-parameter that calls itself on `(rest numbers)` checks each item once. Adding to the collection checks what you add.
+Checking a long list again and again would be slow. A list, vector, dictionary or set remembers the type it was found to fit.
+For example, a recursive function with a `(List Integer)` parameter can call itself with `(rest numbers)`, and each item
+is still checked only once. When you add to the collection, only what you add is checked.
 
-A `where` test or your own `defconstraint` runs every time. So do checks of tuples and of .NET collections, which can
-change.
+This doesn't apply to a `where` test or your own [constraint](constraints.md), which run every time. Tuples and .NET
+collections are also checked every time.
