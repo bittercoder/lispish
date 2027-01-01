@@ -1,0 +1,11 @@
+error: May be nil
+  ┌─ main.lsp:3:70
+  │
+3 │ (defn show [(label :type (or String nil))] :returns nil (print-label label))
+  │                          --------------- label is declared (or String nil)
+  │                                                                      ^^^^^ this may be nil, as it is (or String nil)
+
+print-label: text must be String, but label may be nil
+
+Give a value for nil, as in (?? label fallback), test it with some? or if-let, or declare text as (or String nil).
+Checked 1 file: 1 error.

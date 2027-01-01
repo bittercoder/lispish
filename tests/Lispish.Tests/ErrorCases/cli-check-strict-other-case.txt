@@ -1,0 +1,11 @@
+error: May be another type
+  ┌─ main.lsp:2:64
+  │
+2 │ (defn label-of [(id :type (or String Symbol))] :returns String id)
+  │                           ------------------ id is declared (or String Symbol)
+  │                                                                ^^ this may be another type, as it is (or String Symbol)
+
+label-of: the result must be String, but id may be another type
+
+Test which it is first, with match or matches?, or declare :returns (or String Symbol).
+Checked 1 file: 1 error.

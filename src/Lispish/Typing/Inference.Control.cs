@@ -83,12 +83,12 @@ internal sealed partial class Inference
 
     internal sealed record MatchClause(SExprBase Pattern, SExprBase? Guard, SExprBase Result);
 
-    // (match x pattern result pattern :when test result ...)
-    internal static List<MatchClause> MatchClauses(List form)
+    // (match x pattern result pattern :when test result ...), and receive, which has no x.
+    internal static List<MatchClause> MatchClauses(List form, int first = 2)
     {
         var parts = form.ToArray();
         var clauses = new List<MatchClause>();
-        for (var i = 2; i + 1 < parts.Length;)
+        for (var i = first; i + 1 < parts.Length;)
         {
             var guarded = parts[i + 1] is KeywordValue { Name: "when" } && i + 3 < parts.Length;
             clauses.Add(new(parts[i], guarded ? parts[i + 2] : null, parts[i + (guarded ? 3 : 1)]));
@@ -97,6 +97,15 @@ internal sealed partial class Inference
 
         return clauses;
     }
+
+    // What the task of a call gives, by what the async function declares.
+    private Inferred? Awaited(Symbol called) =>
+        source.CalleeOf(called) is Callable.Program
+        {
+            Closure: { IsAsync: true, TypeVariables.Count: 0, Returns: { Type.Spelling.Match: null } returns }
+        } && !returns.Type.Equals(TypeExpr.Any)
+            ? new(returns.Type, $"{called.Name} returns {Unify.Show(returns.Type)}", returns.At)
+            : null;
 
     // What a value is where it is known not to be nil.
     private static Inferred Some(Inferred found) => found with { Type = NotNil(found.Type) };
@@ -174,6 +183,10 @@ internal sealed partial class Inference
                         ? null
                         : new(Unify.Join(NotNil(result.Type), next.Type));
                 return true;
+            // What the libraries say of a value without checking it.
+            case "%assume" when parts.Length == 3:
+                result = source.ReadType(parts[1], []) is { } assumed ? new(assumed, $"it is taken to be {assumed}") : null;
+                return true;
             case "expect" when parts.Length == 3:
                 result = source.ReadType(parts[1], []) is { } expected && (TakesExpectedAny || !expected.Equals(TypeExpr.Any))
                     ? new(expected, $"it is expected to be {expected}", parts[1].Position)
@@ -184,6 +197,13 @@ internal sealed partial class Inference
                 return true;
             case "loop" when parts.Length > 2:
                 result = TypeOf(parts[^1]);
+                return true;
+            case "await" when parts is [_, List { IsEmpty: false, First: Symbol called }] && Awaited(called) is { } awaited:
+                result = awaited;
+                return true;
+            // Each gives a list of maps that describe what was asked about.
+            case "check" or "unknowns" or "strict-check" or "signature":
+                result = new(new NamedType("List", new NamedType("Map")));
                 return true;
             case "deref" when parts is [_, Symbol cell] && CellOf(cell) is { } held:
                 result = held;

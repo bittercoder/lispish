@@ -677,10 +677,13 @@ public sealed class Environment(Environment? parent = null)
         {
             var cell = scope._bindings?.GetValueOrDefault(name);
             if (cell?.Declared is { } defined) return (defined, cell.Owner);
-            if (scope.Closure is { Types: { } types } closure && closure.Parameters.IndexOf(name) is >= 0 and var at)
-                return closure.IsVariadic && at == closure.Required + closure.OptionalCount || types.Each[at] is not { } declared
-                    ? null
-                    : (declared, types.Scope);
+            if (scope.Closure is { } closure && (closure.Types is not null || closure.Assigned is not null)
+                && closure.Parameters.IndexOf(name) is >= 0 and var at)
+            {
+                if (closure.IsVariadic && at == closure.Required + closure.OptionalCount) return null;
+                if (closure.Types is not { } types) return closure.Assigned!(at);
+                return types.Each[at] is { } declared ? (declared, types.Scope) : null;
+            }
             if (cell is not null || scope._bindings is null && scope.IndexOf(name) >= 0) return null;
         }
 

@@ -16,6 +16,8 @@ internal sealed partial class Server
         private IReadOnlyDictionary<string, Constraint> _constraints = new Dictionary<string, Constraint>();
         private readonly Dictionary<string, Dictionary<string, TypeExpr>> _programs = [];
         private readonly Dictionary<int, DeclaredParameter> _declaredAt = [];
+        // What set! holds the parameters of methods and members to, by where each is declared.
+        private readonly Dictionary<int, (DeclaredParameter Declared, bool TakesNil)> _assignedAt = [];
         private readonly Dictionary<int, TypeExpr> _parametersAt = [];
         // The types of the properties and fields that the first parameter of a member has, by where it is declared.
         private readonly Dictionary<int, IReadOnlyDictionary<string, TypeExpr>> _selves = [];
@@ -53,6 +55,7 @@ internal sealed partial class Server
         public HashSet<string> Reassigned => _reassigned;
         public TypeSource TypeSource => _typeSource;
         public Dictionary<int, DeclaredParameter> DeclaredAt => _declaredAt;
+        public Dictionary<int, (DeclaredParameter Declared, bool TakesNil)> AssignedAt => _assignedAt;
         public Inference Inference { get; private set; } = null!;
 
         // What is written to raise, which is not judged.
@@ -135,7 +138,22 @@ internal sealed partial class Server
             if (seen.Add((found.Range, found.Message, code))) findings.Add(found);
         }
 
-        public void Report(EvalException error) => Emit(error.Diagnostic, error.Position, error.Detail, "wrong-type");
+        // An error that was made elsewhere says what it is by its title.
+        public void Report(EvalException error) => Report(error,
+            ToldByTitle.FirstOrDefault(q => error.Diagnostic.Title == Evaluator.TitleOf(q), Question.NeverFits));
+
+        private static readonly Question[] ToldByTitle = [Question.MayBeNil, Question.NilFromLookup, Question.OtherChoice];
+
+        public void Report(EvalException error, Question raised) =>
+            Emit(error.Diagnostic, error.Position, error.Detail, CodeOf(raised));
+
+        public static string CodeOf(Question raised) => raised switch
+        {
+            Question.MayBeNil => "may-be-nil",
+            Question.NilFromLookup => "nil-lookup",
+            Question.OtherChoice => "other-case",
+            _ => "wrong-type"
+        };
 
         private void Spelled(Symbol written, string spelled)
         {

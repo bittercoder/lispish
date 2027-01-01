@@ -422,7 +422,9 @@ public sealed partial class Evaluator
                 }
                 else debugged?.Replace(closure, args);
 
-                if (closure.Returns is not null) Expect(ref expected, closure, env, list.Position);
+                // Any refuses nothing, so there is nothing to keep for later.
+                if (closure.Returns is { Type: var promises } && !promises.Equals(TypeExpr.Any))
+                    Expect(ref expected, closure, env, list.Position);
                 // Added after the method's own, so that it is asked first, as the protocol's caller relies on it.
                 if (signature is { Returns: { } promised })
                     Expect(ref expected, chosenBy!, promised, signature.Scope, list.Position);

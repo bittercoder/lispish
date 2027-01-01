@@ -1,0 +1,7 @@
+error: Unknown .NET type (in expansion of as-int)
+  ┌─ cast-unknown-in-macro.lsp:2:10
+  │
+2 │ (println (as-int 1))
+  │          ^^^^^^^^^^ no type is named Intt
+
+(macroexpand-1 '(as-int ...)) shows the code that was made.

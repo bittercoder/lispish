@@ -14,7 +14,7 @@ with the argument underlined and the declaration shown.
 ```
 
 [Types](types.md) are optional, and you can write one on any of the parameters of `defn`, `fn`, `defn-async` and `defmacro`. `def`
-takes one too, as in `(def (port :type Int32) 8080)`, and checks the value it binds. A later `set!` isn't checked.
+takes one too, as in `(def (port :type Int32) 8080)`, and checks the value it binds, and any that `set!` gives it later.
 
 ## What a function returns
 

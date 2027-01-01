@@ -107,4 +107,15 @@ public sealed class ShapeErrorTests
 
     [Fact]
     public void Center_is_blamed_for_its_own_width() => Assert.Contains("The center function", Shown("(center -10 \"a\")"));
+
+    [Theory]
+    [InlineData("(expect (and {:age Integer} (where {:name String} (fn [x] true) \"any\")) {:name \"a\" :age \"x\"})")]
+    [InlineData("(deftype P {:age Integer})\n(expect (and P (where P (fn [x] true) \"any\")) {:age \"x\"})")]
+    [InlineData("(expect (where (and {:age Integer} (Map Keyword Any)) (fn [x] true) \"any\") {:age \"x\"})")]
+    public void A_shape_inside_and_or_where_names_the_key_that_differs(string source)
+    {
+        using var own = new Evaluator();
+        Assert.StartsWith("expect: key :age of the value must be Integer",
+            Assert.Throws<EvalException>(() => own.EvalAll(source)).Message);
+    }
 }

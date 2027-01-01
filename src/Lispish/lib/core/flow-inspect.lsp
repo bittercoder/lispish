@@ -54,7 +54,7 @@
         dt (- (%fi-at now) (%fi-at base))
         b (expect (Seq Number) (?? (get (expect Map (get base :totals)) id) [0 0]))
         n (expect (Seq Number) (get (expect Map (get now :totals)) id))]
-    (hash-map :in (%fi-per-second (nth 0 n) (nth 0 b) dt) :out (%fi-per-second (nth 1 n) (nth 1 b) dt))))
+    (hash-map :in (%fi-per-second (expect Number (nth 0 n)) (expect Number (nth 0 b)) dt) :out (%fi-per-second (expect Number (nth 1 n)) (expect Number (nth 1 b)) dt))))
 
 ; ---- the snapshot
 
@@ -133,7 +133,7 @@
 (defn %fi-putting? [(edge :type Map)] :returns Boolean (> (expect Number (get edge :pending-puts)) 0))
 
 (defn %fi-longest [(chains :type (Seq Seq))] :returns Seq
-  (reduce (fn [(best :type Seq) (c :type Seq)] (if (> (count c) (count best)) c best)) (first chains) (rest chains)))
+  (reduce (fn [(best :type Seq) (c :type Seq)] (if (> (count c) (count best)) c best)) '() chains))
 
 (defn %fi-edge-text [(snapshot :type Map) from to] :returns String
   (let [e (first (filter (fn [(e :type Map)] (and (equals (get e :from) from) (equals (get e :to) to) (%fi-putting? e))) (%fi-edges snapshot)))]

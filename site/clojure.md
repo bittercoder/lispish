@@ -14,7 +14,7 @@ and `~@` all work. The differences are mostly in what's missing.
 ;=> 11
 ```
 
-Two more pages cover [collections](clojure-data.md), where most surprises are, and
+More pages cover [types](clojure-types.md), [collections](clojure-data.md), where most surprises are, and
 [.NET, state and concurrency](clojure-dotnet.md). If you use refs, note that Lispish
 [calls them trefs](clojure-dotnet.md#state).
 
