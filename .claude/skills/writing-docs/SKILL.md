@@ -21,8 +21,8 @@ what the feature is for. A lesson takes someone who doesn't, one step at a time.
 This guide covers the pages in `site/`, including reference pages such as `flow-spec.md`. The marketing copy on
 `index.md` has its own voice, but its claims still have to be [accurate](#checking-facts).
 
-A version that isn't released yet has no number. Write `{{next}}` for it, as the
-[releasing skill](../releasing/SKILL.md) says.
+Don't write the current version as a number, and don't name one that isn't released. Write `{{series}}`,
+`{{version}}` or `{{next}}`, as the [releasing skill](../releasing/SKILL.md#version-tokens) says.
 
 ## The reader
 

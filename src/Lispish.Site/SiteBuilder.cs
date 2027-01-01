@@ -101,9 +101,8 @@ public static partial class SiteBuilder
 
     private static string Read(string source, string path)
     {
-        var markdown = File.ReadAllText(Path.Combine(source, path));
-        // A version that is not released has no number until the release writes it over this.
-        markdown = markdown.Replace("{{next}}", "the next release");
+        // Before the changelog goes in, which is shown as it is written.
+        var markdown = DocTokens.Fill(File.ReadAllText(Path.Combine(source, path)));
         return markdown.Contains(Releases.Marker) ? Releases.Fill(markdown, Path.GetDirectoryName(Path.GetFullPath(source))!) : markdown;
     }
 

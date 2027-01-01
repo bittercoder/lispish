@@ -138,7 +138,8 @@ type: fixed
 stop working, and `major` only when asked. Refactors, tests and CI changes need no note.
 
 Leave version numbers, `CHANGELOG.md` and `v*` tags to the release. In a page of `site/`, write `{{next}}` where the new
-version number would go.
+version number would go. For the current version, write `{{series}}` (such as 0.8) or `{{version}}` (such as 0.8.0).
+The site builder fills them in.
 
 ### Run the release
 
