@@ -483,6 +483,7 @@ public sealed partial class Evaluator
                 : Declaring(new NamedType(expanded), choice);
         var canonical = TypeSyntax.Canonical(name);
         if (BuiltInType.All.ContainsKey(canonical)) return new NamedType(canonical);
+        if (canonical == "Task") return new NamedType(TypeNames.Task);
         if (DotNet.TryFindType(name, out _) || TypeNames.TrySplitGeneric(name, out var open, out _) && DotNet.TryFindType(open, out _))
             return new NamedType(name);
         throw UnknownType(written);

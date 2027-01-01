@@ -23,7 +23,7 @@
 ; :keep-open is given. It gives a task, which is true once the items have all been put, and false if the channel was closed.
 (defn onto-chan!
   "Puts each item of coll on the channel, and closes it when done unless :keep-open is given. Gives a task for whether every item was accepted. An error from coll closes the channel with it."
-  [ch coll & options]
+  [ch coll & options] :returns System.Threading.Tasks.Task
   (check-arg ch (chan? ch) "a channel")
   (check-arg coll (%seqable? coll) "a collection")
   (doseq [option options]
@@ -31,7 +31,7 @@
   (%outside-transaction "onto-chan!")
   (%onto-chan ch coll (not (empty? options))))
 
-(defn-async %onto-chan [ch coll keep-open?]
+(defn-async %onto-chan [(ch :type Chan) coll keep-open?] :returns Boolean
   (let [accepted (atom true)]
     (try
       (doseq [x coll]
@@ -70,16 +70,16 @@
 
 ; The operation a select clause tests, as a form that gives what alts takes: (<! ch) and a bare channel take from it, and
 ; (>! ch value) puts to it as a (channel value) pair.
-(defn %select-operation [test]
+(defn %select-operation [test] :returns Any
   (cond (and (list? test) (equals (first test) '>!)) `(vector ~(nth 1 test) ~(nth 2 test))
         (and (list? test) (equals (first test) '<!)) (nth 1 test)
         true test))
 
-(defn %select-default? [clause]
+(defn %select-default? [(clause :type (or Seq nil))] :returns Boolean
   (equals (first clause) :default))
 
 ; The code for a clause's body, with the clause's binding naming the value, and the channel if it is a [value channel] pair.
-(defn %select-body [binding result body]
+(defn %select-body [binding result body] :returns Any
   (let [written (%binding-list binding "select")
         names (if (list? written) written (list written))]
     `(let [~(first names) (nth 1 ~result)
@@ -87,25 +87,25 @@
        ~@body)))
 
 ; A clause is (test binding body...), or (:default body...). What is not is shown with the shape.
-(defn %select-fail [part label]
+(defn %select-fail [part label] :returns Any
   (%syntax-error part "Bad clause" (str "select: a clause is (test binding body...), and " label) label
                  "Write each clause in its own parentheses, as in (select ((<! in) x x) ((>! out 1) sent sent) (:default nil))."))
 
-(defn %select-named? [binding]
+(defn %select-named? [binding] :returns Boolean
   (let [written (%binding-list binding "select")]
     (or (symbol? written)
         (and (list? written) (= (count written) 2) (symbol? (first written)) (symbol? (second written))))))
 
-(defn %select-check [clause]
+(defn %select-check [clause] :returns Any
   (cond (not (and (list? clause) (not (empty? clause)))) (%select-fail clause "this is not a clause")
         (equals (first clause) :priority) (%select-fail clause ":priority goes before the clauses")
         (%select-default? clause) nil
         (or (equals (first clause) '<!) (equals (first clause) '>!))
         (%select-fail clause "this is an operation, not a clause around one")
         (< (count clause) 2) (%select-fail clause "this has no name for the value")
-        (and (list? (first clause)) (equals (first (first clause)) '>!) (not (= (count (first clause)) 3)))
+        (and (list? (first clause)) (equals (first (expect (or Seq nil) (first clause))) '>!) (not (= (count (expect (or Seq nil) (first clause))) 3)))
         (%select-fail (first clause) ">! takes a channel and a value")
-        (and (list? (first clause)) (equals (first (first clause)) '<!) (not (= (count (first clause)) 2)))
+        (and (list? (first clause)) (equals (first (expect (or Seq nil) (first clause))) '<!) (not (= (count (expect (or Seq nil) (first clause))) 2)))
         (%select-fail (first clause) "<! takes a channel")
         (not (%select-named? (second clause)))
         (%select-fail (second clause) "this is not a name for the value, or [value channel]")
@@ -122,7 +122,7 @@
         clauses (if priority? (rest forms) forms)
         _ (doseq [c clauses] (%select-check c))
         default (first (filter %select-default? clauses))
-        operations (filter (fn [c] (not (%select-default? c))) clauses)
+        operations (filter (fn [(c :type (or Seq nil))] (not (%select-default? c))) clauses)
         defaults (filter %select-default? clauses)
         result (gensym "select")
         chosen (gensym "chosen")]
@@ -133,5 +133,5 @@
                                  ~@(if (some? default) '(:default nil) '())))
            ~chosen (nth 0 ~result)]
        (cond
-        ~@(apply concat (map (fn [i c] `((equals ~chosen ~i) ~(%select-body (second c) result (rest (rest c))))) (range (count operations)) operations))
-        true ~(if (some? default) `(do ~@(rest default)) `(throw (new System.InvalidOperationException "select: no clause was chosen")))))))
+        ~@(apply concat (map (fn [i (c :type (or Seq nil))] `((equals ~chosen ~i) ~(%select-body (second c) result (rest (rest c))))) (range (count operations)) operations))
+        true ~(if (some? default) `(do ~@(rest (expect (or Seq nil) default))) `(throw (new System.InvalidOperationException "select: no clause was chosen")))))))

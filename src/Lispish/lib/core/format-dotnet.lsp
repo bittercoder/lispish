@@ -5,7 +5,7 @@
 ; The culture is the invariant one, as for the other ways of formatting, unless one comes first.
 (defn %format-provider? [x] (not (equals (as System.IFormatProvider x) nil)))
 
-(defn %format-with [culture control args]
+(defn %format-with [culture control (args :type (or Seq nil))] :returns String
   ; .NET takes a single null to be no arguments at all, so nil is given as the empty text it would show as
   (try
     (apply System.String:Format culture control (map (fn [x] (if (equals x nil) "" x)) args))
@@ -15,7 +15,7 @@
 ; written to the console with nil given back.
 (defn format
   "Formats with .NET String.Format, as (format \"{0} owes {1:N2}\" name total), in the invariant culture unless a culture comes first. A destination of nil or true in place of the control string is cl-format: the text, or written to the console."
-  [control & args]
+  [control & args] :returns (or String nil)
   (if (or (equals control nil) (equals control true))
       (if (some? control)
           (do (apply cl-format control args) nil)
@@ -24,19 +24,19 @@
           (%format-with control (first args) (rest args))
           (%format-with System.Globalization.CultureInfo:InvariantCulture control args))))
 
-(defn %format-in [culture control & args]
+(defn %format-in [culture control & args] :returns String
   (unless (%format-provider? culture) (%format-fail "$: :culture needs a culture, got " (pr-str culture)))
   (%format-with culture control args))
 
-(defn %interpolation-pairs [bindings]
-  (let [items (%list-items bindings)]
+(defn %interpolation-pairs [bindings] :returns nil
+  (let [items (expect (or Seq nil) (%list-items bindings))]
     (when (= (mod (count items) 2) 1)
       (let [name (pr-str (first (reverse items)))]
         (%syntax-error bindings "Missing value" (str "$: " name " has no value") (str name " is the last, with no value")
                        "Write a value after each name, as in ($ [name \"sam\"] \"Hello {name}\").")))))
 
 ; What comes before the template: (bindings culture), where culture is a list of one expression or of none.
-(defn %interpolation-options [options bindings culture]
+(defn %interpolation-options [(options :type (or Seq nil)) bindings culture] :returns (or Seq nil)
   (if (empty? options)
       (list bindings culture)
       (let [option (first options)]
@@ -65,7 +65,7 @@
     (unless (string? template) (%format-fail "$: the template must be a string, got " (pr-str template)))
     (let [options (%interpolation-options (reverse (rest backwards)) (list) (list))
           read (%read-interpolation template)
-          call (if (empty? (second options))
+          call (if (empty? (expect (or Seq nil) (second options)))
                    `(format ~@read)
-                   `(%format-in ~@(second options) ~@read))]
-      (if (empty? (first options)) call `(let [~@(first options)] ~call)))))
+                   `(%format-in ~@(expect (or Seq nil) (second options)) ~@read))]
+      (if (empty? (expect (or Seq nil) (first options))) call `(let [~@(expect (or Seq nil) (first options))] ~call)))))
