@@ -95,14 +95,23 @@ internal sealed partial class Server
 
     private JsonArray Diagnose(string uri, string text)
     {
-        var findings = Examine(uri, text);
-        _findings[uri] = (text, findings);
+        _findings.Remove(uri);
+        return Json(uri, text, FindingsOf(uri, text));
+    }
+
+    private static JsonArray Json(string uri, string text, IReadOnlyList<Finding> findings)
+    {
         var index = new TextIndex(text);
         return new JsonArray([.. findings.Select(f => f.ToJson(uri, index))]);
     }
 
-    private IReadOnlyList<Finding> FindingsOf(string uri, string text) =>
-        _findings.TryGetValue(uri, out var last) && last.Text == text ? last.Findings : Examine(uri, text);
+    private IReadOnlyList<Finding> FindingsOf(string uri, string text)
+    {
+        if (_findings.TryGetValue(uri, out var last) && last.Text == text) return last.Findings;
+        var findings = Examine(uri, text);
+        _findings[uri] = (text, findings);
+        return findings;
+    }
 
     // The clauses of a project.lsp that say how its files are judged, which nothing else of an editor's would report.
     private void AddProjectLanguageProblems(List<Finding> findings, string text)

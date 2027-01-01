@@ -81,7 +81,7 @@ internal sealed partial class Server
 
     // How long nothing must arrive for before diagnostics are worked out, so that a completion that is sent with an edit
     // is not kept waiting for a check of the whole file.
-    private static readonly TimeSpan Settle = TimeSpan.FromMilliseconds(25);
+    public TimeSpan Settle { get; set; } = TimeSpan.FromMilliseconds(25);
 
     // What is asked for once in each message is asked for again in the next.
     internal void BeginMessage()

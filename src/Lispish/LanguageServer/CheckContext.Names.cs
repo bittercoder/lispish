@@ -7,15 +7,19 @@ internal sealed partial class Server
     {
         public int? DeclarationOf(Symbol symbol)
         {
-            if (!symbol.Position.IsKnown || _reassigned.Contains(symbol.Name)) return null;
             Need(symbol);
-            if (resolver.Resolve(_index.Offset(symbol.Position)) is not { } resolution
-                || resolution.Occurrences.Count(o => o.IsDeclaration) != 1)
-                return null;
-            var declaration = resolution.Declaration!.Range.Start;
+            if (Resolved(symbol) is not { } declaration) return null;
             Need(declaration);
             return declaration;
         }
+
+        // Where a name is declared, without reading anything for it.
+        private int? Resolved(Symbol symbol) =>
+            symbol.Position.IsKnown && !_reassigned.Contains(symbol.Name)
+            && resolver.Resolve(_index.Offset(symbol.Position)) is { } resolution
+            && resolution.Occurrences.Count(o => o.IsDeclaration) == 1
+                ? resolution.Declaration!.Range.Start
+                : null;
 
         public Dictionary<string, TypeExpr> Records() => TypesIn(file, lists);
 
@@ -77,6 +81,7 @@ internal sealed partial class Server
                 || resolver.Resolve(_index.Offset(symbol.Position)) is not { } resolution
                 || resolution.Occurrences.Count(o => o.IsDeclaration) != 1)
                 return null;
+            Need(resolution.Declaration!.Range.Start);
             return _declaredAt.GetValueOrDefault(resolution.Declaration!.Range.Start);
         }
 

@@ -13,6 +13,7 @@ internal sealed partial class Server
         public System.Collections.Generic.List<Member> Bodies { get; } = [];
         public HashSet<List> BaseCalls { get; } = new(ReferenceEqualityComparer.Instance);
         private readonly Dictionary<int, (Symbol Name, SExprBase Start)> _cells = [];
+        private readonly HashSet<int> _boundCells = [];
 
 
         private static readonly HashSet<string> CellUses =
@@ -242,14 +243,13 @@ internal sealed partial class Server
 
         private void BindCells()
         {
-            if (_cells.Count == 0) return;
-            // Asking what a name is may read a function, which adds to both of these.
-            var cells = _cells.ToArray();
+            var cells = _cells.Where(c => _boundCells.Add(c.Key)).ToArray();
+            if (cells.Length == 0) return;
             var uses = new Dictionary<int, int>();
             var writes = cells.ToDictionary(c => c.Key, _ => new System.Collections.Generic.List<List>());
-            foreach (var (form, headIsLocal, _, _) in Judged.ToArray())
+            foreach (var (form, headIsLocal, _, _) in Judged)
                 if (!headIsLocal && form is { Count: >= 2, First: Symbol { Name: "deref" or "reset!" or "swap!" or "compare-and-set!" } head }
-                    && _typeSource.IsLanguage(head) && form[1] is Symbol target && DeclarationOf(target) is { } at
+                    && _typeSource.IsLanguage(head) && form[1] is Symbol target && Resolved(target) is { } at
                     && writes.TryGetValue(at, out var written))
                 {
                     uses[at] = uses.GetValueOrDefault(at) + 1;

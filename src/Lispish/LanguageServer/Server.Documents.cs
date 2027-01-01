@@ -109,6 +109,7 @@ internal sealed partial class Server
     private void Stale(string uri)
     {
         _findings.Remove(uri);
+        _worked.Remove(uri);
         if (!_stale.Contains(uri)) _stale.Add(uri);
     }
 
@@ -120,7 +121,7 @@ internal sealed partial class Server
         BeginMessage();
         try
         {
-            PublishDiagnostics(uri, Diagnose(uri, _documents[uri]));
+            PublishDiagnostics(uri, Json(uri, _documents[uri], FindingsOf(uri, _documents[uri])));
         }
         catch (Exception e)
         {

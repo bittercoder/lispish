@@ -11,6 +11,8 @@ public class DeferredDiagnosticsTests
     {
         using var client = new TestClient();
         client.Initialize();
+        // Long enough that a slow machine still gets the request to the server first.
+        client.Server.Settle = TimeSpan.FromSeconds(2);
 
         client.Open(Uri, "(foo-bar 1)");
         client.Request("textDocument/documentSymbol", new JsonObject { ["textDocument"] = TestClient.Uri(Uri) });

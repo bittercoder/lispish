@@ -26,4 +26,16 @@ public class TypeAtTests
 
         Assert.Equal(type, found?.Type.ToString());
     }
+
+    [Fact]
+    public void A_cell_that_many_functions_write_is_asked_about()
+    {
+        var text = "(def held (atom \"a\"))\n"
+            + string.Concat(Enumerable.Range(0, 2000).Select(i => $"(defn f{i} [] (reset! held \"b\"))\n"))
+            + "(do (deref held))";
+
+        var found = new Checker(() => new Evaluator()).TypeAt(text, text.LastIndexOf("(deref", StringComparison.Ordinal));
+
+        Assert.Equal("String", found?.Type.ToString());
+    }
 }
