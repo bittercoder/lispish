@@ -12,14 +12,21 @@ internal sealed partial class Inference
         IsNot,
         Equal,
         Differ,
+        // That a value has a key, which says nothing of what is held by it.
+        Has,
         // What one of several tests says, without telling which.
         Either
     }
 
     private sealed record Fact(Holds Kind, TypeExpr? Type = null, bool Matched = false, SExprBase? Value = null,
-        IReadOnlyList<IReadOnlyList<Fact>>? Ways = null);
+        IReadOnlyList<IReadOnlyList<Fact>>? Ways = null)
+    {
+        // Where what is tested is what a name holds by this key, rather than the name itself.
+        public string? Key { get; init; }
+    }
 
-    private readonly Dictionary<Symbol, List<Fact>> _facts = new(ReferenceEqualityComparer.Instance);
+    // By the writing of a name, or of a lookup such as (:k name).
+    private readonly Dictionary<SExprBase, List<Fact>> _facts = new(ReferenceEqualityComparer.Instance);
 
     // The predicates of the built-in types, and whether one that holds says the type of a value that nothing else says.
     private static readonly Dictionary<string, (TypeExpr Type, bool Says)> Predicates = new(StringComparer.Ordinal)
@@ -54,22 +61,27 @@ internal sealed partial class Inference
         var arguments = call.Rest.ToArray();
         switch (language ? head.Name : null)
         {
-            case "some?" or "nil?" when arguments is [Symbol name]:
-                yield return (name, new(passed == (head.Name == "some?") ? Holds.Some : Holds.Nil));
+            case "some?" or "nil?" when arguments is [var asked] && Tested(asked) is var (name, key):
+                yield return (name, new(passed == (head.Name == "some?") ? Holds.Some : Holds.Nil) { Key = key });
+                break;
+            case "has?" when passed && arguments is [Symbol held, KeywordValue entry]:
+                yield return (held, new(Holds.Has) { Key = entry.Name });
                 break;
             case "matches?" when arguments is [var type, Symbol name]:
                 if (source.ReadType(type, []) is { } read)
                     yield return (name, passed ? new(Holds.Is, read, Matched: true) : new(Holds.IsNot, read));
                 break;
             case "=" or "/=" or "!=" or "not=" when arguments is [var one, var other]:
-                var (tested, value) = one is Symbol first && TypeSyntax.IsLiteral(other) ? (first, other)
-                    : other is Symbol second && TypeSyntax.IsLiteral(one) ? (second, one)
-                    : (null, null);
-                if (tested is null) break;
+                var (tested, value) = Tested(one) is { } first && TypeSyntax.IsLiteral(other) ? (first, other)
+                    : Tested(other) is { } second && TypeSyntax.IsLiteral(one) ? (second, one)
+                    : (default((Symbol Name, string? Key)), null);
+                if (value is null) break;
                 var equal = passed == (head.Name == "=");
-                yield return (tested, value is NilValue
+                // Of what a key holds, only whether it is nil is followed.
+                if (tested.Key is not null && value is not NilValue) break;
+                yield return (tested.Name, (value is NilValue
                     ? new(equal ? Holds.Nil : Holds.Some)
-                    : new(equal ? Holds.Equal : Holds.Differ, Value: value));
+                    : new Fact(equal ? Holds.Equal : Holds.Differ, Value: value)) with { Key = tested.Key });
                 break;
             case "not" when arguments is [var inner]:
                 foreach (var fact in Facts(inner, !passed)) yield return fact;
@@ -98,6 +110,25 @@ internal sealed partial class Inference
         }
     }
 
+    // The name that a test is of, and the key where it is of what the name holds by one.
+    private (Symbol Name, string? Key)? Tested(SExprBase written) => written switch
+    {
+        Symbol name => (name, null),
+        _ when LookupOf(written) is var (name, key) => (name, key),
+        _ => null
+    };
+
+    // (:k name) or (get name :k).
+    private (Symbol Name, string Key)? LookupOf(SExprBase code)
+    {
+        if (code is not List { IsEmpty: false } call) return null;
+        if (call is { Count: 2, First: KeywordValue key } && call[1] is Symbol target) return (target, key.Name);
+        return call is { Count: 3, First: Symbol { Name: "get" } get } && source.IsLanguage(get)
+               && call[1] is Symbol of && call[2] is KeywordValue by
+            ? (of, by.Name)
+            : null;
+    }
+
     // A function of one parameter whose body is a test says of its argument what that test says of the parameter.
     private IEnumerable<Fact> FactsOfBody(Symbol head, bool passed)
     {
@@ -109,12 +140,12 @@ internal sealed partial class Inference
     private IEnumerable<(Symbol Name, Fact Fact)> AnyOf(IReadOnlyList<SExprBase> parts, bool passed)
     {
         var said = parts.Select(part => Facts(part, passed)
-            .ToLookup(f => (f.Name.Name, source.BindingOf(f.Name)))).ToList();
+            .ToLookup(f => (f.Name.Name, source.BindingOf(f.Name), f.Fact.Key))).ToList();
         if (said.Count == 0) yield break;
         foreach (var name in said[0])
             if (said.All(s => s.Contains(name.Key)))
                 yield return (name.First().Name,
-                    new(Holds.Either, Ways: [.. said.Select(s => s[name.Key].Select(f => f.Fact).ToList())]));
+                    new(Holds.Either, Ways: [.. said.Select(s => s[name.Key].Select(f => f.Fact).ToList())]) { Key = name.Key.Key });
     }
 
     // (Order? x) or (ok? x), where Order is a record and ok a case of a union.
@@ -135,11 +166,20 @@ internal sealed partial class Inference
     // Every writing in the code of the name that the test was of, and not of another by the same spelling.
     private void Mark(SExprBase code, Symbol tested, int? declaration, Fact fact)
     {
+        void Hold()
+        {
+            if (!_facts.TryGetValue(code, out var held)) _facts[code] = held = [];
+            held.Add(fact);
+        }
+
         switch (code)
         {
-            case Symbol symbol when symbol.Name == tested.Name && source.BindingOf(symbol) == declaration:
-                if (!_facts.TryGetValue(symbol, out var held)) _facts[symbol] = held = [];
-                held.Add(fact);
+            case Symbol symbol when fact.Key is null && symbol.Name == tested.Name && source.BindingOf(symbol) == declaration:
+                Hold();
+                break;
+            case List list when fact.Key is not null && LookupOf(list) is var (name, key) && key == fact.Key
+                                && name.Name == tested.Name && source.BindingOf(name) == declaration:
+                Hold();
                 break;
             case List list:
                 foreach (var item in list) Mark(item, tested, declaration, fact);
@@ -165,7 +205,19 @@ internal sealed partial class Inference
     public Inferred? Refine(Symbol name, Inferred? found) =>
         _facts.TryGetValue(name, out var facts) ? Given(facts, found) : found;
 
-    public bool Narrows(Symbol name) => _facts.ContainsKey(name);
+    public bool Narrows(SExprBase written) => _facts.ContainsKey(written);
+
+    // What a lookup gives where it is written. A key that is there holds nil only where its type says it may.
+    private Inferred? RefineLookup(List call, Inferred? found)
+    {
+        if (!_facts.TryGetValue(call, out var facts)) return found;
+        if (facts.Any(f => f.Kind == Holds.Has) && LookupOf(call) is var (name, key)
+            && TypeOf(name) is { } held && Intersection.ShapeIn(TypeSubstitution.WithoutNil(held.Type)) is { } shape
+            && shape.Entries.FirstOrDefault(e => e.Key == key) is { } entry && found is not null
+            && NotNil(entry.Type) == entry.Type)
+            found = Some(found);
+        return Given(facts.Where(f => f.Kind != Holds.Has), found);
+    }
 
     private Inferred? Given(IEnumerable<Fact> facts, Inferred? found) => facts.Aggregate(found, Given);
 
@@ -173,6 +225,8 @@ internal sealed partial class Inference
     {
         switch (fact.Kind)
         {
+            case Holds.Has:
+                return found;
             case Holds.Nil:
                 return new(TypeExpr.Nil, found?.Why, found?.At ?? default);
             case Holds.Some:
