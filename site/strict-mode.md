@@ -58,6 +58,24 @@ A key of a union has to be in every case that the value can be. Take the value a
   (:amount p))   ; error: refused has no key :amount
 ```
 
+## What it doesn't find
+
+Strict mode asks whether a type is known. A known type that only might fit passes, and so do the mistakes below. A
+program with one of them can fail a type check when it runs, or give a wrong value.
+
+- A value that may be `nil`, or another type, such as an `(or String nil)` passed to a `String` parameter.
+- `(first xs)` of an empty list, which is `nil` even where the result is declared `Integer`.
+- A misspelled key of a map shape, such as `(:nam o)`.
+- `set!` giving a name or a parameter a value of another type than it declares.
+- A function of the wrong parameters or result passed where `(fn [Integer] String)` is declared.
+- A misspelled or missing .NET member, such as `(.ToUper s)`, or a .NET result of the wrong type.
+- A lazy sequence, such as the result of `map`, passed where a `(List T)` is declared. Declare `(Seq T)` to take it.
+- A function whose result is a type variable, such as `A`, that returns something else.
+
+`Int32` is a range that's checked, and arithmetic doesn't stay inside it: `(+ x 1)` is an `Integer`, so it may not fit
+a result declared `Int32`. Dividing two integers can give a ratio. Use `Integer` and `Number` for your own values, and
+`Int32` or `Double` where .NET asks for them.
+
 ## Before you turn it on
 
 `(strict-check my.module)` lists what strict mode would report of a loaded module. Without a module it looks at what is
