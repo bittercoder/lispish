@@ -547,7 +547,7 @@ internal sealed partial class Server
         {
             var word = Evaluator.Unprefixed(head.Name);
             var parameters = DefinitionHeads.IsLambda(word) && form.Count > 1 ? BindingList.Items(form[1])
-                : DefinitionHeads.IsDefn(word) && word != "defmacro" && form.Count > DefnLayout.ParametersAt(form)
+                : (DefinitionHeads.IsDefn(word) || word == "defmacro") && form.Count > DefnLayout.ParametersAt(form)
                     ? BindingList.Items(form[DefnLayout.ParametersAt(form)])
                     : null;
             if (parameters is null) return;
