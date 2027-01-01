@@ -1,5 +1,3 @@
-using System.Reflection;
-
 namespace Lispish.Site;
 
 /// <summary>
@@ -8,9 +6,6 @@ namespace Lispish.Site;
 /// </summary>
 public static class DocTokens
 {
-    private static readonly string Built = typeof(DocTokens).Assembly
-        .GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion.Split('+')[0];
-
     /// <summary>
     /// The page with <c>{{version}}</c> as the whole version, <c>{{series}}</c> as what a new project asks for and its
     /// images are tagged with, and <c>{{next}}</c> as the release that has no number yet.
@@ -19,11 +14,10 @@ public static class DocTokens
     /// <param name="version">The version to show, or null for the one this was built as.</param>
     public static string Fill(string markdown, string? version = null)
     {
-        version ??= Built;
-        var series = version.Contains('-') ? version : version[..version.LastIndexOf('.')];
+        version ??= LispishVersion.Current;
         return markdown
             .Replace("{{version}}", version)
-            .Replace("{{series}}", series)
+            .Replace("{{series}}", VersionRequirement.ForNewProject(version))
             .Replace("{{next}}", "the next release");
     }
 }
