@@ -132,7 +132,7 @@ internal static partial class Admit
                     case (RecordValue { Type.Sum: not null }, DeclaredType { Arguments.Count: > 0 } declared)
                         when declared.Record is { } record
                             ? ((RecordValue)value).Type == record
-                            : passes?.Invoke(declared.Test!, value) ?? true:
+                            : IsOfOwnUnion(value, declared) || (passes?.Invoke(declared.Test!, value) ?? true):
                         lasting = lasting && declared.Protocol is null;
                         return TypeArguments.AllowAnything(declared.Arguments) || Start(new(value, null, declared.Arguments, trail)) is not false;
                     default:

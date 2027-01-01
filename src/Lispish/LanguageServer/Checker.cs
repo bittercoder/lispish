@@ -29,6 +29,10 @@ internal sealed class Checker
     /// <summary>What is found in a text that is not in any file.</summary>
     public IReadOnlyList<Finding> CheckText(string text) => _server.CheckText("file:///check.lsp", text);
 
+    /// <summary>What an editor shows of the name at an offset of a text that is not in any file.</summary>
+    public (TextRange Range, string Markdown)? Hover(string text, int offset) =>
+        _server.HoverText("file:///check.lsp", text, offset);
+
     public Inferred? TypeAt(string text, int offset,
         Func<SExprBase, string, Inference, Func<string, Inferred?>, Inferred?>? foreign = null) =>
         _server.TypeAt(text, offset, foreign);

@@ -1,3 +1,5 @@
+== tests/Lispish.Tests/ErrorCases/add-a-sequence.lsp
+both 1:6-1:18 error wrong-type: this is (Seq Integer) | Give numbers a value that fits, or change the declared type.
 == tests/Lispish.Tests/ErrorCases/agent-action-fails.lsp
 strict 2:20-2:21 error strict: the type of n is unknown until it runs | Declare what n takes, or check it with expect or matches? before the call.
 both 2:22-2:27 error wrong-type: this is a String | Give numbers a value that fits, or change its declared type.
@@ -170,6 +172,10 @@ both 6:3-6:9 error strict: r may be an err, which has no :v | Take r apart with 
 == tests/Lispish.Tests/ErrorCases/cli-check-key-no-case-has/main.lsp
 strict 3:7-3:11 error strict: what size returns is unknown | Write :returns and a type after its parameters.
 both 4:3-4:13 error wrong-type: nothing that s can be has :width | Its cases have :r and :side.
+== tests/Lispish.Tests/ErrorCases/cli-check-lazy-for-list.lsp
+both 2:7-2:29 error wrong-type: this is a lazy sequence, not (List Integer) | Declare xs as (Seq Integer), which takes any sequence.
+== tests/Lispish.Tests/ErrorCases/cli-check-lazy-result-for-list.lsp
+both 1:68-1:84 error wrong-type: this is a lazy sequence, not (List Integer) | Declare the result as (Seq Integer), which takes any sequence.
 == tests/Lispish.Tests/ErrorCases/cli-check-library-names/main.lsp
 strict 3:7-3:12 hint strict: shout returns String, as worked out | Write it, so that it is checked and stays so.
 == tests/Lispish.Tests/ErrorCases/cli-check-member-result.lsp
@@ -220,14 +226,14 @@ strict 3:11-3:16 warning shape-contradicts: the shape of wrong does not agree wi
 strict 3:7-3:11 hint strict: show returns nil, as worked out | Write it, so that it is checked and stays so.
 both 6:11-6:24 error wrong-type: this is a String | To ask whether there is a value, write (some? (:note order)).
 == tests/Lispish.Tests/ErrorCases/cli-check-one-file-type-field/main.lsp
-strict 3:7-3:13 hint strict: totals returns (Seq Any), as worked out | Write it, so that it is checked and stays so.
+strict 3:7-3:13 hint strict: totals returns (LazySeq Any), as worked out | Write it, so that it is checked and stays so.
 both 4:8-4:13 error wrong-type: orders is an Order | Did you mean :total?
 == tests/Lispish.Tests/ErrorCases/cli-check-one-file-type-item/main.lsp
 strict 4:7-4:11 hint strict: ship returns Order, as worked out | Write it, so that it is checked and stays so.
-strict 6:7-6:15 hint strict: send-all returns (Seq Order), as worked out | Write it, so that it is checked and stays so.
+strict 6:7-6:15 hint strict: send-all returns (LazySeq Order), as worked out | Write it, so that it is checked and stays so.
 both 7:8-7:12 error wrong-type: this is called with each item | Give map items of Order, or a function that takes a Customer.
 == tests/Lispish.Tests/ErrorCases/cli-check-one-file-type-predicate/main.lsp
-strict 3:7-3:12 hint strict: noted returns (Seq Order), as worked out | Write it, so that it is checked and stays so.
+strict 3:7-3:12 hint strict: noted returns (LazySeq Order), as worked out | Write it, so that it is checked and stays so.
 both 4:11-4:16 error wrong-type: this gives String | To ask whether there is a value, use some?.
 == tests/Lispish.Tests/ErrorCases/cli-check-one-file-type-worked-out-item/main.lsp
 strict 3:7-3:12 hint strict: total returns Integer, as worked out | Write it, so that it is checked and stays so.
@@ -1348,7 +1354,7 @@ strict 1:57-1:58 error strict: the type of i is unknown until it runs | Declare 
 == tests/Lispish.Tests/ErrorCases/net-static-prop.lsp
 both 1:1-1:16 warning unknown-member: 'System.Math' has no public static member 'Pii'
 == tests/Lispish.Tests/ErrorCases/net-throws-nested.lsp
-strict 1:7-1:16 hint strict: parse-all returns (Seq Integer), as worked out | Write it, so that it is checked and stays so.
+strict 1:7-1:16 hint strict: parse-all returns (LazySeq Integer), as worked out | Write it, so that it is checked and stays so.
 strict 1:59-1:61 error strict: the type of xs is unknown until it runs | Declare what xs takes, or check it with expect or matches? before the call.
 == tests/Lispish.Tests/ErrorCases/net-unknown-static.lsp
 both 1:2-1:18 warning unknown-member: 'System.Math' has no public static member 'Maxx' | Did you mean Max?
@@ -1394,7 +1400,7 @@ strict 1:24-1:25 error strict: the type of b is unknown until it runs | Check it
 == tests/Lispish.Tests/ErrorCases/old-define.lsp
 both 1:2-1:8 error bad-form: this is written def | Write it as:\n    (def limit 10)
 == tests/Lispish.Tests/ErrorCases/old-lambda-name-taken.lsp
-strict 1:7-1:15 hint strict: apply-it returns (Seq Any), as worked out | Write it, so that it is checked and stays so.
+strict 1:7-1:15 hint strict: apply-it returns (LazySeq Any), as worked out | Write it, so that it is checked and stays so.
 both 1:17-1:19 warning shadowed-form: 'fn' hides the built-in form 'fn' here; lisp/fn is still the built-in one
 both 1:30-1:36 error bad-form: this is written lisp/fn | Write it as:\n    (defn apply-it [fn xs] (map (lisp/fn [y] (fn y)) xs))
 strict 1:49-1:51 error strict: the type of xs is unknown until it runs | Declare what xs takes, or check it with expect or matches? before the call.
@@ -1804,8 +1810,6 @@ both 1:30-1:38 warning bad-form: dosync has no :retries option | Its only option
 both 1:30-1:40 warning bad-form: the isolation is already given | Give it once, as in (dosync :isolation :snapshot (swap! total inc)).
 == tests/Lispish.Tests/ErrorCases/stm-recur-after-commit.lsp
 strict 1:7-1:13 error strict: what report returns is unknown | Write :returns and a type after its parameters.
-== tests/Lispish.Tests/ErrorCases/stm-recur-async.lsp
-strict 1:13-1:21 error strict: what count-up returns is unknown | Write :returns and a type after its parameters.
 == tests/Lispish.Tests/ErrorCases/stm-register-inside.lsp
 both 1:23-1:26 error wrong-type: this is nil | To let pid be nil, declare it as (or Pid nil).
 == tests/Lispish.Tests/ErrorCases/stm-reset-atom-inside.lsp
@@ -2094,6 +2098,7 @@ both 2:25-2:31 error unknown-field: a book has no :titel | Did you mean :title?
 both 2:32-2:38 error wrong-type: this is a String | Give pages a value that fits, or change its declared type.
 == tests/Lispish.Tests/ErrorCases/wrong-type-lazy-for-list.lsp
 strict 1:7-1:11 hint strict: save returns (List Integer), as worked out | Write it, so that it is checked and stays so.
+both 2:7-2:29 error wrong-type: this is a lazy sequence, not (List Integer) | Declare xs as (Seq Integer), which takes any sequence.
 == tests/Lispish.Tests/ErrorCases/wrong-type-record-of-another-module/a.lsp
 strict 3:7-3:11 hint strict: ship returns Order, as worked out | Write it, so that it is checked and stays so.
 == tests/Lispish.Tests/ErrorCases/wrong-type-record-of-another-module/main.lsp

@@ -140,6 +140,8 @@ public sealed partial class Completer
     private static Type? ClrType(TypeExpr type) => TypeSubstitution.WithoutNil(type) switch
     {
         DotNetType held => held.Type,
+        // .NET is given a lazy sequence as it is given any other.
+        NamedType { Name: "LazySeq" } => typeof(System.Collections.IEnumerable),
         NamedType named => BuiltInType.Named(named.Name) is { } own
             ? own.Carrier is { } carrier && carrier != typeof(object) && carrier != typeof(void) ? carrier : null
             : DotNet.TryFindType(named.Name, out var found) && Usable(found) ? found : null,

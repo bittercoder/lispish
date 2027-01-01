@@ -101,6 +101,10 @@ Items are checked when the value is passed. Those of a lazy sequence are
 as it's read, such as `File.ReadLines`, aren't checked. A function is checked only for being one, not for what it takes
 or returns.
 
+`map`, `filter`, `take`, `range` and the other functions that give a lazy sequence don't give a `List`, and
+`lispish check` reports one passed as a `(List T)`. Declare `(Seq T)` where a function only reads the items, and it
+takes lists, vectors and lazy sequences alike. `rest` of a vector isn't a `List` either.
+
 Lengths are bounded with `:min-length` and `:max-length`, as in `(List Int32 :min-length 1)`.
 
 ## Out parameters

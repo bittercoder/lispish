@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
 
@@ -52,6 +53,7 @@ public sealed partial class Evaluator
         var sum = TypeDef.Sum(env.ModuleName ?? "", name, parameters, () => TypeDefs.Cases(
             cases, parameters, symbol => MeaningIn(symbol, env), keyword => ConstraintNamedBy(keyword, env)));
         foreach (var record in records) record.Sum = sum;
+        sum.OwnTest = env.TryLookup(name + "?", out var test) ? test : null;
         _sums[(sum.Module, name)] = sum;
         env.DefineDeclaration(name, sum);
     }
@@ -310,6 +312,7 @@ public sealed partial class Evaluator
         VectorValue => new Symbol("Vector"),
         SetValue => new Symbol("Set"),
         LazySeq => new Symbol("LazySeq"),
+        ConsSequence or VectorTail or FrameRows => new Symbol("Seq"),
         List => new Symbol("List"),
         RecordValue record => new Symbol(record.Type.Name),
         DotNetObject { Value: { } held } => new Symbol(DotNet.NameOf(held.GetType())),
@@ -330,11 +333,38 @@ public sealed partial class Evaluator
             : ChoicesOf(type);
 
     private TypeExpr ReadType(SExprBase written, Environment env) =>
+        written is Symbol symbol && PlainType(symbol, env) is { } plain ? plain : ReadWritten(written, env);
+
+    private TypeExpr ReadWritten(SExprBase written, Environment env) =>
         TypeSyntax.Read(written, symbol => TypeNamedBy(symbol, env), name => ConstraintNamedBy(name, env));
+
+    // Each built-in type, made once, with the name of the test that would give its name another meaning.
+    private static readonly FrozenDictionary<string, (TypeExpr Type, string Test)> PlainTypes = BuiltInType.All.Keys
+        .ToFrozenDictionary(name => name, name => ((TypeExpr)new NamedType(name), name + "?"), StringComparer.Ordinal);
+
+    // A built-in type's name that nothing in scope gives another meaning, as TypeInScope would find it, found without allocating, as expect reads its
+    // type each time that it is run.
+    private static TypeExpr? PlainType(Symbol written, Environment env)
+    {
+        var name = written.Name;
+        if (!PlainTypes.TryGetValue(name, out var plain)) return null;
+        var (first, then) = ScopesOf(written, env);
+        if (first.TryLookup(name, out var value) || then?.TryLookup(name, out value) == true)
+            if (value is TypeAliasValue or ProtocolValue)
+                return null;
+        return first.TryLookup(plain.Test, out _) || then?.TryLookup(plain.Test, out _) == true
+            || (first.LookupDeclaration(name) ?? then?.LookupDeclaration(name)) is not null
+            || ExpandTypeName(written, env) != name
+                ? null
+                : plain.Type;
+    }
 
     // What a name means as a type where it is written. The program's own declarations and imports come first, then the
     // built-in types, then .NET's.
-    private TypeExpr TypeNamedBy(Symbol written, Environment env)
+    private TypeExpr TypeNamedBy(Symbol written, Environment env) =>
+        PlainType(written, env) ?? TypeInScope(written, env);
+
+    private TypeExpr TypeInScope(Symbol written, Environment env)
     {
         var name = written.Name;
         if (name.StartsWith("lispish/", StringComparison.Ordinal))
@@ -474,7 +504,33 @@ public sealed partial class Evaluator
             : declared with { Type = new UnionType(declared.Type, TypeExpr.Nil) };
 
     private bool Fits(SExprBase value, TypeExpr type, Environment scope, SourcePosition at) =>
-        Admit.Accepts(value, type, (test, given) => Answer(Invoke(Eval(test, scope), [given], at), "satisfies", at));
+        RunsNoTest(value, type) ? Admit.Accepts(value, type) : FitsWithTests(value, type, scope, at);
+
+    // Apart, as what runs a test is allocated on entry to the method that makes it, whether or not a test is run.
+    private bool FitsWithTests(SExprBase value, TypeExpr type, Environment scope, SourcePosition at) =>
+        Admit.Accepts(value, type, Passes(scope, at));
+
+    // Whether the answer takes no test that the program wrote, nor a walk into the value that might come to one.
+    private static bool RunsNoTest(SExprBase value, TypeExpr type) => type switch
+    {
+        DeclaredType { Record: not null } declared => declared.Arguments.Count == 0,
+        DeclaredType declared => Admit.IsOfOwnUnion(value, declared) && IsMarked(value, declared.Arguments),
+        _ when TypeArguments.SumOf(type) is { } use => TypeArguments.IsOf(value, use) && IsMarked(value, use.Arguments),
+        NamedType named => named.Arguments.Count == 0,
+        UnionType union => NoneRunsTest(value, union.Choices),
+        _ => false
+    };
+
+    private static bool NoneRunsTest(SExprBase value, IReadOnlyList<TypeExpr> choices)
+    {
+        for (var i = 0; i < choices.Count; i++)
+            if (!RunsNoTest(value, choices[i]))
+                return false;
+        return true;
+    }
+
+    private static bool IsMarked(SExprBase value, IReadOnlyList<TypeExpr> arguments) => arguments.Count == 0
+        || value is RecordValue { CheckedFor: { } marked } && TypeArguments.Covers(marked, arguments);
 
     // Keywords, written for a value of an enum, are made that value where one is asked for.
     private static SExprBase Converted(SExprBase value, TypeExpr type) =>
@@ -605,7 +661,6 @@ public sealed partial class Evaluator
         }
         else if (given is LazySeq && AsksForList(declared.Type))
         {
-            kind = "a lazy sequence";
             if (shown == "(...)") shown = "a lazy sequence, with no items made yet";
         }
         else if (given is VectorTail or ConsSequence && AsksForList(declared.Type))
@@ -709,31 +764,48 @@ public sealed partial class Evaluator
             ? closure.Returns with { Type = chosen, Written = chosen.ToString() }
             : closure.Returns!;
 
-    // A result that is still to be checked, where a call in tail position has taken the place of its caller.
-    private readonly record struct Pending(string Name, DeclaredParameter Returns, Environment Scope, SourcePosition At);
-
-    private SExprBase CheckResults(System.Collections.Generic.List<Pending> pending, SExprBase value)
+    // A result that is still to be checked, where a call in tail position has taken the place of its caller. Chained,
+    // the latest first, as most calls have only the one.
+    private sealed class Pending(string name, DeclaredParameter returns, Environment scope, SourcePosition at)
     {
-        for (var i = pending.Count - 1; i >= 0; i--)
-            value = CheckResult(pending[i].Name, pending[i].Returns, value, pending[i].Scope, pending[i].At);
+        public string Name => name;
+        public DeclaredParameter Returns => returns;
+        public Environment Scope => scope;
+        public SourcePosition At => at;
+        public Pending? Earlier { get; set; }
+    }
+
+    // What an async function's results are still to be checked against, which its tail calls add to as it awaits.
+    private sealed class Promised
+    {
+        public Pending? Latest;
+    }
+
+    private SExprBase CheckResults(Pending pending, SExprBase value)
+    {
+        for (var next = pending; next is not null; next = next.Earlier)
+            value = CheckResult(next.Name, next.Returns, value, next.Scope, next.At);
         return value;
     }
 
     // Once for each declaration, so that tail calls that go round do not add up. A where test may read what a closure
     // holds, so each closure's is asked.
-    private static void Expect(ref System.Collections.Generic.List<Pending>? pending, Pending next)
+    private static void Expect(
+        ref Pending? pending, string name, DeclaredParameter returns, Environment scope, SourcePosition at)
     {
-        pending ??= [];
-        var tested = CallSignature.IsTested(next.Returns.Type);
-        foreach (var other in pending)
-            if (other.Returns == next.Returns && (!tested || ReferenceEquals(other.Scope, next.Scope)))
-                return;
-        pending.Add(next);
+        if (pending is not null)
+        {
+            var tested = CallSignature.IsTested(returns.Type);
+            for (var other = pending; other is not null; other = other.Earlier)
+                if (other.Returns == returns && (!tested || ReferenceEquals(other.Scope, scope)))
+                    return;
+        }
+
+        pending = new Pending(name, returns, scope, at) { Earlier = pending };
     }
 
-    private static void Expect(
-        ref System.Collections.Generic.List<Pending>? pending, ClosureValue closure, Environment call, SourcePosition at) =>
-        Expect(ref pending, new Pending(closure.Name ?? "the function", ResultFor(closure, call), closure.Environment, at));
+    private static void Expect(ref Pending? pending, ClosureValue closure, Environment call, SourcePosition at) =>
+        Expect(ref pending, closure.Name ?? "the function", ResultFor(closure, call), closure.Environment, at);
 
     private static EvalException WrongResult(string name, DeclaredParameter returns, SExprBase given, SourcePosition at)
     {

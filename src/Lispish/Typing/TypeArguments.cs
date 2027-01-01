@@ -70,7 +70,15 @@ internal static class TypeArguments
 
     internal static bool Covers(IReadOnlyList<TypeExpr> marked, IReadOnlyList<TypeExpr> asked) =>
         ReferenceEquals(marked, asked)
-        || marked.Count == asked.Count && marked.Zip(asked).All(p => Remembered.Covers(p.First, p.Second));
+        || marked.Count == asked.Count && CoversEach(marked, asked);
+
+    private static bool CoversEach(IReadOnlyList<TypeExpr> marked, IReadOnlyList<TypeExpr> asked)
+    {
+        for (var i = 0; i < marked.Count; i++)
+            if (!Remembered.Covers(marked[i], asked[i]))
+                return false;
+        return true;
+    }
 
     internal static (int Index, TypeExpr Type)[] Plan(RecordType record, IReadOnlyList<TypeExpr> arguments) =>
         Plans.GetOrCreateValue(arguments).GetOrAdd(record, static (record, arguments) =>
