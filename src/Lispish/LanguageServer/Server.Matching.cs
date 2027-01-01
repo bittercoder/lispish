@@ -6,11 +6,12 @@ internal sealed partial class Server
 {
     private sealed record MatchForm(
         string Text, TextIndex Index, List Form, IReadOnlyDictionary<string, TypeExpr> Types, TypeExpr? Subject,
-        TypeExpr? Declared, Func<string, HashSet<string>?> Extended, bool Strict);
+        TypeExpr? Declared, Func<string, HashSet<string>?> Extended, Policy Policy);
 
     private void MatchRules(MatchForm match, List<Finding> findings, HashSet<(TextRange, string, string)> seen)
     {
-        var (text, index, form, types, subject, parameter, extended, strict) = match;
+        var (text, index, form, types, subject, parameter, extended, policy) = match;
+        var byInferred = policy.Asks(Question.CaseOfInferredType);
         var written = Inference.MatchClauses(form);
         // A form with a part left over is reported as that.
         if (!form.Position.IsKnown || written.Count == 0
@@ -44,14 +45,14 @@ internal sealed partial class Server
         var declared = MatchCoverage.Declared(parameter, clauses);
         // A case that says what it makes leaves some of the others without a use, so a clause for one of them warns.
         var indexed = subject is not null && TypeDefs.Of(subject) is { Definition: var sum } && SumTypes.IsIndexed(sum);
-        var said = declared is not null ? parameter : strict || indexed ? subject : null;
+        var said = declared is not null ? parameter : byInferred || indexed ? subject : null;
         // Every case of a union is asked for, so a clause for one that an inferred value cannot be has to stay.
         var reachable = declared is not null ? CoverType.Of(parameter)
             : said is not null ? CoverType.Of(SumTypes.Widened(said))
             : CoverType.Unknown;
         var missing = MatchCoverage.Missing(clauses, declared ?? CoverType.Unknown);
         var code = "incomplete-match";
-        var known = strict ? CoverType.Of(subject) : CoverType.Unknown;
+        var known = byInferred ? CoverType.Of(subject) : CoverType.Unknown;
         if (known.Ctors is not null && MatchCoverage.Missing(clauses, known) is { Count: > 0 } more)
         {
             if (missing.Count == 0) code = "strict";
