@@ -1,6 +1,6 @@
 namespace Lispish;
 
-// Which type each part of a collection has to be of, for deciding, explaining and judging what is written.
+// Which type each part of a collection has to be of, for the walks of deep values, of what is wrong and of what is written.
 internal static partial class Admit
 {
     private readonly record struct Part(PathStep Step, SExprBase Value, TypeExpr Type);
@@ -12,14 +12,18 @@ internal static partial class Admit
             NamedType { Arguments: [var item] } named when named.Name == container || named.Name == "Seq" =>
                 // A set has no places to name.
                 items.Select((held, i) => new Part(new(container == "Set" ? -1 : i), held, item)),
-            TupleType tuple when container == "Vector" && items.Count() == tuple.Items.Count =>
-                items.Select((held, i) => new Part(new(i), held, tuple.Items[i])),
+            TupleType tuple when container == "Vector" && items.Count() == tuple.Items.Count => TupleParts(items, tuple),
             _ => null
         };
 
-    private static IEnumerable<Part> EntryParts(MapValue map, TypeExpr key, TypeExpr value)
+    // The items are to be as many as the tuple's.
+    private static IEnumerable<Part> TupleParts(IEnumerable<SExprBase> items, TupleType tuple) =>
+        items.Select((held, i) => new Part(new(i), held, tuple.Items[i]));
+
+    private static IEnumerable<Part> EntryParts(IEnumerable<(SExprBase Key, SExprBase Value)> entries,
+        TypeExpr key, TypeExpr value)
     {
-        foreach (var entry in map.Items)
+        foreach (var entry in entries)
         {
             yield return new(new(0, entry.Key, IsKey: true), entry.Key, key);
             yield return new(new(0, entry.Key), entry.Value, value);
@@ -47,8 +51,7 @@ internal static partial class Admit
         IEnumerable<Part> Entries(IEnumerable<(SExprBase Key, SExprBase Value)> entries) =>
             wanted switch
             {
-                NamedType { Name: "Map" or "Seq", Arguments: [var key, var value] } => entries.SelectMany(e =>
-                    new[] { new Part(new(0, e.Key, IsKey: true), e.Key, key), new Part(new(0, e.Key), e.Value, value) }),
+                NamedType { Name: "Map" or "Seq", Arguments: [var key, var value] } => EntryParts(entries, key, value),
                 ShapeType shape => entries.SelectMany(e => shape.Entries
                     .Where(entry => e.Key is KeywordValue keyword && keyword.Name == entry.Key)
                     .Select(entry => new Part(new(0, e.Key), e.Value, entry.Type))),

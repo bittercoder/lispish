@@ -21,7 +21,7 @@ internal sealed record Mismatch(Trouble Trouble, IReadOnlyList<PathStep> Path, S
     // The key that is missing or unknown.
     public SExprBase? Key { get; init; }
 
-    private Mismatch Within(PathStep step) => this with { Path = [step, .. Path] };
+    internal Mismatch Within(PathStep step) => this with { Path = [step, .. Path] };
 
     /// <summary>Where the trouble is in what is written for the whole value, as far as that can be followed.</summary>
     public SourcePosition PositionIn(SExprBase written) => PositionIn(written, out _);

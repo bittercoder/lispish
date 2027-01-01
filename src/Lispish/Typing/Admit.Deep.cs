@@ -94,7 +94,7 @@ internal static partial class Admit
         // The answer for a goal that needs no looking into; otherwise null, with a frame for what it needs.
         bool? Start(Goal goal)
         {
-            var (value, type, applied, trail, own) = goal;
+            var (value, type, _, trail, own) = goal;
             if (own)
             {
                 lasting = lasting && Remembered.Keeps(type!, passes);
@@ -184,7 +184,7 @@ internal static partial class Admit
                 (List list, _) => ItemParts("List", list, goal.Type!),
                 (VectorValue vector, _) => ItemParts("Vector", vector.Items, goal.Type!),
                 (SetValue set, NamedType { Name: "Set" }) => ItemParts("Set", set.Items, goal.Type!),
-                (MapValue map, NamedType { Name: "Map", Arguments: [var key, var of] }) => EntryParts(map, key, of),
+                (MapValue map, NamedType { Name: "Map", Arguments: [var key, var of] }) => EntryParts(map.Items.Select(e => (e.Key, e.Value)), key, of),
                 _ => null
             };
             return parts is null ? null : Goals(goal, parts);
