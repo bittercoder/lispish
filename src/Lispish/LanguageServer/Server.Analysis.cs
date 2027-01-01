@@ -133,7 +133,12 @@ internal sealed partial class Server
         // Nothing in a package is the user's to put right.
         if (_workspace.Find(uri) is { IsPackaged: true }) return [];
         var result = Diagnostics.Of(text);
-        if (result.Count > 0) return result;
+        if (result.Count > 0)
+        {
+            result.AddRange(FindingsAsFarAsWritten(uri, text));
+            return result;
+        }
+
         // A project file is data, which check reads and does not look through for names.
         if (uri.EndsWith("/" + Project.FileName, StringComparison.OrdinalIgnoreCase))
         {
@@ -190,6 +195,35 @@ internal sealed partial class Server
         UnawaitedTasks(text, syntax, unjudged, Add);
         if (expansion is not null) AnalyseExpansion(expansion, text, result, Add);
         return result;
+    }
+
+    // A text that stops inside a list, map or set is judged with what it is missing put in. Only errors and warnings
+    // are kept, as a name in what is half written has not had the chance to be used.
+    private List<Finding> FindingsAsFarAsWritten(string uri, string text)
+    {
+        var closed = AsWritten.Of(text);
+        // What still does not parse would say again what has been said.
+        if (closed.Text == text || Diagnostics.Of(closed.Text).Count > 0) return [];
+        List<Finding> found;
+        using (_workspace.Lend(uri, closed.Text))
+        {
+            _formsFor.Clear();
+            found = Examine(uri, closed.Text);
+        }
+
+        _formsFor.Clear();
+        _worked.Remove(uri);
+        bool IsWritten(TextRange range) => closed.Written(range.Start) < text.Length;
+        int At(int offset) => Math.Min(closed.Written(offset), text.Length);
+        TextRange Moved(TextRange range) => new(At(range.Start), At(range.End));
+        return [.. found.Where(f => f.Severity <= Warning && IsWritten(f.Range)).Select(f => f with
+        {
+            Range = Moved(f.Range),
+            Whole = closed.Moved ? null : f.Whole,
+            Fixes = [.. f.Fixes.Where(fix => fix.Edits.All(e => closed.Written(e.End) <= text.Length))
+                .Select(fix => fix with { Edits = [.. fix.Edits.Select(e => (At(e.Start), At(e.End), e.Text))] })],
+            Related = [.. f.Related.Where(r => IsWritten(r.Range)).Select(r => (Moved(r.Range), r.Message))]
+        })];
     }
 
     // A definition that takes a built-in form's name, which is allowed, but changes what the name means where the
