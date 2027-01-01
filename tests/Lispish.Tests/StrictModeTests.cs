@@ -27,6 +27,7 @@ public sealed class StrictModeTests
     [InlineData("(defn f [x] (check-arg x (matches? Number x) \"a number\") (let [] (inc x)))")]
     [InlineData("(defn f [x] (check-on-error x (number? x) \"a number\" (+ x 1)))")]
     [InlineData("(defn f [x] :returns Any (if (list? x) (first x) x))")]
+    [InlineData("(defn f [] (close! (promise-chan)))")]
     [InlineData("(defmacro f [x] (if (and (list? x) (not (empty? x))) (first x) x))")]
     public void A_checked_argument_has_the_type_that_was_asked_of_it(string source) =>
         Assert.Empty(Errors(source));
