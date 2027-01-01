@@ -7,11 +7,15 @@ public sealed partial class Evaluator
 
     internal SExprBase Expect(SExprBase type, SExprBase written, Environment env)
     {
-        var asked = ReadType(type, env);
         // Only a written form can make Declare report a fault, so for a name it waits until a fault needs it.
-        var declared = type is Symbol ? null : Declare(TheValue, type, asked, type);
+        var read = type is Symbol ? null : ReadOnce(type, env);
+        var asked = read?.Type ?? ReadType(type, env);
+        var declared = read is null ? null : read.Declared ??= Declare(TheValue, type, asked, type);
         var value = Eval(written, env);
-        if (RunsNoTest(value, asked) && Admit.Accepts(value, asked)) return Converted(value, asked);
+        // What a lazy sequence holds is checked as it is used, which only TryAdmit sets up.
+        if (Mismatch.Held(asked) is not NamedType { Name: "Seq" or "LazySeq", Arguments.Count: > 0 }
+            && RunsNoTest(value, asked) && Admit.Accepts(value, asked))
+            return Converted(value, asked);
         declared = (declared ?? Declare(TheValue, type, asked, type)) with { At = default };
         if (TryAdmit("expect", declared, value, env, written.Position, out var bound)) return bound;
         throw WrongInside("expect", TheValue, declared, value, env, written, written.Position)
