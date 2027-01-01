@@ -392,11 +392,18 @@ internal sealed partial class Inference
     // The item, or what is given instead where there is none: nil where nothing is written.
     private Inferred? OrMissing(Inferred item, SExprBase? instead, string verb)
     {
-        var missing = instead is null ? TypeExpr.Nil : TypeOf(instead)?.Type;
+        // An empty collection has no item of another type than the ones found.
+        var missing = instead is null ? TypeExpr.Nil : IsEmptyOf(instead, item.Type) ? item.Type : TypeOf(instead)?.Type;
         if (missing is null) return null;
         var joined = Unify.Join(item.Type, missing);
         return joined.Equals(TypeExpr.Any) ? null : item with { Type = joined, Why = $"{verb} gives {Unify.Show(joined)}" };
     }
+
+    private bool IsEmptyOf(SExprBase code, TypeExpr type) => type is NamedType { Name: var name } && code switch
+    {
+        VectorValue { Items.Length: 0 } => name is "Vector",
+        _ => name is "List" && Called(code, "list") is { Length: 1 }
+    };
 
     // What is left of a sequence after the items that a pattern names, which is nil where none are.
     private static Inferred? RestOf(Inferred whole) =>

@@ -1699,6 +1699,8 @@ both 1:17-1:22 warning bad-form: this is not a vector of fields | For example: (
 both 3:7-3:12 error wrong-type: this is a String | Give pages a value that fits, or change the declared type.
 == tests/Lispish.Tests/ErrorCases/record-field.lsp
 both 3:1-3:11 error wrong-type: b is a book | Did you mean :title?
+== tests/Lispish.Tests/ErrorCases/record-json-no-case-field.lsp
+both 3:12-3:19 hint unused: 'drawing' is defined but never used
 == tests/Lispish.Tests/ErrorCases/record-names-alike.lsp
 both 1:26-1:35 warning bad-form: this is ReadWrite too | Rename one of them, so that .NET can tell them apart.
 == tests/Lispish.Tests/ErrorCases/record-shape-key-nil.lsp
