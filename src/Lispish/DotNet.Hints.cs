@@ -41,6 +41,17 @@ internal static partial class DotNet
         .Take(3)
         .ToList();
 
+    private static EvalException NotAMethod(Type type, string name, string dotted, string message) =>
+        new(message, default)
+        {
+            Explain = _ => new Diagnostic("Not a method")
+            {
+                Primary = new Label(default, $"{Blamed.TypeName(type)}.{name} is read, not called"),
+                Text = message,
+                Hint = $"Write ({dotted} target) with nothing after the target."
+            }
+        };
+
     private static EvalException UnknownMember(Type type, string name, bool isStatic, SourcePosition at, string message) =>
         new(message, at)
         {
@@ -49,8 +60,8 @@ internal static partial class DotNet
                 var (hint, near) = MemberHint(type, name, isStatic);
                 return new Diagnostic("Unknown member")
                 {
-                    Primary = new Label(default, $"{NameOf(type)} has no {name}"),
-                    Text = $"{NameOf(type)} has no public {(isStatic ? "static" : "instance")} member named {name}.",
+                    Primary = new Label(default, $"{Blamed.TypeName(type)} has no {name}"),
+                    Text = $"{Blamed.TypeName(type)} has no public {(isStatic ? "static" : "instance")} member named {name}.",
                     Hint = hint,
                     Fixes = FixEdits.Renames(where, name, near)
                 };

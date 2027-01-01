@@ -196,7 +196,8 @@ internal sealed partial class Inference(ITypeSource source)
         if (head.Package is not null && source.StaticResult(call) is { } stated) return stated;
         if (head.Name is ['.', .. var member] && arguments is [Symbol self] && source.Property(self, member) is { } property)
             return property;
-        if (DotNet.IsMemberName(head.Name) && source.MemberResult(call) is { } read) return read;
+        if ((DotNet.IsMemberName(head.Name) || Evaluator.MayBeChain(head)) && source.MemberResult(call) is { } read)
+            return read;
         if (source.IsLanguage(head) && Form(head.Name, call, out var formed)) return formed;
         if (source.FrameVerb(head) is { } verb)
         {

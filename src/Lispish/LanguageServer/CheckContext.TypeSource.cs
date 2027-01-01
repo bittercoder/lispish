@@ -26,6 +26,8 @@ internal sealed partial class Server
                 : symbol.Name.Split('.') is [var owner, var property]
                     && Property(new Symbol(owner) { Position = symbol.Position }, property) is { } held
                     ? held
+                    : WalkChain(symbol, 0) is { } read
+                    ? new(read, $"{symbol.Name} gives {Unify.Show(read)}")
                     : OfSession(symbol);
             _typeSource.Property = Property;
             _typeSource.IsMacro = head =>
@@ -148,7 +150,8 @@ internal sealed partial class Server
         private void SetUpMembers()
         {
             var imported = new System.Collections.Generic.List<string>(server.Session?.Imports() ?? []);
-            foreach (var space in lists.Forms.SelectMany(ImportedAlone))
+            foreach (var space in lists.Forms.Concat(LoadedWith().SelectMany(f => new SourceLists(f.Text).Forms))
+                         .SelectMany(ImportedAlone).Distinct())
             {
                 // A type brings no extension methods. What is not loaded here may be a namespace that the run loads.
                 if (DotNet.Children(space).Count > 0) imported.Add(space);
@@ -159,11 +162,64 @@ internal sealed partial class Server
             var namespaces = imported.ToArray();
             Imports = namespaces;
             _typeSource.MemberResult = call =>
-                call is { Count: > 1, First: Symbol head } && !_reassigned.Contains(head.Name)
-                && Inference.TypeOf(call[1]) is { } target && DotNet.ExactTypes(target.Type) is { } types
-                && DotNet.MemberResult(types, head.Name[1..], call.Count - 2, namespaces) is { } result
-                    ? new(result, $"{head.Name} returns {Unify.Show(result)}")
-                    : null;
+            {
+                if (call.First is not Symbol head || _reassigned.Contains(head.Name)) return null;
+                var result = !DotNet.IsMemberName(head.Name) ? WalkChain(head, call.Count - 1)
+                    : call.Count > 1 && Inference.TypeOf(call[1]) is { } target
+                      && DotNet.ExactTypes(target.Type) is { } types
+                        ? DotNet.MemberResult(types, head.Name[1..], call.Count - 2, namespaces)
+                        : null;
+                return result is null ? null : new(result, $"{head.Name} returns {Unify.Show(result)}");
+            };
+        }
+
+        // What a chain such as text.Length gives, called with a number of arguments, where the type of the name that
+        // it starts from is known. A link that no value of its type can be bound to ends it, and is said to "refused".
+        public TypeExpr? WalkChain(Symbol symbol, int arguments,
+            Action<TypeExpr, Type[], string, int, DotNet.MemberRefusal>? refused = null)
+        {
+            if (Imports is not { } imports || symbol.Package is not null || !Evaluator.MayBeChain(symbol)
+                || Evaluator.DotParts(symbol.Name.TrimStart('?')) is not { Count: > 1 } parts
+                || _reassigned.Contains(parts[0].Text))
+                return null;
+            var type = KnownAs(new Symbol(parts[0].Text) { Position = symbol.Position })?.Type;
+            var mayBeNil = false;
+            for (var i = 1; i < parts.Count && type is not null; i++)
+            {
+                if (DotNet.ExactTypes(type) is not { } types) return null;
+                mayBeNil |= (symbol.Name[0] == '?' || parts[i - 1].Safe) && TypeSubstitution.WithoutNil(type) != type;
+                var count = i == parts.Count - 1 ? arguments : 0;
+                if (DotNet.Refuses(types, parts[i].Text, count, imports) is { } why)
+                {
+                    refused?.Invoke(type, types, parts[i].Text, count, why);
+                    return null;
+                }
+
+                type = DotNet.MemberResult(types, parts[i].Text, count, imports);
+            }
+
+            return type is not null && mayBeNil ? TypeSubstitution.Union(type, TypeExpr.Nil) : type;
+        }
+
+        // The other files whose imports this one may run with: those that load it, and all that those and it load.
+        private IEnumerable<FileInfo> LoadedWith()
+        {
+            var found = new Dictionary<string, FileInfo>(StringComparer.Ordinal) { [file.Uri] = file };
+            var pending = new Queue<FileInfo>([file]);
+            while (pending.TryDequeue(out var next))
+            {
+                var loaded = next.Requires.Where(r => r.IsLoad)
+                    .Select(r => server._workspace.Resolve(next, r));
+                var loaders = next.ModuleName is null
+                    ? server._workspace.Importers(next).Where(i => i.Require.IsLoad).Select(i => i.File)
+                    : [];
+                foreach (var other in loaded.Concat(loaders))
+                    // What a module loads is in its own scope, which a file that loads the module does not share.
+                    if (other is not null && found.TryAdd(other.Uri, other)) pending.Enqueue(other);
+            }
+
+            found.Remove(file.Uri);
+            return found.Values;
         }
 
         // What each (import name) names, wherever it is written.

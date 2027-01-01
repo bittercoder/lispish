@@ -46,6 +46,7 @@ internal sealed class SymbolResolver
 
     private readonly List<Written> _written = [];
     private readonly List<Qualified> _qualified = [];
+    private readonly Dictionary<int, (string Name, Binding? Binding)> _chainRoots = [];
 
     /// <summary>Every <c>Type:Member</c> written as code, in the order written.</summary>
     public IReadOnlyList<Qualified> QualifiedNames => _qualified;
@@ -118,7 +119,7 @@ internal sealed class SymbolResolver
             .Where(f => f is { Count: >= 2, First: Symbol { Name: var head } } && (head == "defonce" || DefinitionHeads.IsDefinition(head)))
             .Select(f => f[1] is List { IsEmpty: false } signature ? signature.First : f[1])
             .OfType<Symbol>().Select(s => s.Name).ToHashSet();
-        new Walker(text, index, resolver._written, resolver._qualified, resolver._patternHeads,
+        new Walker(text, index, resolver._written, resolver._qualified, resolver._chainRoots, resolver._patternHeads,
                 resolver._notCalls, resolver._clauseWords, resolver._data, resolver._calls, registry, seen, aliases, values)
             .WalkTopLevel(parsed);
         resolver._qualified.Sort((a, b) => a.Range.Start.CompareTo(b.Range.Start));
@@ -134,13 +135,21 @@ internal sealed class SymbolResolver
     {
         // Indexed, as checks ask this of each name.
         _starts ??= _written.Select((w, i) => (w.Range.Start, i)).GroupBy(p => p.Start).ToDictionary(g => g.Key, g => g.First().i);
-        _bound ??= _written.ToLookup(w => w.Binding is { } own ? own : (object)w.Name);
         var at = _starts.TryGetValue(offset, out var hit) ? hit : _written.FindIndex(w => w.Range.Start <= offset && offset <= w.Range.End);
         if (at < 0) return null;
         var target = _written[at];
-        var same = _bound[target.Binding is { } binding ? binding : target.Name];
-        var occurrences = same.Select(w => new Occurrence(w.Range, w.IsDeclaration)).ToList();
-        return new Resolution(target.Name, target.Binding is not null, occurrences.FirstOrDefault(o => o.IsDeclaration), occurrences);
+        return Of(target.Name, target.Binding);
+    }
+
+    /// <summary>The resolution of the name that a chain such as <c>x.Length</c>, written at an offset, starts from.</summary>
+    public Resolution? ResolveChainRoot(int offset, string name) =>
+        _chainRoots.TryGetValue(offset, out var root) && root.Name == name ? Of(root.Name, root.Binding) : null;
+
+    private Resolution Of(string name, Binding? binding)
+    {
+        _bound ??= _written.ToLookup(w => w.Binding is { } own ? own : (object)w.Name);
+        var occurrences = _bound[binding is { } own ? own : name].Select(w => new Occurrence(w.Range, w.IsDeclaration)).ToList();
+        return new Resolution(name, binding is not null, occurrences.FirstOrDefault(o => o.IsDeclaration), occurrences);
     }
 
     /// <summary>Every name written as code, in the order written.</summary>
@@ -177,6 +186,7 @@ internal sealed class SymbolResolver
     }
 
     private sealed class Walker(string text, TextIndex index, List<Written> written, List<Qualified> qualified,
+        Dictionary<int, (string Name, Binding? Binding)> chainRoots,
         HashSet<int> patternHeads, HashSet<int> notCalls, List<TextRange> clauseWords, HashSet<int> onlyData,
         List<Call> calls,
         FormRegistry forms,
@@ -234,7 +244,15 @@ internal sealed class SymbolResolver
             // Such as Alias.Member or List<Alias>, which write an alias without being one.
             if (!aliases.Contains(symbol.Name) && scope.Find(symbol.Name) is null && AliasesIn(symbol.Name, range.Start, scope))
                 return;
-            written.Add(new Written(range, symbol.Name, scope.Find(symbol.Name), false, kind));
+            var binding = scope.Find(symbol.Name);
+            written.Add(new Written(range, symbol.Name, binding, false, kind));
+            // A chain such as x.Length reads x, whose declaration says what it is read from.
+            var name = symbol.Name.TrimStart('?');
+            if (binding is null && name.IndexOf('.') is > 0 and var dot)
+            {
+                var root = name[..dot].TrimEnd('?');
+                chainRoots[range.Start] = (root, scope.Find(root));
+            }
         }
 
         // Writes down the type aliases in a name: at its start, before a dot or a colon, and among its type arguments,

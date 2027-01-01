@@ -55,13 +55,11 @@ internal static partial class DotNet
 
     private static MemberRefusal? Refuses(Type type, string name, int count)
     {
-        var members = InstanceMembersOf(type, name);
-        var methods = ProfileOf(type).Callable(name);
-        if (members.Length == 0 && methods.Length == 0) return MemberRefusal.Unknown;
-        if (Array.Find(members, IsValueMember) is not null)
-            return count == 0 ? null : MemberRefusal.NotAMethod;
+        var (value, isEvent, methods) = MemberNamed(type, name);
+        if (value is not null) return count == 0 ? null : MemberRefusal.NotAMethod;
         // An event is refused in words of its own, and is what add! and remove! are given.
-        if (methods.Length == 0) return null;
+        if (isEvent) return null;
+        if (methods.Length == 0) return MemberRefusal.Unknown;
         return methods.Any(m => Takes([.. m.GetParameters().Where(p => !IsOutOnly(p))], count))
             ? null
             : MemberRefusal.ArgumentCount;
@@ -93,9 +91,10 @@ internal static partial class DotNet
 
     private static TypeExpr? MemberResult(Type type, string name, int count)
     {
-        if (Array.Find(InstanceMembersOf(type, name), IsValueMember) is { } value)
+        var (value, _, methods) = MemberNamed(type, name);
+        if (value is not null)
             return count == 0 && value is PropertyInfo { GetMethod: { } get } ? ResultType(get) : null;
-        var fitting = ProfileOf(type).Callable(name).OfType<MethodInfo>()
+        var fitting = methods.OfType<MethodInfo>()
             .Where(m => !m.IsGenericMethod
                 && DotNetDeclarations.Takes([.. m.GetParameters().Where(p => !IsOutOnly(p))], count))
             .ToArray();

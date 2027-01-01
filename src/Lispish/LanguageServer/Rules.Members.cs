@@ -8,6 +8,8 @@ internal sealed partial class Server
         public override void Run()
         {
             if (Context.Imports is not { } imports) return;
+            var steps = Judged.Where(j => j.IsStep).Select(j => j.Form).ToHashSet(ReferenceEqualityComparer.Instance);
+            foreach (var form in Lists.Forms) JudgeChains(form, steps);
             foreach (var (form, headIsLocal, isStep, span) in Judged)
             {
                 if (headIsLocal || isStep || Skipped.Holds(span) || form.First is not Symbol head) continue;
@@ -20,17 +22,56 @@ internal sealed partial class Server
             }
         }
 
+        private void JudgeChains(SExprBase code, HashSet<object?> steps)
+        {
+            switch (code)
+            {
+                case Symbol symbol:
+                    JudgeChain(symbol, 0);
+                    break;
+                case List { IsEmpty: false } list:
+                    // A step of -> is given one more argument than is written in it.
+                    if (list.First is Symbol head && !steps.Contains(list)) JudgeChain(head, list.Count - 1);
+                    else JudgeChains(list.First, steps);
+                    foreach (var item in list.Rest) JudgeChains(item, steps);
+                    break;
+                case VectorValue vector:
+                    foreach (var item in vector.Items) JudgeChains(item, steps);
+                    break;
+                case MapValue map:
+                    foreach (var item in map.Items.Values) JudgeChains(item, steps);
+                    break;
+            }
+        }
+
+        private void JudgeChain(Symbol symbol, int arguments)
+        {
+            if (!symbol.Position.IsKnown || IsPassedOver(Index.Offset(symbol.Position))) return;
+            Context.WalkChain(symbol, arguments, (type, types, name, count, refusal) =>
+                Refused(symbol, type, types, name, count, refusal));
+        }
+
+        private bool IsPassedOver(int at) =>
+            Skipped.Holds(new TextRange(at, at)) || Thrown.Holds(new TextRange(at, at));
+
         private void Judge(Symbol head, List call, string[] imports)
         {
             var written = head.Name;
             if (!head.Position.IsKnown || !DotNet.IsMemberName(written) || written.Contains('<') || call.Count < 2
-                || Reassigned.Contains(written) || Thrown.Holds(new TextRange(Index.Offset(head.Position), Index.Offset(head.Position)))
+                || Reassigned.Contains(written) || IsPassedOver(Index.Offset(head.Position))
                 || KnownAs(call[1])?.Type is not { } type || DotNet.ExactTypes(type) is not { } types)
                 return;
             var name = written[1..];
             var count = call.Count - 2;
-            if (DotNet.Refuses(types, name, count, imports) is not { } refusal) return;
+            if (DotNet.Refuses(types, name, count, imports) is { } refusal)
+                Refused(head, type, types, name, count, refusal);
+        }
 
+        // The head is what is written: .Member, or a chain that the member is a link of.
+        private void Refused(Symbol head, TypeExpr type, Type[] types, string name, int count,
+            DotNet.MemberRefusal refusal)
+        {
+            var written = head.Name;
             var owner = Unify.Show(TypeSubstitution.WithoutNil(type));
             var message = refusal switch
             {
@@ -45,7 +86,9 @@ internal sealed partial class Server
                 {
                     Primary = new Label(head.Position, message),
                     Text = message,
-                    Hint = $"Write ({written} target) with nothing after the target."
+                    Hint = DotNet.IsMemberName(written)
+                        ? $"Write ({written} target) with nothing after the target."
+                        : $"Write {written} without the parentheses."
                 },
                 _ => new Diagnostic("No method takes these arguments")
                 {
@@ -67,7 +110,9 @@ internal sealed partial class Server
                 Primary = new Label(head.Position, message),
                 Text = message,
                 Hint = hint,
-                Fixes = FixEdits.Renames(head.Position, head.Name, [.. near.Select(n => "." + n)])
+                Fixes = DotNet.IsMemberName(head.Name)
+                    ? FixEdits.Renames(head.Position, head.Name, [.. near.Select(n => "." + n)])
+                    : []
             };
         }
     }
