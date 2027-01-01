@@ -69,11 +69,11 @@ latest batch, however many orders there are.
 (require lispish.frames :as f)
 (def orders (to-chan (list {:fruit "apple" :units 3} {:fruit "pear" :units 1}
                            {:fruit "apple" :units 2} {:fruit "fig" :units 5})))
-(defn totals [frame] (f/agg (f/group-by frame :fruit) :units (sum :units)))
+(defn totals [(frame :type Frame)] (f/agg (f/group-by frame :fruit) :units (sum :units)))
 
 (def seen (atom (f/columns)))
 (doseq-chan [batch (f/batch 2 orders)]
-  (display! (update-display "totals" (swap! seen (fn [so-far] (totals (f/append so-far batch)))))))
+  (display! (update-display "totals" (swap! seen (fn [so-far] (totals (f/append so-far (expect Frame batch))))))))
 ```
 
 A script prints each table in turn. To show only the latest rows of a growing frame, show `(f/tail frame 10)`.
@@ -86,10 +86,10 @@ columns. [Processes](processes.md) run on several threads, so they can summarise
 ```lisp
 (require lispish.frames :as f)
 (def orders (f/columns :fruit ["apple" "pear" "apple" "fig"] :units [3 1 2 5]))
-(defn totals [frame] (f/agg (f/group-by frame :fruit) :units (sum :units)))
+(defn totals [(frame :type Frame)] (f/agg (f/group-by frame :fruit) :units (sum :units)))
 
 ; A channel that gets the totals of one part, or the error that stopped them
-(defn totals-elsewhere [part]
+(defn totals-elsewhere [(part :type Frame)]
   (let [answer (chan 1)]
     (spawn (fn []
              (try (offer! answer (totals part))

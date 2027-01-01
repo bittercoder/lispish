@@ -10,7 +10,7 @@ public sealed class AddReturnsActionTests
     {
         var cursor = marked.IndexOf('|');
         var text = marked.Remove(cursor, 1);
-        var actions = CodeActions.For("file:///a.lsp", text, cursor, cursor, [], new Evaluator().Forms);
+        var actions = CodeActions.For("file:///a.lsp", text, cursor, cursor, [], new Evaluator().Forms, []);
         var action = actions.FirstOrDefault(a => ((string)a!["title"]!).StartsWith("Add :returns", StringComparison.Ordinal));
         if (action is null) return null;
         var edit = (JsonObject)action["edit"]!["changes"]!["file:///a.lsp"]![0]!;

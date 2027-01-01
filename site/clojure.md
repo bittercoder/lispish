@@ -5,14 +5,17 @@ keyword lookup, `->`, destructuring, `loop` and `recur`, `for`, atoms, agents, `
 and `~@` all work. The differences are mostly in what's missing.
 
 ```lisp
-(defn total [order]
+(defn total [(order :type {:lines (Vector {:price Integer :quantity Integer})})]
   (->> (:lines order)
-       (map #(* (:price %) (:quantity %)))
+       (map (fn [line] (* (:price line) (:quantity line))))
        (reduce +)))
 
 (total {:lines [{:price 3 :quantity 2} {:price 5 :quantity 1}]})
 ;=> 11
 ```
+
+`:type` declares what `order` holds: a map whose `:lines` is a vector of maps with a `:price` and a `:quantity`.
+Declaring it lets Lispish check the code before it runs.
 
 More pages cover [types](clojure-types.md), [collections](clojure-data.md), where most surprises are, and
 [.NET, state and concurrency](clojure-dotnet.md). If you use refs, note that Lispish

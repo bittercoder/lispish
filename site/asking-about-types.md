@@ -53,7 +53,7 @@ return one. The closest matches come first. Parameters of type `Any` or `Object`
 everything.
 
 ```lisp
-(defrecord Order [total])
+(defrecord Order [(total :type Integer)])
 (defn total-of [(o :type Order)] (:total o))
 
 (names :function :accepting Order)

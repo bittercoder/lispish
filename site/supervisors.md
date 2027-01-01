@@ -7,7 +7,7 @@ A *supervisor* is a process that starts other processes and starts them again wh
 (def attempts (atom 0))
 (def ready (chan 1))
 
-(defn-async worker []
+(defn-async worker [] :returns Any
   (let [n (swap! attempts inc)]
     (println "start" n)
     (if (< n 3) (exit :boom) (>! ready :up)))
@@ -61,9 +61,9 @@ supervisor keeps the pool going by restarting a worker that crashes.
 (def jobs (chan 4))
 (def done (chan 10))
 
-(defn-async pool-worker [id]
+(defn-async pool-worker [(id :type Integer)] :returns Any
   (doseq-chan [job jobs]
-    (>! done (* job job))))
+    (>! done (* (expect Integer job) (expect Integer job)))))
 
 (def pool
   (spawn supervisor :one-for-one

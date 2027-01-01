@@ -93,6 +93,9 @@ internal static class CoverPatterns
                                 ? CoverPattern.Unreadable.Instance
                                 : CoverPattern.Opaque.Instance
                         };
+                    // A function's result that any pattern takes is every value.
+                    case "app" when parts.Length == 2 && Next(parts[1]) is CoverPattern.Wild:
+                        return CoverPattern.Wild.Instance;
                     case "not" or "?" or "app" or "==" or "quote" or "dict" or "number" or "integer":
                         return CoverPattern.Opaque.Instance;
                 }

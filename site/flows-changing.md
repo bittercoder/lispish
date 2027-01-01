@@ -4,7 +4,7 @@ A [flow](flows.md) graph is a value. To change one, you make a new graph from it
 stays as it was.
 
 ```lisp
-(defn shout [s] (.ToUpper s))
+(defn shout [(s :type String)] (.ToUpper s))
 
 (flow greet
   (names (flow/source (list "ann" "bob")))
