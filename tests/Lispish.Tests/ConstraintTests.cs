@@ -106,6 +106,18 @@ public sealed class ConstraintTests
         Assert.Equal("\"a\"", evaluator.EvalAll("(f \"a\")").ToSyntax());
     }
 
+    [Fact]
+    public void A_constraint_redefined_on_itself_is_still_read()
+    {
+        using var evaluator = new Evaluator();
+        evaluator.EvalAll("(defconstraint a :on Integer [] :check (fn [v] true))");
+        evaluator.EvalAll("(defconstraint a :on (Integer :a) [] :check (fn [v] true))");
+
+        var refused = Assert.Throws<EvalException>(() => evaluator.EvalAll("(defn f [(x :type (Integer :a))] x)"));
+
+        Assert.Contains("and Integer is not one", refused.Message);
+    }
+
     [Theory]
     [InlineData("(defn f [(x :type (Integer :|))] x)")]
     [InlineData("(defn f [(x :type (Integer :|")]

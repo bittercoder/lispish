@@ -103,7 +103,7 @@ public sealed partial class Evaluator
         var constraint = declared with
         {
             Source = (check, error),
-            Reread = () => OnNow(source, env),
+            Reread = source.On.Any(written => NamesAlias(written, env)) ? () => OnNow(source, declared.On, env) : null,
             Run = (value, args) => Answer(Invoke(check, [value, .. args], at), $"the :check of {name.Name}", at),
             Says = error is null
                 ? null
@@ -117,12 +117,16 @@ public sealed partial class Evaluator
         return name;
     }
 
-    // Null where a name it is on can no longer be read, which leaves what was declared.
-    private IReadOnlyList<TypeExpr>? OnNow(ConstraintSource source, Environment env)
+    private bool NamesAlias(SExprBase written, Environment env) =>
+        written is Symbol name && ValueWithoutRunning(name.Name, env) is TypeAliasValue;
+
+    // Only a name is read again: a type that holds constraints could lead back to this one. Null where a name can no
+    // longer be read, which leaves what was declared.
+    private IReadOnlyList<TypeExpr>? OnNow(ConstraintSource source, IReadOnlyList<TypeExpr> declared, Environment env)
     {
         try
         {
-            return [.. source.On.Select(written => ReadType(written, env))];
+            return [.. source.On.Select((written, at) => written is Symbol name ? ReadType(name, env) : declared[at])];
         }
         catch (EvalException)
         {
