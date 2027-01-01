@@ -334,12 +334,21 @@ internal sealed partial class Inference
 
                 break;
             // A type pattern binds a value of the type that it names.
-            case List { Count: 2, First: Symbol named } typed
-                when source.ReadType(named, []) is NamedType { Arguments.Count: 0 } of && BuiltInType.All.ContainsKey(of.Name):
-                BindPattern(typed[1], () => new(of, $"the pattern takes a {of.Name}"), bind);
+            case List { Count: 2, First: Symbol named } typed when PatternTypeName(named.Name) is { } of:
+                BindPattern(typed[1], () => new(new NamedType(of), $"the pattern takes a {of}"), bind);
                 break;
         }
     }
+
+    // Read by name, as reading it as a written type would advise on how it is spelled.
+    private static string? PatternTypeName(string head) => head switch
+    {
+        "string" => "String",
+        "long" => "Int64",
+        "int" => "Int32",
+        "double" => "Double",
+        _ => BuiltInType.All.ContainsKey(head) ? head : null
+    };
 
     // The type of each item that walking a value gives, or of the item at a place.
     public static Inferred? ItemOf(Inferred whole, int at = 0) =>

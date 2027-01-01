@@ -18,6 +18,7 @@ public sealed class StrictDocsGapTests
     [InlineData("(map identity (types :with :total))")]
     [InlineData("(map identity (explain Integer \"one\"))")]
     [InlineData("(defn f [(x :type (or Integer String))] :returns Integer (match x (String s) (count s) (Integer n) (+ n 1) :else 0))")]
+    [InlineData("(defrecord sq [(s :type Number)]) (defprotocol shape (scale [x (factor :type Number)])) (extend sq shape (scale [x factor] (* factor 2)))")]
     [InlineData("(-> 5 inc ((fn [x] (* x x))))")]
     [InlineData("(defn f [[head & others]] :returns Integer (count others)) (f [1 2])")]
     [InlineData("(defn f [(items :type (List Any))] :returns Integer (match items (list x & more) (count more) :else 0))")]
