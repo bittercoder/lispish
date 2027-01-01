@@ -31,8 +31,9 @@ internal static partial class Upgrade
             var (text, written) = Read(file);
             var changed = written.Value == target ? text : Changed(text, written, target);
             var (modern, rewritten) = WithoutStrictClause(changed);
-            var loosened = StrictByDefaultSince(written.Value, target) && WithLooseTypes(modern) is { } loose;
-            if (loosened) modern = WithLooseTypes(modern)!;
+            // 0.9 made strict mode the default.
+            var loose = Crosses(written.Value, target, 0, 9) ? WithLooseTypes(modern) : null;
+            modern = loose ?? modern;
             if (modern != text) Folders.Rewrite(file, modern);
 
             int? locked = null;
@@ -55,7 +56,7 @@ internal static partial class Upgrade
                 : $"{Project.FileName}: (:lispish \"{written.Value}\") is now (:lispish \"{target}\").");
             if (rewritten)
                 output.WriteLine($"{Project.FileName}: (:strict) is now {Project.RetiredStrictReplacement}.");
-            if (loosened)
+            if (loose is not null)
                 output.WriteLine($"{Project.FileName}: added {LooseClause}, so that check and editors report what they did "
                                  + "before. Remove it to use strict mode.");
             if (locked > 0)
@@ -100,9 +101,10 @@ internal static partial class Upgrade
 
     private const string LooseClause = "(:language :types :loose)";
 
-    // The release that made strict mode the default.
-    private static bool StrictByDefaultSince(string from, string to) =>
-        VersionRequirement.Parse(from)?.IsBefore(0, 9) == true && VersionRequirement.Parse(to)?.IsBefore(0, 9) == false;
+    // Whether an upgrade goes from before a release to it or past it.
+    private static bool Crosses(string from, string to, int major, int minor) =>
+        VersionRequirement.Parse(from)?.IsBefore(major, minor) == true
+        && VersionRequirement.Parse(to)?.IsBefore(major, minor) == false;
 
     // The text with the clause after the last one of the project; null where the project already says how it is judged.
     private static string? WithLooseTypes(string text)
@@ -205,8 +207,7 @@ internal static partial class Upgrade
     private static void WriteNotes(TextWriter output, IReadOnlyCollection<(string From, string To)> moved)
     {
         foreach (var (major, minor, note) in Notes)
-            if (moved.Any(m => VersionRequirement.Parse(m.From)?.IsBefore(major, minor) == true
-                               && VersionRequirement.Parse(m.To)?.IsBefore(major, minor) == false))
+            if (moved.Any(m => Crosses(m.From, m.To, major, minor)))
                 output.WriteLine(note);
     }
 

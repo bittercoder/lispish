@@ -9,6 +9,19 @@ internal sealed partial class Server
     // Set while what is judged is code that nobody finished or wrote, of which strict mode asks nothing.
     private bool _asksNothingMore;
 
+    // Until what this returns is disposed.
+    private Asking AskingNothingMore()
+    {
+        var asking = new Asking(this, _asksNothingMore);
+        _asksNothingMore = true;
+        return asking;
+    }
+
+    private readonly struct Asking(Server server, bool before) : IDisposable
+    {
+        public void Dispose() => server._asksNothingMore = before;
+    }
+
     /// <summary>Has every text that is checked held to strict mode, whatever it says.</summary>
     public Server AsStrict()
     {

@@ -235,16 +235,8 @@ internal sealed partial class Server
         {
             _formsFor.Clear();
             // What only strict mode asks is about a program that is all there.
-            var asked = _asksNothingMore;
-            _asksNothingMore = true;
-            try
-            {
-                found = Examine(uri, closed.Text);
-            }
-            finally
-            {
-                _asksNothingMore = asked;
-            }
+            using var nothingMore = AskingNothingMore();
+            found = Examine(uri, closed.Text);
         }
 
         _formsFor.Clear();

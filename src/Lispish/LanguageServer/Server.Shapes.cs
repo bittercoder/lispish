@@ -11,8 +11,7 @@ internal sealed partial class Server
         Syntax? syntax = null;
         // An example's names stand for values that it does not make, and the function standing in for a template was not
         // written by anyone, so strict mode asks nothing of either.
-        var asked = _asksNothingMore;
-        _asksNothingMore = true;
+        using var nothingMore = AskingNothingMore();
         foreach (var definition in file.Definitions.Where(d => d is { Form: "defmacro", Broken: false }))
         {
             if (MacroShapes.In(text).GetValueOrDefault(definition.Name) is not { Typing: not null } shape
@@ -47,8 +46,6 @@ internal sealed partial class Server
                 });
             }
         }
-
-        _asksNothingMore = asked;
     }
 
     // What a finding says where it is moved from the place that its other parts are of.
