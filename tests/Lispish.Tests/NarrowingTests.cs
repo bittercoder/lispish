@@ -44,6 +44,11 @@ public sealed class NarrowingTests
     public void A_name_that_no_guard_covers_may_still_be_nil(string source) => Assert.NotEmpty(Strict(Env + source));
 
     [Theory]
+    [InlineData("(deftype S {:k (Optional String)})\n(defn g [(s :type S)] :returns String (get s :k \"x\"))")]
+    [InlineData("(deftype S {:k String})\n(defn g [(s :type (or S nil))] :returns String (get s :k \"x\"))")]
+    public void A_default_of_get_stands_in_for_a_missing_key(string source) => Assert.Empty(Strict(source));
+
+    [Theory]
     [InlineData("(deftype S {:k (Optional String)})\n(defn g [(s :type S)] :returns String (get s :k))")]
     [InlineData("(deftype S {:k String})\n(defn g [(s :type (or S nil))] :returns String (get s :k))")]
     public void Get_of_a_key_keeps_its_nil_as_the_keyword_does(string source)
