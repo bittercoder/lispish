@@ -2019,6 +2019,8 @@ both 1:33-1:37 warning bad-form: this does not suit the type | Bound a length wi
 both 1:1-1:15 warning bad-form: this is not a name and then a type | Write a name and then the type, as in (deftype Port (Integer :min 1 :max 65535)).
 == tests/Lispish.Tests/ErrorCases/types-deftype-not-name.lsp
 both 1:1-1:23 warning bad-form: this is not a name and then a type | Write a name and then the type, as in (deftype Port (Integer :min 1 :max 65535)).
+== tests/Lispish.Tests/ErrorCases/types-deftype-private-generic.lsp
+both 1:10-1:17 warning bad-form: a private type is a plain name for a type | Leave out % from the name, or :distinct and the type variables.
 == tests/Lispish.Tests/ErrorCases/types-distinct-builtin.lsp
 both 1:10-1:16 warning bad-form: a type has this name already | Give the distinct type a name of its own.
 both 1:10-1:16 warning shadowed-type: 'String' hides the built-in type String here; lispish/String is still the built-in one
