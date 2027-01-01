@@ -267,7 +267,7 @@ internal sealed partial class Inference
         part is List { IsEmpty: false, First: Symbol head } && head.Name == word;
 
     // (-> x (f a) g) is (g (f x a)), with each part where it was written.
-    private static SExprBase Threaded(SExprBase[] parts, bool last)
+    public static SExprBase Threaded(SExprBase[] parts, bool last)
     {
         var threaded = parts[1];
         foreach (var step in parts.Skip(2))
@@ -298,10 +298,25 @@ internal sealed partial class Inference
 
                 var rest = Array.FindIndex(vector.Items.ToArray(), item => item is Symbol { Name: "&" });
                 if (rest >= 0 && rest + 1 < vector.Items.Length && vector.Items[rest + 1] is not MapValue)
-                    BindPattern(vector.Items[rest + 1], () => given() is not { } whole ? null : RestOf(whole), bind);
+                    // What & takes is a sequence, whatever is not known of its items.
+                    BindPattern(vector.Items[rest + 1],
+                        () => (given() is { } whole ? RestOf(whole) : null) ?? new(new NamedType("List", TypeExpr.Any)), bind);
                 break;
             case MapValue map:
                 BindMapPattern(map, given, bind);
+                break;
+            case List { IsEmpty: false, First: Symbol { Name: "list" } } listed:
+                var taken = listed.Rest.ToArray();
+                var from = Array.FindIndex(taken, item => item is Symbol { Name: "&" });
+                for (var i = 0; i < (from < 0 ? taken.Length : from); i++)
+                {
+                    var at = i;
+                    BindPattern(taken[i], () => given() is not { } whole ? null : ItemOf(whole, at), bind);
+                }
+
+                if (from >= 0 && from + 1 < taken.Length)
+                    BindPattern(taken[from + 1],
+                        () => (given() is { } whole ? RestOf(whole) : null) ?? new(new NamedType("List", TypeExpr.Any)), bind);
                 break;
             case List { IsEmpty: false, First: Symbol } record when RecordOf(record) is { } type:
                 var parts = record.Rest.ToArray();
