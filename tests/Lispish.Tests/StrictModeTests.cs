@@ -68,6 +68,17 @@ public sealed class StrictModeTests
         Assert.Single(Errors(Takes + IsGraph + source));
 
     [Theory]
+    [InlineData("(defn p? [x] :returns Boolean (and (hash-map? x) (p? x)))")]
+    [InlineData("(defn p? [x] :returns Boolean (and (hash-map? x) (not (q? x))))\n(defn q? [x] :returns Boolean (and (p? x) true))")]
+    public void A_predicate_that_calls_itself_is_followed_once(string predicates) =>
+        Assert.Empty(Errors(Takes + predicates + "\n(defn f [x] :returns Integer (if (p? x) (takes (keys x)) 0))"));
+
+    [Theory]
+    [InlineData("(defn f [(g :type (or Graph nil))] :returns Integer (takes (get g :nodes)))")]
+    [InlineData("(deftype Partial {:nodes (Optional (Seq Keyword))})\n(defn f [(g :type Partial)] :returns Integer (takes (get g :nodes)))")]
+    public void Get_that_may_give_nil_is_left_unknown(string source) => Assert.Single(Errors(Takes + Graph + source));
+
+    [Theory]
     [InlineData("(defn f [(g :type Graph)] :returns (Seq Keyword) (get g :nodes))")]
     [InlineData("(defn f [(g :type Graph)] :returns (Seq Keyword) (get g :nodes '()))")]
     public void Get_of_a_keyword_is_typed_from_a_shape(string source) => Assert.Empty(Errors(Graph + source));

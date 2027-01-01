@@ -381,8 +381,14 @@ internal sealed partial class Inference(ITypeSource source)
     private Inferred? Got(KeywordValue key, Inferred target, SExprBase[] arguments)
     {
         if (Field(key, target, arguments[0], key.Position) is not { } held) return null;
-        if (arguments.Length == 2) return held;
-        return TypeOf(arguments[2]) is { } fallback ? held with { Type = Unify.Join(held.Type, fallback.Type) } : null;
+        if (arguments.Length == 3)
+            return TypeOf(arguments[2]) is { } fallback ? held with { Type = Unify.Join(held.Type, fallback.Type) } : null;
+        // get of nil, or of a key that may be left out, gives nil, and strict mode does not yet report what may be nil,
+        // so that is left unknown.
+        var shape = Intersection.ShapeIn(TypeSubstitution.WithoutNil(target.Type))!;
+        var absent = TypeSubstitution.WithoutNil(target.Type) != target.Type
+            || shape.Entries.First(e => e.Key == key.Name).Optional;
+        return absent ? null : held;
     }
 
     private static bool HasFunction(TypeExpr type) =>

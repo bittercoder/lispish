@@ -126,9 +126,15 @@ internal sealed partial class Server
                 && BindingList.Items(form[at]) is [var only]
                 && (only as Symbol ?? (only is List { Count: 3, First: Symbol typed } ? typed : null)) is { } parameter
                 && !parameter.Name.StartsWith('&')
+                // A name that the defining file gives another meaning would be read here as the language's own.
+                && (defining.Uri == file.Uri || !Heads(test).Any(h => defining.Named(h).Any()
+                    || server._crossFile.OriginOf(defining, h) is not null))
                 ? (parameter.Name, test)
                 : null;
         }
+
+        private static IEnumerable<string> Heads(List code) =>
+            code.OfType<List>().SelectMany(Heads).Concat(code is { IsEmpty: false, First: Symbol head } ? [head.Name] : []);
 
         private static List? FormAt(SourceLists source, int offset)
         {
