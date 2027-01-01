@@ -101,6 +101,28 @@ public sealed partial class Evaluator
     private static void RequireIdentifier(string name, Symbol symbol, string form = "defexception")
     {
         if (name.Length == 0 || char.IsDigit(name[0]) || !name.All(c => c == '_' || char.IsLetterOrDigit(c)))
-            throw new EvalException($"{form}: {symbol.Name} is not a valid C# name", symbol.Position);
+            throw new EvalException($"{form}: {symbol.Name} is not a valid C# name", symbol.Position)
+            {
+                Explain = _ => new Diagnostic("Bad name")
+                {
+                    Primary = new Label(default, $"{form} cannot take this name"),
+                    Text = "C# has to be able to write the name, so it is made of letters, digits and _, and does not start with a digit.",
+                    // What follows the name, such as <A>, stays.
+                    Hint = PascalCased(name) is { } other && symbol.Name.StartsWith(name, StringComparison.Ordinal)
+                        ? $"Call it {other}{symbol.Name[name.Length..]}."
+                        : "Call it something made of letters, digits and _ that starts with a letter."
+                }
+            };
+    }
+
+    // node-id as NodeId, as a field's name is made, or null where that is no name either. A dot says where the name
+    // belongs, which joining the words would lose.
+    private static string? PascalCased(string name)
+    {
+        if (name.Contains('.')) return null;
+        var made = DotNet.MemberName(name);
+        return made.Length > 0 && !char.IsDigit(made[0]) && made.All(c => c == '_' || char.IsLetterOrDigit(c))
+            ? made
+            : null;
     }
 }

@@ -55,8 +55,14 @@ A test in code tells the type too. `matches?`, `number?` and `list?` do it for t
   (* n 2))
 ```
 
-Lispish works out the types of `loop` names, names taken apart by a pattern, rest parameters, and what `nth`, `apply`
-and static .NET methods return. It does the same for `deref` of an atom that the file only reads and writes by name.
+Lispish works out the types of `loop` names, names taken apart by a pattern, rest parameters, and what `nth`, `get`,
+`apply` and static .NET methods return. In a [`receive`](processes.md), a pattern that names a case of a
+[union](unions.md) gives its names the types of that case's fields.
+
+It also works out what `deref` returns for an atom or [agent](atoms.md#agents) that the file only uses by name. An
+agent that's made with anything but its value, such as `:error-handler`, isn't followed.
+
+`await` of a call to a `defn-async` function has the type that the function declares with `:returns`.
 
 A [union](unions.md) can't be given where one of its cases is wanted, such as a `shape` to a parameter declared
 `circle`. Take it apart with `match` first.

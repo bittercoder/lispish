@@ -34,6 +34,11 @@ public sealed class MemberTypeCheckTests
     [InlineData("(defclass C (method M [this] string 1.5))")]
     [InlineData("(defclass C (method M [this] bool [1]))")]
     [InlineData("(reify (property Name string) (method M [this] void (nap (.Name this))))")]
+    [InlineData("(defclass C (method M [this] int nil))")]
+    [InlineData("(defclass C (method M [this] bool nil))")]
+    [InlineData("(defclass C (method M [this] Integer nil))")]
+    [InlineData("(defclass C (method M [this] System.DateTime nil))")]
+    [InlineData("(defclass C (static M [] System.Threading.Tasks.Task<int> nil))")]
     [InlineData("(println (:base (book \"x\")))\n(defrecord book [title])")]
     public void A_wrong_value_in_a_member_is_found(string source) => Assert.Single(Found(Nap + source));
 
@@ -47,10 +52,17 @@ public sealed class MemberTypeCheckTests
     [InlineData("(defclass C (method M [this (n int)] int (nap n)))")]
     [InlineData("(defclass C (method M [this] double 2) (method N [this] string nil) (method O [this] void (nap 1)))")]
     [InlineData("(defclass C (method nap [this (s string)] void s))")]
+    [InlineData("(defclass C (method M [this] System.Nullable<int> nil) (method N [this] object nil))")]
+    [InlineData("(defclass C (static M [] System.Threading.Tasks.Task nil) (static N [] System.Threading.Tasks.ValueTask nil) (static O [] System.Threading.Tasks.Task<string> nil))")]
+    [InlineData("(defclass C (static M [] System.Threading.Tasks.Task \"x\"))")]
     [InlineData("(defprotocol P (nap2 [s]))\n(extend Integer P (nap2 [s] (nap s)))")]
     [InlineData("(defclass B (constructor [this (b book)] nil))\n(defclass C (:extends B) (constructor [this (b book)] (:base b)))")]
     [InlineData("(defclass C (property Name string) (method M [this (o C)] void (println (.Name o) this)))")]
     public void Nothing_is_said_of_a_member_that_is_right(string source) => Assert.Empty(Found(Nap + Book + source));
+
+    [Fact]
+    public void A_nested_key_that_another_type_of_an_and_has_is_not_unknown() => Assert.Empty(Found(
+        "(defn f [(a :type (and {:a {:x Integer}} (where {:a {:y Integer}} (fn [v] true) \"d\")))] a)\n(f {:a {:x 1 :y 2}})"));
 
     [Theory]
     [InlineData("(defclass C ())")]
