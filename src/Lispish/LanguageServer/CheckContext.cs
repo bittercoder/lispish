@@ -32,6 +32,7 @@ internal sealed partial class Server
         private HashSet<string>? _members;
 
         private readonly Dictionary<string, (ClosureValue Closure, bool Macro)?> _callees = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, (string, List)?> _tests = new(StringComparer.Ordinal);
         private readonly TypeSource _typeSource = new();
         private readonly Dictionary<string, DeclaredType?> _called = new(StringComparer.Ordinal);
 

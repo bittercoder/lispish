@@ -5,7 +5,6 @@
 
 (defunion shape (circle radius) (rect width height)
   (:members (method Kind [this] string "a shape")))
-
 (defn describe [s]
   (match s
     (circle r) :when (> r 5) "a big circle"
@@ -16,4 +15,5 @@
 (map describe (list (circle 9) (rect 3 3) (rect 2 5)))
 (.Kind (circle 1))
 (match '(1 2 3 4)
-  (list x y & more) (str x " and " y ", then " (count (expect (Seq Integer) more)) " more"))
+  (list x y & more) (str x " and " y ", then " (count (expect (Seq Integer) more)) " more")
+  :else "something else")

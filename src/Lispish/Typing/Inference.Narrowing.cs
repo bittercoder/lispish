@@ -82,8 +82,18 @@ internal sealed partial class Inference
                         : new(Holds.IsNot, built.Type));
                 else if (DeclaredPredicate(head) is { } declared)
                     yield return (target, new(passed ? Holds.Is : Holds.IsNot, declared));
+                else
+                    foreach (var fact in FactsOfBody(head, passed))
+                        yield return (target, fact);
                 break;
         }
+    }
+
+    // A function of one parameter whose body is a test says of its argument what that test says of the parameter.
+    private IEnumerable<Fact> FactsOfBody(Symbol head, bool passed)
+    {
+        if (source.TestOf(head) is not var (parameter, test)) return [];
+        return Facts(test, passed).Where(f => f.Name.Name == parameter).Select(f => f.Fact).ToList();
     }
 
     // Where only some part of a test did as asked, what is said of a name by every part holds in one way or another.
