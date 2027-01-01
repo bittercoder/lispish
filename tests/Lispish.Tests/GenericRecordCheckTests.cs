@@ -3,6 +3,7 @@ using Lispish.LanguageServer;
 namespace Lispish.Tests;
 
 /// <summary>What check says of a generic union with one case, named as the union is: a record with type parameters.</summary>
+[LooseByDefault]
 public sealed class GenericRecordCheckTests
 {
     private const string Cell = "(defunion cell<A> (cell (value :type A)))\n(defn text [(x :type String)] :returns String x)\n";

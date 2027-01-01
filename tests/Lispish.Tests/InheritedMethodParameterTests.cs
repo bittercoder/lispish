@@ -3,6 +3,7 @@ using Lispish.LanguageServer;
 namespace Lispish.Tests;
 
 /// <summary>What check says of the parameters of a method in an :implements clause.</summary>
+[LooseByDefault]
 public sealed class InheritedMethodParameterTests
 {
     private const string Shape = "(definterface IShape (Scale [this (factor Int32)] Int32))\n";
