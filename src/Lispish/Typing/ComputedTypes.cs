@@ -192,7 +192,7 @@ internal static class ComputedTypes
     }
 
     private static TypeExpr Held(ShapeEntry entry) =>
-        !entry.Optional || TypeRules.Accepts(NilValue.Instance, entry.Type)
+        !entry.Optional || Admit.Accepts(NilValue.Instance, entry.Type)
             ? entry.Type
             : new UnionType(entry.Type, TypeExpr.Nil);
 

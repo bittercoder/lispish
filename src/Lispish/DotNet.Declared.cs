@@ -94,9 +94,9 @@ internal static partial class DotNet
     // sequence is not run to see what is in it.
     private static bool IsOfDeclared(SExprBase value, TypeExpr type) => (value, type) switch
     {
-        (_, BoundedType bounded) => IsOfDeclared(value, bounded.Type) && TypeRules.AcceptsOwn(value, bounded, null),
+        (_, BoundedType bounded) => IsOfDeclared(value, bounded.Type) && Admit.AcceptsOwn(value, bounded, null),
         (_, WhereType where) => IsOfDeclared(value, where.Type),
-        (NilValue, _) => TypeRules.Accepts(value, type),
+        (NilValue, _) => Admit.Accepts(value, type),
         (_, UnionType union) => union.Choices.Any(c => IsOfDeclared(value, c)),
         (DotNetObject { Value: IDictionary entries }, NamedType { Name: "Map", Arguments: [var key, var held] }) =>
             entries.Keys.Cast<object>().All(k => IsOfDeclared(ToLispish(k), key) && IsOfDeclared(ToLispish(entries[k]), held)),
@@ -108,7 +108,7 @@ internal static partial class DotNet
             TypeRules.Items(value)!.All(i => IsOfDeclared(i, item)),
         // A .NET object that stands for a declared type is as much as .NET says.
         (DotNetObject, DeclaredType) => true,
-        _ => TypeRules.Accepts(value, type)
+        _ => Admit.Accepts(value, type)
     };
 
     /// <summary>

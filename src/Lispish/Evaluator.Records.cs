@@ -380,7 +380,7 @@ public sealed partial class Evaluator
             if (type.Types[i] is not { } declared) continue;
             if (!Fits(values[i], declared.Type, type.Scope!, default))
             {
-                var found = Mismatch.Find(values[i], declared.Type, written: false);
+                var found = Admit.FirstRefusal(values[i], declared.Type, written: false);
                 if (found is { Trouble: Trouble.MissingKey or Trouble.Count })
                     throw EvalException.Blaming(
                         $"{type.Name}: {Where(found, declared.Name)} {Lacks(found)}",

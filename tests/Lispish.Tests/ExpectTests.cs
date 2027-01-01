@@ -126,8 +126,8 @@ public class ExpectTests
         var list = new List([.. Enumerable.Range(0, 10_000).Select(i => (SExprBase)new IntValue(i))]);
 
         for (var rest = list; !rest.IsEmpty; rest = rest.Rest)
-            Assert.True(TypeRules.Accepts(rest, type, (_, _) => ++checks > 0));
-        Assert.True(TypeRules.Accepts(List.Cons(new IntValue(-1), list), type, (_, _) => ++checks > 0));
+            Assert.True(Admit.Accepts(rest, type, (_, _) => ++checks > 0));
+        Assert.True(Admit.Accepts(List.Cons(new IntValue(-1), list), type, (_, _) => ++checks > 0));
 
         Assert.Equal(10_001, checks);
     }
@@ -141,7 +141,7 @@ public class ExpectTests
 
         while (rest.TryUncons(out _, out var next))
         {
-            Assert.True(TypeRules.Accepts((SExprBase)rest, type, (_, _) => ++checks > 0));
+            Assert.True(Admit.Accepts((SExprBase)rest, type, (_, _) => ++checks > 0));
             rest = next;
         }
 
