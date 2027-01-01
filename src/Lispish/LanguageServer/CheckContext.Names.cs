@@ -55,6 +55,10 @@ internal sealed partial class Server
                 var types = TypesIn(from, source);
                 if (types.GetValueOrDefault(written.Name) is { } own) return own;
                 if (Evaluator.TypeWithoutRunning(written, server.Session) is { } known) return known;
+                // A file of the language's own, which says what others of them it needs, sees their private types.
+                if (Evaluator.IsPrivateShape(written.Name) && source.Needs
+                    && Evaluator.ValueWithoutRunning(written.Name) is TypeAliasValue shared)
+                    return shared.Type;
                 var name = written.Name;
                 // A full name may be of an assembly that is not loaded here.
                 if (unknown && written.Position.IsKnown

@@ -121,7 +121,7 @@ public sealed partial class Evaluator
         foreach (var name in _protocolTypes.Keys)
             if (env.TryLookup(name, out var value) && value is ProtocolValue) found[name] = (null, "protocol");
         foreach (var name in _aliasedTypes.Keys)
-            if (env.TryLookup(name, out var value) && value is TypeAliasValue) found[name] = (null, "alias");
+            if (env.TryLookup(name, out var value) && value is TypeAliasValue && MayName(name, value, env)) found[name] = (null, "alias");
         return found.Select(t => (t.Key, t.Value.Space, t.Value.Kind));
     }
 
@@ -436,7 +436,8 @@ public sealed partial class Evaluator
         }
 
         var meant = MeaningsOf(written, env, name + "?");
-        if (meant.Value is TypeAliasValue alias) return alias.Type;
+        if (meant.Value is TypeAliasValue alias && (!IsPrivateShape(name) || MayName(name, alias, ScopesOf(written, env).Item1)))
+            return alias.Type;
         if (meant.Value is ProtocolValue protocol) return ProtocolType(name, protocol.Name, () => protocol);
 
         if (meant.Test is { } test)

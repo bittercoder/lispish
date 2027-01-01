@@ -4,18 +4,9 @@ Lispish is built for programs that do many things at once. Its lists, vectors, m
 hand them to other code without locks or copies. For state that changes there are atoms, transactions and processes. For
 data on the move there are channels and flows.
 
-```lisp
-(defn-async price [item]
-  (<! (timeout 10))   ; stands in for a slow call
-  (get {"tea" 3 "coffee" 4 "cake" 5} item))
-
-(await (ch/reduce + 0
-         (->> (to-chan ["tea" "coffee" "cake"])
-              (ch/map price :parallel 3 :retry 2))))
-;=> 12
-```
-
-This looks up three prices at once, retries a lookup that fails, and adds up the results.
+You don't need all of these at once. Start with [changing things](#when-things-need-to-change) if parts of your program
+share a value. Start with [tasks and processes](#tasks-and-processes) if you're waiting on files or HTTP. Come back for
+[pipelines](#pipelines) when work happens in steps.
 
 ## Immutable by default
 
@@ -84,6 +75,21 @@ ahead waits for the next one to catch up, so work doesn't pile up.
                         (ch/map (fn [x] (* x x))))))
 ;=> [1 9 25 49 81]
 ```
+
+A stage can also do several items at once and retry one that fails:
+
+```lisp
+(defn-async price [item]
+  (<! (timeout 10))   ; stands in for a slow call
+  (get {"tea" 3 "coffee" 4 "cake" 5} item))
+
+(await (ch/reduce + 0
+         (->> (to-chan ["tea" "coffee" "cake"])
+              (ch/map price :parallel 3 :retry 2))))
+;=> 12
+```
+
+This looks up three prices at once, retries a lookup that fails, and adds up the results.
 
 A [flow](flows-overview.md) is a pipeline written down as data. You can check it, draw it, test it and watch it run. To
 move values around yourself, use [channels](channels.md) directly.

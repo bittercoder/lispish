@@ -27,23 +27,6 @@ naming-conventions.md
 functions.md
 destructuring.md
 quoting.md
-[Types]
-types.md
-types-tutorial.md
-typed-parameters.md
-type-names.md
-asking-about-types.md
-value-sets.md
-shapes.md
-choices.md
-checking-values.md
-type-variables.md
-computed-types.md
-constraints.md
-argument-rules.md
-strict-mode.md
-effects.md
-dotnet-effects.md
 [Values]
 values.md
 numbers.md
@@ -69,12 +52,23 @@ strings.md
 interpolation.md
 format.md
 fstr.md
-[Macros]
-macros.md
-templates.md
-macro-arguments.md
-macro-shapes.md
-typed-macro-shapes.md
+[Types]
+types.md
+types-tutorial.md
+typed-parameters.md
+type-names.md
+asking-about-types.md
+value-sets.md
+shapes.md
+choices.md
+checking-values.md
+type-variables.md
+computed-types.md
+constraints.md
+argument-rules.md
+strict-mode.md
+effects.md
+dotnet-effects.md
 [Records and dispatch]
 records.md
 unions.md
@@ -95,6 +89,12 @@ resources.md
 modules.md
 loading.md
 deprecating.md
+[Macros]
+macros.md
+templates.md
+macro-arguments.md
+macro-shapes.md
+typed-macro-shapes.md
 
 {net: .NET}
 dotnet-overview.md {net: Overview}

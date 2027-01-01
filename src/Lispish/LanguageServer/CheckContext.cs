@@ -19,6 +19,12 @@ internal sealed partial class Server
         // What set! holds the parameters of methods and members to, by where each is declared.
         private readonly Dictionary<int, (DeclaredParameter Declared, bool TakesNil)> _assignedAt = [];
         private readonly Dictionary<int, TypeExpr> _parametersAt = [];
+        // The properties and fields of each class of the file, as set! holds them.
+        private readonly Dictionary<string, Dictionary<string, (DeclaredParameter Declared, bool TakesNil)>> _classes =
+            new(StringComparer.Ordinal);
+        // The classes of the names that are an object of one, by where each is declared.
+        private readonly Dictionary<int, string> _instances = [];
+        private readonly Dictionary<int, string> _selfClasses = [];
         // The types of the properties and fields that the first parameter of a member has, by where it is declared.
         private readonly Dictionary<int, IReadOnlyDictionary<string, TypeExpr>> _selves = [];
         // Where each such name can be written before a dot, which the resolver does not follow to its declaration.
@@ -32,6 +38,7 @@ internal sealed partial class Server
         private HashSet<string>? _members;
 
         private readonly Dictionary<string, (ClosureValue Closure, bool Macro)?> _callees = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, (string, List)?> _tests = new(StringComparer.Ordinal);
         private readonly TypeSource _typeSource = new();
         private readonly Dictionary<string, DeclaredType?> _called = new(StringComparer.Ordinal);
 

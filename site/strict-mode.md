@@ -140,8 +140,7 @@ either code with `lispish.diagnostics.severity`.
 
 ### Another member of an or
 
-Suppose `id` can be a string or a number, and your function has to return a string. Returning `id` as it is would be
-wrong when it's a number. Strict mode reports this:
+Say `id` is a string or a number, and your function has to return a string. Returning `id` is wrong when it's a number:
 
 ```lisp no-run
 (defn label [(id :type (or String Integer))] :returns String
@@ -164,12 +163,12 @@ error or a wrong value when the program runs:
 
 - A function's result or a `let` name that may be of another type.
 - A misspelled key of a map shape, such as `(:nam o)`.
-- Using `set!` to give a `defmethod` parameter, or a property setter's value, a different type. For a `defmethod`,
-  this fails when the program runs.
+- Using `set!` to give a property a value of a different type, when the object is a parameter of your function. This is
+  missed even if you declare the parameter's type.
 - A misspelled member of a .NET value whose type may have subclasses, such as a `System.IO.Stream`. See
   [.NET members](editor-warnings.md#net-members).
 - A function declared to return a type variable, such as `A`, that returns something else. This is missed when the value
-  comes from a call that was passed an `A`, or from a form such as `cond` or `match`.
+  comes from a call that was passed an `A`. It's also missed after an `if`, `cond` or `match` that tests such a value.
 
 `Int32` limits a number to a range, but arithmetic can leave that range. `(+ x 1)` is an `Integer`, so it may not fit a
 result declared `Int32`. Dividing two integers can return a ratio. Use `Integer` and `Number` for your own values, and

@@ -4,6 +4,9 @@ A function names a calculation so you can use it again. The till needs one that 
 
 ## Define a function
 
+`price` returns 3 for tea and 4 for anything else. `order-cost` multiplies that price by the number of cups. In
+`(order-cost "tea" 2)`, `item` is `"tea"` and `cups` is 2.
+
 ```lisp
 (defn price [item]
   (if (= item "tea") 3 4))
@@ -18,11 +21,13 @@ A function names a calculation so you can use it again. The till needs one that 
 ```
 
 `defn` takes the name, then the parameters in square brackets, then the body. There's no `return`. A function returns
-the value of its last form.
+the value of the last expression in its body.
 
 ## Choose between several things
 
-`if` picks between two. `cond` takes tests and results in turn, and `:else` catches the rest.
+`(if test a b)` returns `a` when the test is true and `b` when it isn't. For more than two choices, use `cond`. It
+takes tests and results in turn and returns the result of the first test that's true. Put `:else` last to cover
+everything else.
 
 ```lisp
 (defn price [item]
@@ -39,7 +44,8 @@ the value of its last form.
 
 ## Say what it does
 
-A string before the body is a *docstring*. `(doc name)` prints it.
+A string before the body is a *docstring*. `(doc name)` prints it. It also prints `Effect: pure`, which means the
+function only calculates a value.
 
 ```lisp
 (defn double

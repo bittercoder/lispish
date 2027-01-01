@@ -1,7 +1,10 @@
 # Channels
 
-A channel passes values between tasks and [processes](processes.md), like a channel in Clojure's core.async. One side
-puts values on the channel and the other takes them off.
+One part of a program often makes work that another part handles, such as orders to be packed. The two run at different
+speeds, and it may not matter which of several workers takes each order.
+
+A *channel* passes values between them, like a channel in Clojure's core.async. One side puts values on the channel and
+the other takes them off. The two sides can be .NET tasks or [processes](processes.md).
 
 `(chan)` creates a channel. `(>! ch value)` puts a value on it and `(<! ch)` takes one. A channel made this way has no
 buffer, so a put waits until something takes the value.
@@ -36,6 +39,9 @@ A buffer lets a put finish before anything takes the value.
 
 A put to a full `:drop` or `:slide` channel still succeeds.
 
+The next example fills two full-size buffers without waiting. `offer!` puts a value only if that needs no wait, and
+`poll!` takes one only if one is there. `doseq` runs both puts for each of 1, 2 and 3.
+
 ```lisp
 (def dropping (chan 2 :drop))
 (def sliding (chan 2 :slide))
@@ -48,7 +54,7 @@ A put to a full `:drop` or `:slide` channel still succeeds.
 ;=> (1 2 2 3)
 ```
 
-`(promise-chan)` holds one value: the first one put on it. Every take returns that value, and later puts are ignored.
+`(promise-chan)` holds one value: the first one put on it. Every take returns that value. Later puts are ignored, although they still return `true`.
 
 ```lisp
 (def answer (promise-chan))
@@ -106,7 +112,7 @@ on one is an error.
 
 You can also close a channel with an error: `(close! ch error)`, where `error` is an exception or a message. Once the
 remaining values have been taken, each take throws that error. Catch it with `try`, as you would any error from an
-`await`.
+`await`. A message arrives as a `System.InvalidOperationException`.
 
 ```lisp
 (def ch (chan 2))
@@ -124,6 +130,8 @@ remaining values have been taken, each take throws that error. Catch it with `tr
 
 `(to-chan coll)` creates a channel holding the items of a collection.
 
+The example adds the values into an [atom](atoms.md), which holds a value that `swap!` changes and `deref` reads.
+
 ```lisp
 (defn-async total [ch]
   (let [sum (atom 0)]
@@ -140,7 +148,10 @@ to leave it open. It returns a task. The task's result is `true` if every item w
 was closed first.
 
 If the collection throws part way, or holds a `nil`, the channel is [closed with that
-error](#closing). Takers get the values before it, and then the error. With `:keep-open`, only the task gets it.
+error](#closing). Takers get the values before it, and then the error. With `:keep-open`, only the task gets the error.
+
+`(ch/into [] ch)` collects the values of a channel into a vector. In this example the fourth value throws, because `+`
+can't add a string to a number, and `ch/into` throws that error.
 
 ```lisp
 (defn check [n] (if (= n 3) (+ n "three") n))

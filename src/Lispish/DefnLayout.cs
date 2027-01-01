@@ -10,6 +10,13 @@ internal static class DefnLayout
         return form.Count > at + 1 && MetaClause.Is(form[at]) ? at + 1 : at;
     }
 
+    // Where the body starts, past the parameters, a ":returns T" and a doc that follows them.
+    public static int BodyAt(List form)
+    {
+        var at = AfterReturns(form, ParametersAt(form) + 1);
+        return form.Count > at + 1 && form[at] is StringValue ? at + 1 : at;
+    }
+
     // Before the parameters, or else the first of more than one body form.
     public static string? Doc(List form)
     {

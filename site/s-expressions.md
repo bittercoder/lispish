@@ -1,12 +1,10 @@
 # S-expressions
 
+C# writes a method call, an operator and an `if` statement in three different ways. Lisp writes all of them the same
+way, so there's one shape to learn.
+
 Lisp code is written as **s-expressions**. An s-expression is either a single value, such as `42`, `"tea"` or a name, or
-a list of s-expressions in parentheses, separated by spaces.
-
-Square brackets write a [vector](collections.md#vectors), a list-like value. Forms that name things, such as `defn` and
-`let`, take the names in one.
-
-Calls, operators, `if` and declarations are all written as lists, with the thing to do first:
+a list of s-expressions in parentheses, separated by spaces. When a list calls something, what to call comes first:
 
 ```lisp
 (+ 1 2 3)
@@ -17,7 +15,8 @@ Calls, operators, `if` and declarations are all written as lists, with the thing
 
 ## Reading a list
 
-The first item of a list says what to do, and the rest are what to do it with. Read `(max 3 7)` as "the max of 3 and 7".
+The first item of a list says what to do. The rest are its *arguments*, the values to do it with. Read `(max 3 7)` as
+"the max of 3 and 7".
 
 Operators are functions, so `+` comes first too and takes as many arguments as you give it. There's no operator
 precedence to remember, because the parentheses say what happens first.
@@ -31,13 +30,14 @@ precedence to remember, because the parentheses say what happens first.
 
 ## Nesting
 
-An argument can be another list. Read from the inside out.
+An argument can be another list. Read from the inside out. Here the sum and the product are worked out first, and
+`max` picks the larger result.
 
 When a line gets long, break it and indent so that the arguments line up. The indentation shows the shape, and your
 editor can match the parentheses for you.
 
 ```lisp
-(System.Math:Max
+(max
   (+ 10 5)
   (* 2 6))
 ;=> 15
@@ -45,7 +45,10 @@ editor can match the parentheses for you.
 
 ## Commas
 
-A comma is whitespace. You can use one to group the parts of a long line.
+A comma counts as a space. You can use one to group the parts of a long line.
+
+In this example, `(def name value)` gives a value a name. Braces write a
+[map](collections.md#maps-and-sets), which holds values under keys such as `:tea`. `(:tea prices)` looks up `:tea`.
 
 ```lisp
 (def prices {:tea 3, :cake 5})
@@ -54,7 +57,24 @@ A comma is whitespace. You can use one to group the parts of a long line.
 ;=> 8
 ```
 
-The commas in a .NET type name such as `Dictionary<String,Int32>` are part of the name. Write it without spaces.
+You can also name .NET types. The commas in a .NET type name such as `Dictionary<String,Int32>` are part of the name. Write it without spaces.
+
+## Square brackets
+
+Square brackets write a [vector](collections.md#vectors): a fixed run of values that you read by position.
+
+```lisp
+[1 (+ 1 1) 3]
+;=> [1 2 3]
+```
+
+Some code uses brackets to list new names. In `(let [x 1 y 2] (+ x y))`, `x` is 1 and `y` is 2 while `(+ x y)` runs.
+
+```lisp
+(let [x 1 y 2]
+  (+ x y))
+;=> 3
+```
 
 ## Names
 

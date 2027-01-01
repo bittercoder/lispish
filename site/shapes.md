@@ -41,6 +41,17 @@ accepted in a dictionary that comes from elsewhere, such as parsed JSON. They're
 
 Shapes nest, as in `(List {:id Int32 :total Decimal})`. C# sees a shape as a dictionary.
 
+### Private types
+
+Two modules might each want a type called `Line` for their own use. Start the name with `%` to keep a type inside the
+module that declares it. Another module can then have a type with the same name. A private type can't be exported, made
+distinct or given type variables.
+
+```lisp
+(deftype %Line {:total Integer})
+(defn total [(line :type %Line)] (:total line))
+```
+
 ## Both of two types
 
 Sometimes a value has to meet two requirements at once, such as having a name and a price. `(and A B)` accepts a value

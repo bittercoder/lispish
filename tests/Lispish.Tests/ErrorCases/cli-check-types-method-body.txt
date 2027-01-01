@@ -1,0 +1,13 @@
+error: Wrong type
+  ┌─ cli-check-types-method-body.lsp:3:35
+  │
+1 │ (defn add [(total :type Integer)] (+ total 1))
+  │                         ------- total is declared here
+  ⋮
+3 │ (defmethod area [(s String)] (add s))
+  │                                   ^ this is declared String
+
+add: total must be Integer, but was given s, which is declared String
+
+Give total a value that fits, or change one of the declared types.
+Checked 1 file: 1 error.
