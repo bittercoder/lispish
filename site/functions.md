@@ -5,7 +5,7 @@ expression in its body.
 There's no `return`.
 
 ```lisp
-(defn area [width height]
+(defn area [(width :type Number) (height :type Number)]
   (* width height))
 
 (area 3 4)
@@ -107,7 +107,7 @@ the return value.
 ```lisp
 (defn area-of-circle
   "The area of a circle of radius r.\nIt uses pi from System.Math."
-  [r]
+  [(r :type Number)]
   (* System.Math:PI r r))
 
 (doc area-of-circle)
@@ -127,6 +127,7 @@ the return value.
 of calling the name, and each map lists the `:parameters`.
 
 ```lisp
+(language :types :loose)   ; signature shows what is declared, and greet declares nothing
 (defn greet [name &key (greeting "Hi")]
   (str greeting " " name))
 
@@ -164,8 +165,8 @@ but the answer is always the same.
 A function sees the names around the place where it was written, and keeps them after that code has finished.
 
 ```lisp
-(defn make-adder [n]
-  (fn [x] (+ x n)))
+(defn make-adder [(n :type Integer)]
+  (fn [(x :type Integer)] (+ x n)))
 
 (def add-three (make-adder 3))
 (add-three 4)
@@ -178,7 +179,7 @@ A name is looked up when the code runs. A function can use a name that's defined
 has since been redefined.
 
 ```lisp
-(defn greet [] greeting)
+(defn greet [] :returns String greeting)
 (def greeting "Hello")
 (greet)
 ;=> "Hello"

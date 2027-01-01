@@ -19,7 +19,7 @@ Then learn to give things [names](names.md) and to define [functions](functions.
 most code:
 
 ```lisp
-(defn price [cups]
+(defn price [(cups :type Integer)]
   (* cups 3))
 
 (price 2)

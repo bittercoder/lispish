@@ -11,7 +11,7 @@ A function names a calculation so you can use it again. The till needs one that 
 (defn price [item]
   (if (= item "tea") 3 4))
 
-(defn order-cost [item cups]
+(defn order-cost [item (cups :type Integer)]
   (* cups (price item)))
 
 (order-cost "tea" 2)
@@ -50,7 +50,7 @@ function only calculates a value.
 ```lisp
 (defn double
   "Twice n."
-  [n]
+  [(n :type Integer)]
   (* 2 n))
 
 (doc double)

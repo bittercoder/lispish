@@ -7,7 +7,7 @@ A Lispish function is like a method without a class. Its [types](csharp-types.md
 double Area(double width, double height)
     => width * height;
 ---
-(defn area [width height]
+(defn area [(width :type Number) (height :type Number)]
   (* width height))
 (area 3 4)
 ;=> 12

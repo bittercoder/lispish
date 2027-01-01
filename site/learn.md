@@ -4,7 +4,7 @@ This is a hands-on path through Lispish for programmers who haven't used a Lisp.
 basics by building a small till for a tea shop. Follow the pages in order.
 
 ```lisp
-(defn order-cost [cups] (* cups 3))
+(defn order-cost [(cups :type Integer)] (* cups 3))
 
 (order-cost 2)
 ;=> 6

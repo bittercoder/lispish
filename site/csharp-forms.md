@@ -27,7 +27,7 @@ int Double(int n)
     return n * 2;
 }
 ---
-(defn double [n]
+(defn double [(n :type Integer)]
   (* n 2))
 (double 4)
 ;=> 8

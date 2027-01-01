@@ -5,7 +5,7 @@ keyword lookup, `->`, destructuring, `loop` and `recur`, `for`, atoms, agents, `
 and `~@` all work. The differences are mostly in what's missing.
 
 ```lisp
-(defn total [order]
+(defn total [(order :type {:lines (List {:price Integer :quantity Integer})})]
   (->> (:lines order)
        (map #(* (:price %) (:quantity %)))
        (reduce +)))
