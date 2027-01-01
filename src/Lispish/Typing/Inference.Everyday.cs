@@ -245,8 +245,7 @@ internal sealed partial class Inference
     // What swap! gives, which is what it writes, or else what is known of all that the cell holds.
     private Inferred? Swap(List write)
     {
-        var target = TypeOf(write[1]);
-        var declared = target is not null && HeldBy(target.Type) is { } item ? target with { Type = item } : null;
+        var declared = DeclaredHeld(write[1]);
         var held = declared ?? (write[1] is Symbol cell ? CellOf(cell) : null);
         var written = Assuming(() => Running(held, write, TypeOf));
         if (declared is not null)
@@ -260,6 +259,17 @@ internal sealed partial class Inference
         }
 
         return written is null || written.Type.Equals(TypeExpr.Any) ? held : written;
+    }
+
+    // What a cell holds where its declared type says.
+    private Inferred? DeclaredHeld(SExprBase cell) =>
+        TypeOf(cell) is { } found && HeldBy(found.Type) is { } item ? found with { Type = item } : null;
+
+    // Takes a binding to be of a type for as long as what is being probed lasts.
+    private void Assume(int declaration, Inferred? type)
+    {
+        _bound[declaration] = type;
+        _probedBindings!.Add(declaration);
     }
 
     // What a declared atom or tref holds, or what awaiting a declared task gives; null where that is not said.
@@ -284,7 +294,16 @@ internal sealed partial class Inference
             _ => null
         };
         if (code is null) return null;
-        if (held is not null) _given[given] = held;
+        if (held is not null)
+        {
+            _given[given] = held;
+            // The parameter of a fn may already be being worked out, as when it is what was asked for.
+            if (parts[2] is List written && BindingList.Items(written[1]) is [Symbol first, ..]
+                && source.BindingOf(first) is { } at)
+            {
+                Assume(at, held);
+            }
+        }
         var found = ask(code);
         _given.Remove(given);
         return found;
@@ -304,8 +323,7 @@ internal sealed partial class Inference
             var first = start with { Type = SumTypes.Widened(start.Type), Why = $"{so.Name} starts as {Said(call[2])}" };
             return Widest(first, held =>
             {
-                _bound[at] = held;
-                _probedBindings!.Add(at);
+                Assume(at, held);
                 return Widen(held, lambda.Last());
             });
         });
@@ -374,11 +392,18 @@ internal sealed partial class Inference
     // The item, or what is given instead where there is none: nil where nothing is written.
     private Inferred? OrMissing(Inferred item, SExprBase? instead, string verb)
     {
-        var missing = instead is null ? TypeExpr.Nil : TypeOf(instead)?.Type;
+        // An empty collection has no item of another type than the ones found.
+        var missing = instead is null ? TypeExpr.Nil : IsEmptyOf(instead, item.Type) ? item.Type : TypeOf(instead)?.Type;
         if (missing is null) return null;
         var joined = Unify.Join(item.Type, missing);
         return joined.Equals(TypeExpr.Any) ? null : item with { Type = joined, Why = $"{verb} gives {Unify.Show(joined)}" };
     }
+
+    private bool IsEmptyOf(SExprBase code, TypeExpr type) => type is NamedType { Name: var name } && code switch
+    {
+        VectorValue { Items.Length: 0 } => name is "Vector",
+        _ => name is "List" && Called(code, "list") is { Length: 1 }
+    };
 
     // What is left of a sequence after the items that a pattern names, which is nil where none are.
     private static Inferred? RestOf(Inferred whole) =>

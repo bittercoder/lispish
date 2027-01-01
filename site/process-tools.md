@@ -54,7 +54,7 @@ were.
 ```lisp
 (def seen (atom {}))
 
-(defn-async listener [name]
+(defn-async listener [(name :type Keyword)] :returns Any
   (receive message (swap! seen assoc name message)))
 
 (def a (spawn listener :a))

@@ -3,8 +3,10 @@
 This is a hands-on path through Lispish for programmers who haven't used a Lisp. You get it running, then learn the
 basics by building a small till for a tea shop. Follow the pages in order.
 
+`(cups :type Integer)` says that `cups` is a whole number.
+
 ```lisp
-(defn order-cost [cups] (* cups 3))
+(defn order-cost [(cups :type Integer)] (* cups 3))
 
 (order-cost 2)
 ;=> 6

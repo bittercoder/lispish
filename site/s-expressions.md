@@ -53,8 +53,8 @@ In this example, `(def name value)` gives a value a name. Braces write a
 ```lisp
 (def prices {:tea 3, :cake 5})
 
-(+ (:tea prices), (:cake prices))
-;=> 8
+(str (:tea prices), " and ", (:cake prices))
+;=> "3 and 5"
 ```
 
 You can also name .NET types. The commas in a .NET type name such as `Dictionary<String,Int32>` are part of the name. Write it without spaces.

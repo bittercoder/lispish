@@ -8,11 +8,11 @@ like a closed set of records in F# or Rust.
 
 ```lisp
 (defunion shape
-  (circle radius)
-  (rect width height)
+  (circle (radius :type Number))
+  (rect (width :type Number) (height :type Number))
   (dot))
 
-(defn area [s]
+(defn area [s] :returns Number
   (match s
     (circle r) (* 3 r r)
     (rect w h) (* w h)
@@ -62,7 +62,7 @@ reason there is none.
   (try (ok (int:Parse text))
     (catch System.FormatException e (failure (str text " is not a number")))))
 
-(defn describe [r]
+(defn describe [r] :returns String
   (match r
     (ok age) (str "age " age)
     (failure why) why))
@@ -80,8 +80,8 @@ reason there is none.
 
 ```lisp
 (defunion shape
-  (circle radius)
-  (square side)
+  (circle (radius :type Integer))
+  (square (side :type Integer))
   (:members
     (method Area [this] Int32
       (match this
