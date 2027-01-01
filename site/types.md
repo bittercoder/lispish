@@ -24,6 +24,7 @@ You don't have to write types in your code. Without them, a wrong value causes a
 it. In this function, `(double "4")` would report an error at `*`, inside the function:
 
 ```lisp
+(language :types :loose)   ; strict mode would ask what n takes
 (defn double [n] (* 2 n))
 
 (double 4)

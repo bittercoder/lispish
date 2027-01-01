@@ -82,7 +82,7 @@ A node that isn't a subflow throws `:not-subflow`.
   (ys (flow/map inc) :in xs)
   (zs (flow/sink println) :in ys))
 
-(get (first (get (flow/add-policy pair :map :retry 3) :policies)) :retry)
+(get (first (expect Seq (get (flow/add-policy pair :map :retry 3) :policies))) :retry)
 ;=> 3
 (flow/add-policy pair 'ys :retry 3)
 ;error> flow pair: a policy's :match must be :all, a kind, a stage op or a set of ids, got ys

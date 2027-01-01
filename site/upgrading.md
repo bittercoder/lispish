@@ -30,8 +30,8 @@ See https://lispish.bittercoder.net/upgrading.html#from-05
 Next: lispish check, then lispish test.
 ```
 
-An upgrade that reaches 0.6 or {{next}} from an earlier version prints a note on what that version changed. One from
-0.5 to {{next}} prints both.
+An upgrade that reaches 0.6 or 0.8 from an earlier version prints a note on what that version changed. One from
+0.5 to 0.8 prints both.
 
 Version 0.1 had no `lispish test`. If no file in `tests/` has a `deftest`, upgrade says so. Put each check in a
 [test](testing.md) before you run `lispish test`.
@@ -110,6 +110,7 @@ Lispish 0.6 changed how code is written, to be much as Clojure is. The old forms
 errors that say what to write. Your editor offers to rewrite most of them.
 
 ```lisp
+(language :types :loose)   ; the old form is what this shows
 (define (add a b) (+ a b))
 ;error> define: write defn instead
 ```

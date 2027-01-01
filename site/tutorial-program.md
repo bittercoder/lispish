@@ -45,7 +45,7 @@ Put the [first pricing functions](tutorial-functions.md#define-a-function) in a 
 (defn price [item]
   (if (= item "tea") 3 4))
 
-(defn order-cost [item cups]
+(defn order-cost [item (cups :type Integer)]
   (* cups (price item)))
 ```
 

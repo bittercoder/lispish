@@ -72,6 +72,16 @@ follows:
   (* n 2))
 ```
 
+The same happens after a `when` or `unless` that throws. The code below it only runs if the test let it through:
+
+```lisp
+(defn half [n] :returns Number
+  (unless (number? n) (raise-error "half needs a number"))
+  (/ n 2))
+
+(half 8)   ;=> 4
+```
+
 You don't need to declare everything. Lispish works out the types of `loop` variables, destructured names and rest
 parameters. It also knows what `nth`, `get`, `apply` and static .NET methods return. In a [`receive`](processes.md), if a
 pattern names a [union](unions.md) case, its variables get the types of that case's fields.
@@ -132,11 +142,29 @@ result as `(or String nil)`. This example uses `??`:
   (?? name "friend"))
 ```
 
-These errors have the code `may-be-nil`.
+A test also works on a key. Test `(:name p)` with `some?`, and `(:name p)` is not `nil` in the code that the test
+guards:
+
+```lisp
+(deftype Person {:name (or String nil) :nick (Optional String)})
+
+(defn greet [(p :type Person)] :returns String
+  (if (some? (:name p)) (:name p) "friend"))
+```
+
+A key marked `Optional`, such as `:nick`, may be missing, so `(:nick p)` may be `nil`. Check for it with
+`(has? p :nick)`. You can also stop early. Inside a function, after `(when (nil? x) (raise-error "no name"))`, strict mode knows that `x`
+is not `nil`.
+
+These errors have the code `may-be-nil`. Where the fix is to declare a type that takes `nil`, your editor offers it as a
+quick fix.
 
 `first`, `second`, `last`, `nth` and `get` return `nil` when there's nothing to return, such as the first item of an empty
 list. Using that `nil` where it isn't accepted has its own code, `nil-lookup`. You can change how your editor shows
 either code with `lispish.diagnostics.severity`.
+
+The `nil` keeps that code when it passes through `if`, `cond` or `??`. It also keeps it when you read a key from it, as
+in `(:name (first people))`.
 
 ### Another member of an or
 

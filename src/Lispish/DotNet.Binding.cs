@@ -625,10 +625,40 @@ internal static partial class DotNet
         // What .NET gathered from functions of the program, as Parallel.For does, is shown as the first of them says.
         var own = (thrown as AggregateException)?.Flatten().InnerExceptions.Select(FromLispish)
             .FirstOrDefault(e => e is not null);
+        if (own is null && WithoutCase(name, cause) is { } unnamed) return unnamed;
         return own is null
             ? new EvalException($"{name} failed: {Worded(cause)}", default, cause)
             : new EvalException($"{name} failed: {own.Detail}", default, cause) { Details = own.Diagnostic };
     }
+
+    // System.Text.Json finds which case of a union it reads only from a first property named $type.
+    private static EvalException? WithoutCase(string name, Exception e)
+    {
+        if (e is not (JsonException or NotSupportedException)
+            || MissingDiscriminator().Match(e.Message) is not { Success: true } found)
+            return null;
+        // Only a union of the program's is known to name its case in $type.
+        var (written, path) = (found.Groups[1].Value, found.Groups[2].Value);
+        var shared = RecordClasses.FirstOrDefault(r => r.Value.Union is not null && r.Key.BaseType?.FullName == written)
+            .Key?.BaseType;
+        if (shared is null) return null;
+        var union = Renumbered().Replace(shared.Name, "");
+        var at = path == "$" ? "" : $" at {path}";
+        return new($"{name} failed: the JSON object for {union}{at} does not start with \"$type\"", default, e)
+        {
+            Details = new Diagnostic("JSON with no case")
+            {
+                Primary = new Label(default, $"the JSON for {union} does not start with \"$type\""),
+                Hint = $"Put \"$type\" first in the object, with the name of the case of {union} as its value."
+            }
+        };
+    }
+
+    [GeneratedRegex(@"abstract type '([^']+)' must specify a type discriminator\. Path: (\S+)")]
+    private static partial Regex MissingDiscriminator();
+
+    [GeneratedRegex(@"_v\d+$")]
+    private static partial Regex Renumbered();
 
     [GeneratedRegex(@"\s*\(Parameter '[^']*'\)|\s*Actual value was [^\n]*\.")]
     private static partial Regex ParameterNotes();
