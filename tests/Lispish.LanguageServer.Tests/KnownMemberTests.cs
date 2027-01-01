@@ -38,6 +38,17 @@ public class KnownMemberTests
     }
 
     [Theory]
+    [InlineData("(import (System.Text StringBuilder))")]
+    [InlineData("(import System.Text.StringBuilder)")]
+    [InlineData("(import System.Text)")]
+    public void AnImportOfTheRuntimesLeavesTheCheckOn(string import)
+    {
+        Assert.Contains("named Trimm", Assert.Single(Check($"{import}\n(.Trimm \"a\")")));
+    }
+
+    [Theory]
+    [InlineData("(when true (import My.Extensions))\n(.Shout \"a\")")]
+    [InlineData("(import SystemTools.Extensions)\n(.Shout \"a\")")]
     [InlineData("(defn f [(s :type String)] :returns String (.ToUpper s))")]
     [InlineData("(defn f [(s :type String)] :returns Integer (.Length s))")]
     [InlineData("(defn f [(s :type String)] (.Where s char?))")]

@@ -141,18 +141,32 @@ internal sealed partial class Server
 
         private void SetUpMembers()
         {
-            var imported = lists.Forms.OfType<List>()
-                .Where(f => f is { Count: > 1, First: Symbol { Name: "import" } })
-                .Select(f => f[1] is Symbol space ? space.Name : "")
-                .ToArray();
-            if (!imported.All(n => n.StartsWith("System", StringComparison.Ordinal))) return;
-            Imports = imported;
+            var imported = new System.Collections.Generic.List<string>(server.Session?.Imports() ?? []);
+            foreach (var space in lists.Forms.SelectMany(ImportedAlone))
+            {
+                // A type brings no extension methods. What is not loaded here may be a namespace that the run loads.
+                if (DotNet.Children(space).Count > 0) imported.Add(space);
+                else if (!DotNet.TryFindType(space, out _)) return;
+            }
+
+            if (!imported.All(n => n == "System" || n.StartsWith("System.", StringComparison.Ordinal))) return;
+            var namespaces = imported.ToArray();
+            Imports = namespaces;
             _typeSource.MemberResult = call =>
                 call is { Count: > 1, First: Symbol head } && !_reassigned.Contains(head.Name)
                 && Inference.TypeOf(call[1]) is { } target && DotNet.ExactTypes(target.Type) is { } types
-                && DotNet.MemberResult(types, head.Name[1..], call.Count - 2, imported) is { } result
+                && DotNet.MemberResult(types, head.Name[1..], call.Count - 2, namespaces) is { } result
                     ? new(result, $"{head.Name} returns {Unify.Show(result)}")
                     : null;
+        }
+
+        // What each (import name) names, wherever it is written.
+        private static IEnumerable<string> ImportedAlone(SExprBase code)
+        {
+            if (code is not List { IsEmpty: false } list) return [];
+            return list is { Count: 2, First: Symbol { Name: "import" } } && list[1] is Symbol { Package: null } name
+                ? [name.Name]
+                : list.SelectMany(ImportedAlone);
         }
 
         private void SetUpReports()
