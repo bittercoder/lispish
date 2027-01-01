@@ -203,6 +203,8 @@ internal static partial class DotNet
                 return other.ClrType();
             case DeclaredType declared when GenericOf(declared.Name, record.Name, builder) is { } ofItself:
                 return ofItself;
+            case DeclaredType declared when union is not null && GenericOf(declared.Name, union.Name, @base!) is { } ofUnion:
+                return ofUnion;
             case DeclaredType declared:
                 return declared.Arguments.Count == 0 && union?.Name == declared.Name ? @base! : record.UnionClass(declared.ToString()) ?? typeof(object);
             case UnionType { Choices: var choices } when choices.Where(c => !c.Equals(TypeExpr.Nil)).ToList() is [var one]:
@@ -220,7 +222,7 @@ internal static partial class DotNet
     /// The generic type that a name such as <c>List&lt;node&gt;</c> writes, with <paramref name="self"/> as the argument
     /// of that name; null if no argument, at any depth, is the name.
     /// </summary>
-    public static Type? GenericOf(string written, string name, Type self)
+    public static Type? GenericOf(string written, string name, Type self, Func<string, bool>? argument = null)
     {
         var used = false;
         try
@@ -243,7 +245,16 @@ internal static partial class DotNet
             }
 
             if (!TypeNames.TrySplitGeneric(part, out var definition, out var arguments))
-                return TryFindType(part, out var found) ? found : null;
+                return TryFindArgument(part, out var found) ? found : null;
+            // A generic union names itself with its variables, as Tree<A> does, and has one class for all of them.
+            if (definition[..definition.IndexOf('<')] == name)
+            {
+                if (argument is not null && !arguments.All(a => argument(a) || Find(a) is not null)) return null;
+
+                used = true;
+                return self;
+            }
+
             var types = arguments.Select(Find).ToArray();
             return TryFindType(definition, out var open) && !types.Contains(null)
                 ? open.MakeGenericType(types!)

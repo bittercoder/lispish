@@ -259,7 +259,8 @@ public sealed partial class Evaluator
         if (value is not BuiltinFunction { Specialise: { } specialise })
             throw new EvalException($"{name} takes no type arguments", at);
 
-        return specialise(arguments.Select(a => DotNet.FindType(ExpandArgument(a, symbol, env), at)).ToArray());
+        return specialise(arguments.Select(a => ExpandArgument(a, symbol, env))
+            .Select(a => DotNet.TryFindArgument(a, out var type) ? type : throw DotNet.UnknownType(a, at)).ToArray());
     }
 
     // The type name written with any aliases in it, such as List<Day>, replaced by what they stand for.

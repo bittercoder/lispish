@@ -1,0 +1,8 @@
+error: Wrong type arguments
+  ┌─ main.lsp:1:6
+  │
+1 │ (new System.Collections.Generic.List<Map<String>>)
+  │      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ wrong number of types in < >
+
+Map takes a key type and a value type, as in Map<String,Integer>.
+Checked 1 file: 1 error.

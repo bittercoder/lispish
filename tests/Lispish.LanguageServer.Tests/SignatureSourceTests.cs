@@ -124,7 +124,8 @@ public class SignatureSourceTests
         using var client = new TestClient();
         client.Initialize(ws.RootUri);
         client.Open(ws.UriOf("main.lsp"), "(require \"lib.lsp\")\n(area 1 2 3)");
-        Assert.Empty(client.Notification("textDocument/publishDiagnostics")["diagnostics"]!.AsArray());
+        var found = Assert.Single(client.Notification("textDocument/publishDiagnostics")["diagnostics"]!.AsArray());
+        Assert.StartsWith("require: lib.lsp does not parse", (string?)found!["message"]);
     }
 
     [Fact]
