@@ -279,6 +279,8 @@ internal sealed partial class Server
                     BindEach(form[1] is List annotated && TypeSyntax.IsAnnotated(annotated)
                         ? TypeSyntax.Split(annotated).Parameter
                         : form[1], form[2]);
+                else if (language && head.Name is "flow" or "pipeline" && form.Count > 2 && form[1] is Symbol graph)
+                    BindValue(graph, form);
                 else if (!headIsLocal && Inference.BindShaped(form, BindPattern, BindValue)) continue;
                 else if (language && head.Name == "match" && form.Count > 3)
                 {

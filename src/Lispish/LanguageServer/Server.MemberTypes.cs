@@ -4,7 +4,7 @@ namespace Lispish.LanguageServer;
 internal sealed partial class Server
 {
     private static readonly HashSet<string> MemberForms =
-        ["defrecord", "defunion", "defunion-types", "defclass", "definterface", "reify", "extend"];
+        ["defrecord", "defunion", "defunion-types", "defclass", "definterface", "reify", "extend", "defendpoints"];
 
     /// <summary>A member that has a body, or a clause or declaration that is written as a call is and is none.</summary>
     /// <param name="Parameters">With the type written for each, or for a value that a setter is given.</param>
@@ -41,6 +41,13 @@ internal sealed partial class Server
         {
             foreach (var method in parts.Skip(2).OfType<List>().Where(m => m.Count >= 2))
                 Add(method, 1, 2);
+        }
+        else if (word == "defendpoints")
+        {
+            // (verb route [parameter...] Return body...), where the return type may be left out. What an endpoint gives
+            // is turned into a response, so the body is not held to it.
+            foreach (var endpoint in parts.Skip(1).OfType<List>().Where(m => m.Count >= 3 && m.First is Symbol))
+                Add(endpoint, 2, endpoint.Count > 4 && endpoint.ToArray()[3] is Symbol ? 4 : 3, self: false);
         }
         else
         {

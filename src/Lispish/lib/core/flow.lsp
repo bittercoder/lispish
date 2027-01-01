@@ -13,6 +13,9 @@
                 :graph (or Map nil) :opts (or Map nil)})
 (deftype %Graph {:name Any :order (Vector Symbol) :nodes (Map Symbol %Node) :defaults (or Map nil)
                  :policies (or (Vector Map) nil) :inputs (or Map nil) :outputs (or Map nil)})
+; What a program calls the graph that flow and pipeline give.
+(deftype Flow {:name Any :order (Vector Symbol) :nodes (Map Symbol Map) :defaults (or Map nil)
+               :policies (or (Vector Map) nil) :inputs (or Map nil) :outputs (or Map nil)})
 (deftype %Problem {:code Keyword :node Any :loc Any :detail String :data Any :level Keyword :message String})
 (deftype %Context {:graph Map :name Any :prefix String :nodes (Map Symbol %Node) :order (Vector Symbol)
                    :edges (Seq %Edge) :readers (Map Symbol (Seq Map)) :open-in (Seq Any) :open-out (Seq Any)})

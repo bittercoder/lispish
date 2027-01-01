@@ -241,6 +241,11 @@ internal sealed partial class Inference
             case "deref" when parts is [_, var target] && TypeOf(target) is { } cellOf && HeldBy(cellOf.Type) is { } item:
                 result = cellOf with { Type = item, Why = $"{Said(target)} holds {Unify.Show(item)}" };
                 return true;
+            // Both give the graph that they define.
+            case "flow" or "pipeline" when parts.Length > 2:
+                // The library's own Flow, whatever the program calls by that name.
+                result = source.GraphType is { } graph ? new(graph, $"{head} gives a Flow") : null;
+                return true;
             case "await" when parts is [_, var task] && TypeOf(task) is { } held && HeldBy(held.Type, TypeNames.Task) is { } given:
                 result = held with { Type = given, Why = $"{Said(task)} gives {Unify.Show(given)}" };
                 return true;
