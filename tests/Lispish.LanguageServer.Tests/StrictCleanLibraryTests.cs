@@ -13,8 +13,6 @@ public sealed partial class StrictCleanLibraryTests
     private static readonly string[] NotYetClean =
     [
         "src/Lispish.Web/web.lsp",
-        "src/Lispish/lib/core/binding.lsp",
-        "src/Lispish/lib/core/broadcast.lsp",
         "src/Lispish/lib/core/ch.lsp",
         "src/Lispish/lib/core/format-cl.lsp",
         "src/Lispish/lib/core/match.lsp",
