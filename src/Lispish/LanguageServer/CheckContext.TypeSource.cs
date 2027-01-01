@@ -245,7 +245,7 @@ internal sealed partial class Server
                     Hint = hint
                 }, at, message, code);
 
-            _typeSource.Raises = judgements.Raised;
+            _typeSource.Raises = (site, given, wanted, fromLookup) => judgements.Raised(site, given, wanted, fromLookup);
             _typeSource.Report = (message, at, label, origin, hint, raised) =>
                 JudgedWith(Evaluator.TitleOf(raised), CodeOf(raised), message, at, label, origin, hint);
             _typeSource.MayLackKey = (message, at, label, origin, hint) =>
