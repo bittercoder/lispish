@@ -186,7 +186,11 @@ public sealed partial class Completer
                 var arguments = call.Rest.ToArray();
                 if (word == "$") return Given(typeof(string));
                 if (word is "new" or "cast" or "as" && arguments is [Symbol type, ..])
-                    return DotNet.TryFindType(ExpandAlias(type.Name, text), out var made) ? Given(made) : null;
+                {
+                    var name = ExpandAlias(type.Name, text);
+                    return DotNet.TryFindType(name, out var made) ? Given(made)
+                        : word != "new" && BuiltInType.Converted(name) is { } own ? Given(own) : null;
+                }
                 if (word.Length > 1 && word[0] == '.' && arguments.Length > 0)
                     return inference.TypeOf(arguments[0]) is { } owner && ClrType(owner.Type) is { } held
                         ? Given(Walk(held, [word[1..]]))

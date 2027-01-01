@@ -385,12 +385,12 @@ public class AnalysisDiagnosticsTests
     }
 
     [Fact]
-    public void ParseErrorsAreNotJoinedByTheOthers()
+    public void WhatIsWrittenOfAnUnclosedFormIsJudgedBesideTheParseError()
     {
         using var client = new TestClient();
         client.Initialize();
         client.Open(Uri, "(foo-bar 1");
         var all = client.Notification("textDocument/publishDiagnostics")["diagnostics"]!.AsArray();
-        Assert.Single(all);
+        Assert.Equal([null, "undefined-symbol"], all.Select(d => (string?)d!["code"]));
     }
 }
