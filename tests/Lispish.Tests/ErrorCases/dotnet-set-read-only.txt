@@ -1,0 +1,11 @@
+error: Cannot be set
+  ┌─ dotnet-set-read-only.lsp:2:3
+  │
+2 │   (set! (.Major version) 2))
+  │   ^^^^^^^^^^^^^^^^^^^^^^^^^ .Major can only be read
+
+Remove the set!, or make a new object with the value you want.
+
+Called from:
+
+    dotnet-set-read-only.lsp:3:1, calling bump

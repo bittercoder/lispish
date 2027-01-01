@@ -530,6 +530,24 @@ internal static partial class DotNet
         Write(member, receiver, indices, value, dotted);
     }
 
+    // The property or field of a name, and the type that set! gives it, which is null where it cannot be written; null if
+    // the type has no such member.
+    internal static (MemberInfo Member, Type? Target)? WritableTarget(Type type, string name) =>
+        InstanceMembersOf(type, name).FirstOrDefault(m => m is FieldInfo or PropertyInfo) switch
+        {
+            null => null,
+            PropertyInfo property when property.GetIndexParameters().Length > 0 => null,
+            var member => (member, TargetOf(member))
+        };
+
+    private static Type? TargetOf(MemberInfo member) => member switch
+    {
+        FieldInfo { IsInitOnly: false, IsLiteral: false } field => field.FieldType,
+        PropertyInfo property when property.GetSetMethod() is { } setter && !IsInitOnly(setter)
+            && property.GetIndexParameters().Length == 0 => property.PropertyType,
+        _ => null
+    };
+
     private static void Write(MemberInfo member, object? receiver, SExprBase[] indices, SExprBase value, string name)
     {
         var (target, set) = member switch
@@ -539,12 +557,16 @@ internal static partial class DotNet
             PropertyInfo property when property.GetSetMethod() is { } setter && !IsInitOnly(setter)
                 && property.GetIndexParameters().Length == 0 =>
                 (property.PropertyType, v => property.SetValue(receiver, v)),
-            _ => throw new EvalException($"{name} cannot be set", default)
+            _ => throw CannotBeSet($"{name} cannot be set", $"{name} can only be read",
+                "Remove the set!, or make a new object with the value you want.")
         };
 
         if (indices.Length > 0) throw new EvalException($"{name} cannot be set", default);
         if (!TryConvert(value, target, out var converted))
-            throw Refused($"{name} cannot be set to {value.ToSyntax()}", value, target);
+            throw Refusal(value, target) is not null
+                ? Refused($"{name} cannot be set to {value.ToSyntax()}", value, target)
+                : CannotBeSet($"{name} cannot be set to {value.ToSyntax()}", $"{name} does not take {value.ToSyntax()}",
+                    $"Give {name} a value of type {Blamed.TypeName(target)}.");
         if (value is NilValue && RefusesNil(member)) throw NilNotTaken(name);
         Guard(name, () =>
         {
@@ -552,6 +574,9 @@ internal static partial class DotNet
             return true;
         });
     }
+
+    private static EvalException CannotBeSet(string message, string label, string hint) =>
+        new(message, default) { Explain = _ => new Diagnostic("Cannot be set") { Primary = new Label(default, label), Hint = hint } };
 
     // C# only allows an init accessor to be used while the object is being made.
     private static bool IsInitOnly(MethodInfo setter) =>

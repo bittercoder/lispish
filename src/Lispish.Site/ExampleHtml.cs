@@ -66,8 +66,10 @@ internal static class ExampleHtml
         if (output.Kind == OutputKind.Rich && output.MediaType is { } mime and not "text/plain"
             && output.Bundle.TryGetValue(mime, out var payload))
         {
-            var plain = output.Text == payload ? "" : $" data-plain=\"{WebUtility.HtmlEncode(output.Text)}\"";
-            return $"<pre class=\"lispish-visual\" data-mime=\"{WebUtility.HtmlEncode(mime)}\"{plain}{id}>{(payload.StartsWith('\n') ? "\n" : "")}{WebUtility.HtmlEncode(payload)}</pre>"; // a parser drops the first newline of a pre
+            // The page shows the plain text, which a reader without JavaScript keeps; the payload is only for drawing.
+            var data = output.Text == payload ? "" : $" data-payload=\"{WebUtility.HtmlEncode(payload)}\"";
+            var shown = output.Text;
+            return $"<pre class=\"lispish-visual\" data-mime=\"{WebUtility.HtmlEncode(mime)}\"{data}{id}>{(shown.StartsWith('\n') ? "\n" : "")}{WebUtility.HtmlEncode(shown)}</pre>"; // a parser drops the first newline of a pre
         }
 
         if (output.Spans.Count == 0)

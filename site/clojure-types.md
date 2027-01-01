@@ -7,7 +7,8 @@ function, with instrumentation always on.
 ## Signatures
 
 Write `(name :type T)` for a parameter and `:returns T` for the result. [Shapes](shapes.md) type the keys of a map,
-much as `s/keys` or a Malli `:map` does.
+much as `s/keys` or a Malli `:map` does. In the example, `deftype` names a shape. Its one key is `:name`, and the value
+of that key has to be a `String`.
 
 ```compare clojure
 (require '[clojure.spec.alpha :as s])
@@ -26,7 +27,7 @@ much as `s/keys` or a Malli `:map` does.
 (greet {:name "Ada"})
 ;=> "Hello Ada"
 (greet {:name 42})
-;error> key :name of p to be
+;error> greet: key :name of p must be String, but is 42, an Integer
 ```
 
 ## How it differs
@@ -48,6 +49,9 @@ Where you'd use a predicate in a spec, use a [`where` type](type-names.md#constr
 [constraint](constraints.md). To accept either of two types, use a [choice](choices.md), written `(or A B)`. To require both, such as the keys of two
 map shapes, use [`(and A B)`](shapes.md#both-of-two-types).
 
+`(where Integer even? "an even number")` has three parts. They are a type, a function that tests the value, and a
+description for the error message.
+
 A [union](unions.md) is a type with a fixed set of cases. A `match` on a union has to cover them all.
 
 ```lisp
@@ -57,10 +61,23 @@ A [union](unions.md) is a type with a fixed set of cases. A `match` on a union h
 (half 10)
 ;=> 5
 (half 3)
-;error> n must be
+;error> half: n must be an even number, but was given 3, an Integer
 ```
 
 To check data that arrives from outside, use `matches?`, `explain` and `expect`, which are like `s/valid?`,
-`s/explain-data` and `s/assert`. See [checking values](checking-values.md).
+`s/explain-data` and `s/assert`. Each takes the type first and the value second. See
+[checking values](checking-values.md).
+
+```lisp
+(deftype Person {:name String})
+
+(matches? Person {:name "Ada"})
+;=> true
+(map :expected (explain Person {:name 42}))
+;=> (String)
+```
+
+`explain` returns one dictionary for each problem, and `:expected` is the type that was wanted there. `expect` returns
+the value, or throws if it doesn't fit.
 
 [Types and type safety](types.md) covers the rest of the type system.

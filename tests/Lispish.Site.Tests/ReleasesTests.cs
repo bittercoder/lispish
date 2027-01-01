@@ -27,6 +27,26 @@ public sealed class ReleasesTests : IDisposable
         Assert.Contains("New in the next release.", SiteBuilder.Load(_repository)[0].Body);
     }
 
+    [Theory]
+    [InlineData("0.8.0", "0.8.0 and 0.8")]
+    [InlineData("1.2.3", "1.2.3 and 1.2")]
+    // A prerelease's project asks for all of it, and its images have no other tag.
+    [InlineData("0.9.0-rc.1", "0.9.0-rc.1 and 0.9.0-rc.1")]
+    public void A_token_is_filled_with_the_version_being_built(string version, string filled) =>
+        Assert.Equal(filled, DocTokens.Fill("{{version}} and {{series}}", version));
+
+    [Fact]
+    public void A_page_has_the_version_of_the_build()
+    {
+        File.WriteAllText(Path.Combine(_repository, "nav.txt"), "loops.md");
+        File.WriteAllText(Path.Combine(_repository, "loops.md"), "# Loops\n\nAsk for {{series}}.\n");
+
+        var body = SiteBuilder.Load(_repository)[0].Body;
+
+        Assert.Contains(DocTokens.Fill("Ask for {{series}}."), body);
+        Assert.DoesNotContain("{{", body);
+    }
+
     [Fact]
     public void Each_version_of_the_changelog_is_a_card()
     {
