@@ -16,11 +16,15 @@ internal sealed partial class Inference
     {
         if (form.First is not Symbol head || !source.IsLanguage(head)) return;
         var parts = form.ToArray();
-        // Nothing after a check-arg runs unless its test held.
-        for (var i = 1; i < parts.Length; i++)
+        // What follows a check-arg runs only where its test held, unless the form runs just some of its parts.
+        var inSequence = head.Name is "if" or "if-let" or "if-some" or "cond" or "condp" or "case" or "match" or "receive"
+            ? Math.Min(2, parts.Length)
+            : parts.Length;
+        for (var i = 1; i < inSequence; i++)
             if (Called(parts[i], "check-arg") is { Length: >= 3 } check)
                 foreach (var later in parts.Skip(i + 1))
-                    Say(Facts(check[2], true), later);
+                    if (later is not List { IsEmpty: false, First: Symbol { Name: "catch" or "finally" } })
+                        Say(Facts(check[2], true), later);
 
         switch (head.Name)
         {
@@ -208,7 +212,7 @@ internal sealed partial class Inference
             if (choice.Equals(TypeExpr.Nil)) continue;
             var found = choice is NamedType { Name: "Agent" } ? new(choice)
                 : choice is NamedType { Name: "Pid" }
-                  || TypeRules.Between(choice, new NamedType("Keyword")) == Fit.Always ? TypeOf(message)
+                  || Relations.Fits(choice, new NamedType("Keyword")) ? TypeOf(message)
                 : null;
             if (found is null) return null;
             joined = joined is null ? found : new(Unify.Join(joined.Type, found.Type));

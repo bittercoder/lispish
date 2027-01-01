@@ -115,6 +115,7 @@ public class LibraryTypeTests
     [InlineData("(count 5)", "count expects x to be: (or Seq String nil)")]
     [InlineData("(map inc 5)", "map expects coll to be: (or Seq nil)")]
     [InlineData("(concat [1] :a)", "concat expects colls to be: (or Seq nil)")]
+    [InlineData("(xor 1 true)", "xor expects a to be: Boolean")]
     [InlineData("(show-frame 5)", "show-frame expects frame to be: (or Frame GroupedFrame)")]
     [InlineData("(defn f [(s :type String)] (inc s))", "inc: x must be Number, but was given s, which is declared String")]
     public void Check_judges_what_a_built_in_is_given(string source, string message) =>
@@ -132,4 +133,16 @@ public class LibraryTypeTests
     [InlineData("(definterface Turns (reverse [x]))\n(reverse 5)")]
     [InlineData("(defgeneric reverse [x])\n(defmethod reverse [x] x)\n(reverse 5)")]
     public void Check_says_nothing_of_what_a_built_in_takes(string source) => Assert.Empty(Messages(source));
+
+    // A table is a quoted list, so that checking the file does not take its entries for calls.
+    [Theory]
+    [InlineData("Lispish.LibraryTypes.lsp")]
+    [InlineData("Lispish.ModuleTypes.lsp")]
+    [InlineData("Lispish.LibraryTypes.Frames.lsp")]
+    [InlineData("Lispish.FormTypes.lsp")]
+    public void Check_finds_nothing_in_a_type_table(string table)
+    {
+        using var reader = new StreamReader(typeof(Evaluator).Assembly.GetManifestResourceStream(table)!);
+        Assert.Empty(Server.ForCheck(() => new Evaluator()).CheckText("file:///table.lsp", reader.ReadToEnd()));
+    }
 }

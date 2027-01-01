@@ -4,6 +4,7 @@
 ; A form with a part that no type can say yet, such as a list of bindings, clauses, a pattern or a place, is left on
 ; tests/Lispish.Tests/untyped.txt whole.
 
+'(
 ; control: a condition is a Boolean, and cond also takes :else
 (if [test Boolean then Any else Any])
 (cond [test (or Boolean (one-of :else)) result Any])
@@ -74,3 +75,4 @@
 
 ; strings
 (fstr [part Any])
+)

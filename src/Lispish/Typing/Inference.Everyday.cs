@@ -383,7 +383,7 @@ internal sealed partial class Inference
         if (type is NamedType { Name: "Map", Arguments: [var keys, var values] })
         {
             var wanted = key is KeywordValue ? "Keyword" : key is StringValue ? "String" : null;
-            if (wanted is not null && !Unify.Never(new NamedType(wanted), keys) && !values.Equals(TypeExpr.Any))
+            if (wanted is not null && !Relations.Refuses(new NamedType(wanted), keys) && !values.Equals(TypeExpr.Any))
                 held = mayBeMissing ? TypeSubstitution.Union(values, TypeExpr.Nil) : values;
         }
         else if (key is KeywordValue keyword)
