@@ -79,6 +79,14 @@ public static class Parinfer
         return (kinds, unfinished);
     }
 
+    // Brackets that follow such a comment are inside it until it is ended, so nothing is inferred from them till then.
+    internal static bool InBlockComment(string text) =>
+        text.Contains("#|", StringComparison.Ordinal) && Syntax.OfPiece(text).Comments is [.., { IsBlock: true } last]
+            && last.End == text.Length && !EndsBlockComment(text, last);
+
+    private static bool EndsBlockComment(string text, Comment comment) =>
+        Scanning.EndOfBlockComment(text + " ", comment.Start) <= text.Length;
+
     // Where an opening bracket's form starts (a # before it belongs to it), and how far in the lines of its body go.
     private static Bracket Opening(string text, Kind[] kinds, int i, int lineStart, int col)
     {
@@ -125,7 +133,7 @@ public static class Parinfer
     public static Result Apply(Mode mode, string? previous, string text, int cursor, int? previousCursor = null)
     {
         cursor = Math.Clamp(cursor, 0, text.Length);
-        if (!SourceReading.CapabilitiesOf(text).HasFlag(ReaderCapabilities.Parinfer))
+        if (!SourceReading.CapabilitiesOf(text).HasFlag(ReaderCapabilities.Parinfer) || InBlockComment(text[..cursor]))
             return new Result(text, cursor, false);
         var (line, x) = Locate(text, cursor);
         var options = new ParinferOptions { CursorLine = line, CursorX = x };
