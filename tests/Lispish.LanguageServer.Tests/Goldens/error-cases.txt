@@ -1677,10 +1677,14 @@ strict 1:13-1:14 error strict: what f returns is unknown | Write :returns and a 
 both 1:18-1:27 warning bad-form: there is nothing to wait for | Give a pattern and its result, as in (receive (list :done x) x).
 == tests/Lispish.Tests/ErrorCases/record-bad-def.lsp
 both 1:17-1:22 warning bad-form: this is not a vector of fields | For example: (defrecord book [title (pages :type Integer)])
+== tests/Lispish.Tests/ErrorCases/record-field-wrong-type.lsp
+both 3:7-3:12 error wrong-type: this is a String | Give pages a value that fits, or change the declared type.
 == tests/Lispish.Tests/ErrorCases/record-field.lsp
 both 3:1-3:11 error wrong-type: b is a book | Did you mean :title?
 == tests/Lispish.Tests/ErrorCases/record-names-alike.lsp
 both 1:26-1:35 warning bad-form: this is ReadWrite too | Rename one of them, so that .NET can tell them apart.
+== tests/Lispish.Tests/ErrorCases/record-shape-key.lsp
+both 3:15-3:19 error wrong-type: this is an Integer | Give key :city of ship-to a value that fits, or change the declared type.
 == tests/Lispish.Tests/ErrorCases/record-wrong-type.lsp
 both 2:14-2:19 error wrong-type: this is a String | Give pages a value that fits, or change its declared type.
 == tests/Lispish.Tests/ErrorCases/recur-async-quasiquote.lsp
