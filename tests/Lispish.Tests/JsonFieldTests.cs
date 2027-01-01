@@ -118,4 +118,33 @@ public class JsonFieldTests
         (= v (map identity (System.Text.Json.JsonSerializer:Deserialize<System.Collections.Generic.List<shape>>
                              (System.Text.Json.JsonSerializer:Serialize v))))
         """));
+
+    private static string Refusal(string field, string json)
+    {
+        using var evaluator = new Evaluator();
+        var source = $"(defunion shape (dot)) (defrecord r [(x :type {field})]) "
+            + $"(System.Text.Json.JsonSerializer:Deserialize<r> \"{{\\\"X\\\":{json}}}\")";
+        var thrown = Assert.Throws<EvalException>(() => evaluator.EvalAll(source));
+        return thrown.Message + " / " + thrown.Diagnostic.Primary?.Text;
+    }
+
+    [Theory]
+    [InlineData("BigInteger", "\\\"a\\\"")]
+    [InlineData("(or BigInteger nil)", "true")]
+    public void APlainFieldIsNotCalledAnItem(string field, string json) =>
+        Assert.DoesNotContain("an item", Refusal(field, json));
+
+    [Theory]
+    [InlineData("shape", "{}", "shape")]
+    [InlineData("shape", "5", "shape")]
+    [InlineData("Integer", "\\\"a\\\"", "could not be converted to Integer.")]
+    [InlineData("(or Integer nil)", "\\\"a\\\"", "could not be converted to Integer.")]
+    public void DotNetsMessageNamesTypesAsTheProgramDoes(string field, string json, string part)
+    {
+        var message = Refusal(field, json);
+
+        Assert.Contains(part, message);
+        Assert.DoesNotContain("LispishDefined", message);
+        Assert.DoesNotContain("System.Int64", message);
+    }
 }
