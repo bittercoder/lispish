@@ -453,9 +453,9 @@ public sealed partial class Evaluator
                 ? new GenericType(name, variables, declared)
                 : declared;
             if (test is BuiltinFunction { Tests: { } record })
-                return Generic(Declaring(new DeclaredType(name, record, null), record.Use));
+                return Generic(Declaring(new RunRecord(name, record), record.Use));
             if (_unionTypes.ContainsKey(bare))
-                return Generic(Declaring(new DeclaredType(name, null, test),
+                return Generic(Declaring(new DeclaredUnion(name, test),
                     _sums.TryGetValue((space, bare), out var found) ? new(found, []) : null));
         }
 
@@ -463,7 +463,7 @@ public sealed partial class Evaluator
         var declaration = meant.Declaration;
         if (declaration is { Kind: TypeDefKind.Sum })
         {
-            var union = new DeclaredType(name, null, CaseTest(declaration.Module, declaration.Name))
+            var union = new DeclaredUnion(name, CaseTest(declaration.Module, declaration.Name))
                 .Declaring(new(declaration, []));
             return declaration.Parameters.Count == 0 ? union : new GenericType(name, declaration.Parameters, union);
         }
@@ -473,7 +473,7 @@ public sealed partial class Evaluator
         // A record's name that require has given, without its test.
         if (expanded == name && (first.TryLookupType(name, out var linked) || then?.TryLookupType(name, out linked) == true)
             && linked.Scope is not null && !BuiltInType.All.ContainsKey(name))
-            return Declaring(new DeclaredType(name, linked, null), linked.Use);
+            return Declaring(new RunRecord(name, linked), linked.Use);
         // A union of .NET types is a type of .NET's, and a choice besides.
         var choice = declaration is { Kind: TypeDefKind.Choice } ? new TypeDefUse(declaration, []) : null;
         // A defenum's .NET type has a number in its name, which is not shown.
@@ -575,8 +575,8 @@ public sealed partial class Evaluator
     // Whether the answer takes no test that the program wrote, nor a walk into the value that might come to one.
     private static bool RunsNoTest(SExprBase value, TypeExpr type) => type switch
     {
-        DeclaredType { Record: not null } declared => declared.Arguments.Count == 0,
-        DeclaredType { IsOnlyWritten: false } declared => Admit.IsOfOwnUnion(value, declared) && IsMarked(value, declared.Arguments),
+        RunRecord declared => declared.Arguments.Count == 0,
+        TestedType declared => Admit.IsOfOwnUnion(value, declared) && IsMarked(value, declared.Arguments),
         _ when TypeArguments.SumOf(type) is { } use => TypeArguments.IsOf(value, use) && IsMarked(value, use.Arguments),
         // The columns of a frame may be given by a record, whose fields have tests that it does not show here.
         NamedType { Name: "Frame" } named => named.Arguments.Count == 0,
@@ -745,7 +745,7 @@ public sealed partial class Evaluator
         var kind = Blame.Describe(given);
         var expected = Description(declared.Type) ?? declared.Written;
         var actual = Blame.TypeName(given);
-        if (given is RecordValue made && TypeSubstitution.WithoutNil(declared.Type) is DeclaredType { Record: { } own }
+        if (given is RecordValue made && TypeSubstitution.WithoutNil(declared.Type) is RunRecord { Record: var own }
             && own != made.Type && own.Name == made.Type.Name)
         {
             static string Qualified(RecordType type) => type.Space is { } space ? $"{space}/{type.Name}" : type.Name;
@@ -822,7 +822,7 @@ public sealed partial class Evaluator
     private static string? Description(TypeExpr type) => type switch
     {
         WhereType where => where.Description,
-        DeclaredType { Protocol: { } protocol } => $"a value that satisfies {protocol}",
+        DeclaredProtocol { Protocol: var protocol } => $"a value that satisfies {protocol}",
         UnionType { Choices: [WhereType where, var other] } when other.Equals(TypeExpr.Nil) => $"{where.Description}, or nil",
         _ => null
     };
@@ -831,7 +831,7 @@ public sealed partial class Evaluator
         given is LazySeq or VectorTail or ConsSequence
         && TypeSubstitution.WithoutNil(declared.Type) is NamedType { Name: "List" } list
         ? $"Declare {declared.Name} as {SeqInPlaceOf(declared.Type, list)}, which takes any sequence."
-        : declared.Type is DeclaredType { Protocol: { } protocol } && given is not NilValue
+        : declared.Type is DeclaredProtocol { Protocol: var protocol } && given is not NilValue
         ? ExtendedName(given) is { } type && (protocol != "seq" || given is RecordValue)
             ? $"Pass a value that satisfies {protocol}, or give its type the methods with (extend {type} {protocol} ...)."
             : $"Pass a value that satisfies {protocol}."

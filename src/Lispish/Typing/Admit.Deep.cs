@@ -129,11 +129,9 @@ internal static partial class Admit
                         if (shape.Entries.Any(e => !e.Optional && !map.Items.ContainsKey(new KeywordValue(e.Key))))
                             return Report(goal);
                         return Push(new(goal, Goals(goal, ShapeParts(map, shape))));
-                    case (RecordValue { Type.Sum: not null }, DeclaredType { Arguments.Count: > 0 } declared)
-                        when declared.Record is { } record
-                            ? ((RecordValue)value).Type == record
-                            : IsOfOwnUnion(value, declared) || (passes?.Invoke(declared.Test!, value) ?? true):
-                        lasting = lasting && declared.Protocol is null;
+                    case (RecordValue { Type.Sum: not null }, RunType { Arguments.Count: > 0 } declared)
+                        when IsOfDeclared(value, declared, passes):
+                        lasting = lasting && declared is not DeclaredProtocol;
                         return TypeArguments.AllowAnything(declared.Arguments) || Start(new(value, null, declared.Arguments, trail)) is not false;
                     default:
                         if (ItemsOf(goal) is { } items) return Push(new(goal, items));

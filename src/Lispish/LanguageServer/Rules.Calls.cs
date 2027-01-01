@@ -42,7 +42,7 @@ internal sealed partial class Server
             if (callee is null && Context.RecordCalled(name) is { } record && written.Count - 1 == record.Fields.Count)
             {
                 foreach (var (field, argument) in record.Fields.Zip(written.Rest))
-                    if (Unfit(name, new DeclaredParameter(field.Name, field.Type, field.Type.ToString(), field.At),
+                    if (Unfit(name, new DeclaredParameter(field.Name, field.Type, field.Type.ToString(), Here(record.Name, field.At)),
                             argument, written) is { } wrong)
                         Report(wrong);
             }
@@ -102,6 +102,9 @@ internal sealed partial class Server
                 : null;
         }
 
+        // A place in another file would be taken for the same line and column of this one.
+        private SourcePosition Here(string record, SourcePosition at) => File.Named(record).Any() ? at : default;
+
         // The fields that with is given and their values, where the record that is copied is certain.
         private void CheckCopy(List call)
         {
@@ -119,7 +122,7 @@ internal sealed partial class Server
                 {
                     var field = record.Fields[at];
                     if (i + 1 < call.Count && Unfit(record.Name,
-                            new DeclaredParameter(field.Name, field.Type, field.Type.ToString(), field.At),
+                            new DeclaredParameter(field.Name, field.Type, field.Type.ToString(), Here(record.Name, field.At)),
                             call[i + 1], call) is { } wrong)
                         Report(wrong);
                     continue;

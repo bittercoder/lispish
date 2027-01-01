@@ -29,6 +29,8 @@ public sealed class ConstraintTests
     [InlineData("(deftype Even (Integer :multiple-of 2)) (defn f [(x :type (List Even))] (count x)) (f (list 2 4))", "2")]
     [InlineData("(defconstraint short :on [String List] [] :check (fn [v] (< (count v) 3))) (defn f [(x :type (String :short))] x) (f \"ab\")", "\"ab\"")]
     [InlineData("(defrecord Order [total]) (defconstraint paid :on Order [] :check (fn [o] true)) (defn f [(x :type (Order :paid))] 1) (f (Order 1))", "1")]
+    [InlineData("(deftype Even (Integer :multiple-of 2)) (defconstraint small :on Even [] :check (fn [v] true)) (defn f [(x :type (Even :small))] x) (f 2)", "2")]
+    [InlineData("(deftype Side (one-of :l :r)) (defconstraint left :on Side [] :check (fn [v] true)) (defn f [(x :type (Side :left))] x) (f :l)", ":l")]
     public void A_value_that_the_check_takes_is_taken(string code, string value) =>
         Assert.Equal(value, Value(Multiple + code));
 
@@ -63,6 +65,20 @@ public sealed class ConstraintTests
             $"(require \"{directory}/v.lsp\" :as v) (defn f [(x :type (Integer :v/multiple-of 2))] x) (f 4)");
 
         Assert.Equal("4", result.ToSyntax());
+    }
+
+    [Theory]
+    [InlineData("(deftype Side (one-of :l :r))", "(defn f [(x :type (Side :|))] x)")]
+    [InlineData("(deftype Side (one-of :l :r))", "(defn f [(x :type (Side :|")]
+    public void A_constraint_on_a_named_type_is_completed_after_the_name(string named, string source)
+    {
+        using var evaluator = new Evaluator();
+        var before = Multiple + named + "\n(defconstraint left :on Side [] :check (fn [v] true))\n";
+        var text = before + source.Replace("|", "");
+
+        var completed = new Completer(evaluator).Complete(text, before.Length + source.IndexOf('|') switch { < 0 => source.Length, var at => at });
+
+        Assert.Contains(":left", completed.Items);
     }
 
     [Theory]
