@@ -174,6 +174,10 @@ internal sealed partial class Inference
                         ? null
                         : new(Unify.Join(NotNil(result.Type), next.Type));
                 return true;
+            // What the libraries say of a value without checking it.
+            case "%assume" when parts.Length == 3:
+                result = source.ReadType(parts[1], []) is { } assumed ? new(assumed, $"it is taken to be {assumed}") : null;
+                return true;
             case "expect" when parts.Length == 3:
                 result = source.ReadType(parts[1], []) is { } expected && (TakesExpectedAny || !expected.Equals(TypeExpr.Any))
                     ? new(expected, $"it is expected to be {expected}", parts[1].Position)
