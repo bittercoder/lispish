@@ -1,11 +1,11 @@
 # Naming conventions
 
 Lispish names are lower case with hyphens, as in `hash-map` and `when-let`, not `HashMap` or `hash_map`. The shape of a
-name also says what kind of thing it is. Follow these conventions, so that your names fit in with the built-in ones.
+name also says what kind of thing it is. Follow these conventions, so that your names fit in with the built-in ones. In the examples, `(cart :type (List Integer))` declares that `cart` is a list of whole numbers.
 
 ```lisp
-(defn add-item [cart item] (cons item cart))
-(defn cart-total [cart] (apply + cart))
+(defn add-item [(cart :type (List Integer)) item] (cons item cart))
+(defn cart-total [(cart :type (List Integer))] (apply + cart))
 
 (cart-total (add-item (add-item '() 5) 7))
 ;=> 12
@@ -36,9 +36,9 @@ When several names are about one kind of thing, start each with that thing. They
 or completes them.
 
 ```lisp
-(defn cart-total [cart] (apply + cart))
-(defn cart-count [cart] (count cart))
-(defn cart-empty? [cart] (empty? cart))
+(defn cart-total [(cart :type (List Integer))] (apply + cart))
+(defn cart-count [(cart :type (List Integer))] (count cart))
+(defn cart-empty? [(cart :type (List Integer))] (empty? cart))
 
 (cart-count '(5 7))
 ;=> 2
@@ -103,8 +103,8 @@ You can still call a `%` name, which a macro's expansion may need to do. In a mo
 export list instead.
 
 ```lisp
-(defn %double [n] (* 2 n))
-(defn quadruple [n] (%double (%double n)))
+(defn %double [(n :type Integer)] (* 2 n))
+(defn quadruple [(n :type Integer)] (%double (%double n)))
 
 (quadruple 3)
 ;=> 12
