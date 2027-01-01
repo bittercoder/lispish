@@ -13,10 +13,17 @@ internal sealed partial class Server
             return declaration;
         }
 
+        // A name written at a chain's position is the one that the chain starts from.
+        private Resolution? ResolutionOf(Symbol symbol)
+        {
+            var at = _index.Offset(symbol.Position);
+            return resolver.ResolveChainRoot(at, symbol.Name) ?? resolver.Resolve(at);
+        }
+
         // Where a name is declared, without reading anything for it.
         private int? Resolved(Symbol symbol) =>
             symbol.Position.IsKnown && !_reassigned.Contains(symbol.Name)
-            && resolver.Resolve(_index.Offset(symbol.Position)) is { } resolution
+            && ResolutionOf(symbol) is { } resolution
             && resolution.Occurrences.Count(o => o.IsDeclaration) == 1
                 ? resolution.Declaration!.Range.Start
                 : null;
@@ -82,7 +89,7 @@ internal sealed partial class Server
             if (given is not Symbol symbol) return null;
             Need(symbol);
             if (!symbol.Position.IsKnown || _reassigned.Contains(symbol.Name)
-                || resolver.Resolve(_index.Offset(symbol.Position)) is not { } resolution
+                || ResolutionOf(symbol) is not { } resolution
                 || resolution.Occurrences.Count(o => o.IsDeclaration) != 1)
                 return null;
             Need(resolution.Declaration!.Range.Start);
@@ -100,7 +107,7 @@ internal sealed partial class Server
         public DeclaredParameter? KnownAs(SExprBase given) => (given is Symbol named && Inference.Narrows(named) ? null : DeclaredAs(given))
             ?? (Inference.TypeOf(given) is not { } found ? null
                 : found.Matched ? new DeclaredParameter("it", found.Type, found.Type.ToString(), default) { Matched = true }
-                : new DeclaredParameter("it", found.Type, Unify.Show(found.Type), found.At) { Why = found.Why ?? "it is this" });
+                : new DeclaredParameter("it", found.Type, Unify.Show(found.Type), found.At) { Why = found.Why ?? "it is this", Lookup = found.Lookup });
 
         // What a call gives, as far as its arguments pick it.
         private static DeclaredParameter? ResultOf(ClosureValue function, List call) =>

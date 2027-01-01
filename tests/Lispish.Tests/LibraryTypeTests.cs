@@ -75,6 +75,43 @@ public class LibraryTypeTests
         Assert.Empty(untyped);
     }
 
+    // A library function that says what it returns is also in a type table, which is what check reads.
+    [Fact]
+    public void A_result_that_a_library_function_declares_is_the_one_in_the_tables()
+    {
+        var assembly = typeof(Evaluator).Assembly;
+        var compared = 0;
+        var differ = new System.Collections.Generic.List<string>();
+        foreach (var resource in assembly.GetManifestResourceNames()
+                     .Where(r => r.EndsWith(".lsp", StringComparison.Ordinal) && !r.Contains("Types")))
+        {
+            using var reader = new StreamReader(assembly.GetManifestResourceStream(resource)!);
+            var forms = Parser.ParseAll(reader.ReadToEnd()).OfType<List>().Where(f => !f.IsEmpty).ToList();
+            var module = forms.Where(f => f.First is Symbol { Name: "module" }).Select(f => ((Symbol)f[1]).Name).FirstOrDefault();
+            foreach (var form in forms)
+            {
+                if (form.First is not Symbol { Name: var word } || !DefinitionHeads.IsDefn(word) || form[1] is not Symbol name)
+                    continue;
+                var body = DefnLayout.ParametersAt(form) + 1;
+                if (body < form.Count - 1 && form[body] is StringValue) body++;
+                if (DefnLayout.AfterReturns(form, body) == body) continue;
+                var table = LibraryTypes.Apply(module is null ? name.Name : $"{module}/{name.Name}",
+                    new CallSignature(name.Name, [])).Result;
+                // A function cannot declare the type variable that the table ties to an argument.
+                if (table is null or TypeVariable) continue;
+                var written = TypeSyntax.Read(form[body + 1], s => new NamedType(TypeSyntax.Canonical(s.Name)));
+                // Nor can it declare a type that holds one, so it declares any type.
+                if (written.Equals(TypeExpr.Any) && Unify.HasVariables(table)) continue;
+                compared++;
+                if (written.ToString() != table.ToString())
+                    differ.Add($"{module} {name.Name}: declares {written}, and the table says {table}");
+            }
+        }
+
+        Assert.Empty(differ);
+        Assert.True(compared > 50, $"only {compared} results were compared");
+    }
+
     [Theory]
     [InlineData("(infer (f/lazy nil))", "Plan")]
     [InlineData("(infer (f/shape nil))", "(Vector Integer)")]

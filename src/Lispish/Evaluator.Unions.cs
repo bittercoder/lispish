@@ -114,7 +114,7 @@ public sealed partial class Evaluator
                     reader.Names[name.Name] = builder;
                     return reader.ReadClass(members[0].Rest);
                 },
-                builder => new NamedBodies(this, EvalMethods(reader.Functions, env, scope)),
+                builder => new NamedBodies(this, EvalMethods(reader.Functions, reader.Taken, env, scope)),
                 TypeSchema.Declare(declaration, DeclarationClass));
             scope.Type = type;
             Replace($"{env.ModuleName}.{name.Name}", type.Assembly);

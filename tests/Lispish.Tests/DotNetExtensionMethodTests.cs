@@ -62,12 +62,12 @@ namespace Lispish.Tests
         public void Calls(string source, string expected) => Assert.Equal(expected, Eval(source));
 
         [Theory]
-        [InlineData("System.String has no public instance member named Shout", "(.Shout \"a\")")]
-        [InlineData("System.String has no public instance member named Nope", "(.Nope \"a\")")]
+        [InlineData("String has no public instance member named Shout", "(.Shout \"a\")")]
+        [InlineData("String has no public instance member named Nope", "(.Nope \"a\")")]
         [InlineData("Cannot use .Nope on (1)", "(.Nope (list 1))")]
         [InlineData("Cannot use .Nope on nil", "(.Nope nil)")]
         [InlineData("No .Take method takes ((1) \"a\")", "(.Take (list 1) \"a\")")]
-        [InlineData("System.String has no public instance member named Shout",
+        [InlineData("String has no public instance member named Shout",
             "(defn f [] (import Lispish.Tests.Extensions) 1) (f) (.Shout \"a\")")]
         public void Errors(string message, string source) => Fails(message, source);
 

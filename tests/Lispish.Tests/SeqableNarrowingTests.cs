@@ -26,6 +26,11 @@ public sealed class SeqableNarrowingTests
     [Fact]
     public void A_result_may_be_said_to_be_of_any_type() => Assert.Empty(Errors("(defn f [x] :returns Any x)"));
 
+    // A library function that declares any result still gives its callers what the type table says.
+    [Fact]
+    public void Second_keeps_the_type_of_the_item() => Assert.Equal("wrong-type", Assert.Single(Errors(
+        "(defn f [(xs :type (List Integer))] :returns String (text (second xs)))")).Code);
+
     [Fact]
     public void What_was_tested_is_checked() => Assert.Equal("wrong-type", Assert.Single(Errors(
         "(defn f [x] :returns String (check-arg x (%seqable? x) \"a collection\") (text x))")).Code);

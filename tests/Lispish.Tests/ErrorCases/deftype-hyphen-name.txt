@@ -1,0 +1,13 @@
+error: Bad name
+  ┌─ deftype-hyphen-name.lsp:2:12
+  │
+2 │   (deftype Node-Id Integer)
+  │            ^^^^^^^ deftype cannot take this name
+
+C# has to be able to write the name, so it is made of letters, digits and _, and does not start with a digit.
+
+Call it NodeId.
+
+Called from:
+
+    deftype-hyphen-name.lsp:4:1, calling g

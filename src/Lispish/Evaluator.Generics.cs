@@ -37,7 +37,7 @@ public sealed partial class Evaluator
     }
 
     // (defmethod name (parameter...) body...), where a parameter is a name, or (name type) to specialise it.
-    internal static Symbol EvalDefmethod(List form, Environment env)
+    internal Symbol EvalDefmethod(List form, Environment env)
     {
         var (name, parameters) = ReadDefmethod(form);
         if (!(name.Home ?? env).TryLookup(name.Name, out var value) || value is not GenericFunction generic)
@@ -49,6 +49,7 @@ public sealed partial class Evaluator
         var names = ImmutableArray.CreateBuilder<string>(parameters.Count);
         // A name such as Number stands for several kinds of value, and so for a method of each.
         var types = ImmutableArray.CreateBuilder<LispType?[]>(parameters.Count);
+        var written = new System.Collections.Generic.List<Symbol?>();
         foreach (var parameter in parameters)
         {
             var (symbol, type) = parameter switch
@@ -65,9 +66,19 @@ public sealed partial class Evaluator
             RequireBindable(symbol, env);
             names.Add(symbol.Name);
             types.Add(type);
+            written.Add(parameter is List specialised ? specialised[1] as Symbol : null);
         }
 
-        var body = new ClosureValue(generic.Name, names.MoveToImmutable(), [..form.Rest.Rest.Rest], env);
+        var bound = names.MoveToImmutable();
+        var body = new ClosureValue(generic.Name, bound, [..form.Rest.Rest.Rest], env)
+        {
+            Assigned = written.TrueForAll(w => w is null) ? null : ClosureValue.Remembered(bound.Length, at =>
+                written[at] is { } type
+                && ReadAssigned(bound[at], Specialised(type), env)
+                    is { } declared
+                    ? (declared, env)
+                    : null)
+        };
         IEnumerable<ImmutableArray<LispType?>> ways = [[]];
         foreach (var each in types) ways = [.. ways.SelectMany(way => each.Select(type => way.Add(type)))];
         var breadth = ways.Count();
@@ -79,6 +90,11 @@ public sealed partial class Evaluator
 
         return name;
     }
+
+    // The type that a method's parameter holds. A method is chosen for int by any whole number of 64 bits, which is more
+    // than the type int takes.
+    internal static Symbol Specialised(Symbol type) =>
+        type.Name == "int" ? new Symbol("Int64") { Position = type.Position } : type;
 
     // The names in a parameter list that takes no specialisers.
     private static ImmutableArray<string> RequireParameterNames(List parameters, string form, Environment env)

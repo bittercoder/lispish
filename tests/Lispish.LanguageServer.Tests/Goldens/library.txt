@@ -231,10 +231,7 @@ strict 31:13-31:22 hint strict: %bc-send! returns Integer, as worked out | Write
 strict 32:59-32:66 error strict: the type of entries is unknown until it runs | Declare what entries takes, or check it with expect or matches? before the call.
 strict 34:29-34:36 error strict: the type of entries is unknown until it runs | Declare what entries takes, or check it with expect or matches? before the call.
 strict 36:54-36:55 error strict: the type of l is unknown until it runs | Declare what l takes, or check it with expect or matches? before the call.
-strict 38:23-38:27 error strict: the type of lost is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 39:70-39:74 error strict: the type of lost is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 40:17-40:24 error strict: the type of entries is unknown until it runs | Declare what entries takes, or check it with expect or matches? before the call.
-strict 40:33-40:37 error strict: the type of lost is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 43:13-43:23 hint strict: %bc-route! returns (or Number nil), as worked out | Write it, so that it is checked and stays so.
 strict 45:33-45:36 error strict: the type of own is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 47:26-47:33 error strict: the type of entries is unknown until it runs | Check it with expect, or ask with matches? before the call.
@@ -488,7 +485,6 @@ strict 125:70-125:74 error strict: the type of hook is unknown until it runs | D
 strict 125:86-125:91 error strict: the type of hooks is unknown until it runs | Declare what hooks takes, or check it with expect or matches? before the call.
 strict 127:7-127:20 error strict: what %display-hook returns is unknown | Write :returns and a type after its parameters.
 strict 128:37-128:41 error strict: the type of hook is unknown until it runs | Declare what hook takes, or check it with expect or matches? before the call.
-strict 128:51-128:73 error strict: the type of (deref %display-hooks) is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 130:7-130:20 error strict: what %displayable? returns is unknown | Write :returns and a type after its parameters.
 strict 132:7-132:17 error strict: what %bundle-of returns is unknown | Write :returns and a type after its parameters.
 strict 134:31-134:35 error strict: the type of hook is unknown until it runs | Check it with expect, or ask with matches? before the call.
@@ -576,7 +572,6 @@ strict 235:58-235:64 error strict: the type of clause is unknown until it runs |
 strict 245:7-245:27 error strict: what %flowm-on-error-item returns is unknown | Write :returns and a type after its parameters.
 strict 246:62-246:68 error strict: the type of clause is unknown until it runs | Declare what clause takes, or check it with expect or matches? before the call.
 strict 249:60-249:66 error strict: the type of clause is unknown until it runs | Declare what clause takes, or check it with expect or matches? before the call.
-strict 251:54-251:74 error strict: the type of %flowm-on-error-keys is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 253:22-253:28 error strict: the type of clause is unknown until it runs | Declare what clause takes, or check it with expect or matches? before the call.
 strict 261:7-261:26 error strict: what %flow-located-error returns is unknown | Write :returns and a type after its parameters.
 strict 265:7-265:23 error strict: what %flowm-fail-node returns is unknown | Write :returns and a type after its parameters.
@@ -618,7 +613,6 @@ strict 338:43-338:66 error strict: the type of (second (nth i places)) is unknow
 strict 338:51-338:65 error strict: the type of (nth i places) is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 339:43-339:58 error strict: the type of (second before) is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 339:51-339:57 error strict: the type of before is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 356:58-356:73 error strict: the type of %flowm-reserved is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 356:75-356:83 error strict: the type of explicit is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 357:60-357:68 error strict: the type of explicit is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 368:48-368:50 error strict: the type of xs is unknown until it runs | Declare what xs takes, or check it with expect or matches? before the call.
@@ -638,17 +632,15 @@ strict 377:86-377:90 error strict: the type of item is unknown until it runs | D
 strict 377:102-377:116 error strict: the type of (nth 0 result) is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 378:71-378:73 error strict: the type of xs is unknown until it runs | Declare what xs takes, or check it with expect or matches? before the call.
 strict 385:52-385:53 error strict: the type of o is unknown until it runs | Declare what o takes, or check it with expect or matches? before the call.
-strict 385:67-385:82 error strict: the type of (deref options) is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 388:49-388:51 error strict: the type of xs is unknown until it runs | Declare what xs takes, or check it with expect or matches? before the call.
 strict 390:33-390:39 error strict: the type of clause is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 391:52-391:53 error strict: the type of o is unknown until it runs | Declare what o takes, or check it with expect or matches? before the call.
-strict 391:62-391:77 error strict: the type of (deref options) is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 395:49-395:51 error strict: the type of xs is unknown until it runs | Declare what xs takes, or check it with expect or matches? before the call.
 strict 395:80-395:86 error strict: the type of clause is unknown until it runs | Check it with expect, or ask with matches? before the call.
 == src/Lispish/lib/core/flow-render.lsp
 strict 8:7-8:17 error strict: what %fr-graph? returns is unknown | Write :returns and a type after its parameters.
 strict 11:7-11:20 error strict: what %fr-snapshot? returns is unknown | Write :returns and a type after its parameters.
-strict 14:7-14:16 error strict: what %fr-input returns is unknown | Write :returns and a type after its parameters.
+strict 14:7-14:16 hint strict: %fr-input returns (or (Map Keyword Map) Map), as worked out | Write it, so that it is checked and stays so.
 strict 20:7-20:19 error strict: what %fr-subflow? returns is unknown | Write :returns and a type after its parameters.
 strict 21:86-21:116 error strict: the type of (get (get node :graph) :order) is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 25:7-25:16 hint strict: %fr-entry returns Map, as worked out | Write it, so that it is checked and stays so.
@@ -680,7 +672,7 @@ strict 122:42-122:45 error strict: the type of end is unknown until it runs | Ch
 strict 124:7-124:21 hint strict: %fr-wrap-words returns (or (LazySeq Any) (List Any)), as worked out | Write it, so that it is checked and stays so.
 strict 130:24-130:29 error strict: the type of words is unknown until it runs | Declare what words takes, or check it with expect or matches? before the call.
 strict 130:38-130:43 error strict: the type of words is unknown until it runs | Declare what words takes, or check it with expect or matches? before the call.
-strict 133:7-133:20 error strict: what %fr-doc-lines returns is unknown | Write :returns and a type after its parameters.
+strict 133:7-133:20 hint strict: %fr-doc-lines returns (or (LazySeq Any) (LazySeq String) (List Any)), as worked out | Write it, so that it is checked and stays so.
 strict 146:7-146:15 error strict: what %fr-name returns is unknown | Write :returns and a type after its parameters.
 strict 149:7-149:22 hint strict: %fr-buffer-text returns (or String nil), as worked out | Write it, so that it is checked and stays so.
 strict 155:7-155:20 hint strict: %fr-edge-base returns (or String nil), as worked out | Write it, so that it is checked and stays so.
@@ -714,7 +706,6 @@ strict 224:66-224:69 error strict: the type of ids is unknown until it runs | Ch
 strict 230:7-230:18 error strict: what %fr-mm-text returns is unknown | Write :returns and a type after its parameters.
 strict 232:7-232:19 hint strict: %fr-mm-shape returns String, as worked out | Write it, so that it is checked and stays so.
 strict 240:7-240:18 hint strict: %fr-mm-node returns String, as worked out | Write it, so that it is checked and stays so.
-strict 244:86-244:119 error strict: the type of (%fr-doc-lines (get entry :node)) is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 247:7-247:19 error strict: what %fr-mm-items returns is unknown | Write :returns and a type after its parameters.
 strict 250:37-250:41 error strict: the type of item is unknown until it runs | Declare what item takes, or check it with expect or matches? before the call.
 strict 251:38-251:42 error strict: the type of item is unknown until it runs | Declare what item takes, or check it with expect or matches? before the call.
@@ -729,12 +720,10 @@ strict 302:7-302:21 hint strict: flow/->mermaid returns String, as worked out | 
 strict 308:69-308:86 error strict: the type of (get view :nodes) is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 310:22-310:69 error strict: the type of (%fr-mm-items view ids (get view :items) depth) is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 311:85-311:102 error strict: the type of (get view :edges) is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 313:24-313:50 error strict: the type of (if key? (%fr-mm-key) '()) is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 319:7-319:19 error strict: what %fr-dot-text returns is unknown | Write :returns and a type after its parameters.
 strict 322:7-322:20 hint strict: %fr-dot-quote returns String, as worked out | Write it, so that it is checked and stays so.
 strict 324:7-324:20 hint strict: %fr-dot-shape returns String, as worked out | Write it, so that it is checked and stays so.
 strict 335:7-335:19 hint strict: %fr-dot-node returns String, as worked out | Write it, so that it is checked and stays so.
-strict 338:66-338:99 error strict: the type of (%fr-doc-lines (get entry :node)) is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 346:7-346:20 error strict: what %fr-dot-items returns is unknown | Write :returns and a type after its parameters.
 strict 349:37-349:41 error strict: the type of item is unknown until it runs | Declare what item takes, or check it with expect or matches? before the call.
 strict 350:38-350:42 error strict: the type of item is unknown until it runs | Declare what item takes, or check it with expect or matches? before the call.
@@ -747,7 +736,6 @@ strict 363:7-363:18 hint strict: %fr-dot-key returns (LazySeq String), as worked
 strict 371:7-371:17 hint strict: flow/->dot returns String, as worked out | Write it, so that it is checked and stays so.
 strict 379:24-379:64 error strict: the type of (%fr-dot-items view (get view :items) 1) is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 380:60-380:77 error strict: the type of (get view :edges) is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 381:24-381:89 error strict: the type of (if (and (get view :snapshot?) (%fr-key? key)) (%fr-dot-key)… is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 386:7-386:21 hint strict: %fr-state-text returns String, as worked out | Write it, so that it is checked and stays so.
 strict 394:7-394:20 hint strict: %fr-node-text returns String, as worked out | Write it, so that it is checked and stays so.
 strict 397:7-397:19 hint strict: %fr-count-by returns (Map Any Any), as worked out | Write it, so that it is checked and stays so.
@@ -925,19 +913,12 @@ strict 382:16-382:30 error strict: the type of (get ns :busy) is unknown until i
 strict 386:27-386:41 error strict: the type of (get ns :busy) is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 390:7-390:25 error strict: what %frun-wrap-drop-if returns is unknown | Write :returns and a type after its parameters.
 strict 410:7-410:21 hint strict: %frun-run-args returns Map, as worked out | Write it, so that it is checked and stays so.
-strict 417:26-417:40 error strict: the type of %frun-reserved is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 417:55-417:60 error strict: the type of names is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 419:89-419:94 error strict: the type of names is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 420:95-420:99 error strict: the type of opts is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 424:15-424:79 error strict: the type of (if (%frun-in? :buffer allowed) (list :buffer (first size)) … is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 424:68-424:72 error strict: the type of size is unknown until it runs | Declare what size takes, or check it with expect or matches? before the call.
-strict 425:15-425:126 error strict: the type of (if (and (%frun-in? :overflow allowed) (not (equals (second … is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 425:75-425:79 error strict: the type of size is unknown until it runs | Declare what size takes, or check it with expect or matches? before the call.
 strict 425:115-425:119 error strict: the type of size is unknown until it runs | Declare what size takes, or check it with expect or matches? before the call.
-strict 426:15-426:100 error strict: the type of (if (%frun-in? :parallel allowed) (list :parallel (%frun-eff… is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 427:15-427:97 error strict: the type of (if (%frun-in? :ordered allowed) (list :ordered (%frun-eff f… is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 428:15-428:133 error strict: the type of (if (and (some? drop-if) (%frun-in? :drop-if allowed)) (list… is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 429:15-429:76 error strict: the type of (if (%frun-in? :on-error allowed) (list :on-error :skip) '()… is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 430:77-430:82 error strict: the type of pairs is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 436:7-436:22 error strict: what %frun-terminal? returns is unknown | Write :returns and a type after its parameters.
 strict 439:7-439:19 error strict: what %frun-watch! returns is unknown | Write :returns and a type after its parameters.
@@ -954,11 +935,8 @@ strict 455:44-455:46 error strict: the type of xs is unknown until it runs | Dec
 strict 460:61-460:78 error strict: the type of (get ns :dropped) is unknown until it runs | Check it with expect, or ask with matches? before the call.
 both 461:35-461:36 hint unused: 'e' is never used
 strict 463:7-463:20 error strict: what %frun-attach! returns is unknown | Write :returns and a type after its parameters.
-strict 466:7-466:27 error strict: what %frun-clr-type-names returns is unknown | Write :returns and a type after its parameters.
-strict 469:76-469:112 error strict: the type of (%frun-clr-type-names (.BaseType t)) is unknown until it runs | Check it with expect, or ask with matches? before the call.
+strict 466:7-466:27 hint strict: %frun-clr-type-names returns (or (LazySeq Any) (List Any)), as worked out | Write it, so that it is checked and stays so.
 strict 472:7-472:24 hint strict: %frun-clr-channel returns (or Chan nil), as worked out | Write it, so that it is checked and stays so.
-strict 474:58-474:63 error strict: the type of names is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 475:61-475:66 error strict: the type of names is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 478:7-478:22 error strict: what %frun-chan-pull returns is unknown | Write :returns and a type after its parameters.
 strict 484:7-484:20 error strict: what %frun-fn-pull returns is unknown | Write :returns and a type after its parameters.
 strict 488:7-488:21 error strict: what %frun-seq-pull returns is unknown | Write :returns and a type after its parameters.
@@ -1035,8 +1013,6 @@ strict 675:9-675:36 error strict: the type of (get (get fl :flat) :order) is unk
 strict 677:7-677:25 hint strict: %frun-metric-edges returns Vector, as worked out | Write it, so that it is checked and stays so.
 strict 678:122-678:137 error strict: the type of (get fl :edges) is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 680:7-680:17 hint strict: flow/start returns Map, as worked out | Write it, so that it is checked and stays so.
-strict 685:23-685:28 error strict: the type of graph is unknown until it runs | Declare what graph takes, or check it with expect or matches? before the call.
-strict 687:27-687:32 error strict: the type of graph is unknown until it runs | Declare what graph takes, or check it with expect or matches? before the call.
 strict 689:82-689:99 error strict: the type of (get flat :order) is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 706:108-706:125 error strict: the type of (get flat :order) is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 707:55-707:79 error strict: the type of (get fl :main-remaining) is unknown until it runs | Check it with expect, or ask with matches? before the call.
@@ -1158,12 +1134,9 @@ strict 129:37-129:38 error strict: the type of p is unknown until it runs | Decl
 strict 129:48-129:49 error strict: the type of p is unknown until it runs | Declare what p takes, or check it with expect or matches? before the call.
 strict 129:56-129:82 error strict: the type of (%sv-path-pairs items '()) is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 132:7-132:16 error strict: what %sv-group returns is unknown | Write :returns and a type after its parameters.
-strict 134:81-134:84 error strict: the type of acc is unknown until it runs | Declare what acc takes, or check it with expect or matches? before the call.
-strict 134:95-134:98 error strict: the type of acc is unknown until it runs | Declare what acc takes, or check it with expect or matches? before the call.
 strict 135:28-135:31 error strict: the type of ids is unknown until it runs | Declare what ids takes, or check it with expect or matches? before the call.
 strict 138:66-138:69 error strict: the type of ids is unknown until it runs | Declare what ids takes, or check it with expect or matches? before the call.
 strict 141:53-141:58 error strict: the type of depth is unknown until it runs | Declare what depth takes, or check it with expect or matches? before the call.
-strict 142:17-142:23 error strict: the type of firsts is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 150:7-150:22 hint strict: %sv-label-width returns Number, as worked out | Write it, so that it is checked and stays so.
 strict 154:7-154:17 hint strict: %sv-layout returns Map, as worked out | Write it, so that it is checked and stays so.
 strict 157:39-157:44 error strict: the type of nodes is unknown until it runs | Check it with expect, or ask with matches? before the call.
@@ -1307,17 +1280,14 @@ strict 320:41-320:43 error strict: the type of my is unknown until it runs | Che
 strict 329:7-329:20 hint strict: %sv-key-width returns Number, as worked out | Write it, so that it is checked and stays so.
 strict 329:55-329:60 error strict: the type of state is unknown until it runs | Declare what state takes, or check it with expect or matches? before the call.
 strict 331:7-331:20 hint strict: %sv-key-total returns Number, as worked out | Write it, so that it is checked and stays so.
-strict 334:7-334:14 error strict: what %sv-key returns is unknown | Write :returns and a type after its parameters.
+strict 334:7-334:14 hint strict: %sv-key returns (or (LazySeq String) (List Any) Number nil), as worked out | Write it, so that it is checked and stays so.
 strict 338:44-338:49 error strict: the type of state is unknown until it runs | Declare what state takes, or check it with expect or matches? before the call.
-strict 339:30-339:41 error strict: the type of (first acc) is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 341:73-341:78 error strict: the type of state is unknown until it runs | Declare what state takes, or check it with expect or matches? before the call.
 strict 341:93-341:98 error strict: the type of state is unknown until it runs | Declare what state takes, or check it with expect or matches? before the call.
 strict 343:62-343:69 error strict: the type of colours is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 343:96-343:103 error strict: the type of colours is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 344:55-344:57 error strict: the type of at is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 344:65-344:66 error strict: the type of y is unknown until it runs | Declare what y takes, or check it with expect or matches? before the call.
 strict 344:104-344:109 error strict: the type of state is unknown until it runs | Declare what state takes, or check it with expect or matches? before the call.
-strict 346:25-346:27 error strict: the type of at is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 349:7-349:17 hint strict: flow/->svg returns String, as worked out | Write it, so that it is checked and stays so.
 strict 361:19-361:37 error strict: the type of (get layout :ytop) is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 361:38-361:59 error strict: the type of (get layout :tallest) is unknown until it runs | Check it with expect, or ask with matches? before the call.
@@ -1419,8 +1389,6 @@ strict 290:69-290:73 error strict: the type of opts is unknown until it runs | C
 strict 291:50-291:54 error strict: the type of refs is unknown until it runs | Declare what refs takes, or check it with expect or matches? before the call.
 strict 299:7-299:17 hint strict: flow/graph returns (or (Map Any Any) Map), as worked out | Write it, so that it is checked and stays so.
 strict 318:7-318:18 error strict: what %flow-where returns is unknown | Write :returns and a type after its parameters.
-strict 328:40-328:58 error strict: the type of %flow-reserved-ids is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 337:19-337:24 error strict: the type of graph is unknown until it runs | Declare what graph takes, or check it with expect or matches? before the call.
 strict 337:39-337:57 error strict: the type of (get graph :nodes) is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 338:38-338:56 error strict: the type of (get graph :order) is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 344:7-344:21 error strict: what %flow-backoff? returns is unknown | Write :returns and a type after its parameters.
@@ -1456,7 +1424,6 @@ strict 437:7-437:18 hint strict: %flow-shown returns (or Symbol nil), as worked 
 strict 439:7-439:14 hint strict: %flow-p returns Map, as worked out | Write it, so that it is checked and stays so.
 strict 443:7-443:17 hint strict: %flow-warn returns (Map Any Any), as worked out | Write it, so that it is checked and stays so.
 strict 445:7-445:24 error strict: what %flow-known-kind? returns is unknown | Write :returns and a type after its parameters.
-strict 447:41-447:51 error strict: the type of flow/kinds is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 451:7-451:26 error strict: what %flow-valid-options returns is unknown | Write :returns and a type after its parameters.
 strict 455:7-455:17 hint strict: %flow-what returns String, as worked out | Write it, so that it is checked and stays so.
 strict 460:7-460:27 error strict: what %flow-value-problems returns is unknown | Write :returns and a type after its parameters.
@@ -1468,8 +1435,7 @@ strict 474:36-474:40 error strict: the type of opts is unknown until it runs | D
 strict 476:7-476:33 hint strict: %flow-node-option-problems returns (LazySeq Any), as worked out | Write it, so that it is checked and stays so.
 strict 477:51-477:75 error strict: the type of (?? (get node :opts) {}) is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 479:6-479:85 error strict: the type of (%flow-value-problems ctx id opts (%flow-valid-options node)… is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 480:6-482:14 error strict: the type of (if (and (equals (get node :kind) :split) (nil? (get node :p… is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 486:7-486:23 error strict: what %flow-check-kind returns is unknown | Write :returns and a type after its parameters.
+strict 486:7-486:23 hint strict: %flow-check-kind returns (List Any), as worked out | Write it, so that it is checked and stays so.
 strict 499:7-499:26 error strict: what %flow-check-unbound returns is unknown | Write :returns and a type after its parameters.
 strict 509:15-509:29 error strict: the type of (get node :in) is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 511:7-511:25 error strict: what %flow-port-problem returns is unknown | Write :returns and a type after its parameters.
@@ -1477,15 +1443,13 @@ strict 523:99-523:104 error strict: the type of ports is unknown until it runs |
 strict 528:66-528:71 error strict: the type of ports is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 532:7-532:24 error strict: what %flow-check-ports returns is unknown | Write :returns and a type after its parameters.
 strict 539:15-539:29 error strict: the type of (get node :in) is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 542:7-542:18 error strict: what %flow-arity returns is unknown | Write :returns and a type after its parameters.
+strict 542:7-542:18 hint strict: %flow-arity returns (List (or Integer nil)), as worked out | Write it, so that it is checked and stays so.
 strict 547:38-547:85 error strict: the type of (?? (get (?? (get node :graph) {}) :inputs) {}) is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 550:7-550:19 hint strict: %flow-plural returns String, as worked out | Write it, so that it is checked and stays so.
 strict 552:7-552:24 hint strict: %flow-open-inputs returns Integer, as worked out | Write it, so that it is checked and stays so.
 strict 552:67-552:85 error strict: the type of (get ctx :open-in) is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 554:7-554:29 hint strict: %flow-effective-inputs returns Integer, as worked out | Write it, so that it is checked and stays so.
-strict 556:7-556:24 error strict: what %flow-check-arity returns is unknown | Write :returns and a type after its parameters.
-strict 558:20-558:25 error strict: the type of arity is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 559:22-559:27 error strict: the type of arity is unknown until it runs | Check it with expect, or ask with matches? before the call.
+strict 556:7-556:24 hint strict: %flow-check-arity returns (List Any), as worked out | Write it, so that it is checked and stays so.
 strict 574:7-574:20 hint strict: %flow-take-to returns (List Any), as worked out | Write it, so that it is checked and stays so.
 strict 575:22-575:24 error strict: the type of xs is unknown until it runs | Declare what xs takes, or check it with expect or matches? before the call.
 strict 575:53-575:55 error strict: the type of xs is unknown until it runs | Declare what xs takes, or check it with expect or matches? before the call.
@@ -1511,26 +1475,25 @@ strict 612:46-612:82 error strict: the type of (?? (get (get ctx :readers) id) '
 strict 614:7-614:25 error strict: what %flow-read-at-all? returns is unknown | Write :returns and a type after its parameters.
 strict 615:20-615:56 error strict: the type of (?? (get (get ctx :readers) id) '()) is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 616:36-616:55 error strict: the type of (get ctx :open-out) is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 620:7-620:25 error strict: what %flow-check-unread returns is unknown | Write :returns and a type after its parameters.
+strict 620:7-620:25 hint strict: %flow-check-unread returns (or (LazySeq Map) (List Any)), as worked out | Write it, so that it is checked and stays so.
 strict 623:16-623:40 error strict: the type of (%flow-known-kind? node) is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 626:37-627:134 error strict: the type of (or (%flow-reads? ctx id p) (and (equals (get node :kind) :s… is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 628:24-628:38 error strict: the type of (?? ports '()) is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 635:7-635:25 error strict: what %flow-check-topics returns is unknown | Write :returns and a type after its parameters.
+strict 635:7-635:25 hint strict: %flow-check-topics returns (or (LazySeq (Map Any Any)) (List Any)), as worked out | Write it, so that it is checked and stays so.
 strict 638:59-638:76 error strict: the type of (get node :ports) is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 641:7-641:23 error strict: what %flow-check-mult returns is unknown | Write :returns and a type after its parameters.
+strict 641:7-641:23 hint strict: %flow-check-mult returns (List Any), as worked out | Write it, so that it is checked and stays so.
 strict 642:49-642:76 error strict: the type of (%flow-read-at-all? ctx id) is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 646:7-646:31 hint strict: %flow-check-edge-options returns (LazySeq Any), as worked out | Write it, so that it is checked and stays so.
 strict 649:6-657:25 error strict: the type of (apply concat (map (fn [e] (concat (%flow-value-problems ctx… is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 652:21-653:71 error strict: the type of (%flow-value-problems ctx id (hash-map :buffer (get e :buffe… is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 654:21-656:29 error strict: the type of (if (and (some? (get e :overflow)) (not (equals (get e :over… is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 657:18-657:23 error strict: the type of edges is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 658:6-668:49 error strict: the type of (apply concat (map (fn [i] (let [e (nth i edges)] (if (any? … is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 662:40-662:45 error strict: the type of edges is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 670:7-670:29 error strict: what %flow-check-missing-fn returns is unknown | Write :returns and a type after its parameters.
+strict 670:7-670:29 hint strict: %flow-check-missing-fn returns (List Any), as worked out | Write it, so that it is checked and stays so.
 strict 675:16-675:40 error strict: the type of (%flow-known-kind? node) is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 682:7-682:30 error strict: what %flow-uses-dead-letter? returns is unknown | Write :returns and a type after its parameters.
-strict 685:7-685:30 error strict: what %flow-check-dead-letter returns is unknown | Write :returns and a type after its parameters.
-strict 693:7-693:26 error strict: what %flow-check-subflow returns is unknown | Write :returns and a type after its parameters.
+strict 685:7-685:30 hint strict: %flow-check-dead-letter returns (List Any), as worked out | Write it, so that it is checked and stays so.
+strict 693:7-693:26 hint strict: %flow-check-subflow returns (or (LazySeq Any) (List Any)), as worked out | Write it, so that it is checked and stays so.
 strict 695:14-695:72 error strict: the type of (and (equals (get node :kind) :subflow) (hash-map? graph)) is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 696:50-696:64 error strict: the type of (get node :in) is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 699:42-699:69 error strict: the type of (?? (get graph :inputs) {}) is unknown until it runs | Check it with expect, or ask with matches? before the call.
@@ -1542,22 +1505,13 @@ strict 719:7-719:28 error strict: what %flow-check-open-ends returns is unknown 
 strict 732:54-732:58 error strict: the type of ends is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 735:7-735:27 hint strict: %flow-check-defaults returns (LazySeq Any), as worked out | Write it, so that it is checked and stays so.
 strict 738:6-738:85 error strict: the type of (%flow-value-problems ctx nil defaults %flow-defaults-keys "… is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 739:6-744:25 error strict: the type of (let [dl (get defaults :dead-letter) target (if (symbol? dl)… is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 745:6-747:14 error strict: the type of (if (and (equals (get defaults :on-error) :dead-letter) (nil… is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 748:6-753:50 error strict: the type of (apply concat (map (fn [policy] (let [m (get policy :match)]… is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 753:18-753:48 error strict: the type of (?? (get graph :policies) '()) is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 756:7-756:26 error strict: what %flow-node-problems returns is unknown | Write :returns and a type after its parameters.
+strict 756:7-756:26 hint strict: %flow-node-problems returns (or (LazySeq Any) (List Any)), as worked out | Write it, so that it is checked and stays so.
 strict 757:12-757:36 error strict: the type of (%flow-known-kind? node) is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 759:15-759:48 error strict: the type of (%flow-check-unbound ctx id node) is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 760:15-760:46 error strict: the type of (%flow-check-ports ctx id node) is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 761:15-761:46 error strict: the type of (%flow-check-arity ctx id node) is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 762:15-762:39 error strict: the type of (?? (get cycles id) '()) is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 763:15-763:47 error strict: the type of (%flow-check-unread ctx id node) is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 764:15-764:47 error strict: the type of (%flow-check-topics ctx id node) is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 765:15-765:45 error strict: the type of (%flow-check-mult ctx id node) is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 768:15-768:51 error strict: the type of (%flow-check-missing-fn ctx id node) is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 769:15-769:52 error strict: the type of (%flow-check-dead-letter ctx id node) is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 770:15-770:48 error strict: the type of (%flow-check-subflow ctx id node) is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 772:7-772:24 hint strict: %flow-check-order returns (LazySeq Map), as worked out | Write it, so that it is checked and stays so.
 strict 775:6-783:49 error strict: the type of (apply concat (map (fn [i] (let [id (nth i order)] (cond (an… is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 778:65-778:70 error strict: the type of order is unknown until it runs | Check it with expect, or ask with matches? before the call.
@@ -1777,7 +1731,7 @@ strict 127:127-127:132 error strict: the type of bound is unknown until it runs 
 strict 129:102-129:116 error strict: the type of (nth 2 clause) is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 129:133-129:138 error strict: the type of bound is unknown until it runs | Declare what bound takes, or check it with expect or matches? before the call.
 strict 139:7-139:22 error strict: what %match-shallow? returns is unknown | Write :returns and a type after its parameters.
-strict 147:7-147:22 error strict: what %match-covering returns is unknown | Write :returns and a type after its parameters.
+strict 147:7-147:22 hint strict: %match-covering returns (or (LazySeq Any) (List Any)), as worked out | Write it, so that it is checked and stays so.
 strict 150:31-150:67 error strict: the type of (%match-alternatives (first clause)) is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 150:59-150:65 error strict: the type of clause is unknown until it runs | Declare what clause takes, or check it with expect or matches? before the call.
 strict 153:7-153:24 error strict: what %match-catch-all? returns is unknown | Write :returns and a type after its parameters.
@@ -1948,11 +1902,7 @@ strict 181:63-181:70 error strict: the type of pattern is unknown until it runs 
 strict 185:7-185:19 error strict: what %match-names returns is unknown | Write :returns and a type after its parameters.
 strict 189:52-189:59 error strict: the type of pattern is unknown until it runs | Declare what pattern takes, or check it with expect or matches? before the call.
 strict 201:66-201:73 error strict: the type of pattern is unknown until it runs | Declare what pattern takes, or check it with expect or matches? before the call.
-strict 202:54-202:61 error strict: the type of pattern is unknown until it runs | Declare what pattern takes, or check it with expect or matches? before the call.
 strict 208:82-208:87 error strict: the type of shown is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 209:48-209:55 error strict: the type of pattern is unknown until it runs | Declare what pattern takes, or check it with expect or matches? before the call.
-strict 209:74-209:81 error strict: the type of pattern is unknown until it runs | Declare what pattern takes, or check it with expect or matches? before the call.
-strict 209:100-209:107 error strict: the type of pattern is unknown until it runs | Declare what pattern takes, or check it with expect or matches? before the call.
 strict 211:58-211:85 error strict: the type of (%match-type-parts pattern) is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 218:7-218:24 error strict: what %match-core-names returns is unknown | Write :returns and a type after its parameters.
 strict 220:86-220:93 error strict: the type of pattern is unknown until it runs | Declare what pattern takes, or check it with expect or matches? before the call.
@@ -1985,12 +1935,10 @@ strict 4:7-4:15 error strict: what %server? returns is unknown | Write :returns 
 strict 7:7-7:25 hint strict: %receive-accepting returns (LazySeq Any), as worked out | Write it, so that it is checked and stays so.
 strict 8:11-12:38 error strict: the type of (apply concat (map (fn [clause] (concat (list (first clause)… is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 9:53-9:59 error strict: the type of clause is unknown until it runs | Declare what clause takes, or check it with expect or matches? before the call.
-strict 10:40-10:108 error strict: the type of (if (empty? (nth 2 clause)) '() (list :when (first (nth 2 cl… is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 10:52-10:66 error strict: the type of (nth 2 clause) is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 10:91-10:105 error strict: the type of (nth 2 clause) is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 11:79-11:85 error strict: the type of clause is unknown until it runs | Declare what clause takes, or check it with expect or matches? before the call.
 strict 12:30-12:36 error strict: the type of parsed is unknown until it runs | Declare what parsed takes, or check it with expect or matches? before the call.
-strict 13:11-13:65 error strict: the type of (if (any? %match-else? parsed) '() (list :else false)) is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 13:34-13:40 error strict: the type of parsed is unknown until it runs | Declare what parsed takes, or check it with expect or matches? before the call.
 strict 23:7-23:29 error strict: what %receive-check-timeout returns is unknown | Write :returns and a type after its parameters.
 strict 24:19-24:26 error strict: the type of clauses is unknown until it runs | Declare what clauses takes, or check it with expect or matches? before the call.
@@ -2017,6 +1965,7 @@ strict 148:7-148:11 hint strict: tell returns Keyword, as worked out | Write it,
 strict 152:9-152:15 error strict: the type of server is unknown until it runs | Declare what server takes, or check it with expect or matches? before the call.
 == src/Lispish/lib/core/sequences.lsp
 strict 5:7-5:23 hint strict: %collection-hint returns (or String nil), as worked out | Write it, so that it is checked and stays so.
+strict 16:51-16:55 error strict: the type of coll is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 18:7-18:11 error strict: what last returns is unknown | Write :returns and a type after its parameters.
 strict 23:19-23:24 error strict: the type of items is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 24:25-24:30 error strict: the type of items is unknown until it runs | Check it with expect, or ask with matches? before the call.
@@ -2063,6 +2012,9 @@ strict 122:27-122:32 error strict: the type of items is unknown until it runs | 
 strict 122:34-122:76 error strict: the type of (%concat (cons (rest items) (rest colls))) is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 122:55-122:60 error strict: the type of items is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 122:68-122:73 error strict: the type of colls is unknown until it runs | Declare what colls takes, or check it with expect or matches? before the call.
+strict 143:40-143:45 error strict: the type of items is unknown until it runs | Declare what items takes, or check it with expect or matches? before the call.
+strict 143:61-143:66 error strict: the type of items is unknown until it runs | Declare what items takes, or check it with expect or matches? before the call.
+strict 143:71-143:72 error strict: the type of n is unknown until it runs | Declare what n takes, or check it with expect or matches? before the call.
 strict 159:7-159:14 error strict: what flatten returns is unknown | Write :returns and a type after its parameters.
 strict 165:7-165:15 error strict: what %flatten returns is unknown | Write :returns and a type after its parameters.
 strict 168:18-168:23 error strict: the type of items is unknown until it runs | Check it with expect, or ask with matches? before the call.
@@ -2144,7 +2096,6 @@ strict 58:18-58:24 error strict: the type of clause is unknown until it runs | D
 strict 60:7-60:18 hint strict: %server-arm returns (LazySeq Any), as worked out | Write it, so that it is checked and stays so.
 strict 63:37-63:43 error strict: the type of clause is unknown until it runs | Declare what clause takes, or check it with expect or matches? before the call.
 strict 64:27-64:33 error strict: the type of clause is unknown until it runs | Declare what clause takes, or check it with expect or matches? before the call.
-strict 65:21-65:80 error strict: the type of (if guarded (list :when (named (list (nth 4 clause)))) '()) is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 70:7-70:19 error strict: what %server-fail returns is unknown | Write :returns and a type after its parameters.
 strict 73:7-73:22 hint strict: %server-article returns String, as worked out | Write it, so that it is checked and stays so.
 strict 77:7-77:20 hint strict: %server-shape returns String, as worked out | Write it, so that it is checked and stays so.
@@ -2157,7 +2108,6 @@ strict 102:37-102:45 error strict: the type of patterns is unknown until it runs
 strict 107:7-107:25 error strict: what %server-unanswered returns is unknown | Write :returns and a type after its parameters.
 strict 117:7-117:27 error strict: what %server-check-clause returns is unknown | Write :returns and a type after its parameters.
 strict 122:26-122:32 error strict: the type of clause is unknown until it runs | Declare what clause takes, or check it with expect or matches? before the call.
-strict 129:44-129:57 error strict: the type of %server-kinds is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 130:29-130:35 error strict: the type of clause is unknown until it runs | Declare what clause takes, or check it with expect or matches? before the call.
 strict 133:34-133:40 error strict: the type of clause is unknown until it runs | Declare what clause takes, or check it with expect or matches? before the call.
 strict 133:75-133:81 error strict: the type of clause is unknown until it runs | Declare what clause takes, or check it with expect or matches? before the call.

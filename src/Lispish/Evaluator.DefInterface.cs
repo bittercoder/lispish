@@ -32,7 +32,7 @@ public sealed partial class Evaluator
                     reader.Names[written.Name] = parameters.Length == 0 ? builder : builder.MakeGenericType(parameters);
                     return reader.ReadInterface(members);
                 },
-                () => new NamedBodies(this, reader.Functions.Select(f => Eval(f, env)).ToArray()));
+                () => new NamedBodies(this, reader.Functions.Select((f, i) => Holding(Eval(f, env), reader.Taken[i], env)).ToArray()));
             env.DefineAlias(bare, Made(key));
         });
         return name;

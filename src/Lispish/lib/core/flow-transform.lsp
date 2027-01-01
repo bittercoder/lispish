@@ -334,7 +334,7 @@
   (let [g (%assume %Graph inner)]
     (filter some?
             (map (fn [policy]
-                   (let [ids (filter (fn [id] (%ft-policy-matches? (%assume Map policy) (get (:nodes g) id) id)) (:order g))]
+                   (let [ids (filter (fn [id] (%ft-policy-matches? (%assume Map policy) (%assume Map (get (:nodes g) id)) id)) (:order g))]
                      (if (empty? ids) nil (assoc (%assume Map policy) :match (apply set (map pre ids))))))
                  (%assume (Seq Any) (?? (:policies g) '()))))))
 
@@ -358,14 +358,14 @@
   (let [outer-graph (%assume %Graph graph)
         node (%ft-node graph id)
         info (%assume %Node node)
-        inner (:graph info)
+        inner (%assume Map (:graph info))
         g (%assume %Graph inner)]
     (unless (equals (:kind info) :subflow)
       (%flow-fail (:name outer-graph) :not-subflow id (:loc info) (str "is a " (%flow-kind-word node) ", not a subflow, so there is nothing to inline. Only a node made from a flow can be inlined") (hash-map :id id)))
     (let [pre (fn [x] (%ft-prefixed id x))
           defaults (?? (:defaults g) {})
           renamed (reduce (fn [(m :type Map) iid]
-                            (let [n (%ft-bake-defaults (get (:nodes g) iid) defaults)]
+                            (let [n (%ft-bake-defaults (%assume Map (get (:nodes g) iid)) defaults)]
                               (assoc m (pre iid)
                                      (assoc n :in (%flow-vec (map (fn [e] (assoc e :from (pre (get e :from))))
                                                                   (:in (%assume %Node n))))))))
