@@ -5,8 +5,9 @@ namespace Lispish.LanguageServer;
 internal sealed class AsWritten
 {
     private readonly List<(int At, int Length)> _added = [];
+    private readonly int _written;
 
-    private AsWritten(string text) => Text = text;
+    private AsWritten(string text) => (Text, _written) = (text, text.Length);
 
     public string Text { get; private set; }
 
@@ -30,8 +31,21 @@ internal sealed class AsWritten
         return closed;
     }
 
-    /// <summary>Whether anything was put in before the end, which moves the lines after it.</summary>
-    public bool Moved => _added.Count > 0;
+    /// <summary>Whether a place in <see cref="Text"/> is before anything that moves it.</summary>
+    public bool IsUnmoved(int offset) => _added.Count == 0 || offset <= _added[0].At;
+
+    /// <summary>Whether a part of <see cref="Text"/> has a bracket that was put in, so it is of a form still open.</summary>
+    public bool ReachesAdded(TextRange range)
+    {
+        var shift = 0;
+        foreach (var (at, length) in _added)
+        {
+            if (range.Start < at + length && range.End > at) return true;
+            shift += length;
+        }
+
+        return range.End > _written + shift;
+    }
 
     /// <summary>Where an offset of <see cref="Text"/> is in the text as it was written.</summary>
     public int Written(int offset)

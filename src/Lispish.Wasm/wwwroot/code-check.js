@@ -76,6 +76,8 @@ export function createCodeCheck(runtime, editor) {
     function close() {
         stay();
         asked++;
+        // Hiding what has the focus would lose it.
+        if (card.contains(document.activeElement)) input.focus({ preventScroll: true });
         card.hidden = true;
     }
 
@@ -195,6 +197,7 @@ export function createCodeCheck(runtime, editor) {
 
     function leave() {
         stay();
+        if (card.contains(document.activeElement)) return;
         leaving = setTimeout(close, leaveGrace);
     }
 
@@ -212,10 +215,9 @@ export function createCodeCheck(runtime, editor) {
     card.addEventListener('keydown', event => {
         if (event.key !== 'Escape') return;
         close();
-        input.focus({ preventScroll: true });
     });
     card.addEventListener('focusout', ({ relatedTarget }) => {
-        if (relatedTarget && !card.contains(relatedTarget)) close();
+        if (!card.contains(relatedTarget)) close();
     });
     addEventListener('scroll', ({ target }) => {
         if (!card.contains(target)) close();

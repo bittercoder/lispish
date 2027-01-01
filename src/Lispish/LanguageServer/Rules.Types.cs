@@ -116,7 +116,10 @@ internal sealed partial class Server
                         $"match: a list is matched with {written}, got {list.ToSyntax()}",
                         $"To match a list that starts with {list.First.ToSyntax()}, write {written}.");
                     return;
-                case Symbol { Name: "or" or "and" or "not" or "list" or "cons" }:
+                // What follows these is a value, not a pattern.
+                case Symbol { Name: "quote" or "==" or "%empty" }:
+                    return;
+                case Symbol { Name: "or" or "and" or "not" or "list" or "cons" or "%cons" }:
                     Patterns(parts, at);
                     return;
                 case Symbol { Name: "?" }:

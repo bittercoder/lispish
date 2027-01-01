@@ -22,7 +22,8 @@ public class UnclosedTests
     [InlineData("(defn main [] (helper))\n(defn broken [x]\n  (inc x\n\n(defn helper [] 1)\n(main)")]
     [InlineData("(defn main [] (helper))\n(defn broken []\n  (let [x {:a 1\n\n(defn helper [] 1)\n(main)")]
     [InlineData("(let [a 1]\n  (+ a")]
-    [InlineData("(defn f [x] (inc x")]
+    [InlineData("(defn f [x]")]
+    [InlineData("(defn f [x]\n  (inc")]
     public void Nothing_but_the_missing_bracket_is_said_of_code_that_is_only_unfinished(string text) =>
         Assert.NotNull(Assert.Single(Check(text)).Parse);
 

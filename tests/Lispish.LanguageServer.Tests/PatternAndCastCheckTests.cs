@@ -28,6 +28,8 @@ public class PatternAndCastCheckTests
     [InlineData("(match [1 2] [a (Integer b)] 2 (list a & more) 3 :else 5)")]
     [InlineData("(match {:a 1} (dict :a (? number? (Integer n))) n (app count (Integer c)) c :else 3)")]
     [InlineData("(match [1 2] (cons h t) h :else 3)")]
+    [InlineData("(match 3 'a 1 :else 0)")]
+    [InlineData("(def limit 3)\n(match 3 (== limit) 1 :else 0)")]
     [InlineData("(match 1 (number n) n (integer i) i :else 3)")]
     [InlineData("(defpattern twice [p] `(? even? ~p))\n(match 2 (twice n) n :else 3)")]
     [InlineData("(defrecord point [x y])\n(match (point 1 2) (point x y) x)")]

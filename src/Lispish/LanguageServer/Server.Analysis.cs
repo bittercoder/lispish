@@ -212,19 +212,29 @@ internal sealed partial class Server
         }
 
         _formsFor.Clear();
-        _worked.Remove(uri);
+        // Nothing is worked out of what does not parse, and that is kept, so that it is not looked for again.
+        _worked[uri] = (text, []);
         bool IsWritten(TextRange range) => closed.Written(range.Start) < text.Length;
         int At(int offset) => Math.Min(closed.Written(offset), text.Length);
         TextRange Moved(TextRange range) => new(At(range.Start), At(range.End));
-        return [.. found.Where(f => f.Severity <= Warning && IsWritten(f.Range)).Select(f => f with
+        // An open form may not have all its parts yet, so what is wrong with how it is written is not said.
+        var shape = Syntax.OfPiece(closed.Text);
+        bool OfAnOpenForm(Finding f) => f.Code is "bad-form" or "wrong-arity"
+            && InnermostList(shape.Top, f.Range) is { } list && closed.ReachesAdded(new TextRange(list.Start, list.End));
+        return [.. found.Where(f => f.Severity <= Warning && IsWritten(f.Range) && !OfAnOpenForm(f)).Select(f => f with
         {
             Range = Moved(f.Range),
-            Whole = closed.Moved ? null : f.Whole,
+            Whole = closed.IsUnmoved(f.Range.End) ? f.Whole : null,
             Fixes = [.. f.Fixes.Where(fix => fix.Edits.All(e => closed.Written(e.End) <= text.Length))
                 .Select(fix => fix with { Edits = [.. fix.Edits.Select(e => (At(e.Start), At(e.End), e.Text))] })],
             Related = [.. f.Related.Where(r => IsWritten(r.Range)).Select(r => (Moved(r.Range), r.Message))]
         })];
     }
+
+    private static Node? InnermostList(List<Node> nodes, TextRange range) =>
+        nodes.FirstOrDefault(n => n.Start <= range.Start && n.End >= range.End) is { } holder
+            ? InnermostList(holder.Children, range) ?? (holder.Kind == NodeKind.List ? holder : null)
+            : null;
 
     // A definition that takes a built-in form's name, which is allowed, but changes what the name means where the
     // definition is seen. A local says nothing unless it is called, as a parameter is often named new or types. A
