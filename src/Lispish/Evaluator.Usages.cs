@@ -552,7 +552,7 @@ public sealed partial class Evaluator
         ["infer"] = """
             (= (:type (infer [1 2 3])) (quote Vector))   ;=> true
             (= (:type (infer (first [1 2]))) (quote (or Integer nil)))   ;=> true
-            (:knowledge (infer (get {} :a)))             ;=> :unknown
+            (:knowledge (infer (eval '(+ 1 2))))         ;=> :unknown
             """,
         ["effect-of"] = """
             (defn shout [x] (println x))

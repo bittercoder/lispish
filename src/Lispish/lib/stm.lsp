@@ -40,7 +40,7 @@
 (defn take!
   "Removes the oldest item from the queue and returns it, waiting while the queue is empty. Call it inside dosync to make
   it one with other changes."
-  [queue]
+  [queue] :returns Any
   (check-arg queue (blocking-queue? queue) "a queue, made by queue"
              :hint "Make one first, as in (def jobs (queue)), and pass that.")
   (dosync
@@ -107,7 +107,7 @@
              :hint "Make one first, as in (def permits (semaphore 3)), and pass that.")
   (expect Integer @(:free semaphore)))
 
-(defn-async %with-permit [semaphore body]
+(defn-async %with-permit [semaphore body] :returns Any
   (when (not (counting-semaphore? semaphore))
     (raise-error (str "with-permit: expected a semaphore, got " (pr-str semaphore)) :title "Not a semaphore"
                  :label "this needs a semaphore, made by semaphore"
