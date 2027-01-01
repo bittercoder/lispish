@@ -72,11 +72,17 @@ public sealed partial class Evaluator
         }
     }
 
+    internal static bool IsWrittenStruct(List form)
+    {
+        form = WithoutMeta(WithoutRecordDoc(form).Left).Left;
+        return form.Count > 2 && form[2] is KeywordValue { Name: "struct" };
+    }
+
     // The fields of a defrecord as written, for what reads them without running it.
     internal static IEnumerable<SExprBase> WrittenFields(List form)
     {
+        var at = IsWrittenStruct(form) ? 3 : 2;
         form = WithoutMeta(WithoutRecordDoc(form).Left).Left;
-        var at = form.Count > 2 && form[2] is KeywordValue { Name: "struct" } ? 3 : 2;
         return form.Count > at ? BindingList.Items(form[at]) ?? [] : [];
     }
 

@@ -203,7 +203,7 @@ public sealed partial class Evaluator
     {
         try
         {
-            EvalIn(definition, _core);
+            EvalIn(WithoutAssumes(definition), _core);
         }
         catch (EvalException error) when (error.Position.HasLocation)
         {
@@ -211,6 +211,17 @@ public sealed partial class Evaluator
                 $"{error.Position.SourceId}:{error.Position.Line}: {error.Message}", error);
         }
     }
+
+    // %assume is for the checker, which reads the files themselves, so what is run does not pay for it. Quoted code keeps
+    // it, as a template puts it into a program that is checked once the macro is expanded.
+    private static SExprBase WithoutAssumes(SExprBase code) => code switch
+    {
+        List { Count: 3, First: Symbol { Name: "%assume" } } assumed => WithoutAssumes(assumed[2]),
+        List { IsEmpty: false, First: Symbol { Name: "quote" or "quasiquote" } } => code,
+        List { IsEmpty: false } list => Rewritten(list, [.. list.Select(WithoutAssumes)]),
+        _ when IsLiteral(code) => MapLiteral(code, WithoutAssumes),
+        _ => code
+    };
 
     // The signature is the parameters as written in a call, without the name: "f coll & colls". The doc says what it does.
     private void DefineBuiltin(string name, Func<IReadOnlyList<SExprBase>, SExprBase> body,

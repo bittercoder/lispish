@@ -12,7 +12,9 @@ internal sealed partial class Server
         public override void Run()
         {
             if (!Policy.Asks(Question.UnknownValue)) return;
-            var forms = Context.Judged.Where(j => !j.HeadIsLocal && !Context.Skipped.Holds(j.Span))
+            var forms = Context.Judged.Where(j => !j.HeadIsLocal && !Context.Skipped.Holds(j.Span)
+                                                   // The names that a server's clauses bind cannot be given types.
+                                                   && !Context.Servers.Holds(j.Span))
                 .Select(j => (j.Form, j.IsStep)).ToList();
             CollectBare(forms);
             foreach (var (form, isStep) in forms)

@@ -79,6 +79,14 @@ public static class Parinfer
         return (kinds, unfinished);
     }
 
+    // Brackets after an unended comment are inside it, so an editor infers nothing until it is ended.
+    internal static bool InBlockComment(string text) =>
+        text.Contains("#|", StringComparison.Ordinal) && Syntax.OfPiece(text).Comments is [.., { IsBlock: true } last]
+            && last.End == text.Length && !EndsBlockComment(text, last);
+
+    private static bool EndsBlockComment(string text, Comment comment) =>
+        Scanning.EndOfBlockComment(text + " ", comment.Start) <= text.Length;
+
     // Where an opening bracket's form starts (a # before it belongs to it), and how far in the lines of its body go.
     private static Bracket Opening(string text, Kind[] kinds, int i, int lineStart, int col)
     {

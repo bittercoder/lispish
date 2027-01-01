@@ -193,6 +193,8 @@ public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, 
     private void Infer(string before)
     {
         var typed = _line.ToString();
+        // The brackets that are waiting are left after the cursor until the comment is ended in front of them.
+        if (Parinfer.InBlockComment(Earlier(before) + typed)) return;
         var from = Math.Min(_cursor, _seenCursor);
         var atCursor = typed.AsSpan(_cursor).StartsWith(_held) && typed.AsSpan(0, from).SequenceEqual(_seen.AsSpan(0, from))
             && typed.AsSpan(_cursor).SequenceEqual(_seen.AsSpan(_seenCursor));
