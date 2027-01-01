@@ -1326,9 +1326,7 @@ strict 394:7-394:17 hint strict: %sv-bundle returns (Map String String), as work
 strict 395:31-395:32 error strict: the type of x is unknown until it runs | Declare what x takes, or check it with expect or matches? before the call.
 strict 395:69-395:70 error strict: the type of x is unknown until it runs | Declare what x takes, or check it with expect or matches? before the call.
 == src/Lispish/lib/core/flow-transform.lsp
-strict 14:42-14:43 error strict: the type of n is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 45:7-45:22 hint strict: %ft-index-where returns (or Number nil), as worked out | Write it, so that it is checked and stays so.
-strict 46:58-46:74 error strict: the type of (%flow-count xs) is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 54:7-54:20 hint strict: %ft-edge-text returns String, as worked out | Write it, so that it is checked and stays so.
 strict 69:7-69:20 hint strict: flow/add-node returns Map, as worked out | Write it, so that it is checked and stays so.
 strict 80:7-80:24 hint strict: flow/replace-node returns Map, as worked out | Write it, so that it is checked and stays so.
@@ -1338,7 +1336,6 @@ strict 181:7-181:22 hint strict: flow/disconnect returns Map, as worked out | Wr
 strict 191:7-191:21 hint strict: flow/reconnect returns Map, as worked out | Write it, so that it is checked and stays so.
 strict 234:7-234:16 hint strict: flow/diff returns (or (Map Any Any) Map Vector), as worked out | Write it, so that it is checked and stays so.
 strict 261:7-261:24 hint strict: flow/diff-summary returns String, as worked out | Write it, so that it is checked and stays so.
-strict 290:7-290:19 error strict: what flow/outline returns is unknown | Write :returns and a type after its parameters.
 strict 304:7-304:19 hint strict: %ft-prefixed returns Symbol, as worked out | Write it, so that it is checked and stays so.
 strict 406:7-406:18 hint strict: flow/inline returns Map, as worked out | Write it, so that it is checked and stays so.
 strict 430:7-430:22 hint strict: flow/add-policy returns Map, as worked out | Write it, so that it is checked and stays so.
