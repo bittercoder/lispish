@@ -230,9 +230,11 @@ csharp-forms.md {from: Forms and evaluation}
 csharp-names.md {from: Defining names}
 csharp-naming-conventions.md {from: Naming conventions}
 csharp-functions.md {from: Functions}
+csharp-types.md {from: Types}
 csharp-quoting.md {from: Quoting}
 [Lispish for Clojure developers]
 clojure.md
+clojure-types.md
 clojure-data.md
 clojure-dotnet.md
 

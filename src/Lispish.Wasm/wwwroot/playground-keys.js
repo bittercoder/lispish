@@ -3,6 +3,7 @@
 export const keys = {
     playground: [
         ['Ctrl+Enter (Cmd+Enter)', 'Run'],
+        ['F1', 'Show what is wrong at the cursor and what the name there is / Esc to close'],
         ['F8', 'Debug, or go to the next breakpoint'],
         ['F9', 'Set or clear a breakpoint on the cursor’s line'],
         ['F10', 'Step over'],

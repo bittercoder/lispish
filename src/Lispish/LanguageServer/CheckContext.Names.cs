@@ -55,6 +55,10 @@ internal sealed partial class Server
                 var types = TypesIn(from, source);
                 if (types.GetValueOrDefault(written.Name) is { } own) return own;
                 if (Evaluator.TypeWithoutRunning(written, server.Session) is { } known) return known;
+                // A file of the language's own, which says what others of them it needs, sees their private types.
+                if (Evaluator.IsPrivateShape(written.Name) && source.Needs
+                    && Evaluator.ValueWithoutRunning(written.Name) is TypeAliasValue shared)
+                    return shared.Type;
                 var name = written.Name;
                 // A full name may be of an assembly that is not loaded here.
                 if (unknown && written.Position.IsKnown
@@ -103,7 +107,7 @@ internal sealed partial class Server
         public DeclaredParameter? KnownAs(SExprBase given) => (given is Symbol named && Inference.Narrows(named) ? null : DeclaredAs(given))
             ?? (Inference.TypeOf(given) is not { } found ? null
                 : found.Matched ? new DeclaredParameter("it", found.Type, found.Type.ToString(), default) { Matched = true }
-                : new DeclaredParameter("it", found.Type, Unify.Show(found.Type), found.At) { Why = found.Why ?? "it is this" });
+                : new DeclaredParameter("it", found.Type, Unify.Show(found.Type), found.At) { Why = found.Why ?? "it is this", Lookup = found.Lookup });
 
         // What a call gives, as far as its arguments pick it.
         private static DeclaredParameter? ResultOf(ClosureValue function, List call) =>

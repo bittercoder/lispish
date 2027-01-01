@@ -1,0 +1,10 @@
+error: Condition is not a Boolean
+  ┌─ main.lsp:2:64
+  │
+2 │ (defn mark [(done :type (or Boolean nil))] :returns String (if done "x" " "))
+  │                                                                ^^^^ this is declared (or Boolean nil)
+
+To ask whether there is a value, write (some? done).
+
+    (defn mark [(done :type (or Boolean nil))] :returns String (if (some? done) "x" " "))
+Checked 1 file: 1 error.
