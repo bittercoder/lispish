@@ -1683,6 +1683,8 @@ both 3:7-3:12 error wrong-type: this is a String | Give pages a value that fits,
 both 3:1-3:11 error wrong-type: b is a book | Did you mean :title?
 == tests/Lispish.Tests/ErrorCases/record-names-alike.lsp
 both 1:26-1:35 warning bad-form: this is ReadWrite too | Rename one of them, so that .NET can tell them apart.
+== tests/Lispish.Tests/ErrorCases/record-shape-key-nil.lsp
+both 3:12-3:19 error wrong-type: this is nil | Give key :n of count a value that fits, or change the declared type.
 == tests/Lispish.Tests/ErrorCases/record-shape-key.lsp
 both 3:15-3:19 error wrong-type: this is an Integer | Give key :city of ship-to a value that fits, or change the declared type.
 == tests/Lispish.Tests/ErrorCases/record-wrong-type.lsp
