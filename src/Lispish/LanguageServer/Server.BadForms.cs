@@ -226,8 +226,11 @@ internal sealed partial class Server
             return at >= 0 && at + 1 < items.Length && items[at + 1] is List list ? [.. list] : [];
         }
 
-        var renamed = After("rename").OfType<List>().Where(p => p is { Count: 2 } && p[0] is Symbol && p[1] is Symbol)
-            .ToDictionary(p => ((Symbol)p[0]).Name, p => (Symbol)p[1]);
+        // As a require does, the last of two renames of one name counts.
+        var renamed = new Dictionary<string, Symbol>(StringComparer.Ordinal);
+        foreach (var pair in After("rename").OfType<List>())
+            if (pair is { Count: 2 } && pair[0] is Symbol from && pair[1] is Symbol to)
+                renamed[from.Name] = to;
         foreach (var referred in After("refer").OfType<Symbol>())
         {
             var local = renamed.GetValueOrDefault(referred.Name, referred);

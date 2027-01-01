@@ -11,9 +11,9 @@ strict 139:7-139:15 hint strict: %bc-mult returns Map, as worked out | Write it,
 strict 149:7-149:14 hint strict: ch/mult returns Map, as worked out | Write it, so that it is checked and stays so.
 == src/Lispish/lib/core/ch.lsp
 strict 76:7-76:16 hint strict: %ch-task? returns Boolean, as worked out | Write it, so that it is checked and stays so.
-both 140:15-140:16 hint unused: 'i' is never used
-both 176:15-176:16 hint unused: 'i' is never used
-both 397:99-397:100 hint unused: 'e' is never used
+both 132:15-132:16 hint unused: 'i' is never used
+both 168:15-168:16 hint unused: 'i' is never used
+both 389:99-389:100 hint unused: 'e' is never used
 == src/Lispish/lib/core/channel-interop.lsp
 strict 4:7-4:18 hint strict: from-writer returns Chan, as worked out | Write it, so that it is checked and stays so.
 == src/Lispish/lib/core/channel-processes.lsp

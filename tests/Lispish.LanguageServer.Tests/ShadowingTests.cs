@@ -55,6 +55,7 @@ public class ShadowingTests
     [InlineData("(require \"m.lsp\" :refer (cond) :rename ((cond choose)))", 0)]
     [InlineData("(require \"m.lsp\" :refer (f) :rename ((f cond)))", 1)]
     [InlineData("(require \"m.lsp\" :as m)", 0)]
+    [InlineData("(require \"m.lsp\" :refer (f) :rename ((f a) (f cond)))", 1)]
     public void AReferredNameThatHidesAFormIsAWarning(string require, int warnings)
     {
         var folder = Directory.CreateTempSubdirectory();

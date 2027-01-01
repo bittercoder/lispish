@@ -212,16 +212,24 @@ public sealed partial class Evaluator
         }
     }
 
-    // %assume is for the checker, which reads the files themselves, so what is run does not pay for it. Quoted code keeps
-    // it, as a template puts it into a program that is checked once the macro is expanded.
-    private static SExprBase WithoutAssumes(SExprBase code) => code switch
+    // %assume is for the checker, which reads the files themselves, so what is run does not pay for it. A template keeps
+    // those it writes into a program, which is checked once the macro is expanded, but not those in what it unquotes.
+    private static SExprBase WithoutAssumes(SExprBase code) => WithoutAssumes(code, templates: 0);
+
+    private static SExprBase WithoutAssumes(SExprBase code, int templates)
     {
-        List { Count: 3, First: Symbol { Name: "%assume" } } assumed => WithoutAssumes(assumed[2]),
-        List { IsEmpty: false, First: Symbol { Name: "quote" or "quasiquote" } } => code,
-        List { IsEmpty: false } list => Rewritten(list, [.. list.Select(WithoutAssumes)]),
-        _ when IsLiteral(code) => MapLiteral(code, WithoutAssumes),
-        _ => code
-    };
+        if (code is List { Count: 3, First: Symbol { Name: "%assume" } } assumed && templates == 0)
+            return WithoutAssumes(assumed[2], templates);
+        if (code is List { IsEmpty: false, First: Symbol { Name: "quote" } } && templates == 0) return code;
+        if (code is List { IsEmpty: false, First: Symbol head })
+            templates += head.Name switch { "quasiquote" => 1, "unquote" or "unquote-splicing" => -1, _ => 0 };
+        return code switch
+        {
+            List { IsEmpty: false } list => Rewritten(list, [.. list.Select(item => WithoutAssumes(item, templates))]),
+            _ when IsLiteral(code) => MapLiteral(code, item => WithoutAssumes(item, templates)),
+            _ => code
+        };
+    }
 
     // The signature is the parameters as written in a call, without the name: "f coll & colls". The doc says what it does.
     private void DefineBuiltin(string name, Func<IReadOnlyList<SExprBase>, SExprBase> body,
