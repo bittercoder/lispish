@@ -92,32 +92,49 @@ internal static partial class DotNet
             if (!link.TryGet(out var evaluator, out var function))
                 return returns == typeof(void) ? null : throw Disposed();
 
-            // With no evaluation on this thread, there may be no .NET caller either that could catch what is thrown.
-            if (returns == typeof(void) && Evaluator.Current is null && evaluator.UnhandledCallbackError is { } report)
+            try
             {
-                try
+                // With no evaluation on this thread, there may be no .NET caller either that could catch what is thrown.
+                if (returns == typeof(void) && Evaluator.Current is null && evaluator.UnhandledCallbackError is { } report)
                 {
-                    var started = evaluator.CallFromDotNet(function, args.Select(ToLispish).ToArray());
-                    if (function is BuiltinFunction { Async: not null }) Report(evaluator, Evaluator.TaskOf(started)!);
-                }
-                catch (Exception e) when (!ProcessSystem.CannotBeCaught(e))
-                {
-                    if (!NothingWouldSee(self!, call!)) throw;
-                    report(e);
+                    try
+                    {
+                        var started = evaluator.CallFromDotNet(function, args.Select(ToLispish).ToArray());
+                        if (function is BuiltinFunction { Async: not null }) Report(evaluator, Evaluator.TaskOf(started)!);
+                    }
+                    catch (Exception e) when (!ProcessSystem.CannotBeCaught(e) && !StoppedByDisposal(e, evaluator))
+                    {
+                        if (!NothingWouldSee(self!, call!)) throw;
+                        report(e);
+                    }
+
+                    return null;
                 }
 
+                var result = evaluator.CallFromDotNet(function, args.Select(ToLispish).ToArray());
+                if (returns == typeof(void) && function is BuiltinFunction { Async: not null })
+                    Report(evaluator, Evaluator.TaskOf(result)!);
+                return TaskValue(returns) is not null && Evaluator.TaskOf(result) is not null
+                    ? wrap(result)
+                    : FromDelegate(result, returns);
+            }
+            catch (Exception e) when (returns == typeof(void) && StoppedByDisposal(e, evaluator))
+            {
                 return null;
             }
-
-            var result = evaluator.CallFromDotNet(function, args.Select(ToLispish).ToArray());
-            if (returns == typeof(void) && function is BuiltinFunction { Async: not null })
-                Report(evaluator, Evaluator.TaskOf(result)!);
-            return TaskValue(returns) is not null && Evaluator.TaskOf(result) is not null
-                ? wrap(result)
-                : FromDelegate(result, returns);
         };
 
         return self = DelegateFactory(type, signature)(call);
+    }
+
+    // Whether code was stopped because its evaluator was disposed while it ran. A callback that returns nothing may be on
+    // a thread where nothing catches that, and .NET would end the process.
+    private static bool StoppedByDisposal(Exception error, Evaluator evaluator)
+    {
+        if (!evaluator.IsDisposed) return false;
+        for (Exception? e = error; e is not null; e = e.InnerException)
+            if (e is ObjectDisposedException) return true;
+        return false;
     }
 
     // Compiling is slow, and a function made afresh, such as one written inside a loop, would otherwise compile again

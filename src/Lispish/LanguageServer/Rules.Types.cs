@@ -29,6 +29,7 @@ internal sealed partial class Server
                 var written = head.Name switch
                 {
                     "expect" or "matches?" or "explain" when form.Count == 3 => [form[1]],
+                    "fits?" when form.Count == 3 => [form[1], form[2]],
                     "defunion" => form.Skip(2).OfType<List>().SelectMany(c => c.Skip(1)).OfType<List>()
                         .Where(TypeSyntax.IsAnnotated).Select(field => TypeSyntax.Split(field).Type),
                     _ => Enumerable.Empty<SExprBase>()
@@ -58,6 +59,47 @@ internal sealed partial class Server
             {
                 // Said by the form's own check.
             }
+        }
+    }
+
+    // A cast or an as that names no type, which fails when it runs.
+    private sealed class CastTypesRule(CheckContext context) : CheckRule(context)
+    {
+        public override void Run()
+        {
+            foreach (var (form, headIsLocal, _, span) in Judged)
+                if (!headIsLocal && form is { Count: 3, First: Symbol { Name: "cast" or "as" } conversion, Rest.First: Symbol { Package: null, Position.IsKnown: true } type }
+                    && !Skipped.Holds(span) && !Thrown.Holds(span) && TypeSource.IsLanguage(conversion)
+                    && NoSuchType(type.Name, span))
+                    Emit(DotNet.UnknownType(type.Name, type.Position).Diagnostic, type.Position, $"unknown type {type.Name}", "unknown-type");
+        }
+
+        // A name with a dot may be of an assembly that is not loaded here.
+        private bool NoSuchType(string name, TextRange at) =>
+            name.IndexOfAny(['.', '/']) < 0 && !DotNet.TryFindType(name, out _)
+            && (TypeNames.TrySplitGeneric(name, out var definition, out var arguments)
+                ? arguments.Any(a => NoSuchType(a, at)) || Unheard(definition, at)
+                : Unheard(name, at));
+
+        private bool Unheard(string name, TextRange at) =>
+            Context.Names.Complete && !Context.Names.Known.Contains(name) && TypeAliases.Open(name) is null
+            // What a loaded file imports is not followed.
+            && !File.Requires.Any(r => r.IsLoad)
+            && !Evaluator.IsAliasWithoutRunning(name, Context.Server.Session)
+            && Context.Server.Session?.TryLookup(name, out _) != true
+            && !Context.Server._workspace.Files.Any(f => f.Definitions.Any(d => d.Name == name))
+            && !IsTypeVariable(name, at);
+
+        // A class or a method may have type variables of its own, which .NET knows when it runs.
+        private bool IsTypeVariable(string name, TextRange at)
+        {
+            bool Declares(SExprBase code) => code is List { IsEmpty: false } list
+                && (list.First is not Symbol { Name: "cast" or "as" }
+                    && list.Take(2).OfType<Symbol>().Any(s => GenericName.Split(s.Name).Variables.Contains(name))
+                    || list.Any(Declares));
+
+            return Forms(Text, Syntax.Top, MemberForms.Contains)
+                .Any(m => m.Start <= at.Start && at.End <= m.End && Lists.At(m.Start) is { } form && Declares(form));
         }
     }
 

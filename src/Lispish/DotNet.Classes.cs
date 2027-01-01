@@ -146,7 +146,15 @@ internal static partial class DotNet
 
         var given = arguments.Where((_, i) => !entry.Outputs.Contains(i)).Select(ToLispish);
         if (self is not null) given = given.Prepend(ToLispish(self));
-        var result = evaluator.CallFromDotNet(entry.Function, given.ToArray());
+        SExprBase result;
+        try
+        {
+            result = evaluator.CallFromDotNet(entry.Function, given.ToArray());
+        }
+        catch (Exception e) when (returns == typeof(void) && StoppedByDisposal(e, evaluator))
+        {
+            return null;
+        }
 
         // What the function gave may still have to be made into a delegate, which needs to know whose it is.
         var outer = Evaluator.Current;

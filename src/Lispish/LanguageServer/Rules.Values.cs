@@ -77,7 +77,7 @@ internal sealed partial class Server
         }
     }
 
-    // What set! gives a name of a declared type.
+    // What set! and def give a name of a declared type.
     private sealed class AssignmentsRule(CheckContext context) : CheckRule(context)
     {
         public override void Run()
@@ -91,6 +91,13 @@ internal sealed partial class Server
                     && Context.DeclaredAt.GetValueOrDefault(declaration.Range.Start) is { } assigned
                     && Evaluator.Unfit("set!", assigned, form[2], form, KnownAs, TypeSource.IsLanguage) is { } refused)
                     Report(refused);
+
+            foreach (var (name, form) in Context.ValueDefinitions)
+                if (form[2].Position.IsKnown && !Thrown.Holds(new TextRange(Index.Offset(form[2].Position), Index.Offset(form[2].Position)))
+                    // A name that is defined twice may be declared another type each time.
+                    && Context.DeclaredAt.GetValueOrDefault(Index.Offset(name.Position)) is { } defined
+                    && Evaluator.Unfit("def", defined, form[2], form, KnownAs, TypeSource.IsLanguage) is { } wrong)
+                    Report(wrong);
         }
     }
 
