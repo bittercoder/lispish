@@ -16,4 +16,4 @@
 (map describe (list (circle 9) (rect 3 3) (rect 2 5)))
 (.Kind (circle 1))
 (match '(1 2 3 4)
-  (list x y & more) (str x " and " y ", then " (count more) " more"))
+  (list x y & more) (str x " and " y ", then " (count (expect (Seq Integer) more)) " more"))

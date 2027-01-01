@@ -5,7 +5,7 @@
 
 (require lispish.results :as results)
 
-(defn larger<A> [(a :type A) (b :type A)]
+(defn larger<A> [(a :type A) (b :type A)] :returns A
   (declare (where-type A System.IComparable<A>))
   (if (> a b) a b))
 

@@ -3,7 +3,7 @@
 ;; topic: The language
 ;; icon: errors.svg
 
-(defn withdraw [balance amount]
+(defn withdraw [(balance :type Integer) (amount :type Integer)] :returns Integer
   (check-arg amount (<= amount balance) "no more than the balance")
   (- balance amount))
 

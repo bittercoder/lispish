@@ -2,7 +2,7 @@
 ; Write Tree for (Tree Int32) to see what the program costs without the check.
 (defunion Tree<A> (leaf) (node (left :type (Tree A)) (v :type A) (right :type (Tree A))))
 
-(defn build [n]
+(defn build [(n :type Integer)] :returns (Tree Int32)
   (if (= n 0)
     (leaf)
     (let [half (quot (dec n) 2)]
@@ -13,6 +13,7 @@
     (leaf) 0
     (node l v r) (+ v (total l) (total r))))
 
-(defn main []
+(defn main [] :returns nil
   (let [t (build 10000)]
-    (dotimes [_ 10] (total t))))
+    (dotimes [_ 10] (total t))
+    nil))
