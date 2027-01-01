@@ -1,0 +1,453 @@
+namespace Lispish;
+
+// Whether every value of one type, some of them or none is admitted by another. Admitted is what TypeRules.Accepts takes,
+// with the conversions that it makes; no test that a program wrote is run.
+internal static class Relations
+{
+    public static Verdict Relate(TypeExpr given, TypeExpr wanted)
+    {
+        if (Same(given, wanted) || AdmitsAll(wanted)) return Verdict.Yes;
+        var (have, want) = (Some(given), Some(wanted));
+        // No value is of the type given, so there is none to refuse.
+        if (have == ValueClasses.None) return Verdict.Yes;
+        if ((have & want) == ValueClasses.None) return No(given, wanted);
+
+        switch (given, wanted)
+        {
+            case (UnionType union, _):
+                return OfChoices(union, wanted);
+            case (ValuesType { Open: false, IsEnum: false } values, _):
+                return OfValues(values, wanted);
+            case (_, IntersectionType all):
+                return OfAll(all.All.Select(t => Relate(given, t)), given, wanted);
+            case (_, UnionType union):
+                return IntoChoices(given, union);
+            case (IntersectionType all, _):
+                var parts = all.All.Select(t => Relate(t, wanted)).ToList();
+                return parts.Any(p => p.Answer == Answer.Yes) ? Verdict.Yes
+                    : parts.Any(p => p.Answer == Answer.No) ? No(given, wanted)
+                    : parts[0];
+            case (BoundedType bounded, _):
+                return Relate(bounded.Type, wanted);
+            case (WhereType where, _):
+                return Relate(where.Type, wanted);
+            case (_, BoundedType or WhereType):
+                var narrowed = wanted is BoundedType b ? b.Type : ((WhereType)wanted).Type;
+                return Relate(given, narrowed).Answer == Answer.No
+                    ? No(given, wanted)
+                    : Maybe(ReasonKind.OnlyRunningCanTell, given, wanted);
+        }
+
+        if ((have & ~Every(wanted)) == ValueClasses.None) return Verdict.Yes;
+        if (IsUnknown(given) || given.Equals(TypeExpr.Any)) return Maybe(ReasonKind.Unknown, given, wanted);
+        if (RecordIn(given) is { } record && RecordIn(wanted) is { } other) return Records(record, other, given, wanted);
+
+        return (given, wanted) switch
+        {
+            (TupleType held, TupleType asked) => Tuples(held, asked),
+            (TupleType held, NamedType { Name: "Seq", Arguments: [var item] }) => TupleIntoSeq(held, item, wanted),
+            (_, ShapeType shape) => IntoShape(given, shape),
+            (ShapeType shape, NamedType { Name: "Map", Arguments: [var key, var value] }) => ShapeIntoMap(shape, key, value, wanted),
+            (FunctionType held, FunctionType asked) => Functions(held, asked),
+            (NamedType held, NamedType asked) => Named(held, asked, have),
+            _ => Maybe(Partly(given, have, want), given, wanted)
+        };
+    }
+
+    private static Verdict No(TypeExpr given, TypeExpr wanted, Reason? because = null) =>
+        new(Answer.No, new(ReasonKind.Mismatch, given, wanted, because));
+
+    private static Verdict Maybe(ReasonKind kind, TypeExpr given, TypeExpr wanted, Reason? because = null) =>
+        new(Answer.Maybe, new(kind, given, wanted, because));
+
+    private static Reason? At(Reason? why, PathStep step) => why is null ? null : why with { Path = [step, .. why.Path] };
+
+    private static ReasonKind Partly(TypeExpr given, ValueClasses have, ValueClasses want) =>
+        have.HasFlag(ValueClasses.Nil) && !want.HasFlag(ValueClasses.Nil) ? ReasonKind.MayBeNil
+        : given is NamedType named && Unify.IsNumber(named.Name) ? ReasonKind.NarrowerNumber
+        : ReasonKind.NotAll;
+
+    private static bool Same(TypeExpr a, TypeExpr b) =>
+        ReferenceEquals(a, b) || a.GetType() == b.GetType() && a.Equals(b) && a.WorkedOut == b.WorkedOut && (a, b) switch
+        {
+            // Two declarations can be written alike, as two modules' Shape are.
+            (NamedType x, NamedType y) => x.Name == y.Name && Equals(x.Declared?.Definition, y.Declared?.Definition),
+            (ValuesType x, ValuesType y) => x.IsEnum == y.IsEnum,
+            (TypeVariable x, TypeVariable y) => x.Constraints.SequenceEqual(y.Constraints),
+            (DeclaredType x, DeclaredType y) => ReferenceEquals(x.Record, y.Record),
+            _ => true
+        };
+
+    // The types of which the run asks nothing.
+    private static bool IsUnknown(TypeExpr type) =>
+        TypeArguments.SumOf(type) is null && type switch
+        {
+            NamedType or DeclaredType or RecordStaticType or TypeVariable or TupleType or ShapeType or UnionType
+                or IntersectionType or ValuesType or BoundedType or WhereType or FunctionType => false,
+            _ => true
+        };
+
+    private static bool AdmitsAll(TypeExpr type) => type switch
+    {
+        _ when IsUnknown(type) => true,
+        NamedType named => named.Name == "Any",
+        ValuesType values => values.Open,
+        TypeVariable variable => variable.Constraints.Count == 0,
+        UnionType union => union.Choices.Any(AdmitsAll),
+        IntersectionType all => all.All.All(AdmitsAll),
+        _ => false
+    };
+
+    // The classes of which a value may be of the type; more than there are is safe, and fewer is not.
+    private static ValueClasses Some(TypeExpr type)
+    {
+        if (IsUnknown(type)) return ValueClasses.Everything;
+        if (TypeArguments.SumOf(type) is not null) return ValueClasses.Record;
+        return type switch
+        {
+            NamedType named => SomeNamed(named),
+            DeclaredType declared => declared.Record is not null || declared.Declared?.Definition.Kind == TypeDefKind.Sum
+                && declared.Protocol is null ? ValueClasses.Record : ValueClasses.Everything,
+            RecordStaticType => ValueClasses.Record,
+            UnionType union => union.Choices.Aggregate(ValueClasses.None, (all, c) => all | Some(c)),
+            IntersectionType all => all.All.Aggregate(ValueClasses.Everything, (both, c) => both & Some(c)),
+            ValuesType { Open: false } values => values.Values.Aggregate(
+                // A value of an enum may be spelled otherwise than it is listed.
+                values.IsEnum ? ValueClasses.Keyword | ValueClasses.String | ValueClasses.NetObject : ValueClasses.None,
+                (all, v) => all | Probes.ClassOf(v.Value)),
+            ValuesType => ValueClasses.Everything,
+            BoundedType bounded => Some(bounded.Type),
+            WhereType where => Some(where.Type),
+            ShapeType => ValueClasses.Map,
+            TupleType => ValueClasses.List | ValueClasses.Vector | ValueClasses.Set | ValueClasses.Array
+                | ValueClasses.Collection | ValueClasses.Sequence,
+            FunctionType => ValueClasses.Callable,
+            TypeVariable variable => variable.Constraints.Count == 0
+                ? ValueClasses.Everything
+                : Probes.Of(type).Some | ValueClasses.Composite,
+            _ => ValueClasses.Everything
+        };
+    }
+
+    private static ValueClasses SomeNamed(NamedType type) => type.Name switch
+    {
+        "Any" => ValueClasses.Everything,
+        "nil" => ValueClasses.Nil,
+        "Nothing" => ValueClasses.None,
+        "Object" => ValueClasses.Everything & ~ValueClasses.Nil,
+        "Keyword" => ValueClasses.Keyword,
+        "Symbol" => ValueClasses.Symbol,
+        "List" => ValueClasses.List,
+        "Vector" => ValueClasses.Vector,
+        "Set" => ValueClasses.Set,
+        "Map" => ValueClasses.Map,
+        "LazySeq" => ValueClasses.LazySeq,
+        "Seq" => type.Arguments.Count == 0 ? ValueClasses.Seqable : ValueClasses.Seqable & ~ValueClasses.Map,
+        "Array" when type.Arguments.Count > 0 => ValueClasses.Array,
+        "Function" => ValueClasses.Callable,
+        "Atom" => ValueClasses.Atom,
+        "TRef" => ValueClasses.TRef,
+        "Pid" => ValueClasses.Pid,
+        "Ref" => ValueClasses.Ref,
+        "Chan" => ValueClasses.Chan,
+        "Agent" => ValueClasses.Agent,
+        "Frame" => ValueClasses.Frame,
+        "GroupedFrame" => ValueClasses.GroupedFrame,
+        "Plan" => ValueClasses.Plan,
+        "Integer" or "BigInteger" or "Ratio" or "Number" or "Boolean" or "String" or "Char" => Probes.Of(type).Some,
+        _ => SomeDotNet(type)
+    };
+
+    private static ValueClasses SomeDotNet(NamedType type)
+    {
+        // A name that nothing here has may be a record, or an interface or protocol that a program declares.
+        if (DotNetNamed(type.Name) is not { } found)
+            return type.Declared is { Definition.Kind: TypeDefKind.Record } ? ValueClasses.Record : ValueClasses.Everything;
+        var some = Probes.Of(type).Some;
+        // A number or text converts to no object of another type than these.
+        if (found.IsPrimitive || found == typeof(decimal) || found == typeof(string)) return some;
+        if (found == typeof(Guid) || found == typeof(DateTime)) return some;
+        some |= ValueClasses.Held;
+        if (found.IsEnum) some |= ValueClasses.Keyword | ValueClasses.Set;
+        if (typeof(Delegate).IsAssignableFrom(found)) some |= ValueClasses.Callable;
+        if (found.IsInterface) some |= ValueClasses.Composite;
+        return some;
+    }
+
+    private static Type? DotNetNamed(string name) =>
+        TypeRules.Find(name) ?? (TypeRules.TryFindConstraint(name, out var open) ? open : null);
+
+    // The classes of which every value is of the type; fewer than there are is safe, and more is not.
+    private static ValueClasses Every(TypeExpr type) => type switch
+    {
+        NamedType { Name: "nil" } => ValueClasses.Nil,
+        NamedType { Name: "Object" } => ValueClasses.Everything & ~ValueClasses.Nil,
+        NamedType named when TypeRules.Sequences.Contains(named.Name) && named.Name != "Array" =>
+            named.Arguments.All(AdmitsAll) ? SomeNamed(named) & ~(named.Name == "Seq" ? ValueClasses.Record | ValueClasses.Frame : 0)
+            : ValueClasses.None,
+        NamedType { Arguments.Count: > 0 } => ValueClasses.None,
+        NamedType { Name: "Keyword" or "Symbol" or "Function" or "Atom" or "TRef" or "Pid" or "Ref" or "Chan" or "Agent"
+            or "Frame" or "GroupedFrame" or "Plan" } named => SomeNamed(named),
+        // The probes of a collection or a keyword hold nothing, so they say nothing of the others of its class.
+        NamedType named when DotNetNamed(named.Name) is not null => Probes.Of(named).Every & ValueClasses.Scalars,
+        TypeVariable => Probes.Of(type).Every & ValueClasses.Scalars,
+        _ => ValueClasses.None
+    };
+
+    private static Verdict OfChoices(UnionType union, TypeExpr wanted)
+    {
+        var each = union.Choices.Where(c => Some(c) != ValueClasses.None)
+            .Select(c => (Choice: c, Verdict: Relate(c, wanted))).ToList();
+        if (each.All(c => c.Verdict.Answer == Answer.Yes)) return Verdict.Yes;
+        var refused = each.First(c => c.Verdict.Answer != Answer.Yes);
+        if (each.All(c => c.Verdict.Answer == Answer.No)) return No(union, wanted, refused.Verdict.Why);
+        var nil = each.All(c => c.Verdict.Answer == Answer.Yes || c.Choice.Equals(TypeExpr.Nil));
+        return Maybe(nil ? ReasonKind.MayBeNil : ReasonKind.SomeChoicesDoNot, union, wanted, refused.Verdict.Why);
+    }
+
+    private static Verdict IntoChoices(TypeExpr given, UnionType union)
+    {
+        var each = union.Choices.Select(c => Relate(given, c)).ToList();
+        if (each.Any(v => v.Answer == Answer.Yes)) return Verdict.Yes;
+        if (each.All(v => v.Answer == Answer.No)) return No(given, union, each[0].Why);
+        var why = each.First(v => v.Answer == Answer.Maybe).Why!;
+        return Maybe(why.Kind, given, union, why);
+    }
+
+    private static Verdict OfAll(IEnumerable<Verdict> parts, TypeExpr given, TypeExpr wanted)
+    {
+        var each = parts.ToList();
+        if (each.All(v => v.Answer == Answer.Yes)) return Verdict.Yes;
+        var worst = each.MinBy(v => v.Answer);
+        return worst.Answer == Answer.No
+            ? No(given, wanted, worst.Why)
+            : Maybe(worst.Why!.Kind, given, wanted, worst.Why);
+    }
+
+    private static Verdict OfValues(ValuesType values, TypeExpr wanted)
+    {
+        var each = values.Values.Select(v => Admits(v.Value, wanted)).Distinct().ToList();
+        return each is [Answer.Yes] ? Verdict.Yes
+            : each is [Answer.No] ? No(values, wanted)
+            : Maybe(each.Contains(Answer.No) ? ReasonKind.SomeChoicesDoNot : ReasonKind.OnlyRunningCanTell, values, wanted);
+    }
+
+    // Whether one value, as a type lists it, is admitted without running anything that the program wrote.
+    private static Answer Admits(SExprBase value, TypeExpr type)
+    {
+        switch (type)
+        {
+            case UnionType union:
+                return union.Choices.Max(c => Admits(value, c));
+            case IntersectionType all:
+                return all.All.Min(c => Admits(value, c));
+            case WhereType where:
+                return Least(Admits(value, where.Type), Answer.Maybe);
+            case BoundedType bounded:
+                // A bound can only be asked of a value of what it is put on.
+                var of = Admits(value, bounded.Type);
+                return of == Answer.No ? of : bounded.Bounds.Aggregate(of, (so, b) => Least(so, Holds(value, b)));
+        }
+
+        // A union that the run reads asks a test which values are its own.
+        if (TypeRules.Accepts(value, type, static (_, _) => false)) return Answer.Yes;
+        return TypeRules.Accepts(value, type, static (_, _) => true) ? Answer.Maybe : Answer.No;
+
+        static Answer Least(Answer a, Answer b) => a < b ? a : b;
+
+        static Answer Holds(SExprBase value, Bound bound)
+        {
+            if (bound.Constraint?.Native is not { } holds) return Answer.Maybe;
+            try
+            {
+                return holds(value, bound.Values) ? Answer.Yes : Answer.No;
+            }
+            catch (Exception e) when (e is EvalException or InvalidCastException or ArgumentException
+                or System.Text.RegularExpressions.RegexMatchTimeoutException)
+            {
+                return Answer.Maybe;
+            }
+        }
+    }
+
+    // Each place, with what is held there and what is wanted of it. An empty collection holds nothing that differs.
+    private static Verdict Items(IEnumerable<(PathStep Step, TypeExpr Held, TypeExpr Asked)> places, TypeExpr given,
+        TypeExpr wanted)
+    {
+        Verdict? unsure = null;
+        foreach (var (step, held, asked) in places)
+        {
+            var item = Relate(held, asked);
+            if (item.Answer == Answer.No) return Maybe(ReasonKind.ItemsNeverFit, given, wanted, At(item.Why, step));
+            if (item.Answer == Answer.Maybe)
+                unsure ??= Maybe(item.Why!.Kind, given, wanted, At(item.Why, step));
+        }
+
+        return unsure ?? Verdict.Yes;
+    }
+
+    // A tuple with places is never empty, so one that never fits leaves no value in common.
+    private static Verdict TupleIntoSeq(TupleType given, TypeExpr item, TypeExpr wanted)
+    {
+        var verdict = Items(given.Items.Select((t, i) => (new PathStep(i), t, item)), given, wanted);
+        return verdict.Why?.Kind == ReasonKind.ItemsNeverFit ? No(given, wanted, verdict.Why.Because) : verdict;
+    }
+
+    private static Verdict Named(NamedType given, NamedType wanted, ValueClasses have)
+    {
+        var sameHead = given.Name == wanted.Name || wanted.Name == "Seq" && TypeRules.Sequences.Contains(given.Name);
+        // A lazy sequence arrives whatever it holds, but each item is checked as it is used, so its items are compared too.
+        if (sameHead && wanted.Arguments.Count > 0)
+        {
+            // The columns of a frame are all there are, which is not how one shape takes another.
+            if (FrameSchema.Of(given) is { } held && FrameSchema.Of(wanted) is { } asked)
+                return Maybe(FrameSchema.Never(held, asked) ? ReasonKind.ItemsNeverFit : ReasonKind.NotAll, given, wanted);
+            if (given.Arguments.Count == wanted.Arguments.Count && (have & ~SomeNamed(wanted)) == ValueClasses.None)
+                return Items(given.Arguments.Zip(wanted.Arguments).Select((p, i) => (new PathStep(i), p.First, p.Second)),
+                    given, wanted);
+        }
+
+        if (wanted.Arguments.Count == 0 && given.Name == wanted.Name) return Verdict.Yes;
+
+        var kind = Partly(given, have, Some(wanted));
+        if (DotNetNamed(given.Name) is not { } from || DotNetNamed(wanted.Name) is not { } to)
+            return Maybe(kind, given, wanted);
+        // What converts to the one need not convert to the other, whatever .NET says of the two.
+        if (to.IsAssignableFrom(from) && (have & ~ValueClasses.Held & ~Every(wanted)) == ValueClasses.None)
+            return Verdict.Yes;
+        var shared = have & Some(wanted);
+        return (shared & ~ValueClasses.Held) == ValueClasses.None && from.IsSealed && to.IsSealed
+            && !from.IsAssignableFrom(to) && !to.IsAssignableFrom(from) && !Converts(from, to) && !Converts(to, from)
+            ? No(given, wanted)
+            : Maybe(kind, given, wanted);
+
+        static bool Converts(Type one, Type other) => one.GetMethods().Any(m =>
+            m is { IsStatic: true, Name: "op_Implicit" } && (m.ReturnType == other || m.GetParameters()[0].ParameterType == other));
+    }
+
+    // What is known of a type that only records are of: the name of one, the union it belongs to, or both.
+    private sealed record RecordFacts(string? Name, TypeDef? Sum, IReadOnlyList<TypeExpr> Arguments, RecordType? Record = null)
+    {        // A name that nothing here has, which may not be a record's at all.
+        public bool Unsure { get; init; }
+    }
+
+    private static RecordFacts? RecordIn(TypeExpr type)
+    {
+        if (TypeArguments.SumOf(type) is { } use) return new(use.CaseName, use.Definition, use.Arguments);
+        return type switch
+        {
+            DeclaredType { Record: { } record } declared => new(record.Name, record.Sum, declared.Arguments, record),
+            DeclaredType { Protocol: null, Declared.Definition: { Kind: TypeDefKind.Sum } sum } declared =>
+                new(null, sum, declared.Arguments),
+            RecordStaticType known => new(known.Name,
+                known.Declared?.Definition is { Kind: TypeDefKind.Sum } sum ? sum : null, known.Declared?.Arguments ?? []),
+            NamedType named when !BuiltInType.All.ContainsKey(named.Name) && DotNetNamed(named.Name) is null =>
+                new(named.Name, null, []) { Unsure = named.Declared is not { Definition.Kind: TypeDefKind.Record } },
+            _ => null
+        };
+    }
+
+    private static Verdict Records(RecordFacts given, RecordFacts wanted, TypeExpr held, TypeExpr asked)
+    {
+        if (given.Unsure || wanted.Unsure)
+            return given.Name == wanted.Name && wanted.Sum is null
+                ? Verdict.Yes
+                : Maybe(ReasonKind.Unknown, held, asked);
+
+        if (given.Name is { } name && wanted.Name is { } other && name != other
+            || given.Record is not null && wanted.Record is not null && given.Record != wanted.Record
+            || given.Sum is { } sum && wanted.Sum is { } of && !SumTypes.SameDefinition(sum, of)
+            || wanted.Sum is not null && given.Sum is null && given.Record is not null
+            || given is { Name: null, Sum: { } whole } && wanted.Name is { } one && whole.Case(one) is null)
+            return No(held, asked);
+
+        if (wanted.Name is not null && given.Name is null || wanted.Sum is not null && given.Sum is null)
+            return Maybe(ReasonKind.NotAll, held, asked);
+
+        if (TypeArguments.AllowAnything(wanted.Arguments)) return Verdict.Yes;
+        var definition = wanted.Sum ?? given.Sum;
+        if (definition is null || given.Arguments.Count != wanted.Arguments.Count
+            || wanted.Arguments.Count != definition.Parameters.Count)
+            return Maybe(ReasonKind.NotAll, held, asked);
+
+        return Items(given.Arguments.Zip(wanted.Arguments).SelectMany((p, i) =>
+        {
+            var variance = definition.VarianceOf(i);
+            var places = new System.Collections.Generic.List<(PathStep, TypeExpr, TypeExpr)>();
+            if (variance is Variance.Covariant or Variance.Invariant) places.Add((new(i), p.First, p.Second));
+            if (variance is Variance.Contravariant or Variance.Invariant) places.Add((new(i), p.Second, p.First));
+            return places;
+        }), held, asked);
+    }
+
+    private static Verdict Tuples(TupleType given, TupleType wanted)
+    {
+        if (given.Items.Count != wanted.Items.Count) return No(given, wanted);
+        var each = given.Items.Zip(wanted.Items).Select((p, i) => (Step: new PathStep(i), Verdict: Relate(p.First, p.Second)))
+            .ToList();
+        foreach (var (step, verdict) in each)
+            if (verdict.Answer == Answer.No) return No(given, wanted, At(verdict.Why, step));
+        foreach (var (step, verdict) in each)
+            if (verdict.Answer == Answer.Maybe) return Maybe(verdict.Why!.Kind, given, wanted, At(verdict.Why, step));
+        return Verdict.Yes;
+    }
+
+    // A dictionary may hold more than its type says, so a key that is not said may be there with any value.
+    private static Verdict IntoShape(TypeExpr given, ShapeType wanted)
+    {
+        var held = given as ShapeType;
+        var (key, value) = given is NamedType { Name: "Map", Arguments: [var k, var v] } ? (k, v) : (null, null);
+        Verdict? unsure = null;
+        if ((Some(given) & ~ValueClasses.Map) != ValueClasses.None)
+            unsure = Maybe(Partly(given, Some(given), ValueClasses.Map), given, wanted);
+
+        foreach (var entry in wanted.Entries)
+        {
+            var at = new PathStep(0, new KeywordValue(entry.Key));
+            if (held?.Entries.FirstOrDefault(e => e.Key == entry.Key) is { } has)
+            {
+                var verdict = Relate(has.Type, entry.Type);
+                if (verdict.Answer == Answer.No && !(has.Optional && entry.Optional))
+                    return No(given, wanted, At(verdict.Why, at));
+                if (verdict.Answer != Answer.Yes)
+                    unsure ??= Maybe(verdict.Why!.Kind, given, wanted, At(verdict.Why, at));
+                if (has.Optional && !entry.Optional) unsure ??= Missing(at);
+                continue;
+            }
+
+            if (!entry.Optional && key is not null)
+            {
+                if (Relate(new NamedType("Keyword"), key).Answer == Answer.No) return No(given, wanted);
+                if (Relate(value!, entry.Type) is { Answer: Answer.No } never) return No(given, wanted, At(never.Why, at));
+            }
+
+            if (!entry.Optional || !AdmitsAll(entry.Type)) unsure ??= Missing(at);
+        }
+
+        return unsure ?? Verdict.Yes;
+
+        Verdict Missing(PathStep at) =>
+            new(Answer.Maybe, new Reason(ReasonKind.MissingKey, given, wanted) { Path = [at] });
+    }
+
+    private static Verdict ShapeIntoMap(ShapeType given, TypeExpr key, TypeExpr value, TypeExpr wanted)
+    {
+        foreach (var entry in given.Entries.Where(e => !e.Optional))
+        {
+            var at = new PathStep(0, new KeywordValue(entry.Key));
+            if (Relate(new NamedType("Keyword"), key).Answer == Answer.No) return No(given, wanted);
+            if (Relate(entry.Type, value) is { Answer: Answer.No } never) return No(given, wanted, At(never.Why, at));
+        }
+
+        return Maybe(ReasonKind.NotAll, given, wanted);
+    }
+
+    // Any function is admitted where one is wanted, so only the types that cannot go wrong in a call are a yes.
+    private static Verdict Functions(FunctionType given, FunctionType wanted) =>
+        given.Parameters.Count == wanted.Parameters.Count && given.Rest is null && wanted.Rest is null
+        && given.Keys is null && wanted.Keys is null
+        && wanted.Parameters.Zip(given.Parameters).All(p => Relate(p.First, p.Second).Answer == Answer.Yes)
+        && Relate(given.Result, wanted.Result).Answer == Answer.Yes
+            ? Verdict.Yes
+            : Maybe(ReasonKind.OnlyRunningCanTell, given, wanted);
+}
