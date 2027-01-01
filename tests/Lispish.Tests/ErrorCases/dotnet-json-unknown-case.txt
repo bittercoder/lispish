@@ -4,4 +4,4 @@ error: Unknown union case
 2 │ (System.Text.Json.JsonSerializer:Deserialize<shape> "{\"$type\":\"blob\",\"radius\":1}")
   │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ "$type" is "blob" in this JSON
 
-Write one of "circle" and "dot" as the value of "$type".
+The cases of shape are "circle" and "dot". Write one of them as the value of "$type".
