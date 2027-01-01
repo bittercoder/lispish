@@ -239,7 +239,6 @@ both 1:10-1:21 warning module: require: there is no module file app/missing.lsp
 == tests/Lispish.Tests/ErrorCases/cli-check-one-file-shape-contradicts/main.lsp
 strict 1:7-1:19 hint strict: needs-number returns Integer, as worked out | Write it, so that it is checked and stays so.
 both 3:11-3:16 warning shape-contradicts: the shape of wrong does not agree with its template: needs-number: n must be Integer, but was given word, which is declared String
-strict 3:11-3:16 warning shape-contradicts: the shape of wrong does not agree with its template: lispish-shape-check returns Integer, as worked out
 == tests/Lispish.Tests/ErrorCases/cli-check-one-file-type-condition/main.lsp
 strict 3:7-3:11 hint strict: show returns nil, as worked out | Write it, so that it is checked and stays so.
 both 6:11-6:24 error wrong-type: this is a String | To ask whether there is a value, write (some? (:note order)).
@@ -260,7 +259,6 @@ both 5:11-5:17 error wrong-type: this is declared String | Give item 2 of prices
 strict 1:7-1:12 hint strict: label returns String, as worked out | Write it, so that it is checked and stays so.
 both 4:17-4:40 error wrong-type: this is (or Number nil) | Give text a value that fits, or change the declared type.
 == tests/Lispish.Tests/ErrorCases/cli-check-one-file-typed-shape/main.lsp
-strict 1:11-1:16 warning shape-contradicts: the shape of shout does not agree with its template: lispish-shape-check returns String, as worked out
 both 2:56-2:57 error wrong-type: this is an Integer
 == tests/Lispish.Tests/ErrorCases/cli-check-record-in-a-vector/a.lsp
 strict 3:7-3:11 hint strict: ship returns (Vector Order), as worked out | Write it, so that it is checked and stays so.
