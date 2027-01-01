@@ -1,7 +1,0 @@
-error: Wrong strict clause
-  ┌─ project.lsp:4:12
-  │
-4 │   (:strict true))
-  │            ^^^^ nothing goes here
-
-Write (:strict) to turn strict mode on, and leave the clause out to have it off.

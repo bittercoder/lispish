@@ -1,0 +1,10 @@
+warning: Unknown type
+  ┌─ cli-check-extend-type-capital.lsp:2:9
+  │
+2 │ (extend String Shout (shout [s] s))
+  │         ^^^^^^ extend knows no type by this name
+
+extend writes this type as string.
+
+    (extend string Shout (shout [s] s))
+Checked 1 file: 1 warning.

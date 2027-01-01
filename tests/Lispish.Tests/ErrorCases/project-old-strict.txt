@@ -1,0 +1,12 @@
+error: Old clause
+  ┌─ project.lsp:4:3
+  │
+4 │   (:strict))
+  │   ^^^^^^^^^ this is written (:language :types :strict)
+
+Write it as:
+
+    (project p
+      (:lispish "0.1")
+      (:main "app.lsp")
+      (:language :types :strict))

@@ -120,6 +120,17 @@ public sealed partial class Evaluator
         return found.Select(t => (t.Key, t.Value.Space, t.Value.Kind));
     }
 
+    // The types that the session has declared, which are not from .NET or built in. A class, interface, enum or
+    // exception is an alias of the .NET type that was made for it.
+    internal IEnumerable<(string Name, string? Space, string Kind)> ProgramTypesInScope()
+    {
+        var env = _replScope ?? _global;
+        return TypesInScope(env).Where(t => t.Space is null
+            ? t.Kind == "union" || TakenInSession(t.Name)
+            : !_core.TryLookupAlias(t.Name, out _) && env.TryLookupAlias(t.Name, out var full)
+              && DotNet.TryFindType(full, out var type) && DotNet.IsProgramMade(type));
+    }
+
     // The scope of a loaded module, the program's own before a package's.
     internal Environment? ModuleScope(string name) => ModuleNamed(name)?.Scope;
 
@@ -139,6 +150,7 @@ public sealed partial class Evaluator
 
     private void DefineTypeForms()
     {
+        DefineNotedUnions();
         DefineBuiltin("%union-declare", args =>
         {
             var declared = (((StringValue)args[0]).Value, ((StringValue)args[1]).Value);
@@ -214,11 +226,11 @@ public sealed partial class Evaluator
         if (cases is List written0) cases = WithoutInstances(written0, name, variables);
         if (variables.Count == 0)
         {
-            _genericUnions.TryRemove((module, name), out _);
+            if (!_checking) _genericUnions.TryRemove((module, name), out _);
             return Pair(written, cases);
         }
 
-        _genericUnions[(module, name)] = variables;
+        if (!_checking) _genericUnions[(module, name)] = variables;
 
         SExprBase Erased(SExprBase type) => type switch
         {
@@ -402,6 +414,9 @@ public sealed partial class Evaluator
         }
     };
 
+    internal DeclaredParameter ReadDefined(Symbol name, SExprBase type, Environment env) =>
+        ReadDeclared(name.Name, type, name, env, running: true);
+
     // Without running, what a name means is what the caller says of it, or else it is kept as written.
     private DeclaredParameter ReadDeclared(string name, SExprBase type, SExprBase whole, Environment env, bool running,
         Func<Symbol, TypeExpr>? named = null, Dictionary<string, TypeExpr>? variables = null,
@@ -454,12 +469,12 @@ public sealed partial class Evaluator
 
     // A default of nil, or none, means that nil is taken too.
     private static DeclaredParameter Nullable(DeclaredParameter declared) =>
-        TypeRules.Accepts(NilValue.Instance, declared.Type, static (_, _) => false)
+        Admit.Accepts(NilValue.Instance, declared.Type, static (_, _) => false)
             ? declared
             : declared with { Type = new UnionType(declared.Type, TypeExpr.Nil) };
 
     private bool Fits(SExprBase value, TypeExpr type, Environment scope, SourcePosition at) =>
-        TypeRules.Accepts(value, type, (test, given) => Answer(Invoke(Eval(test, scope), [given], at), "satisfies", at));
+        Admit.Accepts(value, type, (test, given) => Answer(Invoke(Eval(test, scope), [given], at), "satisfies", at));
 
     // Keywords, written for a value of an enum, are made that value where one is asked for.
     private static SExprBase Converted(SExprBase value, TypeExpr type) =>
@@ -535,6 +550,9 @@ public sealed partial class Evaluator
 
         var (shown, kind, expected, must) = Said(declared, given);
         var because = declared.Type.Because is { } why ? $". {why}" : "";
+        // Only what is read and not run has a result judged as a value that was given.
+        if (declared.Name == TheResult)
+            return WrongWrittenResult(name, declared, (shown, kind, expected, must), written.IsKnown ? written : at);
         return new EvalException($"{name}: {declared.Name} {must}, but was given {shown}, {kind}{because}",
             written.IsKnown ? written : at)
         {
@@ -552,6 +570,24 @@ public sealed partial class Evaluator
         };
     }
 
+    private static EvalException WrongWrittenResult(string name, DeclaredParameter returns,
+        (string Shown, string Kind, string Expected, string Must) said, SourcePosition at) =>
+        new($"{name}: the result {said.Must}, but is {said.Shown}, {said.Kind}"
+            + (returns.Type.Because is { } because ? $". {because}" : ""), at)
+        {
+            Explain = _ => new Diagnostic("Wrong result")
+            {
+                Primary = new Label(default, $"this is {said.Kind}"),
+                Text = returns.Type.Because is { } reason ? $"{reason}, so the result is {returns.Type}." : null,
+                Secondary = returns.At.IsKnown ? [new Label(returns.At, "the result is declared here")] : [],
+                ExpectedIntro = $"{name} declares that it returns:",
+                Expected = said.Expected,
+                ActualIntro = "But this gives:",
+                Actual = said.Shown,
+                Hint = $"Make {name} give a value that fits, or change its :returns."
+            }
+        };
+
     // What was given, what it is, and what was asked for, with names in full where the short ones read alike.
     private static (string Shown, string Kind, string Expected, string Must) Said(DeclaredParameter declared, SExprBase given)
     {
@@ -559,7 +595,24 @@ public sealed partial class Evaluator
         var kind = Blame.Describe(given);
         var expected = Description(declared.Type) ?? declared.Written;
         var actual = Blame.TypeName(given);
-        if (actual == expected.Split('.')[^1])
+        if (given is RecordValue made && TypeSubstitution.WithoutNil(declared.Type) is DeclaredType { Record: { } own }
+            && own != made.Type && own.Name == made.Type.Name)
+        {
+            static string Qualified(RecordType type) => type.Space is { } space ? $"{space}/{type.Name}" : type.Name;
+            (kind, expected) = own.Space == made.Type.Space
+                ? ($"{Inference.Article(actual)} of an earlier defrecord", expected)
+                : (Inference.Article(Qualified(made.Type)), Qualified(own));
+        }
+        else if (given is LazySeq && AsksForList(declared.Type))
+        {
+            kind = "a lazy sequence";
+            if (shown == "(...)") shown = "a lazy sequence, with no items made yet";
+        }
+        else if (given is VectorTail or ConsSequence && AsksForList(declared.Type))
+        {
+            kind = "a sequence, but not a List";
+        }
+        else if (actual == expected.Split('.')[^1])
         {
             var full = given switch
             {
@@ -576,10 +629,19 @@ public sealed partial class Evaluator
             : (shown, kind, expected, $"must be {expected}");
     }
 
+    private static string SeqInPlaceOf(TypeExpr declared, NamedType list)
+    {
+        var seq = list.Arguments is [var item] ? $"(Seq {item})" : "Seq";
+        return Admit.Accepts(NilValue.Instance, declared) ? $"(or {seq} nil)" : seq;
+    }
+
+    private static bool AsksForList(TypeExpr type) =>
+        TypeSubstitution.WithoutNil(type) is NamedType { Name: "List" };
+
     // What the :error of a program's own constraint says, where that is what refuses the value.
     private static string? Complaint(TypeExpr type, SExprBase given)
     {
-        if (TypeSubstitution.WithoutNil(type) is not BoundedType bounded || !TypeRules.Accepts(given, bounded.Type)) return null;
+        if (TypeSubstitution.WithoutNil(type) is not BoundedType bounded || !Admit.Accepts(given, bounded.Type)) return null;
         // The first that refuses, as a later check may rely on an earlier one.
         // What an editor says of a value runs only what has been proven pure.
         var reading = EditorLimits.IsReading;
@@ -603,7 +665,10 @@ public sealed partial class Evaluator
     };
 
     private static string Advice(DeclaredParameter declared, SExprBase given) =>
-        declared.Type is DeclaredType { Protocol: { } protocol } && given is not NilValue
+        given is LazySeq or VectorTail or ConsSequence
+        && TypeSubstitution.WithoutNil(declared.Type) is NamedType { Name: "List" } list
+        ? $"Declare {declared.Name} as {SeqInPlaceOf(declared.Type, list)}, which takes any sequence."
+        : declared.Type is DeclaredType { Protocol: { } protocol } && given is not NilValue
         ? ExtendedName(given) is { } type && (protocol != "seq" || given is RecordValue)
             ? $"Pass a value that satisfies {protocol}, or give its type the methods with (extend {type} {protocol} ...)."
             : $"Pass a value that satisfies {protocol}."
@@ -629,7 +694,7 @@ public sealed partial class Evaluator
         };
     }
 
-    private const string TheResult = "the result";
+    internal const string TheResult = "the result";
 
     // What a function or macro gave, as it is to be passed on; a result that its :returns refuses is an error.
     private SExprBase CheckResult(string name, DeclaredParameter returns, SExprBase value, Environment scope, SourcePosition at) =>
@@ -700,10 +765,21 @@ public sealed partial class Evaluator
         List.Cons(new BuiltinFunction(macro.Name, (args, at) => CheckResult(macro.Name, macro.Returns!, args[0], macro.Environment, at)),
             new List(code), call.Position);
 
-    // (def (name :type T) value)
-    internal SExprBase CheckDefined(Symbol name, SExprBase type, SExprBase value, SExprBase written, Environment env)
+    // (set! name value), where the name has a declared type.
+    internal SExprBase CheckAssigned(Symbol name, SExprBase value, List form, Environment env)
     {
-        var declared = ReadDeclared(name.Name, type, name, env, running: true);
+        if (env.DeclaredOf(name.Name) is not var (declared, scope)) return value;
+        var written = form[2];
+        if (!TryAdmit("set!", declared, value, scope, written.Position, out var bound))
+            throw WrongArgument("set!", declared, value, scope, written, form.Position);
+        return Mismatch.HasShape(declared.Type) && UnknownKey("set!", declared, written, form.Position) is { } unknown
+            ? throw unknown
+            : bound;
+    }
+
+    // (def (name :type T) value)
+    internal SExprBase CheckDefined(DeclaredParameter declared, Symbol name, SExprBase value, SExprBase written, Environment env)
+    {
         var unknown = UnknownKey("def", declared, written, written.Position);
         if (TryAdmit("def", declared, value, env, written.Position, out var bound))
             return unknown is null ? bound : throw unknown;

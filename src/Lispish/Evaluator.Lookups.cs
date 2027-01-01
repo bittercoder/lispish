@@ -132,7 +132,7 @@ public sealed partial class Evaluator
         var near = Suggest.Similar(name, [.. fields.Select(f => ":" + f)]).ToList();
         return new Diagnostic("Unknown field")
         {
-            Primary = new Label(default, $"a {record} has no {name}"),
+            Primary = new Label(default, $"{Inference.Article(record.ToString())} has no {name}"),
             Hint = FieldHint(record, fields, name),
             Fixes = FixEdits.Renames(key.Position, name, near)
         };
@@ -142,7 +142,7 @@ public sealed partial class Evaluator
     {
         var fields = written.Select(f => ":" + f).ToList();
         return Suggest.DidYouMean(Suggest.Similar(name, fields))
-            ?? (fields.Count == 0 ? $"A {record} has no fields." : $"Its fields are {Suggest.Join(fields)}.");
+            ?? (fields.Count == 0 ? $"{record} has no fields." : $"Its fields are {Suggest.Join(fields)}.");
     }
 
     private static EvalException UnknownField(string caller, KeywordValue key, RecordType type, int argument)
@@ -152,7 +152,7 @@ public sealed partial class Evaluator
         return EvalException.Blaming($"{caller}: {type.Name} has no field {name}",
             new Blame(argument, caller, type.Name, key)
             {
-                Fault = ("Unknown field", $"a {type.Name} has no {name}"),
+                Fault = ("Unknown field", $"{Inference.Article(type.Name)} has no {name}"),
                 Hint = hint,
                 LabelsCall = argument == 0
             });

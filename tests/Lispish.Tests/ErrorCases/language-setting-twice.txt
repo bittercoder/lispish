@@ -1,0 +1,8 @@
+error: Setting written twice
+  ┌─ language-setting-twice.lsp:1:26
+  │
+1 │ (language :types :strict :types :loose)
+  │           ------ the first :types
+  │                          ^^^^^^ a second :types
+
+Keep one :types.

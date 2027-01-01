@@ -37,6 +37,9 @@ A mark before each name says what it is:
 The list also has the names your input defines, keywords and the static members of your classes. Where a type is
 expected, such as in `(new ...)`, only types are suggested.
 
+Where a type is known, suggestions come from it. You get a value's members after `(.`, its keys after `(:`, and the
+cases of a union in `match`. Names that fit the parameter you're writing come first.
+
 While the cursor is inside a call, a line shows how the call is written and marks the next argument.
 
 ## Commands

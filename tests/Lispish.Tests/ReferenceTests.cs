@@ -13,7 +13,7 @@ public class ReferenceTests
 
     private static readonly IReadOnlyList<ReferenceEntry> All = Referenced();
 
-    private static readonly string[] Removed = ["define", "define-async", "lambda", "async-lambda", "=>"];
+    private static readonly string[] Removed = ["define", "define-async", "lambda", "async-lambda", "=>", "strict"];
 
     [Fact]
     public void RemovedNamesAreNotInIt() => Assert.DoesNotContain(All, e => Removed.Contains(e.Name));

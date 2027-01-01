@@ -39,18 +39,18 @@ public class ProtocolTypeCheckTests
     [InlineData("(println (f \"a\"))")]
     [InlineData("(defrecord dot [])\n(println (f (dot)))")]
     public void StrictSaysWhatDoesNotSatisfy(string source) =>
-        Assert.Contains("methods of Show", Assert.Single(Check("(strict)\n" + Show + source)));
+        Assert.Contains("methods of Show", Assert.Single(Check("(language :types :strict)\n" + Show + source)));
 
     [Fact]
-    public void StrictTakesWhatDoes() => Assert.Empty(Check("(strict)\n" + Show + "(println (f 1))"));
+    public void StrictTakesWhatDoes() => Assert.Empty(Check("(language :types :strict)\n" + Show + "(println (f 1))"));
 
     [Fact]
     public void TheLanguagesProtocolsAreNotJudged() =>
-        Assert.Empty(Check("(strict)\n(defn f [(s :type seq)] :returns Integer (count s))\n(println (f \"abc\"))"));
+        Assert.Empty(Check("(language :types :strict)\n(defn f [(s :type seq)] :returns Integer (count s))\n(println (f \"abc\"))"));
 
     [Fact]
     public void WhatIsExtendedFurtherAwayCounts() => Assert.Empty(Check(
-        "(strict)\n(require \"a.lsp\" :refer (Show))\n(defn f [(s :type Show)] :returns Integer 1)\n(println (f 1))",
+        "(language :types :strict)\n(require \"a.lsp\" :refer (Show))\n(defn f [(s :type Show)] :returns Integer 1)\n(println (f 1))",
         ("a.lsp", "(module a (export Show))\n(require \"b.lsp\" :refer (Show))"),
         ("b.lsp", "(module b (export Show show))\n(defprotocol Show (show [x]))\n(extend int Show (show [x] x))")));
 

@@ -1,0 +1,7 @@
+error: Wrong part
+  ┌─ defunion-same-type-twice.lsp:1:19
+  │
+1 │ (defunion Id long long)
+  │                   ^^^^ this type is already a case
+
+Name each type once.

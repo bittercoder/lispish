@@ -208,7 +208,7 @@ internal sealed partial class Server
         var markdown = Evaluator.IsRemovedName(name)
             && Definitions.Find(text, KnownForms).All(d => d.Name != name)
                 ? null
-                : Describe(text, origin, name, FormsFor(uri))?.Markdown;
+                : Describe(text, origin, name, FormsFor(uri), local: starts is { IsLocal: true })?.Markdown;
         if (typed is not null) markdown = markdown is null ? typed : $"{markdown}\n\n{typed}";
         if (markdown is null) return null;
 
@@ -221,7 +221,7 @@ internal sealed partial class Server
 
     // What a name means, as a one-line detail and markdown: a definition in the text, one imported from the workspace, or a built-in.
     private (string Detail, string Markdown)? Describe(
-        string text, Origin? origin, string name, FormRegistry? forms = null)
+        string text, Origin? origin, string name, FormRegistry? forms = null, bool local = false)
     {
         // A macro that declares its shape is written as that says, whatever its parameters are.
         var shaped = FormsInText.Of(text, forms ?? KnownForms).Find(name) is { FromMacro: true } macro
@@ -241,6 +241,11 @@ internal sealed partial class Server
             var signature = shaped ?? imported.Signature(origin.File.Text);
             return (signature, $"```lispish\n{signature}\n```\n{imported.WrittenForm} from {origin.File.ModuleName ?? Path.GetFileName(origin.File.Uri)}");
         }
+
+        // A protocol's functions are no definitions of the file's own, so they are looked for in its text.
+        var declaring = origin?.File.Text ?? text;
+        if (!local && ProtocolText.Find(declaring, Syntax.Of(declaring), origin?.Name ?? name) is { } declared)
+            return (declared.Signature.ToString(), declared.Markdown);
 
         if (Evaluator.Describe(name) is var (kind, builtIn))
         {
@@ -270,6 +275,7 @@ internal sealed partial class Server
         var data = item["data"];
         if (data?["uri"] is not { } uri || data["name"] is not { } name || !_documents.TryGetValue((string)uri!, out var text))
             return resolved;
+        if (item["detail"] is not null) return resolved;
         var label = (string)name!;
         var origin = _workspace.Find((string)uri!) is { } file ? _crossFile.OriginOf(file, label) : null;
         if (Describe(text, origin, label) is var (detail, markdown))
@@ -307,7 +313,8 @@ internal sealed partial class Server
             var plain = completions.Items.Count == 0 || completions.Start == index.NameStart(cursor) && typed.Length > 0 && !completions.Exclusive;
             var own = !plain ? [] : _definedNames.GetValueOrDefault(uri, [])
                 .Where(n => n.StartsWith(typed, StringComparison.OrdinalIgnoreCase) && n != typed);
-            var kinds = completions.Items.Select((item, i) => (item, kind: completions.Kind(i))).ToDictionary(p => p.item, p => p.kind);
+            var said = completions.Items.Select((item, i) => (item, kind: completions.Kind(i), detail: completions.Detail(i)))
+                .ToDictionary(p => p.item, p => (p.kind, p.detail));
             var order = 0;
             foreach (var name in completions.Items.Concat(own).Concat(!plain ? [] : ImportedNames(uri, typed)).Distinct())
             {
@@ -315,13 +322,17 @@ internal sealed partial class Server
                 {
                     ["label"] = name,
                     ["sortText"] = $"{order++:D5}", // the order the completer ranked them in
-                    ["kind"] = ItemKind(kinds.GetValueOrDefault(name)),
+                    ["kind"] = ItemKind(said.GetValueOrDefault(name).kind),
                     ["data"] = new JsonObject { ["uri"] = uri, ["name"] = name },
                     ["textEdit"] = new JsonObject { ["range"] = range.DeepClone(), ["newText"] = name }
                 };
+                // What a key or member is comes from the type it was read from, which resolving its name would not find.
+                if (said.GetValueOrDefault(name) is ("keyword" or "member", { } detail))
+                    item["detail"] = detail;
                 // Enum values match however they are spelled, which the editor's filter does not know, so filterText is
                 // what was typed and the list is incomplete.
-                if (typed is [':', ..] && !name.StartsWith(typed, StringComparison.OrdinalIgnoreCase))
+                if ((typed is [':', ..] || name is ['(', ..]) && typed.Length > 0
+                    && !name.StartsWith(typed, StringComparison.OrdinalIgnoreCase))
                 {
                     item["filterText"] = typed;
                     loose = true;

@@ -16,6 +16,7 @@ internal static class ValueHelp
         [("dosync-async", "isolation")] = Choices.IsolationLevels,
         [("raise-error", "confidence")] = Choices.Confidences,
         [("check-arg", "confidence")] = Choices.Confidences,
+        [("language", "types")] = Choices.TypeModes,
     };
 
     public static IEnumerable<ValuesType> OptionSets => Options.Values;
@@ -87,7 +88,7 @@ internal static class ValueHelp
     }
 
     // The depth is that of the names followed, which a deftype can lead back to itself.
-    private static IReadOnlyList<TypeValue>? Values(Evaluator evaluator, string text, TypeExpr type, int depth = 0) => depth > 16 ? null : type switch
+    internal static IReadOnlyList<TypeValue>? Values(Evaluator evaluator, string text, TypeExpr type, int depth = 0) => depth > 16 ? null : type switch
     {
         ValuesType set => set.Values,
         GenericType generic => Values(evaluator, text, generic.Body, depth + 1),

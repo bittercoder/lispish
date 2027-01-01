@@ -79,7 +79,8 @@ internal static class Unify
             case (RecordStaticType, FunctionType):
                 return false;
             case (RecordStaticType record, RecordStaticType second):
-                return record.Name != second.Name;
+                return record.Name != second.Name
+                    || record.Module.Length > 0 && second.Module.Length > 0 && record.Module != second.Module;
             case (RecordStaticType record, DeclaredType declared):
                 return declared.Record is { } own && own.Name != record.Name;
             case (RecordStaticType, NamedType named):
@@ -135,7 +136,9 @@ internal static class Unify
                 $"a {(list.Name is "Seq" or "LazySeq" ? "sequence" : list.Name.ToLowerInvariant())}",
             NamedType { Name: "Map", Arguments: [var key, var value] } when key.Equals(TypeExpr.Any) && value.Equals(TypeExpr.Any) =>
                 "a map",
-            UnionType { Choices: [var one, var nil] } when nil.Equals(TypeExpr.Nil) => $"(or {Show(one)} nil)",
+            // A type said in words is joined in words.
+            UnionType { Choices: [var one, var nil] } when nil.Equals(TypeExpr.Nil) =>
+                Show(one) is var said && said.StartsWith("a ", StringComparison.Ordinal) ? $"{said} or nil" : $"(or {said} nil)",
             _ => known.ToString()
         };
     }

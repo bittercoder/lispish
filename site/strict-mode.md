@@ -1,10 +1,10 @@
 # Strict mode
 
 Strict mode asks `lispish check` and your editor to report code whose types can't be told before it runs. Turn it on for
-one file with `(strict)` at the top:
+one file with `(language :types :strict)` at the top:
 
 ```lisp
-(strict)
+(language :types :strict)
 
 (defn total [(prices :type (List Integer))] :returns Integer
   (reduce + 0 prices))
@@ -12,8 +12,21 @@ one file with `(strict)` at the top:
 (total (list 3 4))   ;=> 7
 ```
 
-To turn it on for every file of a [project](projects.md), add `(:strict)` to `project.lsp`. A program runs the same way
-in strict mode as out of it.
+To turn it on for every file of a [project](projects.md), add `(:language :types :strict)` to `project.lsp`. A program
+runs the same way in strict mode as out of it.
+
+## Language settings
+
+`language` takes names and values in pairs. `:types` is the only setting so far, and it is `:strict` or `:loose`.
+`:loose` is the default.
+
+A file's `(language ...)` is its first form, or the one straight after `(module ...)`. It overrides the project's
+`(:language ...)`. Each file is judged by its own settings, so a strict project reports nothing about the code of a
+library it uses.
+
+```lisp no-run
+(language :types :loose)   ; this file only, in a strict project
+```
 
 ## Function results
 
@@ -32,6 +45,12 @@ A value of unknown type can't be given to a parameter that has a type, including
 
 Declare the parameter, as in `(n :type Integer)`. For a value from outside, check it with
 [`expect`](checking-values.md), or ask with `matches?` before the call. .NET calls aren't held to this.
+
+Lispish works out the types of `loop` names, names taken apart by a pattern, rest parameters, and what `nth`, `apply`
+and static .NET methods return. It does the same for `deref` of an atom that the file only reads and writes by name.
+
+A [union](unions.md) can't be given where one of its cases is wanted, such as a `shape` to a parameter declared
+`circle`. Take it apart with `match` first.
 
 ## Every case
 

@@ -43,7 +43,7 @@ A test says something about the name it tests. The name has the narrower type wh
 where it failed.
 
 ```lisp
-(strict)
+(language :types :strict)
 
 (defn size [(x :type (or String Integer))] :returns Integer
   (if (string? x)
@@ -63,7 +63,7 @@ In [strict mode](strict-mode.md#every-case), `lispish check` and your editor ask
 each member:
 
 ```lisp no-run
-(strict)
+(language :types :strict)
 
 (deftype Id (or Int64 String))
 

@@ -17,7 +17,7 @@ its place while it is open, and Esc closes it until the cursor is in another cal
 | Signature result | A note under the signature hint: what the call returns, or why that is unknown, and the types of a library function | `.lispish-signature-result` |
 | Staircase | The signature line under those of the calls around it, outermost first | `.lispish-stairs`, `.lispish-context-row` |
 | Elbow | The dotted line from a current part to the call that fills it | `.lispish-stair-lines` |
-| Signature card | The doc card on the right, about the call chosen in the panel | `.lispish-signature-card` |
+| Signature card | The doc card on the right, about the call chosen in the panel. It leaves out the card signature where the panel writes it | `.lispish-signature-card` |
 
 ## Completion popup
 

@@ -85,6 +85,8 @@ public sealed partial class Completer(Evaluator evaluator)
         var inCode = !(cursor > 0 && Highlighter.Classify(text[..cursor])[cursor - 1] is Style.Text or Style.Comment);
         if (inCode && AskedCompletions(text, start, cursor) is { Items.Count: > 0 } asked) return asked;
 
+        if (inCode && FromTypes(text, start, cursor) is { } fromTypes) return fromTypes;
+
         if (inCode && TypedCompletions(text, start, cursor) is { } typedPlace)
             return typedPlace;
 
@@ -113,6 +115,13 @@ public sealed partial class Completer(Evaluator evaluator)
             if (offered.Count > 0)
                 return Matching(start, "", offered.Keys, name => offered[name].Signature, name => offered[name].Kind) with { Exclusive = true };
         }
+
+        var fittable = inCode && (start < cursor || cursor > 0 && char.IsWhiteSpace(text[cursor - 1]))
+                              && (start == cursor || text[start] is not '#' && !char.IsAsciiDigit(text[start]));
+        var fitting = fittable ? FittingNames(text, start, cursor) : [];
+        // Before anything is typed, the names that fit the parameter are all that is offered.
+        if (start == cursor && !all && fitting.Count > 0)
+            return Matching(start, "", fitting, _ => null, _ => "local") with { Exclusive = true };
 
         // Numbers and characters are not names.
         if (start == cursor ? !all : text[start] is '#' || char.IsAsciiDigit(text[start])) return Completions.None;
@@ -173,7 +182,8 @@ public sealed partial class Completer(Evaluator evaluator)
                 : "namespace",
             // Locals, then what the text defines, then the rest. Deprecated names come after those, and helpers,
             // whose names start with %, last of all.
-            name => written.TryGetValue(name, out var line) && line.Kind == "local" ? 0
+            name => fitting.Contains(name) ? -1
+                : written.TryGetValue(name, out var line) && line.Kind == "local" ? 0
                 : name.StartsWith('%') ? 4
                 : IsRetired(name) ? 3
                 : written.ContainsKey(name) ? 1
@@ -383,14 +393,28 @@ public sealed partial class Completer(Evaluator evaluator)
                 _ => w.Value.Kind is "class" or "record-type" or "protocol"
             }).ToDictionary(w => w.Key, w => w.Value);
         var known = evaluator.TypeNamesInScope().ToDictionary(t => t.Name, t => t.Kind);
-        var keywords = kind == FormHelp.TypeKind.Interface ? [] : DotNet.KeywordNames.ToHashSet();
+        var own = evaluator.ProgramTypesInScope().Select(t => t.Name).ToHashSet();
+        if (kind == FormHelp.TypeKind.Any)
+            foreach (var name in own) known.TryAdd(name, "type");
+        var builtIn = kind == FormHelp.TypeKind.Interface ? [] : BuiltInType.All.Keys.Where(n => n != "nil").ToHashSet();
         var roots = DotNet.Children("").ToHashSet();
-        IEnumerable<string> names = [.. written.Keys, .. known.Keys, .. keywords, .. roots];
+        IEnumerable<string> names = [.. written.Keys, .. known.Keys, .. builtIn, .. roots];
         return Matching(start, text[start..cursor], names,
-            name => written.TryGetValue(name, out var line) ? line.Detail : null,
-            name => written.TryGetValue(name, out var line) ? line.Kind : known.TryGetValue(name, out var kind) ? kind : keywords.Contains(name) ? "built-in-type" : "namespace",
-            name => written.ContainsKey(name) ? 0 : known.ContainsKey(name) ? 1 : keywords.Contains(name) ? 2 : 3);
+            name => written.TryGetValue(name, out var line) ? line.Detail : TypeHelp.DocOf(name),
+            name => written.TryGetValue(name, out var line) ? line.Kind : known.TryGetValue(name, out var kind) ? kind
+                : builtIn.Contains(name) ? "built-in-type" : "namespace",
+            name => written.ContainsKey(name) || own.Contains(name) || known.ContainsKey(name) && evaluator.TakenInSession(name) ? 0
+                : FirstTypes.Contains(name) ? 1
+                : CommonTypes.Contains(name) ? 2
+                : builtIn.Contains(name) ? 3
+                : known.ContainsKey(name) ? 5
+                : 6);
     }
+
+    // The types that are offered before the other built-in ones, and those that come next.
+    private static readonly HashSet<string> FirstTypes = ["String", "Integer", "Boolean"];
+
+    private static readonly HashSet<string> CommonTypes = ["Number", "Double", "Keyword", "List", "Vector", "Map"];
 
     // The forms that could be written next, if the cursor is between the parts of a class body, past its name.
     private static IReadOnlyList<FormHelp.Member>? BodyAround(string text, Syntax syntax, int cursor)
@@ -467,6 +491,11 @@ public sealed partial class Completer(Evaluator evaluator)
             var required = export.SignatureAs(name);
             return new(required?.ToString(), export.Kind, export.Doc, null) { Types = required?.TypeNote() };
         }
+        if (text is not null && ProtocolText.Find(text, Syntax.Of(text), name) is { } declared)
+            return new(declared.Signature.ToString(), "generic", declared.Signature.Doc, null)
+            {
+                Types = declared.Signature.TypeNote()
+            };
         if (evaluator.Describe(name) is not var (kind, signature)) return null;
         return new(signature ?? evaluator.FormOf(name)?.Signature, kind, evaluator.DocOf(name), evaluator.ExampleOf(name))
         {
@@ -532,7 +561,7 @@ public sealed partial class Completer(Evaluator evaluator)
             || typeName.All(c => char.IsLetterOrDigit(c) || c is '.' or '_' or '<' or '>' or ',');
         if (typed.Contains(':') || !isName) return Completions.None;
         return DotNet.TryFindType(ExpandAlias(typeName, text), out var type)
-            ? Matching(start, typed, DotNet.StaticMemberNames(type), kind: _ => "member")
+            ? Matching(start, typed, DotNet.StaticMemberNames(type), name => StaticDetail(type, name), _ => "member")
             : Matching(start, typed, StaticsWritten(text, Syntax.Of(text), ExpandAlias(typeName, text)), kind: _ => "member");
     }
 

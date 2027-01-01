@@ -97,8 +97,10 @@ export function createSignaturePanel(runtime, changed) {
     // Not asked while the panel is hidden, as it is for most of the time that a name is being typed.
     async function fillCard() {
         if (!calls.length) return;
-        const { name } = calls[selected];
-        const wanted = JSON.stringify([name, text]);
+        const { name, label } = calls[selected];
+        // The panel already says how the call is written, so the card does not say it again.
+        const said = label === `(${name})` || label.startsWith(`(${name} `);
+        const wanted = JSON.stringify([name, said, text]);
         if (wanted === carded) return;
         carded = wanted;
         const mine = ++asked;
@@ -109,10 +111,10 @@ export function createSignaturePanel(runtime, changed) {
             // the runtime has gone: there is just no card
         }
         if (mine !== asked) return;
-        const next = written ? JSON.stringify([name, written]) : '';
+        const next = written ? JSON.stringify([name, said, written]) : '';
         if (next === shownCard) return;
         shownCard = next;
-        card.replaceChildren(...written ? docCardOf(name, written, runtime.highlight) : []);
+        card.replaceChildren(...written ? docCardOf(name, written, runtime.highlight, { said }) : []);
         card.scrollTop = 0;
         changed();
     }

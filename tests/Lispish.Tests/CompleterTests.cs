@@ -250,12 +250,12 @@ public class CompleterTests
     {
         var (replaced, items) = Complete("(defclass C (property P ");
         Assert.Equal("", replaced);
-        Assert.Contains("int", items);
-        Assert.Contains("string", items);
+        Assert.Contains("Int32", items);
+        Assert.Contains("String", items);
         Assert.Contains("System", items); // to go on to a type of a namespace
         Assert.DoesNotContain("map", items);
         Assert.DoesNotContain("if", items);
-        Assert.Contains("int", Complete("(defclass C (property P in").Items);
+        Assert.Contains("Int32", Complete("(defclass C (property P in").Items);
         Assert.DoesNotContain("inc", Complete("(defclass C (property P in").Items);
     }
 
@@ -266,7 +266,7 @@ public class CompleterTests
         var (_, items) = Complete(text);
         Assert.Equal(["C", "IShape", "Person", "point"], items.Take(4).Order(StringComparer.Ordinal)); // C is the class being written, which may name itself
         Assert.Equal("class", Kinds(text)["Person"]);
-        Assert.Equal("int", items.Single(i => i == "int"));
+        Assert.Equal("Int32", items.Single(i => i == "Int32"));
     }
 
     [Fact]
@@ -294,7 +294,7 @@ public class CompleterTests
     public void ATypeAfterAKeywordOfAForm_IsCompletedWithTypes()
     {
         var items = Complete("(defexception MyError :base ").Items;
-        Assert.Contains("int", items);
+        Assert.Contains("Int32", items);
         Assert.DoesNotContain("map", items);
         Assert.Contains("map", Complete("(defexception MyError [ma").Items);
     }
@@ -302,7 +302,7 @@ public class CompleterTests
     [Fact]
     public void TheTypesOfAMutableDictAreCompletedWithTypes()
     {
-        Assert.Contains("int", Complete("(mutable-dict (string ").Items);
+        Assert.Contains("Int32", Complete("(mutable-dict (string ").Items);
         Assert.DoesNotContain("map", Complete("(mutable-dict (string ").Items);
         Assert.Contains("map", Complete("(mutable-dict (\"a\" (ma").Items);
     }
@@ -313,11 +313,11 @@ public class CompleterTests
     [Fact]
     public void TypesAreWrittenAfterTheNameOfAMethodsReturnAndOfAParameter()
     {
-        Assert.Contains("void", Complete("(defclass C (method M [this] ").Items);
-        Assert.Contains("int", Complete("(defclass C (method M [this (n ").Items);
-        Assert.Contains("int", Complete("(defclass C (static S [(n ").Items);
-        Assert.Contains("string", Complete("(defclass C (event E ").Items);
-        Assert.Contains("string", Complete("(defclass C (:extends ").Items);
+        Assert.Contains("Nothing", Complete("(defclass C (method M [this] ").Items);
+        Assert.Contains("Int32", Complete("(defclass C (method M [this (n ").Items);
+        Assert.Contains("Int32", Complete("(defclass C (static S [(n ").Items);
+        Assert.Contains("String", Complete("(defclass C (event E ").Items);
+        Assert.Contains("String", Complete("(defclass C (:extends ").Items);
         Assert.DoesNotContain("map", Complete("(defclass C (method M [this (n ").Items);
     }
 
@@ -327,8 +327,8 @@ public class CompleterTests
         Assert.DoesNotContain("int", Complete("(defclass C (property ").Items); // a name
         Assert.DoesNotContain("int", Complete("(defclass C (method M [this] void ").Items); // a body
         Assert.Contains("map", Complete("(defclass C (method M [this] void (ma").Items);
-        Assert.Contains("string", Complete("(new str").Items);
-        Assert.Contains("string", Complete("(cast str").Items);
+        Assert.Contains("String", Complete("(new str").Items);
+        Assert.Contains("String", Complete("(cast str").Items);
         Assert.DoesNotContain("map", Complete("(cast ").Items);
     }
 
@@ -349,7 +349,7 @@ public class CompleterTests
                 if (!FormHelp.IsTypeParameter(parameters[i], types)) continue;
                 var text = $"{prefix}({name} {string.Concat(parameters.Take(i).Select(_ => "x "))}";
                 var items = Complete(text).Items;
-                Assert.True(items.Contains("int") && !items.Contains("map"), $"Only types are offered for '{parameters[i]}' in {way}: {text}");
+                Assert.True(items.Contains("Int32") && !items.Contains("map"), $"Only types are offered for '{parameters[i]}' in {way}: {text}");
                 checkedAny++;
             }
         }

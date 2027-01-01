@@ -1,0 +1,9 @@
+error: Unknown value
+  ┌─ language-unknown-value.lsp:1:18
+  │
+1 │ (language :types :stict)
+  │                  ^^^^^^ :types does not take this
+
+Did you mean :strict?
+
+    (language :types :strict)

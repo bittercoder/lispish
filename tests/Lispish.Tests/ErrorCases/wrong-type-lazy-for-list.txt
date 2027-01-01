@@ -1,0 +1,17 @@
+error: Wrong type
+  ┌─ wrong-type-lazy-for-list.lsp:2:7
+  │
+1 │ (defn save [(xs :type (List Integer))] xs)
+  │                       -------------- xs is declared here
+2 │ (save (map inc (list 1 2 3)))
+  │       ^^^^^^^^^^^^^^^^^^^^^^ this is a lazy sequence
+
+save expects xs to be:
+
+    (List Integer)
+
+But it was given:
+
+    a lazy sequence, with no items made yet
+
+Declare xs as (Seq Integer), which takes any sequence.

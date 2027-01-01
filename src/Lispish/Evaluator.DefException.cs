@@ -14,7 +14,8 @@ public sealed partial class Evaluator
 
     private bool _loadingCore;
 
-    internal static (Symbol Name, bool HasBase) ReadDefexception(List form)
+    internal static (Symbol Name, bool HasBase, System.Collections.Generic.List<(Symbol Name, Symbol? Type)> Fields)
+        ReadDefexception(List form)
     {
         const string usage = "defexception expects (defexception Name [:base Type] [field...])";
         var hasBase = form.Count == 5 && form[2] is KeywordValue { Name: "base" };
@@ -22,12 +23,29 @@ public sealed partial class Evaluator
             || form[form.Count - 1] is not (List or VectorValue or NilValue))
             throw Misshapen(usage, form);
         if (hasBase && form[3] is not Symbol { Package: null }) throw Misshapen(usage, form);
-        return (name, hasBase);
+        var fields = new System.Collections.Generic.List<(Symbol Name, Symbol? Type)>();
+        foreach (var field in BindingList.Of(form[form.Count - 1], "defexception") ?? List.Empty)
+        {
+            var (written, typeName) = field switch
+            {
+                Symbol { Package: null } symbol => (symbol, null),
+                List { Count: 2, First: Symbol { Package: null } symbol } pair
+                    when pair[1] is Symbol { Package: null } type => (symbol, type),
+                _ => throw new EvalException(
+                    $"defexception: a field is a name or (name Type), got {field.ToSyntax()}", field.Position)
+            };
+            RequireIdentifier(written.Name, written);
+            if (fields.Any(f => f.Name.Name == written.Name))
+                throw new EvalException($"defexception: duplicate field: {written.Name}", written.Position);
+            fields.Add((written, typeName));
+        }
+
+        return (name, hasBase, fields);
     }
 
     internal Symbol EvalDefexception(List form, Environment env)
     {
-        var (name, hasBase) = ReadDefexception(form);
+        var (name, hasBase, declared) = ReadDefexception(form);
         var baseType = typeof(Exception);
         if (hasBase)
         {
@@ -50,19 +68,8 @@ public sealed partial class Evaluator
         foreach (var part in name.Name.Split('.')) RequireIdentifier(part, name);
 
         var fields = new System.Collections.Generic.List<(string Name, Type Type)>();
-        foreach (var field in BindingList.Of(form[form.Count - 1], "defexception") ?? List.Empty)
+        foreach (var (written, typeName) in declared)
         {
-            var (written, typeName) = field switch
-            {
-                Symbol { Package: null } symbol => (symbol, null),
-                List { Count: 2, First: Symbol { Package: null } symbol } pair
-                    when pair[1] is Symbol { Package: null } type => (symbol, type),
-                _ => throw new EvalException(
-                    $"defexception: a field is a name or (name Type), got {field.ToSyntax()}", field.Position)
-            };
-            RequireIdentifier(written.Name, written);
-            if (fields.Any(f => f.Name == written.Name))
-                throw new EvalException($"defexception: duplicate field: {written.Name}", written.Position);
             if (baseType.GetMember(written.Name).Length > 0)
                 throw new EvalException(
                     $"defexception: {DotNet.NameOf(baseType)} already has a member named {written.Name}",

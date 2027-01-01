@@ -99,13 +99,13 @@ Check such a value once, where it arrives. The functions that take an `Order` ca
 
 ## Turn on strict mode
 
-So far Lispish says nothing about code whose types it can't tell. Add `(strict)` at the top of the file, and
+So far Lispish says nothing about code whose types it can't tell. Add `(language :types :strict)` at the top of the file, and
 `lispish check` and your editor report it. The program runs as it did before.
 
 `strict-check` lists the same findings from inside a program. Here `cost` has lost the type of its parameter:
 
 ```lisp
-(strict)
+(language :types :strict)
 
 (defn cost [order] :returns Decimal
   (* 2.50M (:cups order)))
@@ -117,7 +117,7 @@ So far Lispish says nothing about code whose types it can't tell. Add `(strict)`
 This is the finished program. Strict mode has nothing to report.
 
 ```lisp
-(strict)
+(language :types :strict)
 
 (defenum Size :small :large)
 

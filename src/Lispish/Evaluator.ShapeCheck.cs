@@ -10,7 +10,8 @@ public sealed partial class Evaluator
     /// The names that the program defines, from <see cref="DefinedBy"/>, which may be those of a part, such as then.
     /// </param>
     /// <param name="own">Whether the program has something of its own by the name the form starts with.</param>
-    internal EvalException? ShapeError(List form, Environment env, bool own)
+    /// <param name="unions">The unions of records that the text has defined above, to which a defunion adds its own.</param>
+    internal EvalException? ShapeError(List form, Environment env, bool own, NotedUnions? unions = null)
     {
         if (form.IsEmpty || form.First is not Symbol { Package: null } head) return null;
 
@@ -29,11 +30,10 @@ public sealed partial class Evaluator
             switch (own ? null : Unprefixed(head.Name))
             {
                 case "defunion":
+                    CheckUnion(form, env, unions);
                     foreach (var part in form.Rest)
                         if (part is List { IsEmpty: false, First: KeywordValue { Name: "members" } } members)
                             CheckMembers("defunion", members.Rest);
-                        else if (env.TryLookup("%union-check-clause", out var clause))
-                            Invoke(clause, [part], form.Position, form);
                     break;
                 // Its clauses are checked by the functions that expanding it starts with, which run nothing of the program's.
                 case "defserver" or "defendpoints" when Unprefixed(head.Name) is { } macro:
@@ -52,6 +52,66 @@ public sealed partial class Evaluator
                 case { } word: CheckNamesBound(word, form); break;
             }
         });
+    }
+
+    // What the unions above this one in a text define, which running it would know of by their records.
+    [ThreadStatic] private static NotedUnions? _notedUnions;
+
+    internal sealed class NotedUnions
+    {
+        /// <summary>Whether the form being checked is one that the text runs as it loads.</summary>
+        public bool AtTop { get; set; }
+
+        public Dictionary<string, string> Cases { get; } = new(StringComparer.Ordinal);
+    }
+
+    // Set while a check expands a macro, which may be on the evaluator that a session runs on, so must leave no mark.
+    [ThreadStatic] private static bool _checking;
+
+    // Expanding defunion runs only the library's own code, which refuses what running would. What it expands to is read
+    // as running reads it.
+    private void CheckUnion(List form, Environment env, NotedUnions? unions)
+    {
+        if (!env.TryLookup("defunion", out var value) || value is not MacroValue macro) return;
+        (_notedUnions, _checking) = (unions, true);
+        try
+        {
+            if (Expand(macro, form, env) is not List code) return;
+            var cases = new System.Collections.Generic.List<string>();
+            string? union = null;
+            foreach (var part in code.Rest.OfType<List>())
+                switch (part is { IsEmpty: false, First: Symbol head } ? Unprefixed(head.Name) : null)
+                {
+                    case "defrecord":
+                        cases.Add(ReadDefrecord(part, env).Name.Name);
+                        CheckRecordMetadata(part);
+                        break;
+                    case "defunion-types": union = ReadDefunionTypes(part).Name.Name; break;
+                    case "%union-made" when part[2] is StringValue name: union = name.Value; break;
+                }
+
+            // One inside a function makes nothing until the function is called.
+            if (union is null || unions is not { AtTop: true }) return;
+            // A union replaces an earlier one of its name, so that one's cases are free again.
+            foreach (var old in unions.Cases.Where(c => c.Value == union).Select(c => c.Key).ToList())
+                unions.Cases.Remove(old);
+            foreach (var name in cases) unions.Cases[name] = union;
+        }
+        finally
+        {
+            (_notedUnions, _checking) = (null, false);
+        }
+    }
+
+    // (%noted-union case) is the union above that has the case, or nil, and (%noted-union? name) whether one is so named.
+    private void DefineNotedUnions()
+    {
+        DefineBuiltin("%noted-union", args =>
+            _notedUnions?.Cases.GetValueOrDefault(((StringValue)args[0]).Value) is { } union
+                ? new StringValue(union)
+                : NilValue.Instance);
+        DefineBuiltin("%noted-union?", args =>
+            Boolean(_notedUnions?.Cases.ContainsValue(((StringValue)args[0]).Value) == true));
     }
 
     private void CheckClauses(string macro, List form, Environment env)

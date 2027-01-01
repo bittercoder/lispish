@@ -21,7 +21,7 @@ internal static class Remembered
         for (; !cell.IsEmpty; cell = cell.Rest)
         {
             if (cell.Checked is TypeExpr mark && Covers(mark, item)) break;
-            if (!TypeRules.Accepts(cell.First, item, passes)) return false;
+            if (!Admit.Accepts(cell.First, item, passes)) return false;
         }
 
         // Where nothing had to be looked at there is nothing new to mark.
@@ -42,7 +42,7 @@ internal static class Remembered
         }
 
         for (var i = from; i < end; i++)
-            if (!TypeRules.Accepts(array[i], item, passes))
+            if (!Admit.Accepts(array[i], item, passes))
                 return false;
 
         // What is marked further on stays as narrow as it was; the whole is marked with what all of it fits.
@@ -71,8 +71,8 @@ internal static class Remembered
         var fits = mark.Arguments switch
         {
             [var key, var value] => added.All(e =>
-                TypeRules.Accepts(e.Key, key, passes) && TypeRules.Accepts(e.Value!, value, passes)),
-            [var item] => added.All(e => TypeRules.Accepts(e.Key, item, passes)),
+                Admit.Accepts(e.Key, key, passes) && Admit.Accepts(e.Value!, value, passes)),
+            [var item] => added.All(e => Admit.Accepts(e.Key, item, passes)),
             _ => false
         };
         if (fits) Wholes.AddOrUpdate(to, mark);
@@ -84,7 +84,7 @@ internal static class Remembered
     {
         var array = ImmutableCollectionsMarshal.AsArray(from)!;
         if (to.Length > 0 && Arrays.TryGetValue(array, out var mark) && mark.From == 0
-            && added.All(i => TypeRules.Accepts(i, mark.Item, passes)))
+            && added.All(i => Admit.Accepts(i, mark.Item, passes)))
             Arrays.AddOrUpdate(ImmutableCollectionsMarshal.AsArray(to)!, mark);
     }
 
@@ -97,7 +97,7 @@ internal static class Remembered
             if (at is ConsSequence cons)
             {
                 if (cons.Checked is TypeExpr mark && Covers(mark, item)) break;
-                if (!TypeRules.Accepts(cons.Head, item, passes)) return false;
+                if (!Admit.Accepts(cons.Head, item, passes)) return false;
                 at = cons.Tail;
                 continue;
             }

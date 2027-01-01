@@ -280,7 +280,7 @@ public sealed record CallSignature
     internal CallSignature With(IEnumerable<Parameter> written) => new(Name, written)
     {
         TypeVariables = TypeVariables, Result = Result, Effect = Effect, Knowledge = Knowledge, Doc = Doc,
-        DefinedAt = DefinedAt, CanDeclareResult = CanDeclareResult, IsFunction = IsFunction, IsAwaited = IsAwaited
+        DefinedAt = DefinedAt, Rules = Rules, CanDeclareResult = CanDeclareResult, IsFunction = IsFunction, IsAwaited = IsAwaited
     };
 
     /// <summary>What it does, or null if that was not written.</summary>
