@@ -170,17 +170,15 @@ internal sealed partial class Server
         // A name whose declared type is already reported as wrong is not reported again as unknown.
         private bool DeclaredByBadType(SExprBase code) => code switch
         {
-            Symbol symbol => Context.DeclarationOf(symbol) is { } at && at > 0 && Text[at - 1] == '('
-                && Parser.EndOfExpression(Text, at - 1) is { } end && Findings.Any(f => IsBadType(f, at, end)),
+            // Most files have no bad type, so the declaration is only looked for where one has been reported.
+            Symbol symbol => Findings.Exists(IsBadType) && Context.DeclarationOf(symbol) is { } at && at > 0
+                && Text[at - 1] == '(' && Parser.EndOfExpression(Text, at - 1) is { } end
+                && Findings.Exists(f => IsBadType(f) && f.Range.Start >= at && f.Range.Start < end),
             List list => list.Any(DeclaredByBadType),
             _ => false
         };
 
-        private bool IsBadType(Finding finding, int start, int end)
-        {
-            var offset = finding.Range.Start;
-            return finding.Code is "unknown-type" or "Bad type" && offset >= start && offset < end;
-        }
+        private static bool IsBadType(Finding finding) => finding.Code is "unknown-type" or "Bad type";
 
         private void Unknown(Symbol function, string parameter, TypeExpr wanted, SExprBase argument, SExprBase? threaded)
         {
