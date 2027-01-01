@@ -9,6 +9,10 @@ internal sealed partial class Server
     private void DishonestShapes(FileInfo file, string text, SourceLists lists, Report add)
     {
         Syntax? syntax = null;
+        // An example's names stand for values that it does not make, and the function standing in for a template was not
+        // written by anyone, so strict mode asks nothing of either.
+        var asked = _asksNothingMore;
+        _asksNothingMore = true;
         foreach (var definition in file.Definitions.Where(d => d is { Form: "defmacro", Broken: false }))
         {
             if (MacroShapes.In(text).GetValueOrDefault(definition.Name) is not { Typing: not null } shape
@@ -25,16 +29,14 @@ internal sealed partial class Server
                 for (var i = node.Start; i < node.End; i++)
                     if ((i < example.Start || i >= example.End) && blanked[i] != '\n') blanked[i] = ' ';
                 blanked.Append('\n').Append(text, node.Start, node.End - node.Start);
-                // An example's names stand for values that it does not make, so strict mode asks nothing of them.
                 foreach (var finding in TypeFindings(file, blanked.ToString())
-                             .Where(f => f.Code != "strict" && f.Range.Start >= example.Start && f.Range.End <= example.End))
+                             .Where(f => f.Range.Start >= example.Start && f.Range.End <= example.End))
                     add(finding.Range, finding.Message, finding.Severity, finding.Code!, whole: () => finding.Whole);
             }
 
             if (Standing(definition.Name, shape, text, node) is not { } standing) continue;
-            // What strict mode asks is of code that someone wrote, which the function standing in is not.
             foreach (var finding in TypeFindings(file, $"{text}\n{standing}")
-                         .Where(f => f.Code != "strict" && f.Range.Start > text.Length))
+                         .Where(f => f.Range.Start > text.Length))
             {
                 var message = $"the shape of {definition.Name} does not agree with its template: {Told(finding)}";
                 add(name, message, Warning, "shape-contradicts", whole: () => new Diagnostic("Shape does not agree")
@@ -45,6 +47,8 @@ internal sealed partial class Server
                 });
             }
         }
+
+        _asksNothingMore = asked;
     }
 
     // What a finding says where it is moved from the place that its other parts are of.

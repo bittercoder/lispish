@@ -234,7 +234,17 @@ internal sealed partial class Server
         using (_workspace.Lend(uri, closed.Text))
         {
             _formsFor.Clear();
-            found = Examine(uri, closed.Text);
+            // What only strict mode asks is about a program that is all there.
+            var asked = _asksNothingMore;
+            _asksNothingMore = true;
+            try
+            {
+                found = Examine(uri, closed.Text);
+            }
+            finally
+            {
+                _asksNothingMore = asked;
+            }
         }
 
         _formsFor.Clear();
@@ -247,9 +257,7 @@ internal sealed partial class Server
         var shape = Syntax.OfPiece(closed.Text);
         bool OfAnOpenForm(Finding f) => f.Code is "bad-form" or "wrong-arity"
             && InnermostList(shape.Top, f.Range) is { } list && closed.ReachesAdded(new TextRange(list.Start, list.End));
-        // Nor is what only strict mode asks, which is about a program that is all there.
-        return [.. found.Where(f => f.Severity <= Warning && IsWritten(f.Range) && !OfAnOpenForm(f)
-            && f.Code is not ("strict" or "may-be-nil" or "nil-lookup" or "other-case")).Select(f => f with
+        return [.. found.Where(f => f.Severity <= Warning && IsWritten(f.Range) && !OfAnOpenForm(f)).Select(f => f with
         {
             Range = Moved(f.Range),
             Whole = closed.IsUnmoved(f.Range.End) ? f.Whole : null,

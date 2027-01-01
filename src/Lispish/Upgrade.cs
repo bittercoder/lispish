@@ -115,8 +115,10 @@ internal static partial class Upgrade
         if (Parser.EndOfExpression(text, index.Offset(clauses[^1].Position)) is not { } end) return null;
         // A comment on the last clause's line stays with it.
         var newline = text.IndexOf('\n', end);
-        if (newline >= 0 && text[end..newline].TrimStart().StartsWith(';')) end = newline;
-        return text[..end] + "\n  " + LooseClause + text[end..];
+        if (newline >= 0 && text[end..newline].TrimStart().StartsWith(';'))
+            end = text[newline - 1] == '\r' ? newline - 1 : newline;
+        var ending = text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
+        return text[..end] + ending + "  " + LooseClause + text[end..];
     }
 
     private static int UpgradeLibrary(Library library, string target, TextWriter output)

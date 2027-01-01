@@ -25,6 +25,13 @@ public sealed class StrictModeTests
     [Fact]
     public void A_file_with_no_setting_is_strict() => Assert.NotEmpty(Found("(defn id [x] x)"));
 
+    [Theory]
+    [InlineData("(defmacro f [xs]\n  (declare (shape (:expr xs (List Integer))))\n  `(inc (first ~xs)))")]
+    [InlineData("(defn f [] :returns Integer (let [a 1] (set! a \"x\") 2))\n(foo")]
+    public void Strict_asks_nothing_of_code_that_nobody_finished_or_wrote(string source) =>
+        Assert.DoesNotContain(Server.ForCheck(() => new Evaluator()).CheckText("file:///check.lsp", source),
+            f => f.Code is "shape-contradicts" or "wrong-type");
+
     // The types added for strict mode are checked when these run.
     [Theory]
     [InlineData("(sort-by inc nil)")]

@@ -347,4 +347,17 @@ public sealed class UpgradeTests : IDisposable
             "(project p\n  (:lispish \"0.9\")\n  (:main \"app.lsp\") ; the start\n  (:language :types :loose)\n  )\n",
             Read("project.lsp"));
     }
+
+    [Fact]
+    public void The_added_setting_ends_its_line_as_the_file_does()
+    {
+        LispishVersion.Pretend("0.9.0");
+        Project("(project p\r\n  (:lispish \"0.8\")\r\n  (:main \"app.lsp\") ; main\r\n  )\r\n");
+
+        Assert.Equal(0, Upgrade().Code);
+
+        Assert.Equal(
+            "(project p\r\n  (:lispish \"0.9\")\r\n  (:main \"app.lsp\") ; main\r\n  (:language :types :loose)\r\n  )\r\n",
+            Read("project.lsp"));
+    }
 }
