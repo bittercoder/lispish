@@ -41,6 +41,14 @@ public class ShadowingTests
         Assert.Empty(Of(source, "undefined-symbol"));
     }
 
+    // A module's export is reached by its module's name, as in m/cond.
+    [Theory]
+    [InlineData("(module m (export cond))\n(defn cond [x] x)", 0)]
+    [InlineData("(module m (export cond))\n(defn cond [x] x)\n(cond true)", 1)]
+    [InlineData("(module m (export f))\n(defn cond [x] x)\n(defn f [] 1)", 1)]
+    public void AnExportThatItsModuleNeverCallsIsNot(string source, int warnings) =>
+        Assert.Equal(warnings, Of(source).Count);
+
     [Theory]
     [InlineData("(def if 1)")]
     [InlineData("(defn f [do] do)\n(f 1)")]
