@@ -25,7 +25,7 @@ internal sealed partial class Server
                 : symbol.Name.Split('.') is [var owner, var property]
                     && Property(new Symbol(owner) { Position = symbol.Position }, property) is { } held
                     ? held
-                    : OfSession(symbol);
+                    : OfSession(symbol) ?? OfLanguage(symbol);
             _typeSource.Property = Property;
             _typeSource.IsMacro = head =>
                 head.Position.IsKnown && byStart.TryGetValue(_index.Offset(head.Position), out var use) && !use.IsLocal

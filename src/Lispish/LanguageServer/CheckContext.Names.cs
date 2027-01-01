@@ -37,6 +37,18 @@ internal sealed partial class Server
                 ? new(type)
                 : null;
 
+        // What a global of the language holds, where the file and what it requires have nothing of the name.
+        private Inferred? OfLanguage(Symbol symbol)
+        {
+            if (symbol.Package is not null || DeclarationOf(symbol) is not null || file.Named(symbol.Name).Any()
+                || server._crossFile.OriginOf(file, symbol.Name) is not null)
+                return null;
+            if (symbol.Name == "*args*") return new(new NamedType("List", new NamedType("String")));
+            return Evaluator.ValueWithoutRunning(symbol.Name) is BuiltinFunction or ClosureValue or GenericFunction
+                ? new(new NamedType("Function"))
+                : null;
+        }
+
         // What names mean as types in a file. Those of no type are reported where asked, if every name can be told.
         public Func<Symbol, TypeExpr> Named(FileInfo from, SourceLists source, bool unknown = false, bool quiet = false)
         {
