@@ -159,7 +159,7 @@ internal static class Remembered
         (IntersectionType x, IntersectionType y) => AllSame(x.All, y.All),
         (ValuesType x, ValuesType y) => x.Open == y.Open && x.Values.SequenceEqual(y.Values),
         (TupleType x, TupleType y) => AllSame(x.Items, y.Items),
-        (FunctionType x, FunctionType y) => x.ToString() == y.ToString(),
+        (FunctionType x, FunctionType y) => x.Equals(y),
         (ShapeType x, ShapeType y) => x.Entries.Count == y.Entries.Count && x.Entries.Zip(y.Entries)
             .All(p => p.First.Key == p.Second.Key && p.First.Optional == p.Second.Optional && Same(p.First.Type, p.Second.Type)),
         (BoundedType x, BoundedType y) => x.Bounds.Count == y.Bounds.Count && Same(x.Type, y.Type)

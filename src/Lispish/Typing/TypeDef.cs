@@ -92,11 +92,14 @@ internal sealed class TypeDef : IEquatable<TypeDef>
 
     /// <summary>Whether both declare the same, wherever each was read from.</summary>
     public bool Equals(TypeDef? other) =>
-        ReferenceEquals(this, other) || other is not null && ToString() == other.ToString();
+        ReferenceEquals(this, other) || other is not null && Kind == other.Kind && Module == other.Module
+        && Name == other.Name && Parameters.SequenceEqual(other.Parameters) && Members.SequenceEqual(other.Members)
+        && Cases.Count == other.Cases.Count && Cases.Zip(other.Cases).All(p => p.First.Name == p.Second.Name
+            && p.First.Fields.SequenceEqual(p.Second.Fields) && Equals(p.First.As, p.Second.As));
 
     public override bool Equals(object? obj) => Equals(obj as TypeDef);
 
-    public override int GetHashCode() => ToString().GetHashCode(StringComparison.Ordinal);
+    public override int GetHashCode() => HashCode.Combine(Kind, Module, Name);
 }
 
 /// <summary>What a type leads to where it is declared.</summary>

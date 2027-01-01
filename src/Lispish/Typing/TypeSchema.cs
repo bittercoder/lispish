@@ -43,7 +43,7 @@ internal static class TypeSchema
     /// <summary>The attribute for a member of a type, or null where the carrier says all there is to say.</summary>
     public static CustomAttributeBuilder? Member(TypeExpr type, TypeDef? within, Func<TypeDef, Type?> classOf)
     {
-        if (type is NamedType { Arguments.Count: 0, Declared: null } plain && plain.ToString() == plain.Name && CarrierSaysAll(plain.Name))
+        if (type is NamedType { Arguments.Count: 0, Declared: null } plain && plain.Alias is null && !plain.Name.Contains('#') && CarrierSaysAll(plain.Name))
             return null;
         var writer = new Writer(within, classOf);
         return writer.Attribute(writer.Write(type));
@@ -80,7 +80,7 @@ internal static class TypeSchema
             if (type is DeclaredType declared) return ByName(Text(declared.Name), declared.Arguments);
             var written = Spelled(type);
             // A name that deftype gave, or the declaration that a choice is of, is how it is shown.
-            return type.ToString() == type.WorkedOut ? written : $"(%as {Text(type.ToString())} {written})";
+            return type.Alias is null ? written : $"(%as {Text(type.ToString())} {written})";
         }
 
         private string Reference(TypeExpr type, TypeDefUse use)
@@ -152,7 +152,7 @@ internal static class TypeSchema
             {
                 var head = string.Join(' ', named.Arguments.Select(Write).Prepend(named.Name));
                 var written = $"({string.Join(' ', bounds.Prepend(head))})";
-                return bounded.Type.ToString() == bounded.Type.WorkedOut ? written : $"(%as {Text(bounded.WorkedOut)} {written})";
+                return bounded.Type.Alias is null ? written : $"(%as {Text(bounded.WorkedOut)} {written})";
             }
 
             return $"(%bounded {Write(bounded.Type)} {string.Join(' ', bounds)})";

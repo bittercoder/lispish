@@ -26,7 +26,8 @@ internal static class Relations
                 var parts = all.All.Select(t => Relate(t, wanted)).ToList();
                 return parts.Any(p => p.Answer == Answer.Yes) ? Verdict.Yes
                     : parts.Any(p => p.Answer == Answer.No) ? No(given, wanted)
-                    : parts[0];
+                    // A refusal is told whichever type of the and gives it.
+                    : parts.OrderByDescending(IsRefusal).First();
             case (BoundedType bounded, _):
                 return Relate(bounded.Type, wanted);
             case (WhereType where, _):
@@ -88,18 +89,11 @@ internal static class Relations
         ReferenceEquals(a, b) || a.GetType() == b.GetType() && a.Equals(b) && a.WorkedOut == b.WorkedOut && (a, b) switch
         {
             // Two declarations can be written alike, as two modules' Shape are.
-            (NamedType x, NamedType y) => x.Name == y.Name && Equals(x.Declared?.Definition, y.Declared?.Definition)
-                && x.Arguments.Count == y.Arguments.Count && x.Arguments.Zip(y.Arguments).All(p => Same(p.First, p.Second)),
-            (RecordStaticType x, RecordStaticType y) => !OfTwoModules(x.Module, y.Module),
-            (ValuesType x, ValuesType y) => x.IsEnum == y.IsEnum,
-            (TypeVariable x, TypeVariable y) => x.Constraints.SequenceEqual(y.Constraints),
+            (NamedType x, NamedType y) => Equals(x.Declared?.Definition, y.Declared?.Definition)
+                && x.Arguments.Zip(y.Arguments).All(p => Same(p.First, p.Second)),
             (DeclaredType x, DeclaredType y) => ReferenceEquals(x.Record, y.Record),
             _ => true
         };
-
-    // Records of one name in two modules are two types. A module that is not known rules nothing out.
-    private static bool OfTwoModules(string? one, string? other) =>
-        one is { Length: > 0 } && other is { Length: > 0 } && one != other;
 
     // The types of which the run asks nothing.
     private static bool IsUnknown(TypeExpr type) =>
@@ -371,6 +365,7 @@ internal static class Relations
             DeclaredType { Record: { } record } declared => new(record.Name, record.Sum, declared.Arguments, record),
             DeclaredType { Protocol: null, Declared.Definition: { Kind: TypeDefKind.Sum } sum } declared =>
                 new(null, sum, declared.Arguments),
+            DeclaredType { Protocol: null, Record: null, Declared: null } union => new(union.Name, null, []) { Unsure = true },
             RecordStaticType known => new(known.Name,
                 known.Declared?.Definition is { Kind: TypeDefKind.Sum } sum ? sum : null, known.Declared?.Arguments ?? [])
                 { Module = known.Module },
@@ -382,13 +377,15 @@ internal static class Relations
 
     private static Verdict Records(RecordFacts given, RecordFacts wanted, TypeExpr held, TypeExpr asked)
     {
+        // A union that is given only by its name has the cases that are said to be of it.
+        if (wanted is { Unsure: true, Sum: null } && given.Sum?.Name == wanted.Name) return Verdict.Yes;
         if (given.Unsure || wanted.Unsure)
             return given.Name == wanted.Name && wanted.Sum is null
                 ? Verdict.Yes
                 : Maybe(ReasonKind.Unknown, held, asked);
 
         if (given.Name is { } name && wanted.Name is { } other && name != other
-            || OfTwoModules(given.Module, wanted.Module)
+            || TypeExpr.OfTwoModules(given.Module, wanted.Module)
             || given.Record is not null && wanted.Record is not null && given.Record != wanted.Record
             || given.Sum is { } sum && wanted.Sum is { } of && !SumTypes.SameDefinition(sum, of)
             || wanted.Sum is not null && given.Sum is null && given.Record is not null
