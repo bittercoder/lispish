@@ -8,11 +8,10 @@ public sealed partial class Evaluator
     internal SExprBase Expect(SExprBase type, SExprBase written, Environment env)
     {
         var asked = ReadType(type, env);
-        // What a fault is said of is only made where it may be needed, unless making it can itself report one.
-        if (type is not Symbol) MatchArg.RequireResult(type, isResult: false);
-        var declared = asked is MatchType ? Declare(TheValue, type, asked, type) : null;
+        // Only a written form can make Declare report a fault, so for a name it waits until a fault needs it.
+        var declared = type is Symbol ? null : Declare(TheValue, type, asked, type);
         var value = Eval(written, env);
-        if (declared is null && RunsNoTest(value, asked) && Admit.Accepts(value, asked)) return Converted(value, asked);
+        if (RunsNoTest(value, asked) && Admit.Accepts(value, asked)) return Converted(value, asked);
         declared = (declared ?? Declare(TheValue, type, asked, type)) with { At = default };
         if (TryAdmit("expect", declared, value, env, written.Position, out var bound)) return bound;
         throw WrongInside("expect", TheValue, declared, value, env, written, written.Position)

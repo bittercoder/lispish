@@ -2,35 +2,10 @@ namespace Lispish.Tests;
 
 public class TypedCallAllocationTests
 {
-    private static long Fib(string definition)
-    {
-        using var evaluator = new Evaluator();
-        evaluator.EvalAll(definition);
-        var call = Parser.Parse("(fib 12)");
-        return Allocations.Of(() => evaluator.Eval(call));
-    }
-
     // (fib 12) makes 465 calls.
     private const int Calls = 465;
 
-    [Fact]
-    public void DeclaredParametersAllocateNothing()
-    {
-        var plain = Fib("(defn fib [n] (if (< n 2) n (+ (fib (- n 1)) (fib (- n 2)))))");
-        var typed = Fib("(defn fib [(n :type Integer)] (if (< n 2) n (+ (fib (- n 1)) (fib (- n 2)))))");
-
-        Assert.InRange((typed - plain) / Calls, 0, 8);
-    }
-
-    // What is left is the note that the result is still to be checked.
-    [Fact]
-    public void ADeclaredResultAllocatesOnlyWhatRemembersIt()
-    {
-        var plain = Fib("(defn fib [n] (if (< n 2) n (+ (fib (- n 1)) (fib (- n 2)))))");
-        var typed = Fib("(defn fib [n] :returns Integer (if (< n 2) n (+ (fib (- n 1)) (fib (- n 2)))))");
-
-        Assert.InRange((typed - plain) / Calls, 0, 64);
-    }
+    private const string PlainFib = "(defn fib [n] (if (< n 2) n (+ (fib (- n 1)) (fib (- n 2)))))";
 
     private static long Extra(string declarations, string plain, string typed, string call)
     {
@@ -45,10 +20,30 @@ public class TypedCallAllocationTests
         return Of(typed) - Of(plain);
     }
 
+    [Fact]
+    public void DeclaredParametersAllocateNothing()
+    {
+        var extra = Extra("", PlainFib, "(defn fib [(n :type Integer)] (if (< n 2) n (+ (fib (- n 1)) (fib (- n 2)))))",
+            "(fib 12)");
+
+        Assert.InRange(extra / Calls, 0, 8);
+    }
+
+    // What is left is the note that the result is still to be checked.
+    [Fact]
+    public void ADeclaredResultAllocatesOnlyWhatRemembersIt()
+    {
+        var extra = Extra("", PlainFib,
+            "(defn fib [n] :returns Integer (if (< n 2) n (+ (fib (- n 1)) (fib (- n 2)))))", "(fib 12)");
+
+        Assert.InRange(extra / Calls, 0, 64);
+    }
+
     [Theory]
     [InlineData("(defunion shape (circle r) (dot))", "shape", "(circle 1)")]
     [InlineData("(defrecord item [n])", "item", "(item 1)")]
     [InlineData("(defunion Box<A> (empty) (full (v :type A)))", "(Box Int32)", "(full 1)")]
+    [InlineData("", "(or Integer nil)", "1")]
     public void AParameterOfARecordOrUnionAllocatesNothing(string declaration, string type, string value)
     {
         var extra = Extra(declaration + "(def x " + value + ")", "(defn f [a] a)",
@@ -68,7 +63,7 @@ public class TypedCallAllocationTests
     }
 }
 
-// A check that is answered without running anything refuses what it refused before.
+// Checks that are answered without running anything.
 public class CheapTypeCheckTests
 {
     [Theory]

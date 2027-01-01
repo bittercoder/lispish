@@ -341,7 +341,7 @@ public sealed partial class Evaluator
     private static readonly FrozenDictionary<string, (TypeExpr Type, string Test)> PlainTypes = BuiltInType.All.Keys
         .ToFrozenDictionary(name => name, name => ((TypeExpr)new NamedType(name), name + "?"), StringComparer.Ordinal);
 
-    // A built-in type's name that nothing in scope gives another meaning, found without allocating, as expect reads its
+    // A built-in type's name that nothing in scope gives another meaning, as TypeInScope would find it, found without allocating, as expect reads its
     // type each time that it is run.
     private static TypeExpr? PlainType(Symbol written, Environment env)
     {
@@ -516,8 +516,17 @@ public sealed partial class Evaluator
         DeclaredType declared => Admit.IsOfOwnUnion(value, declared) && IsMarked(value, declared.Arguments),
         _ when TypeArguments.SumOf(type) is { } use => TypeArguments.IsOf(value, use) && IsMarked(value, use.Arguments),
         NamedType named => named.Arguments.Count == 0,
+        UnionType union => NoneRunsTest(value, union.Choices),
         _ => false
     };
+
+    private static bool NoneRunsTest(SExprBase value, IReadOnlyList<TypeExpr> choices)
+    {
+        for (var i = 0; i < choices.Count; i++)
+            if (!RunsNoTest(value, choices[i]))
+                return false;
+        return true;
+    }
 
     private static bool IsMarked(SExprBase value, IReadOnlyList<TypeExpr> arguments) => arguments.Count == 0
         || value is RecordValue { CheckedFor: { } marked } && TypeArguments.Covers(marked, arguments);
