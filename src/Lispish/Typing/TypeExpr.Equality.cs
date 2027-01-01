@@ -47,15 +47,42 @@ public abstract partial class TypeExpr
         ? definition.Module
         : null;
 
-    // As each is written, with the module before those that would otherwise read alike.
-    private protected static IEnumerable<string> Distinguished(IReadOnlyList<TypeExpr> types)
+    // The names being written by this thread's outermost ToString.
+    [ThreadStatic] private static Names? _writing;
+
+    // With the module before each name that two modules declare, wherever in the type the two are.
+    private string Written()
     {
-        var written = types.Select(t => t.ToString()!).ToList();
-        if (written.Distinct().Count() == written.Count) return written;
-        return written.Select((one, i) => types[i].Module is { Length: > 0 } module
-            && written.Where((other, j) => other == one && !types[j].Equals(types[i])).Any()
-                ? $"{module}/{one}"
-                : one);
+        if (_writing is { } within) return Written(within);
+        var names = _writing = new Names();
+        try
+        {
+            var written = Written(names);
+            if (names.Shared.Count == 0) return written;
+            names.Qualify = true;
+            return Written(names);
+        }
+        finally
+        {
+            _writing = null;
+        }
+    }
+
+    private string Written(Names names)
+    {
+        var written = Spelling.Alias ?? Spelled();
+        if (Atom is not { } atom || Module is not { Length: > 0 } module) return written;
+        var name = Unnumbered(atom.Name);
+        if (!names.Modules.TryAdd(name, module) && names.Modules[name] != module) names.Shared.Add(name);
+        if (!names.Qualify || !names.Shared.Contains(name)) return written;
+        return written.StartsWith('(') ? $"({module}/{written[1..]}" : $"{module}/{written}";
+    }
+
+    private sealed class Names
+    {
+        public Dictionary<string, string> Modules { get; } = new(StringComparer.Ordinal);
+        public HashSet<string> Shared { get; } = new(StringComparer.Ordinal);
+        public bool Qualify;
     }
 
     // Types of one name in two modules are two types. A module that is not known rules nothing out.

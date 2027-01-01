@@ -204,6 +204,10 @@ public sealed partial class Evaluator
     // The union that a name stands for where it is written: that of the module, or else the only one of the name.
     private RecordUnion? FindUnion(string name, Environment env)
     {
+        // A declaration that is in scope says which module's it is, whatever it is called here.
+        if (env.LookupDeclaration(name) is { Kind: TypeDefKind.Sum } declared
+            && _unions.TryGetValue((declared.Module, declared.Name), out var union))
+            return union;
         name = name[(name.LastIndexOf('/') + 1)..];
         if (_unions.TryGetValue((env.ModuleName ?? "", name), out var own)) return own;
         var found = _unions.Where(u => u.Key.Name == name).Take(2).ToList();
@@ -213,7 +217,8 @@ public sealed partial class Evaluator
     // The class of the record or union of records that a name stands for, or null.
     private Type? RecordClass(string name, Environment env) =>
         env.TryLookupType(name, out var record) ? record.ClrType()
-        : FindUnion(name, env) is { } union && env.TryLookup(name + "?", out _) ? ClassOf(union)
+        : FindUnion(name, env) is { } union
+          && (env.LookupDeclaration(name) is not null || env.TryLookup(name + "?", out _)) ? ClassOf(union)
         : null;
 
     private readonly ConcurrentDictionary<Type, string> _recordClassNames = new();
@@ -223,15 +228,24 @@ public sealed partial class Evaluator
     {
         if (!TypeNames.TrySplitGeneric(written, out _, out var arguments)) return null;
         var name = WithoutTypeArguments(written);
-        return _genericUnions.TryGetValue((env.ModuleName ?? "", name), out var variables)
+        var key = FindUnion(name, env) is { } union ? (union.Space ?? "", union.Name) : (env.ModuleName ?? "", name);
+        return _genericUnions.TryGetValue(key, out var variables)
                && variables.Count == arguments.Count
-               && arguments.All(a => BuiltInType.All.ContainsKey(a)
-                                     || DotNet.TryFindType(ExpandArgument(a, env, null, null), out _))
+               && arguments.All(a => NamesAType(a, env))
             ? name
             : null;
     }
 
-    // The name that the class of a record or union of records is found by, where a .NET type's name is written.
+    // Whether a union can be applied to what is written, which may be a Lispish type that .NET has no name for.
+    private bool NamesAType(string written, Environment env)
+    {
+        if (BuiltInType.All.ContainsKey(written)) return true;
+        if (TypeNames.TrySplitGeneric(written, out _, out var arguments)
+            && BuiltInType.All.ContainsKey(WithoutTypeArguments(written)))
+            return arguments.All(a => NamesAType(a, env));
+        return DotNet.TryFindType(ExpandArgument(written, env, null, null), out _);
+    }
+
     internal string? RecordClassName(string name, Environment env)
     {
         if (BuiltInType.All.ContainsKey(name)) return null;

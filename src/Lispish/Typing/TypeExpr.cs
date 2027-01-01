@@ -17,7 +17,7 @@ public abstract partial class TypeExpr : IEquatable<TypeExpr>
     internal TypeSpelling Spelling { get; private set; } = TypeSpelling.Plain;
 
     /// <summary>The type as a program writes it: by the name that <c>deftype</c> gave it, if it has one.</summary>
-    public sealed override string ToString() => Spelling.Alias ?? Spelled();
+    public sealed override string ToString() => Written();
 
     private protected abstract string Spelled();
 
@@ -207,7 +207,7 @@ public sealed class UnionType(params TypeExpr[] choices) : TypeExpr
     public IReadOnlyList<TypeExpr> Choices { get; } = choices;
 
     /// <inheritdoc/>
-    private protected override string Spelled() => Applied("or", Distinguished(Choices));
+    private protected override string Spelled() => Applied("or", Choices);
 
     private protected override bool SameParts(TypeExpr other) => other is UnionType union && Choices.SequenceEqual(union.Choices);
 
