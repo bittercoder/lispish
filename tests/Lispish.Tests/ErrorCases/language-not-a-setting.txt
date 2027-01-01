@@ -1,0 +1,7 @@
+error: Not a setting
+  ┌─ language-not-a-setting.lsp:1:11
+  │
+1 │ (language types :strict)
+  │           ^^^^^ this is not the name of a setting
+
+A setting is a name and a value, as in (language :types :strict).

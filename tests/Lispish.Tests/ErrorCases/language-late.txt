@@ -1,0 +1,12 @@
+error: Language settings written late
+  ┌─ language-late.lsp:2:1
+  │
+1 │ (println "hi")
+  │ -------------- the first form
+2 │ (language :types :strict)
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^ this comes after another form
+
+Move it to the top of the file, after (module ...) if there is one.
+
+    (language :types :strict)
+    (println "hi")

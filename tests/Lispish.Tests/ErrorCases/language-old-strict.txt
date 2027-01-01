@@ -1,0 +1,9 @@
+error: Old form
+  ┌─ language-old-strict.lsp:1:2
+  │
+1 │ (strict)
+  │  ^^^^^^ this is written (language :types :strict)
+
+Write it as:
+
+    (language :types :strict)

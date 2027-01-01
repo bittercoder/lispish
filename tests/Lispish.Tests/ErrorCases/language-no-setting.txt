@@ -1,0 +1,7 @@
+error: Missing setting
+  ┌─ language-no-setting.lsp:1:1
+  │
+1 │ (language)
+  │ ^^^^^^^^^^ no setting is given here
+
+Write a name and a value, as in (language :types :strict).

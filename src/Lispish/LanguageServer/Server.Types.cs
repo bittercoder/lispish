@@ -37,7 +37,7 @@ internal sealed partial class Server
         var typeSource = new TypeSource();
         var called = new Dictionary<string, RecordStaticType?>(StringComparer.Ordinal);
         // A question is of the types alone, whatever mode its file is in.
-        var strict = question is null && SeverityOf("strict", Error) > 0 && IsStrict(file, lists);
+        var strict = question is null && SeverityOf("strict", Error) > 0 && IsStrict(file, text, lists);
         var inference = new Inference(typeSource) { Reassigned = reassigned, Strict = strict };
 
         void Emit(Diagnostic diagnostic, SourcePosition position, string detail, string code)
@@ -784,14 +784,12 @@ internal sealed partial class Server
                 && !baseCalls.Contains(form))
                 inference.TypeOf(form);
 
-        // One that is inside something does not turn the mode on, so it is said wherever it is.
+        // A clause that is not at the start says nothing, so it is said wherever it is.
         foreach (var (form, headIsLocal, _, span) in judged)
-            if (!headIsLocal && form.First is Symbol { Name: "strict" } word && typeSource.IsLanguage(word)
-                && syntax.Top.All(n => n.Start != span.Start))
-            {
-                var wrong = Evaluator.StrictOutOfPlace(form);
+            if (!headIsLocal && form.First is Symbol head && Evaluator.Unprefixed(head.Name) == "language"
+                && typeSource.IsLanguage(head)
+                && LanguageClause.Misplaced(form, text, span.Start) is { } wrong)
                 Emit(wrong.Diagnostic, wrong.Position, wrong.Detail, "bad-form");
-            }
 
         if (strict)
             StrictRules(new StrictFile(file, text, index, lists, resolver, inference, typeSource, KnownAs, DeclarationOf,

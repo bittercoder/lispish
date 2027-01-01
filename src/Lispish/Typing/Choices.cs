@@ -5,6 +5,8 @@ internal static class Choices
 {
     public static readonly ValuesType SharingModes = Keywords("off", "warn", "strict");
 
+    public static readonly ValuesType TypeModes = Keywords("strict", "loose");
+
     public static readonly ValuesType ErrorModes = Keywords("fail", "continue");
 
     public static readonly ValuesType ChannelPolicies = Keywords("drop", "slide");

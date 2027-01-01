@@ -292,4 +292,14 @@ public sealed class UpgradeTests : IDisposable
         Assert.Contains("is not a version", errors);
         Assert.Equal(wrong, Read("project.lsp"));
     }
+
+    [Fact]
+    public void The_old_strict_clause_is_written_as_language_settings()
+    {
+        Project($"(project p\n  (:lispish \"{LispishVersion.Current}\")\n  (:main \"app.lsp\")\n  (:strict)) ; kept");
+        var (code, output, _) = Upgrade(LispishVersion.Current);
+        Assert.Equal(0, code);
+        Assert.Contains("(:strict) is now (:language :types :strict)", output);
+        Assert.EndsWith("(:language :types :strict)) ; kept", Read("project.lsp"));
+    }
 }

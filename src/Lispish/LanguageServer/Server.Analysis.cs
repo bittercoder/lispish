@@ -104,6 +104,29 @@ internal sealed partial class Server
     private IReadOnlyList<Finding> FindingsOf(string uri, string text) =>
         _findings.TryGetValue(uri, out var last) && last.Text == text ? last.Findings : Examine(uri, text);
 
+    // The clauses of a project.lsp that say how its files are judged, which nothing else of an editor's would report.
+    private void AddProjectLanguageProblems(List<Finding> findings, string text)
+    {
+        IReadOnlyList<SExprBase> forms;
+        try
+        {
+            forms = new SourceLists(text).Forms;
+        }
+        catch (ParseException)
+        {
+            return;
+        }
+
+        if (forms is not [List { IsEmpty: false, First: Symbol { Name: "project" } } project, ..]) return;
+        foreach (var clause in project.Rest.OfType<List>())
+        {
+            if (clause is not { IsEmpty: false, First: KeywordValue { Name: "language" or "strict" } word }) continue;
+            var error = word.Name == "strict" ? Project.RetiredStrict(clause) : LanguageClause.Wrong(clause, inProject: true);
+            if (error is not null && SeverityOf("bad-form", Error) is > 0 and var severity)
+                findings.Add(Diagnostics.From(text, error.Diagnostic, error.Position, error.Detail, severity, "bad-form"));
+        }
+    }
+
     private List<Finding> Examine(string uri, string text)
     {
         _scopes.Clear();
@@ -112,7 +135,11 @@ internal sealed partial class Server
         var result = Diagnostics.Of(text);
         if (result.Count > 0) return result;
         // A project file is data, which check reads and does not look through for names.
-        if (uri.EndsWith("/" + Project.FileName, StringComparison.OrdinalIgnoreCase)) return result;
+        if (uri.EndsWith("/" + Project.FileName, StringComparison.OrdinalIgnoreCase))
+        {
+            AddProjectLanguageProblems(result, text);
+            return result;
+        }
         AddFlowProblems(result, text);
         if (_workspace.Find(uri) is not { } file || ResolverOf(uri, text) is not { } resolver)
             return result;

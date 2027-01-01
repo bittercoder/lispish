@@ -30,7 +30,7 @@ internal static partial class CoreEvalContext
         internal SExprBase Unknowns(Symbol? module) => context.Evaluator.Unknowns(module, context.WrittenIn);
         internal SExprBase StrictCheck(Symbol? module, SourcePosition at) =>
             context.Evaluator.StrictCheck(module, context.WrittenIn, at);
-        internal void RequireTopLevel(List form) => context.Evaluator.RequireTopLevel(form, context.WrittenIn);
+        internal void RequireLanguagePlace(List form) => context.Evaluator.RequireLanguagePlace(form, context.WrittenIn);
 
         /// <summary>The value of an expression in this scope.</summary>
         internal SExprBase Eval(SExprBase expression) => context.Evaluator.Eval(expression, context.WrittenIn);

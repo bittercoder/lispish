@@ -1,10 +1,10 @@
 # Strict mode
 
 Strict mode asks `lispish check` and your editor to report code whose types can't be told before it runs. Turn it on for
-one file with `(strict)` at the top:
+one file with `(language :types :strict)` at the top:
 
 ```lisp
-(strict)
+(language :types :strict)
 
 (defn total [(prices :type (List Integer))] :returns Integer
   (reduce + 0 prices))
@@ -12,8 +12,21 @@ one file with `(strict)` at the top:
 (total (list 3 4))   ;=> 7
 ```
 
-To turn it on for every file of a [project](projects.md), add `(:strict)` to `project.lsp`. A program runs the same way
-in strict mode as out of it.
+To turn it on for every file of a [project](projects.md), add `(:language :types :strict)` to `project.lsp`. A program
+runs the same way in strict mode as out of it.
+
+## Language settings
+
+`language` takes names and values in pairs. `:types` is the only setting so far, and it is `:strict` or `:loose`.
+`:loose` is the default.
+
+A file's `(language ...)` is its first form, or the one straight after `(module ...)`. It overrides the project's
+`(:language ...)`. Each file is judged by its own settings, so a strict project reports nothing about the code of a
+library it uses.
+
+```lisp no-run
+(language :types :loose)   ; this file only, in a strict project
+```
 
 ## Function results
 

@@ -1,0 +1,7 @@
+error: Setting without a value
+  ┌─ language-no-value.lsp:1:11
+  │
+1 │ (language :types)
+  │           ^^^^^^ :types has no value
+
+Write :strict or :loose after it.

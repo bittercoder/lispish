@@ -1,0 +1,9 @@
+error: Unknown setting
+  ┌─ language-unknown-setting.lsp:1:11
+  │
+1 │ (language :type :strict)
+  │           ^^^^^ there is no :type setting
+
+Did you mean :types?
+
+    (language :types :strict)
