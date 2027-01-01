@@ -361,11 +361,14 @@ internal sealed partial class Inference(ITypeSource source)
                 if (arguments is [_, KeywordValue key, ..] && arguments.Length <= 3
                     && Intersection.ShapeIn(TypeSubstitution.WithoutNil(target.Type)) is not null)
                     return Got(key, target, arguments);
-                if (target.Type is NamedType { Name: "Map", Arguments: [_, var value] })
-                    return arguments.Length == 2 && !value.Equals(TypeExpr.Any)
-                        ? target with { Type = TypeSubstitution.Union(value, TypeExpr.Nil) }
-                        : null;
-                return null;
+                var under = target.Type switch
+                {
+                    NamedType { Name: "Map", Arguments: [_, var value] } => value,
+                    NamedType { Name: "Vector", Arguments: [var element] } when arguments.Length == 3 => element,
+                    _ => null
+                };
+                return under is null || under.Equals(TypeExpr.Any) ? null
+                    : OrMissing(target with { Type = under }, arguments.Length > 2 ? arguments[2] : null, "get");
             default:
                 return null;
         }
@@ -375,8 +378,7 @@ internal sealed partial class Inference(ITypeSource source)
     private Inferred? Got(KeywordValue key, Inferred target, SExprBase[] arguments)
     {
         if (Field(key, target, arguments[0], key.Position) is not { } held) return null;
-        if (arguments.Length == 3)
-            return TypeOf(arguments[2]) is { } fallback ? held with { Type = Unify.Join(held.Type, fallback.Type) } : null;
+        if (arguments.Length == 3) return OrMissing(held, arguments[2], "get");
         // get of nil, or of a key that may be left out, gives nil, and strict mode does not yet report what may be nil,
         // so that is left unknown.
         var bare = TypeSubstitution.WithoutNil(target.Type);
