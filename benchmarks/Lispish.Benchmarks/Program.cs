@@ -31,6 +31,13 @@ if (args is ["--program", var program, .. var rest])
     return;
 }
 
+// --types [functions]: what typed calls, checking and completion cost.
+if (args is ["--types", .. var size])
+{
+    Types.Measure(size is [var n] ? int.Parse(n) : 1000);
+    return;
+}
+
 if (args is ["--web-startup"])
 {
     await Web.Startup();
