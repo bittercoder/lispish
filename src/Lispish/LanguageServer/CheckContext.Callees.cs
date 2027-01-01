@@ -20,6 +20,9 @@ internal sealed partial class Server
             return _called[name] = types?.GetValueOrDefault(own) as RecordStaticType;
         }
 
+        public (ClosureValue Closure, bool Macro)? CalleeOnce(string name) =>
+            _callees.TryGetValue(name, out var known) ? known : _callees[name] = Callee(name);
+
         public CallSignature? LibraryOnce(string name) =>
             _libraries.TryGetValue(name, out var known) ? known : _libraries[name] = Library(name);
 
@@ -63,7 +66,7 @@ internal sealed partial class Server
         }
 
         // What a name calls, where there is one thing that it can be.
-        public (ClosureValue Closure, bool Macro)? Callee(string name)
+        private (ClosureValue Closure, bool Macro)? Callee(string name)
         {
             var origin = server._crossFile.OriginOf(file, name);
             // What ships with Lispish has its types in the tables, which its source only adds to for options.
@@ -131,9 +134,9 @@ internal sealed partial class Server
                 _ when DefinitionHeads.IsDefine(word) && form[1] is List { IsEmpty: false } signature =>
                     ((signature.First as Symbol)?.Name, TextDefinition.Parameters(form, word)),
                 // (def name (fn [a] a)) names what it defines.
-                _ when DefinitionHeads.IsDefine(word) && form.Count == 3 && form[2] is List { Count: >= 2, First: Symbol lambda } _made
+                _ when DefinitionHeads.IsDefine(word) && form.Count == 3 && form[2] is List { Count: >= 2, First: Symbol lambda } made
                     && DefinitionHeads.IsLambda(Evaluator.Unprefixed(lambda.Name)) =>
-                    ((form[1] as Symbol)?.Name, BindingList.Items(_made[1])),
+                    ((form[1] as Symbol)?.Name, BindingList.Items(made[1])),
                 _ => (null, null)
             };
             if (parameters is null) return null;

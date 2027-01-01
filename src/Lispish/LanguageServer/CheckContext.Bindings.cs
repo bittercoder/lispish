@@ -1,26 +1,21 @@
 namespace Lispish.LanguageServer;
 
-// What each name of a file is bound to and narrowed by, from which its type is worked out.
+// Binds and narrows the names of a file, for inference to work their types out from.
 internal sealed partial class Server
 {
     private sealed partial class CheckContext
     {
         // The calls that are judged, with the list that each was read as.
-        private readonly System.Collections.Generic.List<(List Form, bool HeadIsLocal, bool IsStep, TextRange Span)> _judged = [];
+        public System.Collections.Generic.List<(List Form, bool HeadIsLocal, bool IsStep, TextRange Span)> Judged { get; } = [];
         // The members of types are written as calls are, and what their parameters take is declared.
-        private readonly HashSet<int> _headers = [];
-        private readonly Spans _metadata = new();
-        private readonly System.Collections.Generic.List<Member> _bodies = [];
-        private readonly HashSet<List> _baseCalls = new(ReferenceEqualityComparer.Instance);
+        public HashSet<int> Headers { get; } = [];
+        public Spans Metadata { get; } = new();
+        public System.Collections.Generic.List<Member> Bodies { get; } = [];
+        public HashSet<List> BaseCalls { get; } = new(ReferenceEqualityComparer.Instance);
         private readonly Dictionary<int, (Symbol Name, SExprBase Start)> _cells = [];
 
-        public System.Collections.Generic.List<(List Form, bool HeadIsLocal, bool IsStep, TextRange Span)> Judged => _judged;
-        public HashSet<int> Headers => _headers;
-        public Spans Metadata => _metadata;
-        public System.Collections.Generic.List<Member> Bodies => _bodies;
-        public HashSet<List> BaseCalls => _baseCalls;
 
-        public void Bind()
+        private void Bind()
         {
             CollectCalls();
             DeclareAllMembers();
@@ -36,48 +31,48 @@ internal sealed partial class Server
                 if (!written.Position.IsKnown) continue;
                 var start = _index.Offset(written.Position);
                 var span = new TextRange(start, Parser.EndOfExpression(text, start) ?? start + 1);
-                if (!opaque.Holds(span) && lists.At(start) is { IsEmpty: false } read) _judged.Add((read, headIsLocal, isStep, span));
+                if (!opaque.Holds(span) && lists.At(start) is { IsEmpty: false } read) Judged.Add((read, headIsLocal, isStep, span));
             }
         }
 
         private void DeclareAllMembers()
         {
-            foreach (var (form, headIsLocal, _, _) in _judged)
+            foreach (var (form, headIsLocal, _, _) in Judged)
                 if (!headIsLocal && form.First is Symbol { Name: var word } definer && MemberForms.Contains(word)
                     && _typeSource.IsLanguage(definer))
                     DeclareMembers(MembersOf(form), word);
-            _judged.RemoveAll(j => _headers.Contains(j.Span.Start) || _metadata.Holds(j.Span));
+            Judged.RemoveAll(j => Headers.Contains(j.Span.Start) || Metadata.Holds(j.Span));
         }
 
-        private void DeclareMembers(Members _members, string word)
+        private void DeclareMembers(Members members, string word)
         {
             var quiet = Named(file, lists, quiet: true);
-            var form = _members.Form;
+            var form = members.Form;
             var self = word switch
             {
                 "defrecord" when form.Count > 1 && form[1] is Symbol record => quiet(record),
                 "extend" when form.Count > 1 && form[1] is Symbol extended => quiet(extended),
                 _ => TypeExpr.Any
             };
-            foreach (var written in _members.Metadata)
+            foreach (var written in members.Metadata)
                 if (written.Position.IsKnown)
                 {
                     var start = _index.Offset(written.Position);
-                    _metadata.Add(new TextRange(start, Parser.EndOfExpression(text, start) ?? start + 1));
+                    Metadata.Add(new TextRange(start, Parser.EndOfExpression(text, start) ?? start + 1));
                 }
 
-            _baseCalls.UnionWith(_members.BaseCalls);
-            var properties = _members.Properties.ToDictionary(p => p.Key, p => Read(p.Value, quiet).Type);
-            foreach (var member in _members.All)
+            BaseCalls.UnionWith(members.BaseCalls);
+            var properties = members.Properties.ToDictionary(p => p.Key, p => Read(p.Value, quiet).Type);
+            foreach (var member in members.All)
             {
-                if (member.Written.Position.IsKnown) _headers.Add(_index.Offset(member.Written.Position));
+                if (member.Written.Position.IsKnown) Headers.Add(_index.Offset(member.Written.Position));
                 // A method of extend returns what the protocol says that its function does.
                 if (word == "extend" && form is { Count: > 2 } && form[2] is Symbol protocol)
                 {
                     var (returns, own) = server.ProtocolResult(file, lists, protocol.Name.Split('/')[^1], member.Name);
-                    _bodies.Add(member with { Returns = returns, ReturnsElsewhere = !own });
+                    Bodies.Add(member with { Returns = returns, ReturnsElsewhere = !own });
                 }
-                else _bodies.Add(member);
+                else Bodies.Add(member);
                 for (var i = 0; i < member.Parameters.Count; i++)
                 {
                     var (name, type) = member.Parameters[i];
@@ -127,7 +122,7 @@ internal sealed partial class Server
         private void BindNames()
         {
             // What each name is bound to, for its type to be worked out from where it is asked.
-            foreach (var (form, headIsLocal, _, _) in _judged)
+            foreach (var (form, headIsLocal, _, _) in Judged)
             {
                 if (form.First is not Symbol head) continue;
                 var language = !headIsLocal && _typeSource.IsLanguage(head);
@@ -172,7 +167,7 @@ internal sealed partial class Server
         private void NarrowNames()
         {
             // Only once every name is bound, and before any type is asked for.
-            foreach (var (form, headIsLocal, _, _) in _judged)
+            foreach (var (form, headIsLocal, _, _) in Judged)
                 if (!headIsLocal)
                 {
                     Inference.Narrow(form);
@@ -232,9 +227,9 @@ internal sealed partial class Server
         // An atom that the file only reads and writes by name holds what is written to it.
         private void Cell(Symbol name, SExprBase value)
         {
-            if (value is List { Count: >= 2, First: Symbol { Name: "atom" } atom } _made && _typeSource.IsLanguage(atom)
+            if (value is List { Count: >= 2, First: Symbol { Name: "atom" } atom } made && _typeSource.IsLanguage(atom)
                 && DeclarationOf(name) is { } at && (file.ModuleName is null || !file.Exports.Contains(name.Name)))
-                _cells[at] = (name, _made[1]);
+                _cells[at] = (name, made[1]);
         }
 
         private void BindCells()
@@ -242,7 +237,7 @@ internal sealed partial class Server
             if (_cells.Count == 0) return;
             var uses = new Dictionary<int, int>();
             var writes = _cells.Keys.ToDictionary(at => at, _ => new System.Collections.Generic.List<List>());
-            foreach (var (form, headIsLocal, _, _) in _judged)
+            foreach (var (form, headIsLocal, _, _) in Judged)
                 if (!headIsLocal && form is { Count: >= 2, First: Symbol { Name: "deref" or "reset!" or "swap!" or "compare-and-set!" } head }
                     && _typeSource.IsLanguage(head) && form[1] is Symbol target && DeclarationOf(target) is { } at
                     && writes.TryGetValue(at, out var written))

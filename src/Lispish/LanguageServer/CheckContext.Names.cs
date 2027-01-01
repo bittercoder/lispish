@@ -1,6 +1,6 @@
 namespace Lispish.LanguageServer;
 
-// What the names of a file mean: the types that they are written as, and what is declared or worked out of them.
+// The types that the names of a file stand for, and what is declared or worked out of each.
 internal sealed partial class Server
 {
     private sealed partial class CheckContext
@@ -54,15 +54,15 @@ internal sealed partial class Server
         // What is declared of a name, or of what a call gives.
         public DeclaredParameter? DeclaredAs(SExprBase given)
         {
-            if (given is List { IsEmpty: false, First: Symbol head } _made)
+            if (given is List { IsEmpty: false, First: Symbol head } made)
             {
-                if (!_made.Position.IsKnown || !byStart.TryGetValue(_index.Offset(head.Position), out var use)
+                if (!made.Position.IsKnown || !byStart.TryGetValue(_index.Offset(head.Position), out var use)
                     || use.IsLocal || _reassigned.Contains(use.Name))
                     return null;
-                if (!_callees.TryGetValue(use.Name, out var found)) _callees[use.Name] = found = Callee(use.Name);
+                var found = CalleeOnce(use.Name);
                 // An async function gives a task, not what it declares.
                 return found is var (function, _) && !function.IsAsync && function.TypeVariables.Count == 0
-                    ? ResultOf(function, _made)
+                    ? ResultOf(function, made)
                     : null;
             }
 

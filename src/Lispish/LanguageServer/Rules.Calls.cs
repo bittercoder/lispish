@@ -1,6 +1,6 @@
 namespace Lispish.LanguageServer;
 
-// The rules that judge what calls are given.
+// Rules for the arguments of calls.
 internal sealed partial class Server
 {
     // What the calls of functions, records and the steps of threading forms give them.
@@ -37,7 +37,7 @@ internal sealed partial class Server
         private void JudgeCall(string name, List written, TextRange span)
         {
             if (Thrown.Holds(span)) return;
-            if (!Context.Callees.TryGetValue(name, out var callee)) Context.Callees[name] = callee = Context.Callee(name);
+            var callee = Context.CalleeOnce(name);
             if (name == "with" && callee is null && File.Definitions.All(d => d.Name != "with")) CheckCopy(written);
             if (callee is null && Context.RecordCalled(name) is { } record && written.Count - 1 == record.Fields.Count)
             {

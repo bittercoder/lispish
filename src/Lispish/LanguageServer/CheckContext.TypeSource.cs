@@ -1,11 +1,11 @@
 namespace Lispish.LanguageServer;
 
-// What inference is told of the file that it works out the types of.
+// The answers that inference gets about the file.
 internal sealed partial class Server
 {
     private sealed partial class CheckContext
     {
-        public void SetUpTypeSource()
+        private void SetUpTypeSource()
         {
             SetUpNames();
             SetUpCalls();
@@ -23,7 +23,7 @@ internal sealed partial class Server
             _typeSource.Property = Property;
             _typeSource.IsMacro = head =>
                 head.Position.IsKnown && byStart.TryGetValue(_index.Offset(head.Position), out var use) && !use.IsLocal
-                && (_callees.TryGetValue(use.Name, out var known) ? known : _callees[use.Name] = Callee(use.Name)) is { Macro: true };
+                && CalleeOnce(use.Name) is { Macro: true };
             _typeSource.BindingOf = DeclarationOf;
             // Asked of every call, so remembered by name.
             var languages = Remembered(name => file.Definitions.All(d => d.Name != name) && server._crossFile.OriginOf(file, name) is null);
@@ -94,9 +94,9 @@ internal sealed partial class Server
                     return null;
                 if (Records().GetValueOrDefault(use.Name) is RecordStaticType record)
                     return new Callable.Constructor(record);
-                if (!_callees.TryGetValue(use.Name, out var found)) _callees[use.Name] = found = Callee(use.Name);
+                var found = CalleeOnce(use.Name);
                 if (found is var (closure, macro)) return macro ? null : new Callable.Program(closure);
-                if (Made(use.Name) is { } _made) return new Callable.Library(_made);
+                if (Made(use.Name) is { } made) return new Callable.Library(made);
                 var library = LibraryOnce(use.Name);
                 return library is null || !server.LibraryClaims ? null : new Callable.Library(library);
             };
@@ -104,12 +104,12 @@ internal sealed partial class Server
             {
                 if (call.First is not Symbol head || _reassigned.Contains(head.Name)) return null;
                 var instance = head.Package is null && DotNet.IsMemberName(head.Name);
-                var _made = head is { Package: null, Name: "new" } && _typeSource.IsLanguage(head);
-                if (head.Package is null && !instance && !_made) return null;
-                var taken = _made || instance ? 1 : 0;
+                var made = head is { Package: null, Name: "new" } && _typeSource.IsLanguage(head);
+                if (head.Package is null && !instance && !made) return null;
+                var taken = made || instance ? 1 : 0;
                 if (call.Count <= taken) return null;
                 var written = head.Package is { } package ? new Symbol(package) { Position = head.Position }
-                    : _made ? call[1] as Symbol
+                    : made ? call[1] as Symbol
                     // The receiver's type is what is declared of it, or the class that it is made of on the spot.
                     : call[1] is List { Count: > 1, First: Symbol { Name: "new" } } constructed ? constructed[1] as Symbol
                     : Inference.TypeOf(call[1])?.Type is NamedType { Arguments.Count: 0 } of ? new Symbol(of.Name)
@@ -118,8 +118,8 @@ internal sealed partial class Server
                     || Named(file, lists, quiet: true)(written) is not NamedType { Name: var typeName }
                     || BuiltInType.All.ContainsKey(typeName) || !DotNet.TryFindType(typeName, out var type))
                     return null;
-                var name = _made ? $"new {DotNet.NameOf(type)}" : head.ToSyntax();
-                var member = _made ? "new" : instance ? head.Name[1..] : head.Name;
+                var name = made ? $"new {DotNet.NameOf(type)}" : head.ToSyntax();
+                var member = made ? "new" : instance ? head.Name[1..] : head.Name;
                 return DotNet.DeclaredSignature(type, member, instance, call.Count - 1 - taken, name) is { } signature
                     ? (signature, BindingList.Build([head, .. call.Skip(1 + taken)], call.Position))
                     : null;

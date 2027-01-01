@@ -6,18 +6,15 @@ internal sealed partial class Server
     private sealed partial class CheckContext
     {
         // Judged once every name is bound.
-        private readonly System.Collections.Generic.List<(ClosureValue Closure, List Form, SExprBase Last)> _writtenResults = [];
+        public System.Collections.Generic.List<(ClosureValue Closure, List Form, SExprBase Last)> WrittenResults { get; } = [];
         // Those that give a type variable, of which a case of a match may say what it is.
-        private readonly System.Collections.Generic.List<(ClosureValue Closure, List Form, List Last)> _variableResults = [];
+        public System.Collections.Generic.List<(ClosureValue Closure, List Form, List Last)> VariableResults { get; } = [];
         // Those that return a type variable, which only a value of it can be.
-        private readonly System.Collections.Generic.List<(ClosureValue Closure, SExprBase Last)> _genericResults = [];
+        public System.Collections.Generic.List<(ClosureValue Closure, SExprBase Last)> GenericResults { get; } = [];
 
-        public System.Collections.Generic.List<(ClosureValue Closure, List Form, SExprBase Last)> WrittenResults => _writtenResults;
-        public System.Collections.Generic.List<(ClosureValue Closure, List Form, List Last)> VariableResults => _variableResults;
-        public System.Collections.Generic.List<(ClosureValue Closure, SExprBase Last)> GenericResults => _genericResults;
 
         // Each definition of the document, for the names of its types and its defaults.
-        public void ReadDefinitions()
+        private void ReadDefinitions()
         {
             foreach (var (written, _, _, _) in resolver.Calls)
             {
@@ -84,12 +81,12 @@ internal sealed partial class Server
                     && !Unify.HasVariables(returns.Type)
                     && body.Last() is (Symbol or List or VectorValue or SetValue or MapValue) and var last
                     && !(body.First is Symbol { Name: var macro } && Evaluator.Unprefixed(macro) == "defmacro"))
-                    _writtenResults.Add((closure, body, last));
+                    WrittenResults.Add((closure, body, last));
                 if (closure is { Returns.Type: TypeVariable }
                     && !(body.First is Symbol { Name: var maker } && Evaluator.Unprefixed(maker) == "defmacro"))
-                    _genericResults.Add((closure, body.Last()));
+                    GenericResults.Add((closure, body.Last()));
                 if (closure is { Returns.Type: TypeVariable } && body.Last() is List branching)
-                    _variableResults.Add((closure, body, branching));
+                    VariableResults.Add((closure, body, branching));
                 if (closure.Types is null) continue;
                 foreach (var parameter in parameters.OfType<List>().Where(TypeSyntax.IsAnnotated))
                 {

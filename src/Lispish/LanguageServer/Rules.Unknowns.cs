@@ -9,14 +9,13 @@ internal sealed partial class Server
         // The parameters that are written as a name alone, by where each is declared.
         private readonly Dictionary<int, Symbol> _bare = [];
 
-        private IEnumerable<(List Form, bool IsStep)> Forms =>
-            Context.Judged.Where(j => !j.HeadIsLocal && !Context.Skipped.Holds(j.Span)).Select(j => (j.Form, j.IsStep));
-
         public override void Run()
         {
             if (!Strict) return;
-            CollectBare();
-            foreach (var (form, isStep) in Forms)
+            var forms = Context.Judged.Where(j => !j.HeadIsLocal && !Context.Skipped.Holds(j.Span))
+                .Select(j => (j.Form, j.IsStep)).ToList();
+            CollectBare(forms);
+            foreach (var (form, isStep) in forms)
             {
                 // A step is written without what it is threaded, so it is read with the form that threads it.
                 if (isStep || form.First is not Symbol head || !form.Position.IsKnown) continue;
@@ -30,9 +29,9 @@ internal sealed partial class Server
             }
         }
 
-        private void CollectBare()
+        private void CollectBare(System.Collections.Generic.List<(List Form, bool IsStep)> forms)
         {
-            foreach (var (form, _) in Forms)
+            foreach (var (form, _) in forms)
             {
                 if (form.First is not Symbol head) continue;
                 var word = Evaluator.Unprefixed(head.Name);
@@ -234,15 +233,15 @@ internal sealed partial class Server
         private void Satisfies(Symbol function, string parameter, string protocol, SExprBase argument)
         {
             var known = KnownAs(argument)?.Type ?? Inference.TypeOf(argument)?.Type;
-            string[] TypeSource = known switch
+            string[] names = known switch
             {
                 NamedType { Name: var name } => ExtendedAs(name),
                 RecordStaticType record => [record.Name],
                 _ => []
             };
             var at = argument.Position.IsKnown ? argument.Position : function.Position;
-            if (TypeSource is not [var type, ..] || !at.IsKnown
-                || Context.Server.Extended(File, Lists, protocol) is not { } extended || TypeSource.Any(extended.Contains)) return;
+            if (names is not [var type, ..] || !at.IsKnown
+                || Context.Server.Extended(File, Lists, protocol) is not { } extended || names.Any(extended.Contains)) return;
             Add(new Diagnostic("Does not satisfy a protocol")
             {
                 Primary = new Label(at, $"nothing here gives {type} the methods of {protocol}"),

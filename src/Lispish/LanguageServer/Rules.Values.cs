@@ -1,6 +1,6 @@
 namespace Lispish.LanguageServer;
 
-// The rules that judge what a value is given to.
+// Rules for values that are tested, assigned or returned.
 internal sealed partial class Server
 {
     // The types that a question about a type is written with are read only when it runs.

@@ -1,6 +1,6 @@
 namespace Lispish.LanguageServer;
 
-// The rules that judge what is written as a type, and what inference finds.
+// Rules for written types and for what inference reports.
 internal sealed partial class Server
 {
     // Computed types and intersections wherever one is written.
@@ -8,6 +8,7 @@ internal sealed partial class Server
     {
         public override void Run()
         {
+            // Most texts have neither, which spares reading each type again.
             var computes = ComputedTypes.Operators.Append(MatchType.Word).Any(word => Text.Contains(word, StringComparison.Ordinal));
             var intersects = Text.Contains("(and", StringComparison.Ordinal);
             foreach (var node in computes || intersects ? TypePlace.Written(Text, Syntax.Top) : [])
@@ -17,7 +18,7 @@ internal sealed partial class Server
                     || HalfWritten.Forms(Text, node.Start, node.End) is not [var code])
                     continue;
                 var computed = ComputedTypes.IsIn(code);
-                if (computed || intersects) Context.Judge(code, computed);
+                if (computed || intersects) Judge(code, computed);
             }
 
             // The types that are written elsewhere than after :type and :returns, of which only an intersection that nothing
@@ -33,7 +34,29 @@ internal sealed partial class Server
                     _ => Enumerable.Empty<SExprBase>()
                 };
                 if (!TypeSource.IsLanguage(head)) continue;
-                foreach (var type in written) Context.Judge(type, computed: false);
+                foreach (var type in written) Judge(type, computed: false);
+            }
+        }
+
+        // Reads a written type for what is wrong with it that reading it in passing does not say: an intersection that
+        // nothing can be, and anything at all with a computed type.
+        private void Judge(SExprBase written, bool computed)
+        {
+            try
+            {
+                TypeSyntax.Read(written, Context.Named(File, Lists, quiet: !computed));
+            }
+            catch (EvalException error) when (error.IsImpossibleType)
+            {
+                Emit(error.Diagnostic, error.Position, error.Detail, "bad-form");
+            }
+            catch (EvalException error) when (computed)
+            {
+                Report(error);
+            }
+            catch (EvalException)
+            {
+                // Said by the form's own check.
             }
         }
     }

@@ -7,7 +7,7 @@ internal sealed partial class Server
     {
         protected CheckContext Context => context;
 
-        // So that what is static of Evaluator can be named here, as it can in Server.
+        // Lets Evaluator's static members be named here, as they can in Server.
         protected Evaluator Evaluator => context.Server.Evaluator;
 
         protected FileInfo File => context.File;
@@ -28,7 +28,7 @@ internal sealed partial class Server
 
         protected bool Strict => context.Strict;
 
-        protected TypeSource TypeSource => context.Types;
+        protected TypeSource TypeSource => context.TypeSource;
 
         protected Inference Inference => context.Inference;
 
