@@ -24,7 +24,7 @@
 ; A subflow with nodes is drawn as a cluster around them, and one without is drawn as the node it is.
 (defn %fr-subflow? [node] :returns Boolean
   (let [node (%assume %Node node)]
-  (and (equals (get node :kind) :subflow) (hash-map? (get node :graph)) (not (empty? (get (%assume %Graph (get node :graph)) :order))))))
+    (and (equals (get node :kind) :subflow) (hash-map? (get node :graph)) (not (empty? (get (%assume %Graph (get node :graph)) :order))))))
 
 ; The items of a graph, in order: (:node entry) or (:cluster entry items), where an entry is a map of :id (the full id
 ; as text, with the ids of the subflows around it), :own (its own id as text), :node and :label.
@@ -33,21 +33,21 @@
 
 (defn %fr-items [graph prefix] :returns Seq
   (let [graph (%assume %Graph graph)]
-  (map (fn [id]
-         (let [node (get (get graph :nodes) id)
-               entry (%fr-entry node id prefix)]
-           (if (%fr-subflow? node)
-               (list :cluster entry (%fr-items (get node :graph) (str (get entry :id) "/")))
-               (list :node entry))))
-       (get graph :order))))
+    (map (fn [id]
+           (let [node (get (get graph :nodes) id)
+                 entry (%fr-entry node id prefix)]
+             (if (%fr-subflow? node)
+                 (list :cluster entry (%fr-items (get node :graph) (str (get entry :id) "/")))
+                 (list :node entry))))
+         (get graph :order))))
 
 ; The drawn nodes, in order, without the clusters.
 (defn %fr-flat [items] :returns (or Seq nil)
   (%assume (or Seq nil)
-    (apply concat (map (fn [item]
-                         (let [item (%assume (Seq Any) item)]
-                           (if (equals (first item) :node) (list (second item)) (%fr-flat (nth 2 item)))))
-                       (%assume (Seq Any) items)))))
+           (apply concat (map (fn [item]
+                                (let [item (%assume (Seq Any) item)]
+                                  (if (equals (first item) :node) (list (second item)) (%fr-flat (nth 2 item)))))
+                              (%assume (Seq Any) items)))))
 
 ; Where an edge that reads or feeds a subflow node lands: on the inner node that the port names (the only port when none
 ; is given), or when the graph says nothing of it on the first inner node for an input and the last for an output.
@@ -57,30 +57,30 @@
 
 (defn %fr-land [graph prefix id port which] :returns String
   (let [graph (%assume %Graph graph)]
-  (let [node (get (get graph :nodes) id)
-        here (str prefix id)]
-    (if (%fr-subflow? node)
-        (let [ports (?? (get (get node :graph) which) {})
-              order (get (get node :graph) :order)
-              inner (?? (get ports (?? port (%fr-sole-port ports)))
-                        (if (equals which :inputs) (first order) (last order)))]
-          (%fr-land (get node :graph) (str here "/") inner nil which))
-        here))))
+    (let [node (get (get graph :nodes) id)
+          here (str prefix id)]
+      (if (%fr-subflow? node)
+          (let [ports (?? (get (get node :graph) which) {})
+                order (get (get node :graph) :order)
+                inner (?? (get ports (?? port (%fr-sole-port ports)))
+                          (if (equals which :inputs) (first order) (last order)))]
+            (%fr-land (get node :graph) (str here "/") inner nil which))
+          here))))
 
 (defn %fr-edges [graph prefix] :returns (or Seq nil)
   (let [graph (%assume %Graph graph)]
-  (apply concat
-         (map (fn [id]
-                (let [node (get (get graph :nodes) id)
-                      own (map (fn [e]
-                                 (hash-map :from (%fr-land graph prefix (get e :from) (get e :port) :outputs)
-                                           :to (%fr-land graph prefix id (get e :into) :inputs)
-                                           :port (get e :port) :buffer (get e :buffer) :overflow (get e :overflow)))
-                               (%assume Seq (get node :in)))]
-                  (if (%fr-subflow? node)
-                      (concat own (%fr-edges (get node :graph) (str prefix id "/")))
-                      own)))
-              (get graph :order)))))
+    (apply concat
+           (map (fn [id]
+                  (let [node (get (get graph :nodes) id)
+                        own (map (fn [e]
+                                   (hash-map :from (%fr-land graph prefix (get e :from) (get e :port) :outputs)
+                                             :to (%fr-land graph prefix id (get e :into) :inputs)
+                                             :port (get e :port) :buffer (get e :buffer) :overflow (get e :overflow)))
+                                 (%assume Seq (get node :in)))]
+                    (if (%fr-subflow? node)
+                        (concat own (%fr-edges (get node :graph) (str prefix id "/")))
+                        own)))
+                (get graph :order)))))
 
 ; ---- states and occupancy
 
@@ -106,30 +106,30 @@
 (defn %fr-state [view entry] :returns (or Map nil)
   (let [view (%assume %View view)
         entry (%assume %Entry entry)]
-  (get (get view :states) (get entry :id))))
+    (get (get view :states) (get entry :id))))
 
 (defn %fr-occupancy [view e] :returns (or String nil)
   (let [view (%assume %View view)
         e (%assume %DrawnEdge e)]
-  (let [found (get (get view :occupancies) (%fr-edge-key (get e :from) (get e :port) (get e :to)))]
-    (if (and (some? found) (some? (get found :depth)))
-        (str (get found :depth) "/" (?? (get found :cap) "*"))
-        nil))))
+    (let [found (get (get view :occupancies) (%fr-edge-key (get e :from) (get e :port) (get e :to)))]
+      (if (and (some? found) (some? (get found :depth)))
+          (str (get found :depth) "/" (?? (get found :cap) "*"))
+          nil))))
 
 ; ---- the words of a node and an edge
 
 (defn %fr-detail [node] :returns String
   (let [node (%assume %Node node)]
-  (let [kind (get node :kind)
-        opts (?? (get node :opts) {})
-        parallel (get opts :parallel)]
-    (cond (equals kind :stage)
-          (str (%flow-kw-name (get node :op))
-               (if (and (some? parallel) (> parallel 1)) (str " x" parallel) "")
-               (if (and (equals (get node :op) :batch) (some? (get opts :size))) (str " " (get opts :size)) ""))
-          (and (equals kind :split) (some? (get node :ports)))
-          (str "split" (join "" (map (fn [p] (str " " p)) (%assume Seq (get node :ports)))))
-          :else (%flow-kw-name kind)))))
+    (let [kind (get node :kind)
+          opts (?? (get node :opts) {})
+          parallel (get opts :parallel)]
+      (cond (equals kind :stage)
+            (str (%flow-kw-name (get node :op))
+                 (if (and (some? parallel) (> parallel 1)) (str " x" parallel) "")
+                 (if (and (equals (get node :op) :batch) (some? (get opts :size))) (str " " (get opts :size)) ""))
+            (and (equals kind :split) (some? (get node :ports)))
+            (str "split" (join "" (map (fn [p] (str " " p)) (%assume Seq (get node :ports)))))
+            :else (%flow-kw-name kind)))))
 
 ; ---- the docstring of a node, as lines under its words
 
@@ -153,43 +153,43 @@
 ; The lines of the docstring of the node, as many as there are room for, and none if it has no docstring.
 (defn %fr-doc-lines [node] :returns (or Seq nil)
   (let [node (%assume Map node)]
-  (let [doc (get node :doc)]
-    (if (and (some? doc) (string? doc))
-        (let [words (filter (fn [w] (not (= w ""))) (.Split (%fr-doc-sentence doc) " "))]
-          (if (empty? words)
-              '()
-              (let [lines (%fr-wrap-words words)]
-                (if (> (%flow-count lines) %fr-doc-lines-most)
-                    (append (take (- %fr-doc-lines-most 1) lines) (list (str (nth (- %fr-doc-lines-most 1) lines) "…")))
-                    lines))))
-        '()))))
+    (let [doc (get node :doc)]
+      (if (and (some? doc) (string? doc))
+          (let [words (filter (fn [w] (not (= w ""))) (.Split (%fr-doc-sentence doc) " "))]
+            (if (empty? words)
+                '()
+                (let [lines (%fr-wrap-words words)]
+                  (if (> (%flow-count lines) %fr-doc-lines-most)
+                      (append (take (- %fr-doc-lines-most 1) lines) (list (str (nth (- %fr-doc-lines-most 1) lines) "…")))
+                      lines))))
+          '()))))
 
 ; The name of a node in ASCII: its own label if it was given a different one, otherwise its full id.
 (defn %fr-name [entry] :returns String
   (let [entry (%assume %Entry entry)]
-  (if (= (get entry :label) (get entry :own)) (get entry :id) (get entry :label))))
+    (if (= (get entry :label) (get entry :own)) (get entry :id) (get entry :label))))
 
 (defn %fr-buffer-text [e] :returns (or String nil)
   (let [e (%assume %DrawnEdge e)]
-  (cond (equals (get e :buffer) nil) nil
-        (some? (get e :overflow)) (str (%flow-kw-name (get e :overflow)) " " (get e :buffer))
-        :else (str "buf " (get e :buffer)))))
+    (cond (equals (get e :buffer) nil) nil
+          (some? (get e :overflow)) (str (%flow-kw-name (get e :overflow)) " " (get e :buffer))
+          :else (str "buf " (get e :buffer)))))
 
 ; The words of an edge that its ends and buffer give: the port, then the buffer.
 (defn %fr-edge-base [e] :returns (or String nil)
   (let [e (%assume %DrawnEdge e)]
-  (let [parts (filter some? (list (if (some? (get e :port)) (%flow-kw-name (get e :port)) nil) (%fr-buffer-text e)))]
-    (if (empty? parts) nil (join ", " parts)))))
+    (let [parts (filter some? (list (if (some? (get e :port)) (%flow-kw-name (get e :port)) nil) (%fr-buffer-text e)))]
+      (if (empty? parts) nil (join ", " parts)))))
 
 ; The label of an edge: those words, then the occupancy after a semicolon.
 (defn %fr-edge-label [view e] :returns (or String nil)
   (let [view (%assume %View view)
         e (%assume %DrawnEdge e)]
-  (let [base (%fr-edge-base e)
-        occupancy (%fr-occupancy view e)]
-    (cond (and (some? base) (some? occupancy)) (str base "; " occupancy)
-          (some? base) base
-          :else occupancy))))
+    (let [base (%fr-edge-base e)
+          occupancy (%fr-occupancy view e)]
+      (cond (and (some? base) (some? occupancy)) (str base "; " occupancy)
+            (some? base) base
+            :else occupancy))))
 
 (defn %fr-class [state] :returns String
   (let [s (if (some? state) (get state :state) nil)]
@@ -201,9 +201,9 @@
 
 (defn %fr-replace-all [text pairs] :returns String
   (%assume String (reduce (fn [s p]
-                           (let [p (%assume (Seq Any) p)]
-                             (.Replace (%assume String s) (first p) (second p))))
-                         text (%assume Seq pairs))))
+                            (let [p (%assume (Seq Any) p)]
+                              (.Replace (%assume String s) (first p) (second p))))
+                          text (%assume Seq pairs))))
 
 (defn %fr-indent [depth] :returns String (apply str (map (fn [i] "  ") (range 0 (%assume Integer depth)))))
 
@@ -228,23 +228,23 @@
 
 (defn %fr-assign [ids] :returns Map
   (%assume Map
-    (get (%assume Map (reduce (fn [acc id]
-                                (let [acc (%assume Map acc)
-                                      text (%fr-unique (%fr-sanitise id) (get acc :used) 1)]
-                                  (hash-map :map (assoc (%assume Map (get acc :map)) id text)
-                                            :used (assoc (%assume Map (get acc :used)) text true))))
-                              (hash-map :map {} :used {}) (%assume Seq ids)))
-         :map)))
+           (get (%assume Map (reduce (fn [acc id]
+                                       (let [acc (%assume Map acc)
+                                             text (%fr-unique (%fr-sanitise id) (get acc :used) 1)]
+                                         (hash-map :map (assoc (%assume Map (get acc :map)) id text)
+                                                   :used (assoc (%assume Map (get acc :used)) text true))))
+                                     (hash-map :map {} :used {}) (%assume Seq ids)))
+                :map)))
 
 (defn %fr-item-ids [items] :returns (or Seq nil)
   (%assume (or Seq nil)
-    (apply concat (map (fn [item]
-                         (let [item (%assume (Seq Any) item)
-                               entry (%assume %Entry (second item))]
-                           (if (equals (first item) :node)
-                               (list (get entry :id))
-                               (cons (get entry :id) (%fr-item-ids (nth 2 item))))))
-                       (%assume (Seq Any) items)))))
+           (apply concat (map (fn [item]
+                                (let [item (%assume (Seq Any) item)
+                                      entry (%assume %Entry (second item))]
+                                  (if (equals (first item) :node)
+                                      (list (get entry :id))
+                                      (cons (get entry :id) (%fr-item-ids (nth 2 item))))))
+                              (%assume (Seq Any) items)))))
 
 (defn %fr-mermaid-ids [view] :returns Map (%fr-assign (%fr-item-ids (get view :items))))
 
@@ -276,25 +276,25 @@
 (defn %fr-mm-node [view ids entry] :returns String
   (let [view (%assume %View view)
         entry (%assume %Entry entry)]
-  (str (get ids (get entry :id))
-       (%fr-mm-shape (get (get entry :node) :kind)
-                     (str "<b>" (%fr-mm-text (get entry :label)) "</b><br/><i>" (%fr-mm-text (%fr-detail (get entry :node))) "</i>"
-                          (join "" (map (fn [line] (str "<br/>" (%fr-mm-text line))) (%fr-doc-lines (get entry :node))))))
-       (if (get view :snapshot?) (str ":::" (%fr-class (%fr-state view entry))) ""))))
+    (str (get ids (get entry :id))
+         (%fr-mm-shape (get (get entry :node) :kind)
+                       (str "<b>" (%fr-mm-text (get entry :label)) "</b><br/><i>" (%fr-mm-text (%fr-detail (get entry :node))) "</i>"
+                            (join "" (map (fn [line] (str "<br/>" (%fr-mm-text line))) (%fr-doc-lines (get entry :node))))))
+         (if (get view :snapshot?) (str ":::" (%fr-class (%fr-state view entry))) ""))))
 
 (defn %fr-mm-items [view ids items depth] :returns (or Seq nil)
   (let [view (%assume %View view)]
-  (%assume (or Seq nil) (apply concat
-         (map (fn [item]
-                (let [item (%assume (Seq Any) item)
-                      entry (%assume %Entry (second item))]
-                  (if (equals (first item) :node)
-                      (list (str (%fr-indent depth) (%fr-mm-node view ids entry)))
-                      (concat (list (str (%fr-indent depth) "subgraph " (get ids (get entry :id))
-                                         "[\"" (%fr-mm-text (get entry :label)) "\"]"))
-                              (%fr-mm-items view ids (nth 2 item) (+ (%assume Integer depth) 1))
-                              (list (str (%fr-indent depth) "end"))))))
-              (%assume (Seq Any) items))))))
+    (%assume (or Seq nil) (apply concat
+                                 (map (fn [item]
+                                        (let [item (%assume (Seq Any) item)
+                                              entry (%assume %Entry (second item))]
+                                          (if (equals (first item) :node)
+                                              (list (str (%fr-indent depth) (%fr-mm-node view ids entry)))
+                                              (concat (list (str (%fr-indent depth) "subgraph " (get ids (get entry :id))
+                                                                 "[\"" (%fr-mm-text (get entry :label)) "\"]"))
+                                                      (%fr-mm-items view ids (nth 2 item) (+ (%assume Integer depth) 1))
+                                                      (list (str (%fr-indent depth) "end"))))))
+                                      (%assume (Seq Any) items))))))
 
 ; A label of plain words is written as it is, and any other in quotes, as Mermaid reads ; and brackets in one otherwise.
 (defn %fr-mm-label [text] :returns String
@@ -305,12 +305,12 @@
 (defn %fr-mm-edge [view ids e] :returns String
   (let [view (%assume %View view)
         e (%assume %DrawnEdge e)]
-  (let [label (%fr-edge-label view e)
-        from (get ids (get e :from))
-        to (get ids (get e :to))]
-    (if (some? label)
-        (str "  " from " -->|" (%fr-mm-label label) "| " to)
-        (str "  " from " --> " to)))))
+    (let [label (%fr-edge-label view e)
+          from (get ids (get e :from))
+          to (get ids (get e :to))]
+      (if (some? label)
+          (str "  " from " -->|" (%fr-mm-label label) "| " to)
+          (str "  " from " --> " to)))))
 
 (def %fr-mermaid-classes
   (list "  classDef idle fill:#eee,stroke:#999,color:#333"
@@ -377,36 +377,36 @@
 (defn %fr-dot-node [view entry depth] :returns String
   (let [view (%assume %View view)
         entry (%assume %Entry entry)]
-  (str (%fr-indent depth) (%fr-dot-quote (get entry :id))
-       " [label=\"" (%fr-dot-text (get entry :label)) "\\n" (%fr-dot-text (%fr-detail (get entry :node)))
-       (join "" (map (fn [line] (str "\\n" (%fr-dot-text line))) (%fr-doc-lines (get entry :node))))
-       "\" shape=" (%fr-dot-shape (get (get entry :node) :kind))
-       (if (string? (get (get entry :node) :doc)) (str " tooltip=" (%fr-dot-quote (get (get entry :node) :doc))) "")
-       (if (get view :snapshot?)
-           (str " style=filled fillcolor=\"" (get %fr-dot-fills (%fr-class (%fr-state view entry))) "\"")
-           "")
-       "];")))
+    (str (%fr-indent depth) (%fr-dot-quote (get entry :id))
+         " [label=\"" (%fr-dot-text (get entry :label)) "\\n" (%fr-dot-text (%fr-detail (get entry :node)))
+         (join "" (map (fn [line] (str "\\n" (%fr-dot-text line))) (%fr-doc-lines (get entry :node))))
+         "\" shape=" (%fr-dot-shape (get (get entry :node) :kind))
+         (if (string? (get (get entry :node) :doc)) (str " tooltip=" (%fr-dot-quote (get (get entry :node) :doc))) "")
+         (if (get view :snapshot?)
+             (str " style=filled fillcolor=\"" (get %fr-dot-fills (%fr-class (%fr-state view entry))) "\"")
+             "")
+         "];")))
 
 (defn %fr-dot-items [view items depth] :returns (or Seq nil)
   (let [view (%assume %View view)]
-  (%assume (or Seq nil) (apply concat
-         (map (fn [item]
-                (let [item (%assume (Seq Any) item)
-                      entry (%assume %Entry (second item))]
-                  (if (equals (first item) :node)
-                      (list (%fr-dot-node view entry depth))
-                      (concat (list (str (%fr-indent depth) "subgraph " (%fr-dot-quote (str "cluster_" (get entry :id))) " {")
-                                    (str (%fr-indent (+ (%assume Integer depth) 1)) "label=" (%fr-dot-quote (get entry :label)) ";"))
-                              (%fr-dot-items view (nth 2 item) (+ (%assume Integer depth) 1))
-                              (list (str (%fr-indent depth) "}"))))))
-              (%assume (Seq Any) items))))))
+    (%assume (or Seq nil) (apply concat
+                                 (map (fn [item]
+                                        (let [item (%assume (Seq Any) item)
+                                              entry (%assume %Entry (second item))]
+                                          (if (equals (first item) :node)
+                                              (list (%fr-dot-node view entry depth))
+                                              (concat (list (str (%fr-indent depth) "subgraph " (%fr-dot-quote (str "cluster_" (get entry :id))) " {")
+                                                            (str (%fr-indent (+ (%assume Integer depth) 1)) "label=" (%fr-dot-quote (get entry :label)) ";"))
+                                                      (%fr-dot-items view (nth 2 item) (+ (%assume Integer depth) 1))
+                                                      (list (str (%fr-indent depth) "}"))))))
+                                      (%assume (Seq Any) items))))))
 
 (defn %fr-dot-edge [view e] :returns String
   (let [view (%assume %View view)
         e (%assume %DrawnEdge e)]
-  (let [label (%fr-edge-label view e)]
-    (str "  " (%fr-dot-quote (get e :from)) " -> " (%fr-dot-quote (get e :to))
-         (if (some? label) (str " [label=" (%fr-dot-quote label) "]") "") ";"))))
+    (let [label (%fr-edge-label view e)]
+      (str "  " (%fr-dot-quote (get e :from)) " -> " (%fr-dot-quote (get e :to))
+           (if (some? label) (str " [label=" (%fr-dot-quote label) "]") "") ";"))))
 
 (defn %fr-dot-key [] :returns Seq
   (concat (list "  subgraph \"cluster_key\" {" "    label=\"State\";")
@@ -434,17 +434,17 @@
 (defn %fr-state-text [view entry] :returns String
   (let [view (%assume %View view)
         entry (%assume %Entry entry)]
-  (let [state (%fr-state view entry)]
-    (if (some? state)
-        (str " [" (%flow-kw-name (?? (get state :state) :idle))
-             (if (some? (get state :workers)) (str " " (nth 0 (get state :workers)) "/" (nth 1 (get state :workers))) "")
-             " in=" (?? (get state :in) 0) " out=" (?? (get state :out) 0) "]")
-        ""))))
+    (let [state (%fr-state view entry)]
+      (if (some? state)
+          (str " [" (%flow-kw-name (?? (get state :state) :idle))
+               (if (some? (get state :workers)) (str " " (nth 0 (get state :workers)) "/" (nth 1 (get state :workers))) "")
+               " in=" (?? (get state :in) 0) " out=" (?? (get state :out) 0) "]")
+          ""))))
 
 (defn %fr-node-text [view entry] :returns String
   (let [view (%assume %View view)
         entry (%assume %Entry entry)]
-  (str (%fr-name entry) " (" (%fr-detail (get entry :node)) ")" (%fr-state-text view entry))))
+    (str (%fr-name entry) " (" (%fr-detail (get entry :node)) ")" (%fr-state-text view entry))))
 
 (defn %fr-count-by [key edges] :returns Map
   (reduce (fn [m e]
@@ -456,30 +456,30 @@
 ; One line when the nodes make a single chain from one node that nothing feeds.
 (defn %fr-chain [view] :returns Any
   (let [view (%assume %View view)]
-  (let [nodes (get view :nodes)
-        edges (get view :edges)
-        ins (%fr-count-by :to edges)
-        outs (%fr-count-by :from edges)
-        starts (filter (fn [n] (not (has? ins (get n :id)))) nodes)]
-    (if (and (every? (fn [c] (<= c 1)) (vals ins))
-             (every? (fn [c] (<= c 1)) (vals outs))
-             (= (%flow-count starts) 1))
-        (let [by-id (reduce (fn [m n] (assoc m (get n :id) n)) {} nodes)
-              next (reduce (fn [m e] (assoc m (get e :from) e)) {} edges)
-              walk (fn [self entry] (let [e (get next (get entry :id))]
-                                      (cons (list entry e) (%assume (or Seq nil) (if (some? e) (self self (get by-id (get e :to))) '())))))
-              chain (walk walk (first starts))]
-          (if (= (%flow-count chain) (%flow-count nodes)) chain nil))
-        nil))))
+    (let [nodes (get view :nodes)
+          edges (get view :edges)
+          ins (%fr-count-by :to edges)
+          outs (%fr-count-by :from edges)
+          starts (filter (fn [n] (not (has? ins (get n :id)))) nodes)]
+      (if (and (every? (fn [c] (<= c 1)) (vals ins))
+               (every? (fn [c] (<= c 1)) (vals outs))
+               (= (%flow-count starts) 1))
+          (let [by-id (reduce (fn [m n] (assoc m (get n :id) n)) {} nodes)
+                next (reduce (fn [m e] (assoc m (get e :from) e)) {} edges)
+                walk (fn [self entry] (let [e (get next (get entry :id))]
+                                        (cons (list entry e) (%assume (or Seq nil) (if (some? e) (self self (get by-id (get e :to))) '())))))
+                chain (walk walk (first starts))]
+            (if (= (%flow-count chain) (%flow-count nodes)) chain nil))
+          nil))))
 
 (defn %fr-chain-link [view e] :returns String
   (let [view (%assume %View view)
         e (%assume %DrawnEdge e)]
-  (let [base (%fr-edge-base e)
-        occupancy (%fr-occupancy view e)]
-    (if (some? (?? base occupancy))
-        (str " --" (if (some? base) (str "[" base "]") "") (if (some? occupancy) (str "(" occupancy ")") "") "--> ")
-        " --> "))))
+    (let [base (%fr-edge-base e)
+          occupancy (%fr-occupancy view e)]
+      (if (some? (?? base occupancy))
+          (str " --" (if (some? base) (str "[" base "]") "") (if (some? occupancy) (str "(" occupancy ")") "") "--> ")
+          " --> "))))
 
 (defn %fr-ascii-chain [view chain] :returns String
   (apply str (map (fn [pair]
@@ -498,32 +498,32 @@
                (let [placed (%assume Map placed)
                      todo (%assume (or Seq nil) todo)]
                  (if (empty? todo)
-                   '()
-                   (let [ready (filter (fn [n] (every? (fn [s] (has? placed s)) (%assume Seq (?? (get sources (get n :id)) '())))) todo)
-                         pick (if (empty? ready) (first todo) (first ready))]
-                     (cons pick (%assume (or Seq nil) (self self (assoc placed (get pick :id) true)
-                                      (filter (fn [n] (not (= (get n :id) (get pick :id)))) todo))))))))]
+                     '()
+                     (let [ready (filter (fn [n] (every? (fn [s] (has? placed s)) (%assume Seq (?? (get sources (get n :id)) '())))) todo)
+                           pick (if (empty? ready) (first todo) (first ready))]
+                       (cons pick (%assume (or Seq nil) (self self (assoc placed (get pick :id) true)
+                                                              (filter (fn [n] (not (= (get n :id) (get pick :id)))) todo))))))))]
     (step step {} nodes)))
 
 (defn %fr-edge-line [view by-id e] :returns String
   (let [view (%assume %View view)
         e (%assume %DrawnEdge e)]
-  (str "  " (if (some? (get e :port)) (str "[" (get e :port) "] ") "") "--> " (%fr-name (get by-id (get e :to)))
-       (let [buffer (%fr-buffer-text e)] (if (some? buffer) (str " [" buffer "]") ""))
-       (let [occupancy (%fr-occupancy view e)] (if (some? occupancy) (str " (" occupancy ")") "")))))
+    (str "  " (if (some? (get e :port)) (str "[" (get e :port) "] ") "") "--> " (%fr-name (get by-id (get e :to)))
+         (let [buffer (%fr-buffer-text e)] (if (some? buffer) (str " [" buffer "]") ""))
+         (let [occupancy (%fr-occupancy view e)] (if (some? occupancy) (str " (" occupancy ")") "")))))
 
 (defn %fr-ascii-blocks [view] :returns String
   (let [view (%assume %View view)]
-  (let [nodes (get view :nodes)
-        edges (get view :edges)
-        by-id (reduce (fn [m n] (assoc m (get n :id) n)) {} nodes)]
-    (join "\n"
-          (apply concat
-                 (map (fn [entry]
-                        (cons (%fr-node-text view entry)
-                              (map (fn [e] (%fr-edge-line view by-id e))
-                                   (filter (fn [e] (= (get e :from) (get entry :id))) edges))))
-                      (%fr-topological nodes edges)))))))
+    (let [nodes (get view :nodes)
+          edges (get view :edges)
+          by-id (reduce (fn [m n] (assoc m (get n :id) n)) {} nodes)]
+      (join "\n"
+            (apply concat
+                   (map (fn [entry]
+                          (cons (%fr-node-text view entry)
+                                (map (fn [e] (%fr-edge-line view by-id e))
+                                     (filter (fn [e] (= (get e :from) (get entry :id))) edges))))
+                        (%fr-topological nodes edges)))))))
 
 (defn flow/->ascii
   "A flow graph, or a snapshot of one, as plain text: one line for a chain of nodes, otherwise a block for each node in order with a line for each edge out of it. A snapshot adds the state and counts of each node and the occupancy of each edge."

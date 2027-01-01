@@ -284,7 +284,7 @@
     (assoc (%assume (or Map Vector nil) graph) :nodes
            (assoc (%assume (or Map Vector nil) (get graph :nodes)) id
                   (assoc (%assume (or Map Vector nil) node) :opts (reduce (fn [m k] (assoc (%assume (or Map Vector nil) m) k (get (nth 2 tuning) k)))
-                                            (?? (get node :opts) {}) (keys (%assume (or Map nil) (nth 2 tuning)))))))))
+                                                                          (?? (get node :opts) {}) (keys (%assume (or Map nil) (nth 2 tuning)))))))))
 
 ; The first part of a form that is wanted, looking into lists and vectors, or nil.
 (defn %flow-find [form wanted?] :returns Any
@@ -367,8 +367,8 @@
                 (%flowm-check-node name clause)
                 (swap! places (fn [xs] (append (%assume (or Seq nil) xs) (list (list (first (%assume (or Seq nil) clause)) clause)))))
                 (swap! items (fn [xs] (append (%assume (or Seq nil) xs) (list (%flowm-node-item (first (%assume (or Seq nil) clause)) (second (%assume (or Seq nil) (%flowm-undocumented clause)))
-                                                                         (drop 3 (%assume (or Seq nil) (%flowm-undocumented clause))) (form-loc clause)
-                                                                         (second (%assume (or Seq nil) (%flowm-undocumented clause))) (%flowm-node-doc clause)))))))
+                                                                                                (drop 3 (%assume (or Seq nil) (%flowm-undocumented clause))) (form-loc clause)
+                                                                                                (second (%assume (or Seq nil) (%flowm-undocumented clause))) (%flowm-node-doc clause)))))))
               (equals kind :pipeline)
               (let [result (%flowm-pipeline-items name clause (deref seen))]
                 (swap! items (fn [xs] (concat (%assume (or Seq nil) xs) (%assume (or Seq nil) (nth 0 result)))))

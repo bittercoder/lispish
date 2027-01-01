@@ -96,8 +96,8 @@
 (defn %flow-pairs [xs]
   (let [xs (%assume (or Seq nil) xs)]
     (cond (empty? xs) {}
-        (empty? (rest xs)) (raise-error (str "flow: an option has no value: " (pr-str (first xs))))
-        :else (assoc (%flow-pairs (rest (rest xs))) (first xs) (second xs)))))
+          (empty? (rest xs)) (raise-error (str "flow: an option has no value: " (pr-str (first xs))))
+          :else (assoc (%flow-pairs (rest (rest xs))) (first xs) (second xs)))))
 
 ; ---- input references
 
@@ -119,23 +119,23 @@
 (defn %flow-ref-options [edge opts original] :returns Map
   (let [opts (%assume (or Seq nil) opts)
         edge (%assume Map edge)]
-  (cond (empty? opts) edge
-        (equals (first opts) :buffer)
-        (let [n (second opts)]
-          (unless (and (not (empty? (rest opts))) (%flow-nat? n))
-            (%flow-ref-error original ":buffer needs a size of 0 or more"))
-          (let [word (if (and (not (empty? (rest (rest opts)))) (has? %flow-overflows (nth 2 opts))) (nth 2 opts) nil)]
-            (when (and (some? word) (not (equals word :block)) (zero? n))
-              (%flow-ref-error original (str word " needs a buffer of at least 1")))
-            (%flow-ref-options (assoc (assoc edge :buffer n) :overflow word)
-                               (if (some? word) (drop 3 opts) (drop 2 opts)) original)))
-        (equals (first opts) :into)
-        (if (and (not (empty? (rest opts))) (keyword? (second opts)))
-            (%flow-ref-options (assoc edge :into (second opts)) (drop 2 opts) original)
-            (%flow-ref-error original ":into needs a keyword, the input port"))
-        (has? %flow-overflows (first opts))
-        (%flow-ref-error original (str (first opts) " must follow :buffer and a size, as in :buffer 10 " (first opts)))
-        :else (%flow-ref-error original (str "unknown option " (pr-str (first opts)))))))
+    (cond (empty? opts) edge
+          (equals (first opts) :buffer)
+          (let [n (second opts)]
+            (unless (and (not (empty? (rest opts))) (%flow-nat? n))
+              (%flow-ref-error original ":buffer needs a size of 0 or more"))
+            (let [word (if (and (not (empty? (rest (rest opts)))) (has? %flow-overflows (nth 2 opts))) (nth 2 opts) nil)]
+              (when (and (some? word) (not (equals word :block)) (zero? n))
+                (%flow-ref-error original (str word " needs a buffer of at least 1")))
+              (%flow-ref-options (assoc (assoc edge :buffer n) :overflow word)
+                                 (if (some? word) (drop 3 opts) (drop 2 opts)) original)))
+          (equals (first opts) :into)
+          (if (and (not (empty? (rest opts))) (keyword? (second opts)))
+              (%flow-ref-options (assoc edge :into (second opts)) (drop 2 opts) original)
+              (%flow-ref-error original ":into needs a keyword, the input port"))
+          (has? %flow-overflows (first opts))
+          (%flow-ref-error original (str (first opts) " must follow :buffer and a size, as in :buffer 10 " (first opts)))
+          :else (%flow-ref-error original (str "unknown option " (pr-str (first opts)))))))
 
 (defn flow/ref
   "Makes the canonical edge map of an input reference: an id, [id :port], or either in a list with :buffer n and :slide, :drop or :block, and :into port. An edge map is filled in."
@@ -174,7 +174,7 @@
   "Gives the op the function that runs it. A later package attaches the eager and the running version here."
   [op f]
   (swap! %flow-stages (fn [table] (let [table (%assume (Map Keyword Map) table)]
-                           (assoc table op (assoc (?? (get table op) {}) :run f))))))
+                                    (assoc table op (assoc (?? (get table op) {}) :run f))))))
 
 ; A keyword from a name.
 (defn %flow-kw [name] :returns Keyword (new Lispish.KeywordValue (str name)))
@@ -432,13 +432,13 @@
     (nth lb
          (reduce (fn [row i]
                    (let [row (%assume (Vector Integer) row)]
-                   (reduce (fn [new j]
-                             (let [new (%assume (Seq Integer) new)]
-                             (let [cost (if (equals (.Substring a (- i 1) 1) (.Substring b (- j 1) 1)) 0 1)]
-                               (append new (list (min (+ (%assume Integer (nth (- j 1) row)) cost)
-                                                      (+ (%assume Integer (nth j row)) 1)
-                                                      (+ (%assume Integer (last new)) 1)))))))
-                           (list i) (range 1 (+ lb 1)))))
+                     (reduce (fn [new j]
+                               (let [new (%assume (Seq Integer) new)]
+                                 (let [cost (if (equals (.Substring a (- i 1) 1) (.Substring b (- j 1) 1)) 0 1)]
+                                   (append new (list (min (+ (%assume Integer (nth (- j 1) row)) cost)
+                                                          (+ (%assume Integer (nth j row)) 1)
+                                                          (+ (%assume Integer (last new)) 1)))))))
+                             (list i) (range 1 (+ lb 1)))))
                  (range 0 (+ lb 1)) (range 1 (+ la 1))))))
 
 ; What the checks share: the graph's names, who reads whom, and how a problem is made.
@@ -447,9 +447,9 @@
         nodes (get graph :nodes)
         order (get graph :order)
         edges (%assume (or Seq nil) (apply concat
-                     (map (fn [id]
-                            (map (fn [e] (assoc e :to id)) (get (%assume %Node (get nodes id)) :in)))
-                          (filter (fn [id] (has? nodes id)) order))))]
+                                           (map (fn [id]
+                                                  (map (fn [e] (assoc e :to id)) (get (%assume %Node (get nodes id)) :in)))
+                                                (filter (fn [id] (has? nodes id)) order))))]
     (hash-map :graph graph :name name :prefix prefix :nodes nodes :order order
               :edges edges
               :readers (reduce (fn [m e]
@@ -484,20 +484,20 @@
 (defn %flow-value-problems [ctx id opts valid what] :returns (or Seq nil)
   (let [opts (%assume (or Map nil) opts)
         valid (%assume (or Seq nil) valid)]
-  (%assume (or Seq nil) (apply concat
-         (map (fn [k]
-                (let [v (get opts k) spec (%assume (or (Seq Any) nil) (get %flow-option-specs k))]
-                  (cond (nil? v) '()
-                        (not (any? (fn [o] (equals o k)) valid))
-                        (list (%flow-p ctx :bad-option id
-                                       (str "option " k " is not valid for a " what "; the valid options are "
-                                            (%flow-port-names valid))
-                                       (hash-map :option k)))
-                        (and (some? spec) (not (%assume Boolean ((%assume Function (first spec)) v))))
-                        (list (%flow-p ctx :bad-option id
-                                       (str "option " k " must be " (second spec) ", got " (pr-str v)) (hash-map :option k)))
-                        :else '())))
-              (%flow-by-text (keys opts)))))))
+    (%assume (or Seq nil) (apply concat
+                                 (map (fn [k]
+                                        (let [v (get opts k) spec (%assume (or (Seq Any) nil) (get %flow-option-specs k))]
+                                          (cond (nil? v) '()
+                                                (not (any? (fn [o] (equals o k)) valid))
+                                                (list (%flow-p ctx :bad-option id
+                                                               (str "option " k " is not valid for a " what "; the valid options are "
+                                                                    (%flow-port-names valid))
+                                                               (hash-map :option k)))
+                                                (and (some? spec) (not (%assume Boolean ((%assume Function (first spec)) v))))
+                                                (list (%flow-p ctx :bad-option id
+                                                               (str "option " k " must be " (second spec) ", got " (pr-str v)) (hash-map :option k)))
+                                                :else '())))
+                                      (%flow-by-text (keys opts)))))))
 
 (defn %flow-node-option-problems [ctx id node]
   (let [node (%assume %Node node)
@@ -525,15 +525,15 @@
 
 (defn %flow-check-unbound [ctx id node] :returns (or Seq nil)
   (%assume (or Seq nil) (apply concat
-         (map (fn [e]
-                (if (has? (get ctx :nodes) (get e :from))
-                    '()
-                    (let [near (%flow-closest (get e :from) (get ctx :order))]
-                      (list (%flow-p ctx :unbound-input id
-                                     (str "input " (pr-str (str (get e :from))) " is not a node"
-                                          (if (some? near) (str "; did you mean " (pr-str (str near)) "?") ""))
-                                     (hash-map :from (get e :from) :near near))))))
-              (get (%assume %Node node) :in)))))
+                               (map (fn [e]
+                                      (if (has? (get ctx :nodes) (get e :from))
+                                          '()
+                                          (let [near (%flow-closest (get e :from) (get ctx :order))]
+                                            (list (%flow-p ctx :unbound-input id
+                                                           (str "input " (pr-str (str (get e :from))) " is not a node"
+                                                                (if (some? near) (str "; did you mean " (pr-str (str near)) "?") ""))
+                                                           (hash-map :from (get e :from) :near near))))))
+                                    (get (%assume %Node node) :in)))))
 
 (defn %flow-port-problem [ctx id producer-id producer e] :returns (or Seq nil)
   (let [port (get e :port)
@@ -558,12 +558,12 @@
 
 (defn %flow-check-ports [ctx id node] :returns (or Seq nil)
   (%assume (or Seq nil) (apply concat
-         (map (fn [e]
-                (let [producer (get (get ctx :nodes) (get e :from))]
-                  (if (and (some? producer) (%flow-known-kind? producer))
-                      (%flow-port-problem ctx id (get e :from) producer e)
-                      '())))
-              (get (%assume %Node node) :in)))))
+                               (map (fn [e]
+                                      (let [producer (get (get ctx :nodes) (get e :from))]
+                                        (if (and (some? producer) (%flow-known-kind? producer))
+                                            (%flow-port-problem ctx id (get e :from) producer e)
+                                            '())))
+                                    (get (%assume %Node node) :in)))))
 
 ; how many inputs a kind takes: (min max), max nil for no limit
 (defn %flow-arity [node]
@@ -605,14 +605,14 @@
 (defn %flow-visit [id path colour succ found] :returns Any
   (let [colour (%assume Atom colour)
         found (%assume Atom found)]
-  (swap! colour (fn [m] (assoc (%assume Map m) id :grey)))
-  (doseq [n (%assume Seq (succ id))]
-    (let [state (get (%assume Map (deref colour)) n)]
-      (cond (equals state :grey)
-            (swap! found (fn [xs] (append (%assume Seq xs) (list (reverse (%flow-take-to n (cons id (%assume Seq path))))))))
-            (nil? state) (%flow-visit n (cons id (%assume Seq path)) colour succ found)
-            :else nil)))
-  (swap! colour (fn [m] (assoc (%assume Map m) id :black)))))
+    (swap! colour (fn [m] (assoc (%assume Map m) id :grey)))
+    (doseq [n (%assume Seq (succ id))]
+      (let [state (get (%assume Map (deref colour)) n)]
+        (cond (equals state :grey)
+              (swap! found (fn [xs] (append (%assume Seq xs) (list (reverse (%flow-take-to n (cons id (%assume Seq path))))))))
+              (nil? state) (%flow-visit n (cons id (%assume Seq path)) colour succ found)
+              :else nil)))
+    (swap! colour (fn [m] (assoc (%assume Map m) id :black)))))
 
 ; The cycles of the graph, as a map from the node each starts at to its problems. A cycle is shown as the ids round it,
 ; starting at the earliest in the order.
@@ -657,7 +657,7 @@
           (equals shape :ports)
           (map (fn [p] (%flow-p ctx :unread-output id (str "output " p " is not read" %flow-unread-hint) (hash-map :port p)))
                (filter (fn [p] (not (%assume Boolean (or (%assume Boolean (%flow-reads? ctx id p))
-                                        (and (equals (get node :kind) :subflow) (= (%flow-count ports) 1) (%flow-reads? ctx id nil))))))
+                                                         (and (equals (get node :kind) :subflow) (= (%flow-count ports) 1) (%flow-reads? ctx id nil))))))
                        (%assume Seq (?? ports '()))))
           (or (equals shape :single) (equals shape :topics))
           (if (%flow-read-at-all? ctx id)
@@ -680,25 +680,25 @@
   (let [edges (get (%assume %Node node) :in)]
     (concat
      (%assume (or Seq nil) (apply concat
-            (map (fn [e]
-                   (concat
-                    (%flow-value-problems ctx id (hash-map :buffer (get e :buffer) :overflow (get e :overflow))
-                                          '(:buffer :overflow) "edge")
-                    (if (and (some? (get e :overflow)) (not (equals (get e :overflow) :block)) (some? (get e :buffer)) (zero? (get e :buffer)))
-                        (list (%flow-p ctx :bad-option id (str "option :overflow " (get e :overflow) " needs a buffer of at least 1") {}))
-                        '())))
-                 edges)))
+                                  (map (fn [e]
+                                         (concat
+                                          (%flow-value-problems ctx id (hash-map :buffer (get e :buffer) :overflow (get e :overflow))
+                                                                '(:buffer :overflow) "edge")
+                                          (if (and (some? (get e :overflow)) (not (equals (get e :overflow) :block)) (some? (get e :buffer)) (zero? (get e :buffer)))
+                                              (list (%flow-p ctx :bad-option id (str "option :overflow " (get e :overflow) " needs a buffer of at least 1") {}))
+                                              '())))
+                                       edges)))
      (%assume (or Seq nil) (apply concat
-            (map (fn [i]
-                   (let [e (nth i edges)]
-                     (if (any? (fn [x] (and (equals (get x :from) (get e :from)) (equals (get x :port) (get e :port))))
-                               (take i edges))
-                         (list (%flow-p ctx :bad-option id
-                                        (str "reads " (get e :from) (if (some? (get e :port)) (str " " (get e :port)) "")
-                                             " more than once; use a mult for two copies of an output")
-                                        (hash-map :from (get e :from))))
-                         '())))
-                 (range 0 (%flow-count edges))))))))
+                                  (map (fn [i]
+                                         (let [e (nth i edges)]
+                                           (if (any? (fn [x] (and (equals (get x :from) (get e :from)) (equals (get x :port) (get e :port))))
+                                                     (take i edges))
+                                               (list (%flow-p ctx :bad-option id
+                                                              (str "reads " (get e :from) (if (some? (get e :port)) (str " " (get e :port)) "")
+                                                                   " more than once; use a mult for two copies of an output")
+                                                              (hash-map :from (get e :from))))
+                                               '())))
+                                       (range 0 (%flow-count edges))))))))
 
 (defn %flow-check-missing-fn [ctx id node]
   (let [kind (get node :kind)
@@ -734,16 +734,16 @@
               edges (get node :in)]
           (concat
            (%assume (or Seq nil) (apply concat
-                  (map (fn [i]
-                         (let [e (nth i edges) into (get e :into)]
-                           (cond (and (nil? into) (> (%flow-count ports) 1))
-                                 (list (%flow-p ctx :bad-subflow id (str "subflow " id " has several input ports, so the edge from " (get e :from) " needs :into one of " (%flow-port-names ports)) {}))
-                                 (and (some? into) (not (any? (fn [p] (equals p into)) ports)))
-                                 (list (%flow-p ctx :bad-subflow id (str "input port " into " is not one of subflow " id "'s: " (%flow-port-names ports)) {}))
-                                 (and (some? into) (any? (fn [x] (equals (get x :into) into)) (take i edges)))
-                                 (list (%flow-p ctx :bad-subflow id (str "input port " into " of subflow " id " is fed twice") {}))
-                                 :else '())))
-                       (range 0 (%flow-count edges)))))
+                                        (map (fn [i]
+                                               (let [e (nth i edges) into (get e :into)]
+                                                 (cond (and (nil? into) (> (%flow-count ports) 1))
+                                                       (list (%flow-p ctx :bad-subflow id (str "subflow " id " has several input ports, so the edge from " (get e :from) " needs :into one of " (%flow-port-names ports)) {}))
+                                                       (and (some? into) (not (any? (fn [p] (equals p into)) ports)))
+                                                       (list (%flow-p ctx :bad-subflow id (str "input port " into " is not one of subflow " id "'s: " (%flow-port-names ports)) {}))
+                                                       (and (some? into) (any? (fn [x] (equals (get x :into) into)) (take i edges)))
+                                                       (list (%flow-p ctx :bad-subflow id (str "input port " into " of subflow " id " is fed twice") {}))
+                                                       :else '())))
+                                             (range 0 (%flow-count edges)))))
            (%flow-inner-problems ctx id (%assume Map graph)))))))
 
 (defn %flow-inner-problems [ctx id graph] :returns (or Seq Vector nil)
@@ -754,18 +754,18 @@
   (let [ctx (%assume %Context ctx)
         nodes (get ctx :nodes) graph (get ctx :graph)]
     (%assume (or Seq nil) (apply concat
-           (map (fn [side]
-                  (let [ends (%assume Map (get graph side))]
-                    (%assume (or Seq nil) (apply concat
-                           (map (fn [port]
-                                  (let [target (get ends port) node (get nodes target)]
-                                    (cond (nil? node)
-                                          (list (%flow-p ctx :bad-subflow nil (str (%flow-kw-name side) " port " port " names " (if (symbol? target) (pr-str (str target)) (pr-str target)) ", which is not a node") (hash-map :side side :target target)))
-                                          (and (equals side :inputs) (equals (get node :kind) :source))
-                                          (list (%flow-p ctx :bad-subflow nil (str "input port " port " names the source " target ", which has no input to open") (hash-map :port port)))
-                                          :else '())))
-                                (%flow-by-text (keys ends)))))))
-                '(:inputs :outputs))))))
+                                 (map (fn [side]
+                                        (let [ends (%assume Map (get graph side))]
+                                          (%assume (or Seq nil) (apply concat
+                                                                       (map (fn [port]
+                                                                              (let [target (get ends port) node (get nodes target)]
+                                                                                (cond (nil? node)
+                                                                                      (list (%flow-p ctx :bad-subflow nil (str (%flow-kw-name side) " port " port " names " (if (symbol? target) (pr-str (str target)) (pr-str target)) ", which is not a node") (hash-map :side side :target target)))
+                                                                                      (and (equals side :inputs) (equals (get node :kind) :source))
+                                                                                      (list (%flow-p ctx :bad-subflow nil (str "input port " port " names the source " target ", which has no input to open") (hash-map :port port)))
+                                                                                      :else '())))
+                                                                            (%flow-by-text (keys ends)))))))
+                                      '(:inputs :outputs))))))
 
 (defn %flow-check-defaults [ctx]
   (let [ctx (%assume %Context ctx)
@@ -782,11 +782,11 @@
          (list (%flow-p ctx :dead-letter-no-destination nil "the graph's :defaults use :on-error :dead-letter but have no :dead-letter; set it to a channel or the id of a sink" {}))
          '())
      (%assume (or Seq nil) (apply concat
-            (map (fn [policy]
-                   (let [m (get policy :match)]
-                     (if (or (equals m :all) (keyword? m) (set? m)) '()
-                         (list (%flow-p ctx :bad-option nil (str "a policy's :match must be :all, a kind, a stage op or a set of ids, got " (pr-str m)) (hash-map :option :match))))))
-                 (%assume Seq (?? (get graph :policies) '()))))))))
+                                  (map (fn [policy]
+                                         (let [m (get policy :match)]
+                                           (if (or (equals m :all) (keyword? m) (set? m)) '()
+                                               (list (%flow-p ctx :bad-option nil (str "a policy's :match must be :all, a kind, a stage op or a set of ids, got " (pr-str m)) (hash-map :option :match))))))
+                                       (%assume Seq (?? (get graph :policies) '()))))))))
 
 ; Every node's problems, code by code.
 (defn %flow-node-problems [ctx cycles id node]
@@ -810,14 +810,14 @@
         order (get ctx :order) nodes (get ctx :nodes)]
     (concat
      (%assume (or Seq nil) (apply concat
-            (map (fn [i]
-                   (let [id (nth i order)]
-                     (cond (any? (fn [x] (equals x id)) (take i order))
-                           (list (%flow-p ctx :duplicate-id id (str "node id " (pr-str (str id)) " is listed twice in :order") {}))
-                           (not (has? nodes id))
-                           (list (%flow-p ctx :bad-order id (str "id " (pr-str (str id)) " is in :order but not in :nodes") {}))
-                           :else '())))
-                 (range 0 (%flow-count order)))))
+                                  (map (fn [i]
+                                         (let [id (nth i order)]
+                                           (cond (any? (fn [x] (equals x id)) (take i order))
+                                                 (list (%flow-p ctx :duplicate-id id (str "node id " (pr-str (str id)) " is listed twice in :order") {}))
+                                                 (not (has? nodes id))
+                                                 (list (%flow-p ctx :bad-order id (str "id " (pr-str (str id)) " is in :order but not in :nodes") {}))
+                                                 :else '())))
+                                       (range 0 (%flow-count order)))))
      (map (fn [id] (%flow-p ctx :bad-order id (str "node " (pr-str (str id)) " is in :nodes but not in :order") {}))
           (filter (fn [id] (not (any? (fn [x] (equals x id)) order))) (%flow-by-text (keys nodes)))))))
 
@@ -829,8 +829,8 @@
                    (%flow-check-defaults ctx)
                    (%flow-check-open-ends ctx)
                    (%assume (or Seq nil) (apply concat
-                          (map (fn [id] (%flow-node-problems ctx cycles id (get (get ctx :nodes) id)))
-                               (filter (fn [id] (has? (get ctx :nodes) id)) (get (%assume %Context ctx) :order)))))))))
+                                                (map (fn [id] (%flow-node-problems ctx cycles id (get (get ctx :nodes) id)))
+                                                     (filter (fn [id] (has? (get ctx :nodes) id)) (get (%assume %Context ctx) :order)))))))))
 
 (defn flow/validate
   "A vector of the problems of a graph, each (hash-map :code :node :message :loc :data :level), empty when it is valid. Warnings have :level :warning."
