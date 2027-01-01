@@ -316,6 +316,7 @@ both 138:1-138:43 warning wrong-arity: The function get takes 2 to 3 arguments b
 both 140:1-140:45 warning wrong-arity: The function put! takes 3 arguments but is given 1
 both 148:41-148:44 error wrong-type: this is nil | To take the first value that is not nil, write (?? Function nil).
 both 150:41-150:44 error wrong-type: this is nil | To take the first value that is not nil, write (?? Function nil).
+both 155:43-155:46 error wrong-type: this is nil | To let f be nil, declare it as (or Function nil).
 both 158:58-158:61 error wrong-type: this is nil | To take the first value that is not nil, write (?? Function nil).
 both 159:56-159:59 error wrong-type: this is nil | To take the first value that is not nil, write (?? Function nil).
 both 163:49-163:52 error wrong-type: this is nil | To take the first value that is not nil, write (?? Function nil).
@@ -3390,7 +3391,7 @@ strict 365:7-365:16 error strict: what from-chan returns is unknown | Write :ret
 strict 9:7-9:14 error strict: what %count? returns is unknown | Write :returns and a type after its parameters.
 strict 12:7-12:12 hint strict: queue returns blocking-queue, as worked out | Write it, so that it is checked and stays so.
 strict 19:7-19:13 hint strict: queue? returns Boolean, as worked out | Write it, so that it is checked and stays so.
-strict 24:7-24:11 error strict: what put! returns is unknown | Write :returns and a type after its parameters.
+strict 24:7-24:11 hint strict: put! returns nil, as worked out | Write it, so that it is checked and stays so.
 strict 36:15-36:20 error strict: the type of items is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 36:52-36:56 error strict: the type of back is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 36:66-36:67 error strict: the type of n is unknown until it runs | Check it with expect, or ask with matches? before the call.
@@ -3406,9 +3407,9 @@ strict 55:16-55:21 error strict: the type of ready is unknown until it runs | Ch
 strict 57:7-57:11 error strict: what size returns is unknown | Write :returns and a type after its parameters.
 strict 64:7-64:16 hint strict: semaphore returns counting-semaphore, as worked out | Write it, so that it is checked and stays so.
 strict 71:7-71:17 hint strict: semaphore? returns Boolean, as worked out | Write it, so that it is checked and stays so.
-strict 76:7-76:15 error strict: what acquire! returns is unknown | Write :returns and a type after its parameters.
+strict 76:7-76:15 hint strict: acquire! returns nil, as worked out | Write it, so that it is checked and stays so.
 strict 85:14-85:18 error strict: the type of free is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 88:7-88:15 error strict: what release! returns is unknown | Write :returns and a type after its parameters.
+strict 88:7-88:15 hint strict: release! returns nil, as worked out | Write it, so that it is checked and stays so.
 strict 99:14-99:18 error strict: the type of free is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 102:7-102:16 error strict: what available returns is unknown | Write :returns and a type after its parameters.
 both 109:13-109:25 hint unused: '%with-permit' is defined but never used
