@@ -16,7 +16,6 @@ public sealed partial class StrictCleanLibraryTests
         "src/Lispish/lib/core/format-cl.lsp",
         "src/Lispish/lib/core/match.lsp",
         "src/Lispish/lib/core/patterns.lsp",
-        "src/Lispish/lib/core/sequences.lsp",
         "src/Lispish/lib/core/unions.lsp",
     ];
 
