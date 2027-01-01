@@ -715,9 +715,7 @@ public sealed partial class Evaluator
                 Primary = new Label(default, written.IsKnown ? $"this is {kind}" : $"{name} is given {shown}, {kind}"),
                 Text = declared.Type.Spelling.Because is { } reason ? $"{reason}." : null,
                 Secondary = declared.At.IsKnown ? [new Label(declared.At, $"{declared.Name} is declared here")] : [],
-                ExpectedIntro = declared.BuiltIn
-                    ? $"The {name} function expects this argument to be:"
-                    : $"{name} expects {declared.Name} to be:",
+                ExpectedIntro = $"{name} expects {declared.Name} to be:",
                 Expected = expected,
                 ActualIntro = "But it was given:",
                 Actual = shown,
