@@ -625,11 +625,37 @@ internal static partial class DotNet
         // What .NET gathered from functions of the program, as Parallel.For does, is shown as the first of them says.
         var own = (thrown as AggregateException)?.Flatten().InnerExceptions.Select(FromLispish)
             .FirstOrDefault(e => e is not null);
-        if (own is null && WithoutCase(name, cause) is { } unnamed) return unnamed;
+        if (own is null && (WithoutCase(name, cause) ?? UnknownCase(name, cause)) is { } unnamed) return unnamed;
         return own is null
             ? new EvalException($"{name} failed: {Worded(cause)}", default, cause)
             : new EvalException($"{name} failed: {own.Detail}", default, cause) { Details = own.Diagnostic };
     }
+
+    private static EvalException? UnknownCase(string name, Exception e)
+    {
+        if (e is not (JsonException or NotSupportedException)
+            || UnrecognizedDiscriminator().Match(e.Message) is not { Success: true } found)
+            return null;
+        var (written, path) = (found.Groups[1].Value, found.Groups[2].Value);
+        var at = path == "$" ? "" : $" at {path}";
+        // .NET does not say which union it was reading, so its cases are known only where the call names it.
+        var union = path == "$" && TypeNames.TrySplitGeneric(name, out _, out var arguments)
+            ? RecordClasses.Select(r => r.Value.Union).FirstOrDefault(u => u is not null && u.Name == arguments[0])
+            : null;
+        return new($"{name} failed: \"$type\"{at} is \"{written}\", which is no case of the union", default, e)
+        {
+            Details = new Diagnostic("Unknown union case")
+            {
+                Primary = new Label(default, $"\"$type\"{at} is \"{written}\" in this JSON"),
+                Hint = union is null
+                    ? "Write the name of a case of the union as the value of \"$type\"."
+                    : $"The cases of {union.Name} are {Suggest.Join([.. union.Cases.Select(c => $"\"{c.Name}\"")])}. Write one of them as the value of \"$type\"."
+            }
+        };
+    }
+
+    [GeneratedRegex(@"unrecognized type discriminator id '(.*)'\. Path: (\S+)", RegexOptions.Singleline)]
+    private static partial Regex UnrecognizedDiscriminator();
 
     // System.Text.Json finds which case of a union it reads only from a first property named $type.
     private static EvalException? WithoutCase(string name, Exception e)
