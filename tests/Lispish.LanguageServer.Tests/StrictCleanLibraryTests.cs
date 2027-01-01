@@ -20,7 +20,6 @@ public sealed partial class StrictCleanLibraryTests
         "src/Lispish/lib/core/channels.lsp",
         "src/Lispish/lib/core/collections.lsp",
         "src/Lispish/lib/core/display.lsp",
-        "src/Lispish/lib/core/flow-macros.lsp",
         "src/Lispish/lib/core/flow-run.lsp",
         "src/Lispish/lib/core/format-cl.lsp",
         "src/Lispish/lib/core/format-clojure.lsp",
