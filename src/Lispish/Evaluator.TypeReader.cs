@@ -23,6 +23,9 @@ public sealed partial class Evaluator
         /// <summary>The <c>lambda</c> expressions that run the members, in the order members refer to them.</summary>
         public System.Collections.Generic.List<SExprBase> Functions { get; } = [];
 
+        // The parameters of each of the functions, in order, for what set! holds them to.
+        public System.Collections.Generic.List<ParameterSpec?[]> Taken { get; } = [];
+
         private EvalException Fail(string message, SExprBase at) => new($"{what}: {message}", at.Position);
 
         private EvalException Unknown(SExprBase member) =>
@@ -311,11 +314,16 @@ public sealed partial class Evaluator
                 return new ParameterSpec(name.Name, null, Attributes(option, "parameter", set.Member(name.Name)));
             if (pair[1] is not Symbol type) throw Fail(usage, written);
             return new ParameterSpec(name.Name, TypeNamed(type),
-                pair.Count == 3 ? Attributes(pair[2], "parameter", set.Member(name.Name)) : []);
+                pair.Count == 3 ? Attributes(pair[2], "parameter", set.Member(name.Name)) : [])
+            {
+                Written = type
+            };
         }
 
         private int Function(Symbol? self, IEnumerable<ParameterSpec> parameters, List body, SourcePosition at)
         {
+            ParameterSpec?[] taken = [.. parameters];
+            Taken.Add(self is null ? taken : [null, .. taken]);
             var names = parameters.Select(p => (SExprBase)new Symbol(p.Name));
             if (self is not null) names = names.Prepend(new Symbol(self.Name));
             // One that awaits is an async function, which only a method that returns a task can have.

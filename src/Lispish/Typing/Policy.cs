@@ -18,7 +18,10 @@ internal enum Question
     CaseOfInferredType,
 
     /// <summary>A branch of a match on an indexed union that gives what the matched case does not say.</summary>
-    ResultOfBranch
+    ResultOfBranch,
+
+    /// <summary>A set! that gives a let or loop name another type than it started with.</summary>
+    ChangedType
 }
 
 // Which questions are asked, which is what strict mode changes. Relations gives the same answers in every mode, and so

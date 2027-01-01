@@ -5,7 +5,11 @@ using System.Reflection.Emit;
 namespace Lispish;
 
 /// <summary>A parameter of a member that a program wrote. Types that were not written are null.</summary>
-internal sealed record ParameterSpec(string Name, Type? Type, IReadOnlyList<CustomAttributeBuilder> Attributes);
+internal sealed record ParameterSpec(string Name, Type? Type, IReadOnlyList<CustomAttributeBuilder> Attributes)
+{
+    /// <summary>The type as the program wrote it, or null.</summary>
+    public Symbol? Written { get; init; }
+}
 
 /// <summary>
 /// A method, or the accessor of a property or event, that a program wrote. <see cref="Function"/> is which of the
