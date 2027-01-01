@@ -63,7 +63,7 @@ export function withVersion(text, version) {
     const series = version.split('.').slice(0, 2).join('.');
     return text
         .replace(/^( +\(:lispish ")\d+\.\d+(?=")/gm, `$1${series}`)
-        .replace(/(ghcr\.io\/bittercoder\/lispish(?:-web)?:|`lispish:)\d+\.\d+(?![.\d])/g, `$1${series}`)
+        .replace(/(ghcr\.io\/bittercoder\/lispish(?:-web)?:|`lispish:)\d+\.\d+(?!\.?\d)/g, `$1${series}`)
         .replace(/(Include="Lispish" Value=")\d+\.\d+(?=")/g, `$1${series}`)
         .replace(/(this is Lispish )\d+\.\d+\.\d+(?=\.$)/gm, `$1${version}`);
 }
