@@ -632,7 +632,7 @@ public sealed partial class Evaluator
     private static string SeqInPlaceOf(TypeExpr declared, NamedType list)
     {
         var seq = list.Arguments is [var item] ? $"(Seq {item})" : "Seq";
-        return TypeRules.Accepts(NilValue.Instance, declared) ? $"(or {seq} nil)" : seq;
+        return Admit.Accepts(NilValue.Instance, declared) ? $"(or {seq} nil)" : seq;
     }
 
     private static bool AsksForList(TypeExpr type) =>

@@ -175,7 +175,7 @@ internal static class Probes
         var refused = ValueClasses.None;
         foreach (var (of, value) in All)
         {
-            if (TypeRules.Accepts(value, type)) some |= of;
+            if (Admit.Accepts(value, type)) some |= of;
             else refused |= of;
         }
 

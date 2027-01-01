@@ -1,6 +1,6 @@
 namespace Lispish;
 
-// Whether every value of one type, some of them or none is admitted by another. Admitted is what TypeRules.Accepts takes,
+// Whether every value of one type, some of them or none is admitted by another. Admitted is what Admit.Accepts takes,
 // with the conversions that it makes; no test that a program wrote is run.
 internal static class Relations
 {
@@ -250,8 +250,8 @@ internal static class Relations
         }
 
         // A union that the run reads asks a test which values are its own.
-        if (TypeRules.Accepts(value, type, static (_, _) => false)) return Answer.Yes;
-        return TypeRules.Accepts(value, type, static (_, _) => true) ? Answer.Maybe : Answer.No;
+        if (Admit.Accepts(value, type, static (_, _) => false)) return Answer.Yes;
+        return Admit.Accepts(value, type, static (_, _) => true) ? Answer.Maybe : Answer.No;
 
         static Answer Least(Answer a, Answer b) => a < b ? a : b;
 
