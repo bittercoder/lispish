@@ -205,7 +205,7 @@ internal sealed partial class Inference
             if (choice.Equals(TypeExpr.Nil)) continue;
             var found = choice is NamedType { Name: "Agent" } ? new(choice)
                 : choice is NamedType { Name: "Pid" }
-                  || TypeRules.Between(choice, new NamedType("Keyword")) == Fit.Always ? TypeOf(message)
+                  || Relations.Fits(choice, new NamedType("Keyword")) ? TypeOf(message)
                 : null;
             if (found is null) return null;
             joined = joined is null ? found : new(Unify.Join(joined.Type, found.Type));

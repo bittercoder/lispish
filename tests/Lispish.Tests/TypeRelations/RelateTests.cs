@@ -26,9 +26,14 @@ public sealed class RelateTests
         Assert.Equal(new KeywordValue("id"), Assert.Single(verdict.Why!.Because!.Path).Key);
     }
 
+    [Fact]
+    public void ALaterPlaceThatNeverFitsIsStillTold() =>
+        Assert.True(Relations.Refuses(Named("Map", TypeExpr.Any, Named("List", Integer)),
+            Named("Map", Named("Keyword"), Named("List", String))));
+
     [Theory]
     [InlineData("Double", "Integer", "Maybe")]
-    [InlineData("Decimal", "Number", "Maybe")]
+    [InlineData("Decimal", "Number", "Yes")]
     [InlineData("Number", "String", "No")]
     [InlineData("Byte", "Int32", "Yes")]
     [InlineData("String", "Seq", "No")]

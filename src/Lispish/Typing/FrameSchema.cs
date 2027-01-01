@@ -42,7 +42,7 @@ internal static class FrameSchema
     // Whether no frame of the one columns can have the other, as where one that is certainly there is not.
     public static bool Never(ShapeType held, ShapeType asked) =>
         asked.Entries.Any(wanted => held.Entries.FirstOrDefault(h => h.Key == wanted.Key) is { } has
-            ? Unify.Never(has.Type, wanted.Type)
+            ? Relations.Refuses(has.Type, wanted.Type)
             : !held.Open && !wanted.Optional)
         || !asked.Open && held.Entries.Any(has => !has.Optional && asked.Entries.All(e => e.Key != has.Key));
 
@@ -59,7 +59,7 @@ internal static class FrameSchema
             }
 
             var nil = Admit.Accepts(NilValue.Instance, entry.Type, passes);
-            var all = column.Type != FrameType.Any && TypeRules.Between(Cells(column.Type), WithoutNil(entry.Type)) == Fit.Always;
+            var all = column.Type != FrameType.Any && Relations.Fits(Cells(column.Type), WithoutNil(entry.Type));
             if (all && (nil || column.Present() == column.Length)) continue;
             for (var row = 0; row < column.Length; row++)
                 if (column[row] is NilValue)

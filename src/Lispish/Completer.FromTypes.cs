@@ -227,6 +227,6 @@ public sealed partial class Completer
         if (held.IsUnknown) return false;
         return held.ToString() == wanted.ToString()
                || held.Declared?.Definition.Name == wanted.ToString()
-               || TypeRules.Between(held, wanted) == Fit.Always;
+               || Relations.Fits(held, wanted);
     }
 }
