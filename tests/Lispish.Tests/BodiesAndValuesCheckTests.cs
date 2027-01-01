@@ -24,6 +24,7 @@ public class BodiesAndValuesCheckTests
     [InlineData("(defrecord R :struct [(x :type Integer)]) (defclass E (property P R)) (def e (new E)) (set! (.P e) nil)")]
     [InlineData("(defserver s (init [(n :type Integer)] (set! n \"a\") n))")]
     [InlineData("(defserver s (init [n] n) (tell :a state (twice \"a\") state))")]
+    [InlineData("(defserver s (init [&optional (n \"a\" :type Integer)] n))")]
     public void The_body_of_a_method_is_checked(string method) => Assert.Single(Found(Takes + method));
 
     [Theory]
@@ -34,6 +35,7 @@ public class BodiesAndValuesCheckTests
     [InlineData("(defunion U (a) (b)) (defclass E (property P U)) (def e (new E)) (set! (.P e) nil)")]
     [InlineData("(defrecord R [(x :type Integer)]) (defclass E (property P R)) (def e (new E)) (set! (.P e) nil)")]
     [InlineData("(defserver s (init [n] n) (call [:add a] state :when (> a 0) (reply a state)) (terminate why state (println why)))")]
+    [InlineData("(language :types :strict) (defserver s (init [n] n) (call [:add x] state (reply (twice x) state)))")]
     public void A_method_that_may_run_is_not_reported(string method) => Assert.Empty(Found(Takes + method));
 
     [Theory]

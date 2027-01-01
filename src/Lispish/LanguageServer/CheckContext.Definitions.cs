@@ -99,8 +99,11 @@ internal sealed partial class Server
                     && form.Skip(2).OfType<List>().FirstOrDefault(c => c is { Count: > 1, First: Symbol { Name: "init" } })
                         is { } init
                     && Function(file, lists, BindingList.Build([new Symbol("fn"), .. init.Skip(1)], init.Position), unknown: true)
-                        is var (server_, typed))
-                    DeclareTyped(server_, typed);
+                        is var (started, typed))
+                {
+                    DeclareTyped(started, typed);
+                    foreach (var wrong in Evaluator.UnfitDefaults(started)) Report(wrong);
+                }
 
                 if (Function(file, lists, form, unknown: true) is not var (closure, parameters)) continue;
                 // A macro's body is what makes the code, not what a call of it gives.

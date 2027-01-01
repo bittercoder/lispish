@@ -97,7 +97,8 @@ public sealed partial class Evaluator
         KindTypes.TryGetValue(type.Name, out var held) ? new Symbol(held) { Position = type.Position } : type;
 
     private static readonly Dictionary<string, string> KindTypes = BuiltInType.All.Values
-        .Where(t => t.Kinds is [not null])
+        // A method for vector or lazy-seq takes values that the type Vector or LazySeq does not, so those are left.
+        .Where(t => t.Kinds is [{ } kind] && kind != BuiltinType.Vector && kind != BuiltinType.LazySeq)
         .ToDictionary(t => t.Kinds![0]!.Name, t => t.Name, StringComparer.Ordinal);
 
     // The names in a parameter list that takes no specialisers.

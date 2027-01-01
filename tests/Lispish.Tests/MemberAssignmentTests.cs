@@ -29,6 +29,8 @@ public class MemberAssignmentTests
     [InlineData("(defclass C (method Take [this (s string)] Object (set! s nil) s)) (.Take (new C) \"a\")", "nil")]
     [InlineData("(defclass C (method Take [this (n int)] int (set! n 5) n)) (.Take (new C) 1)", "5")]
     [InlineData("(defclass C (method Take [this (other C)] Object (set! other this) 1)) (.Take (new C) (new C))", "1")]
+    [InlineData("(defgeneric rest-of [x]) (defmethod rest-of [(v vector)] (set! v (rest v)) (first v)) (rest-of [1 2])", "2")]
+    [InlineData("(defgeneric more [x]) (defmethod more [(s lazy-seq)] (set! s (cons 0 s)) (count s)) (more (map inc [1]))", "2")]
     [InlineData("(defgeneric grow [x]) (defmethod grow [(n int)] (set! n (* n 1000000)) n) (grow 5000)", "5000000000")]
     [InlineData("(defprotocol P (take [this n])) (defrecord R []) (extend R P (take [this n] (set! n \"x\") n)) (take (R) 1)", "\"x\"")]
     public void Set_of_a_value_that_fits_a_method_parameter_is_kept(string program, string expected) =>
