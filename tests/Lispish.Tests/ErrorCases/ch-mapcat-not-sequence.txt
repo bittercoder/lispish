@@ -1,0 +1,9 @@
+error: Bad argument
+  ┌─ ch-mapcat-not-sequence.lsp:1:1
+  │
+1 │ (await (ch/into [] (ch/mapcat (fn [x] x) (to-chan '(1)))))
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the function given to ch/mapcat returned a value that is not a collection
+
+ch/mapcat: the function has to give a collection, and it gave 1
+
+To give one item for each, use ch/map.

@@ -120,7 +120,15 @@
 
 ; ---- the workers
 
-(defn %ch-some [(items :type Seq)] :returns Seq (filter (fn [v] (not (nil? v))) items))
+(defn %ch-some [items] :returns Any (filter (fn [v] (not (nil? v))) (%assume Seq items)))
+
+; The items of what the function of ch/mapcat gave for one item.
+(defn %ch-mapped [part] :returns Any
+  (cond (equals part nil) '()
+        (%seqable? part) (%ch-some part)
+        :else (raise-error (str "ch/mapcat: the function has to give a collection, and it gave " (pr-str part))
+                           :title "Bad argument" :label "the function given to ch/mapcat returned a value that is not a collection"
+                           :hint "To give one item for each, use ch/map.")))
 
 ; Starts n workers that each take an item, work on it and put what it gives, in completion order. The output is closed
 ; when the workers have finished, or with the error of the first one that failed.
@@ -217,7 +225,7 @@
   "(ch/mapcat f option... in) gives the output channel of the items of each sequence (f item), in order. It takes the options of ch/map."
   [f & args] :returns Chan
   (check-arg f (%function? f) "a function")
-  (%ch-stage "mapcat" :mapcat (fn [x r] (%ch-some (%assume Seq (?? r '())))) f args))
+  (%ch-stage "mapcat" :mapcat (fn [x r] (%ch-mapped r)) f args))
 
 (defn ch/distinct
   "(ch/distinct option... in) gives the output channel of the items of in, each the first time it is seen. :by key-fn compares (key-fn item). It remembers every key it has seen. It takes :buffer and :overflow."
