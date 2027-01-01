@@ -725,11 +725,11 @@
 
 ; ---- lifecycle
 
-(defn %frun-flow [who fl]
+(defn %frun-flow [who fl] :returns Map
   (unless (and (hash-map? fl) (equals (get fl :kind) :running-flow))
     (raise-error (str who ": expected a running flow, from flow/start, got " (pr-str fl))))
-  (reset! (get fl :seen) true)
-  fl)
+  (reset! (expect Atom (get fl :seen)) true)
+  (expect Map fl))
 
 (defn flow/status
   "The status of a running flow: :running, :paused, :draining, or at the end :completed, :stopped or :failed."

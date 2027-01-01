@@ -614,6 +614,8 @@ both 1:15-1:16 error wrong-type: this is an Integer | Give graph a value that fi
 both 1:18-1:19 error wrong-type: this is an Integer | Give graph a value that fits, or change its declared type.
 == tests/Lispish.Tests/ErrorCases/flow-graph-fixture.lsp
 both 1:20-1:21 error wrong-type: this is an Integer | Give graph a value that fits, or change its declared type.
+== tests/Lispish.Tests/ErrorCases/flow-graph-info-not-a-flow.lsp
+both 1:18-1:19 error wrong-type: this is an Integer | Give fl a value that fits, or change its declared type.
 == tests/Lispish.Tests/ErrorCases/flow-graph-inline.lsp
 both 1:14-1:15 error wrong-type: this is an Integer | Give graph a value that fits, or change its declared type.
 == tests/Lispish.Tests/ErrorCases/flow-graph-outline.lsp
