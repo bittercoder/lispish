@@ -157,14 +157,15 @@ guards:
 ```
 
 A key marked `Optional`, such as `:nick`, may be missing, so `(:nick p)` may be `nil`. Check for it with
-`(has? p :nick)`. You can also stop early. Inside a function, after `(when (nil? x) (raise-error "no name"))`, strict mode knows that `x`
-is not `nil`.
+`(has? p :nick)`. You can also stop early. After `(when (nil? x) (raise-error "no name"))`, strict mode knows that `x` is not `nil`. This
+works inside a function and at the top level of a file.
 
 These errors have the code `may-be-nil`. Where the fix is to declare a type that takes `nil`, your editor offers it as a
 quick fix.
 
 `first`, `second`, `last`, `nth` and `get` return `nil` when there's nothing to return, such as the first item of an empty
-list. Using that `nil` where it isn't accepted has its own code, `nil-lookup`. You can change how your editor shows
+list. Using that `nil` where it isn't accepted has its own code, `nil-lookup`. Reading a key that a shape declares with
+`get` is the exception. It is reported as `may-be-nil`, as `(:nick p)` is. You can change how your editor shows
 either code with `lispish.diagnostics.severity`.
 
 The `nil` keeps that code when it passes through `if`, `cond` or `??`. It also keeps it when you read a key from it, as

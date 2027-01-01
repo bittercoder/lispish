@@ -92,7 +92,9 @@ public sealed class StrictModeTests
     [Theory]
     [InlineData("(defn f [(g :type (or Graph nil))] :returns Integer (takes (get g :nodes)))")]
     [InlineData("(deftype Partial {:nodes (Optional (Seq Keyword))})\n(defn f [(g :type Partial)] :returns Integer (takes (get g :nodes)))")]
-    public void Get_that_may_give_nil_is_left_unknown(string source) => Assert.Single(Errors(Takes + Graph + source));
+    public void Get_that_may_give_nil_is_reported_as_the_keyword_is(string source) =>
+        Assert.Equal("may-be-nil", Assert.Single(Server.ForCheck(() => new Evaluator())
+            .CheckText("file:///check.lsp", "(language :types :strict)\n" + Takes + Graph + source), f => f.Severity == 1).Code);
 
     [Theory]
     [InlineData("(defn f [(g :type Graph)] :returns (Seq Keyword) (get g :nodes))")]

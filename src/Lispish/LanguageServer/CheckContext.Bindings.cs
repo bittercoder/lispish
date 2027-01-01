@@ -161,7 +161,9 @@ internal sealed partial class Server
                     && next.Named(name).Where(d => d.Form == "defrecord").ToList() is { Count: > 0 } records)
                 {
                     var source = next == file ? lists : new SourceLists(next.Text);
-                    return records.Any(d => source.At(d.Start) is { } record && Evaluator.IsWrittenStruct(record));
+                    // A distinct type is made as a struct record of one value.
+                    return records.Any(d => source.At(d.Start) is { } record
+                        && (DistinctTypes.Is(record) || Evaluator.IsWrittenStruct(record)));
                 }
 
                 foreach (var require in next.Requires)
@@ -304,9 +306,18 @@ internal sealed partial class Server
             }
         }
 
+        private bool _narrowedTop;
+
         private void NarrowNames(System.Collections.Generic.List<(List Form, bool HeadIsLocal, bool IsStep, TextRange Span)> calls)
         {
             // Only once every name is bound, and before any type is asked for.
+            // Once, as marking a name can read a function that brings us back here.
+            if (!_narrowedTop)
+            {
+                _narrowedTop = true;
+                Inference.NarrowTopLevel(lists.Forms);
+            }
+
             foreach (var (form, headIsLocal, _, _) in calls)
                 if (!headIsLocal)
                 {

@@ -58,6 +58,16 @@ internal sealed partial class Inference
         }
     }
 
+    // What a guard among the top-level forms of a file says of the forms after it.
+    public void NarrowTopLevel(IReadOnlyList<SExprBase> forms)
+    {
+        for (var i = 0; i < forms.Count; i++)
+        {
+            if (Passed(forms[i]) is not var (test, held)) continue;
+            foreach (var later in forms.Skip(i + 1)) Say(Facts(test, held), later);
+        }
+    }
+
     // The parts of a call of the language's own by this name; null if the code is no such call.
     private SExprBase[]? Called(SExprBase code, string name) =>
         code is List { IsEmpty: false, First: Symbol head } call && head.Name == name && source.IsLanguage(head)
