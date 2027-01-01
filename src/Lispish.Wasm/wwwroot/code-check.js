@@ -9,7 +9,7 @@ const hoverPause = 150;
 const leaveGrace = 300; // for the pointer to get from the mark to the card
 
 export function createCodeCheck(runtime, editor) {
-    const { input, painted } = editor;
+    const { input } = editor;
     const marks = create('pre', { class: 'lispish-marks', 'aria-hidden': 'true' });
     editor.layers.insertBefore(marks, input);
     const card = create('div', { class: 'lispish-hover-card', role: 'tooltip' });
@@ -66,7 +66,9 @@ export function createCodeCheck(runtime, editor) {
     function changed() {
         if (input.value === text) return;
         close();
-        problems = shiftSpans(problems, text, input.value);
+        // Each keeps what is said of it until the next check.
+        problems = problems.flatMap(problem =>
+            shiftSpans([problem], text, input.value).map(({ start, length }) => ({ ...problem, start, length })));
         text = input.value;
         paint();
         checked = undefined;
@@ -76,7 +78,7 @@ export function createCodeCheck(runtime, editor) {
 
     // The offset of the character under a point of the page, or undefined if there is none there.
     function offsetAt(x, y) {
-        const walker = document.createTreeWalker(painted, NodeFilter.SHOW_TEXT);
+        const walker = document.createTreeWalker(marks, NodeFilter.SHOW_TEXT);
         const range = document.createRange();
         const under = () => [...range.getClientRects()].some(r => x >= r.left && x < r.right && y >= r.top && y < r.bottom);
         let at = 0;
@@ -86,7 +88,7 @@ export function createCodeCheck(runtime, editor) {
                 for (let i = 0; i < node.data.length; i++) {
                     range.setStart(node, i);
                     range.setEnd(node, i + 1);
-                    if (under()) return at + i < input.value.length ? at + i : undefined;
+                    if (under()) return at + i <= input.value.length ? at + i : undefined;
                 }
             }
             at += node.data.length;

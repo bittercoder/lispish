@@ -628,7 +628,22 @@ describe('the Playground', { timeout: 300_000 }, () => {
         await setProgram('(defn f [(n :type Integer)] n)\n(def total 1)\n(f "a")\n(println totl)\n(defn g [x]\n  (+ x 1)');
         await marks.filter({ hasText: '"a"' }).waitFor();
 
-        await pointAt('"a"');
+        // The mark is under what it is about, on the site's own styles, and keeps its colour while more is typed.
+        const marked = await marks.filter({ hasText: '"a"' }).boundingBox();
+        const spot = await spotOf('"a"');
+        assert.ok(Math.abs(marked.y + marked.height / 2 - spot.y) < 3, `${marked.y} ${spot.y}`);
+        assert.ok(spot.x > marked.x && spot.x < marked.x + marked.width, `${marked.x} ${spot.x}`);
+        await program.press('End');
+        await program.pressSequentially(' ;');
+        await page.waitForFunction(() => document.querySelector('.lispish-playground textarea').value.endsWith(')) ;'));
+        assert.equal(await marks.filter({ hasText: '"a"' }).getAttribute('data-severity'), 'error');
+
+        // The page may still be scrolling to the cursor, which closes the card, so it is pointed at until it stays.
+        for (let tries = 0; tries < 20 && !await card.isVisible(); tries++) {
+            await page.mouse.move(0, 0);
+            await pointAt('"a"');
+            await page.waitForTimeout(500);
+        }
         await shows(card, 'f expects n to be');
         await page.mouse.move(0, 0);
         await card.waitFor({ state: 'hidden' });

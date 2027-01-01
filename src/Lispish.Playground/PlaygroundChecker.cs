@@ -43,9 +43,9 @@ public sealed class PlaygroundChecker
             .OrderBy(f => f.Range.Start)
             .Select(f =>
             {
-                var start = Math.Min(f.Range.Start, source.Length);
+                var (start, length) = Marked(source, f.Range);
                 return new PlaygroundProblem(
-                    start, Math.Min(f.Range.End, source.Length) - start, f.Severity == 1 ? "error" : "warning",
+                    start, length, f.Severity == 1 ? "error" : "warning",
                     Said(f),
                     [.. f.Fixes.Where(fix => fix.Edits.All(e => e.End <= source.Length))
                         .Select(fix => new PlaygroundFix(fix.Title, Applied(source, fix.Edits)))]);
@@ -58,13 +58,32 @@ public sealed class PlaygroundChecker
             ? new PlaygroundHover(range.Start, range.End - range.Start, markdown)
             : null;
 
-    // All that was said of it, without the code, which the editor shows.
-    private static string Said(Finding finding) =>
-        finding.Whole is { } whole
-            ? DiagnosticRenderer.Style(whole with { Primary = null, Secondary = [], Source = null, Fixes = [] }).Text
-            : finding.Hint is { Length: > 0 } hint ? finding.Message + "\n" + hint : finding.Message;
+    // What is underlined. What is missing at the end of a line or of the program has no character of its own, so the one
+    // before it is marked.
+    private static (int Start, int Length) Marked(string source, TextRange range)
+    {
+        var start = Math.Min(range.Start, source.Length);
+        var length = Math.Min(range.End, source.Length) - start;
+        if (source.AsSpan(start, length).ContainsAnyExcept('\r', '\n')) return (start, length);
+        var before = source.AsSpan(0, start).TrimEnd().Length;
+        return before > 0 ? (before - 1, 1) : (start, length);
+    }
 
-    private static string Closed(string source) => source + Brackets.Closers(source, source.Length);
+    // All that was said of it, without the code, which the editor shows.
+    private static string Said(Finding finding)
+    {
+        string?[] parts = finding.Whole is { } whole
+            ? [finding.Message, whole.Text, With(whole.ExpectedIntro, whole.Expected), With(whole.ActualIntro, whole.Actual), finding.Hint]
+            : [finding.Message, finding.Hint];
+        return string.Join("\n\n", parts.Where(p => !string.IsNullOrEmpty(p)).Distinct());
+    }
+
+    private static string? With(string? intro, string? value) =>
+        value is null ? null : $"{intro}\n    {value.Replace("\n", "\n    ")}";
+
+    // On a line of its own, as a comment would take a bracket that was put after it.
+    private static string Closed(string source) =>
+        Brackets.Closers(source + "\n", source.Length + 1) is { Length: > 0 } closers ? source + "\n" + closers : source;
 
     private static string Applied(string source, IReadOnlyList<(int Start, int End, string Text)> edits) =>
         edits.OrderByDescending(e => e.Start)

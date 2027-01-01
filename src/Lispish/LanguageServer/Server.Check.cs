@@ -34,6 +34,7 @@ internal sealed partial class Server
     public IReadOnlyList<Finding> CheckText(string uri, string text)
     {
         _workspace.SetOpen(uri, text);
+        _formsFor.Clear();
         return Examine(uri, text);
     }
 
@@ -41,6 +42,7 @@ internal sealed partial class Server
     {
         _documents[uri] = text;
         _workspace.SetOpen(uri, text);
+        _formsFor.Clear();
         var index = new TextIndex(text);
         var (line, character) = index.PositionOf(offset);
         var shown = Hover(new JsonObject

@@ -20,6 +20,22 @@ public class CheckTests
     }
 
     [Fact]
+    public void A_comment_at_the_end_does_not_hide_what_is_wrong() =>
+        Assert.Contains(_checker.Check(Takes + "(defn g [x]\n  (f \"a\") ; todo"), p => p.Message.Contains("Integer"));
+
+    [Fact]
+    public void All_that_is_said_is_given()
+    {
+        var message = Assert.Single(_checker.Check("#(1 2 3)"), p => p.Message.Contains("square brackets")).Message;
+
+        Assert.Contains("[1 2 3]", message);
+    }
+
+    [Fact]
+    public void What_is_missing_at_the_end_is_marked_on_the_last_character() =>
+        Assert.All(_checker.Check("(+ 1 2\n"), p => Assert.True(p.Length > 0 && p.Start < 6));
+
+    [Fact]
     public void What_is_still_open_is_said_too() =>
         Assert.Contains(_checker.Check("(+ 1 2"), p => p.Severity == "error");
 

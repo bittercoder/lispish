@@ -267,7 +267,8 @@ html:not([data-nav]) .lispish-loading {
 }
 
 /* The program and its line numbers, which keep to the same line height. */
-.article .lispish-code .lispish-painted {
+.article .lispish-code .lispish-painted,
+.article .lispish-code .lispish-marks {
     padding: 0 2ch 0 0;
     border: 0;
     border-radius: 0;
