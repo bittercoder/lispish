@@ -193,9 +193,23 @@ public sealed partial class Evaluator
         DefineVersion();
         DefineDeprecation();
         _loadingCore = true;
-        foreach (var definition in core) EvalIn(definition, _core);
+        foreach (var definition in core) LoadCore(definition);
         _loadingCore = false;
         _coreMacros = [.. _core.Bindings().Select(b => b.Value).OfType<MacroValue>().Where(m => !AddsWaits(m))];
+    }
+
+    // Errors do not show places in the core library, so one that stops it loading is given its file and line here.
+    private void LoadCore(SExprBase definition)
+    {
+        try
+        {
+            EvalIn(definition, _core);
+        }
+        catch (EvalException error) when (error.Position.HasLocation)
+        {
+            throw new InvalidOperationException(
+                $"{error.Position.SourceId}:{error.Position.Line}: {error.Message}", error);
+        }
     }
 
     // The signature is the parameters as written in a call, without the name: "f coll & colls". The doc says what it does.

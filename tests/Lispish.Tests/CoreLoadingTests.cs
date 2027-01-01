@@ -62,4 +62,12 @@ public class CoreLoadingTests
         }
         Assert.True(failures.Count == 0, string.Join("\n", failures));
     }
+
+    [Fact]
+    public void A_bad_type_name_in_a_core_file_says_where_it_is()
+    {
+        var file = File("broken", "(def x 1)\n(defn f [(a :type Sequ)] a)");
+        var error = Assert.Throws<InvalidOperationException>(() => new Evaluator(file.Forms));
+        Assert.Equal("lispish-embedded:/core/broken.lsp:2: unknown type Sequ", error.Message);
+    }
 }
