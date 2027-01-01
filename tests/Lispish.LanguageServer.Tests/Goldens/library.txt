@@ -159,6 +159,7 @@ both 71:41-71:50 warning undefined-symbol: 'recursive' is not defined
 both 71:59-71:65 warning undefined-symbol: 'option' is not defined
 both 72:1-72:67 warning bad-form: this is not how reflect is written
 == src/Lispish/Typing/LibraryTypes.Frames.lsp
+both 4:13-4:67 error wrong-type: this is a vector | Give frame a value that fits, or change the declared type.
 both 4:44-4:49 warning undefined-symbol: 'limit' is not defined
 both 4:62-4:65 error wrong-type: this is nil | To take the first value that is not nil, write (?? Integer nil).
 both 7:25-7:26 warning undefined-symbol: 'x' is not defined
@@ -322,19 +323,36 @@ both 138:1-138:43 warning wrong-arity: The function get takes 2 to 3 arguments b
 both 140:1-140:45 warning wrong-arity: The function put! takes 3 arguments but is given 1
 both 148:41-148:44 error wrong-type: this is nil | To take the first value that is not nil, write (?? Function nil).
 both 150:41-150:44 error wrong-type: this is nil | To take the first value that is not nil, write (?? Function nil).
+both 151:8-151:49 error wrong-type: this is a vector | Give atom-agent-or-tref a value that fits, or change the declared type.
 both 158:58-158:61 error wrong-type: this is nil | To take the first value that is not nil, write (?? Function nil).
 both 159:56-159:59 error wrong-type: this is nil | To take the first value that is not nil, write (?? Function nil).
+both 161:14-161:27 error wrong-type: this is a vector | Give agent a value that fits, or change the declared type.
 both 163:49-163:52 error wrong-type: this is nil | To take the first value that is not nil, write (?? Function nil).
 both 166:12-166:58 error wrong-type: this is a vector | Give milliseconds a value that fits, or change the declared type.
 both 177:33-177:36 error wrong-type: this is nil | To take the first value that is not nil, write (?? Pid nil).
 both 180:13-180:27 error wrong-type: this is a vector | Give name a value that fits, or change the declared type.
+both 182:14-182:23 error wrong-type: this is a vector | Give pid a value that fits, or change the declared type.
+both 185:7-185:16 error wrong-type: this is a vector | Give pid a value that fits, or change the declared type.
+both 186:9-186:18 error wrong-type: this is a vector | Give pid a value that fits, or change the declared type.
+both 187:10-187:19 error wrong-type: this is a vector | Give pid a value that fits, or change the declared type.
+both 188:12-188:21 error wrong-type: this is a vector | Give ref a value that fits, or change the declared type.
 both 189:12-189:26 error wrong-type: this is a vector | Give flag a value that fits, or change the declared type.
+both 190:12-190:21 error wrong-type: this is a vector | Give pid a value that fits, or change the declared type.
+both 197:15-197:24 error wrong-type: this is a vector | Give pid a value that fits, or change the declared type.
+both 198:18-198:27 error wrong-type: this is a vector | Give pid a value that fits, or change the declared type.
 both 199:20-199:23 error wrong-type: this is nil | To take the first value that is not nil, write (?? Pid nil).
 both 200:1-200:70 warning wrong-arity: The function call takes 2 to 3 arguments but is given 1
 both 200:64-200:67 error wrong-type: this is nil | To take the first value that is not nil, write (?? Integer nil).
 both 201:1-201:45 warning wrong-arity: The function tell takes 2 arguments but is given 1
 both 202:1-202:30 warning wrong-arity: The function reply takes 2 arguments but is given 1
 both 204:1-204:44 warning wrong-arity: The function child takes at least 2 arguments but is given 1
+both 209:12-209:31 error wrong-type: this is a vector | Give ch a value that fits, or change the declared type.
+both 211:6-211:15 error wrong-type: this is a vector | Give ch a value that fits, or change the declared type.
+both 213:9-213:28 error wrong-type: this is a vector | Give ch a value that fits, or change the declared type.
+both 214:8-214:17 error wrong-type: this is a vector | Give ch a value that fits, or change the declared type.
+both 215:9-215:28 error wrong-type: this is a vector | Give ch a value that fits, or change the declared type.
+both 216:13-216:22 error wrong-type: this is a vector | Give ch a value that fits, or change the declared type.
+both 218:12-218:21 error wrong-type: this is a vector | Give ch a value that fits, or change the declared type.
 both 219:1-219:53 warning wrong-arity: The function onto-chan! takes at least 2 arguments but is given 1
 both 219:35-219:38 error wrong-type: this is nil | To take the first value that is not nil, write (?? Seq nil).
 both 220:1-220:35 warning wrong-arity: The function to-chan takes 1 argument but is given 2
@@ -344,8 +362,11 @@ both 225:15-225:28 error wrong-type: this is a vector | Give text a value that f
 both 226:12-226:27 error wrong-type: this is a vector | Give markup a value that fits, or change the declared type.
 both 227:11-227:24 error wrong-type: this is a vector | Give text a value that fits, or change the declared type.
 == src/Lispish/Typing/ModuleTypes.lsp
+both 5:11-5:20 error wrong-type: this is a vector | Give ch a value that fits, or change the declared type.
 both 5:12-5:14 warning undefined-symbol: 'ch' is not defined
+both 6:11-6:20 error wrong-type: this is a vector | Give ch a value that fits, or change the declared type.
 both 6:12-6:14 warning undefined-symbol: 'ch' is not defined
+both 7:14-7:23 error wrong-type: this is a vector | Give ch a value that fits, or change the declared type.
 both 7:15-7:17 warning undefined-symbol: 'ch' is not defined
 both 8:14-8:16 warning undefined-symbol: 'ch' is not defined
 both 9:19-9:24 warning undefined-symbol: 'token' is not defined
@@ -380,6 +401,7 @@ both 24:30-24:34 warning undefined-symbol: 'args' is not defined
 both 25:10-25:30 error wrong-type: this is a vector | Give n a value that fits, or change the declared type.
 both 25:11-25:12 warning undefined-symbol: 'n' is not defined
 both 25:21-25:25 warning undefined-symbol: 'args' is not defined
+both 26:10-26:28 error wrong-type: this is a vector | Give to a value that fits, or change the declared type.
 both 26:11-26:13 warning undefined-symbol: 'to' is not defined
 both 26:19-26:23 warning undefined-symbol: 'args' is not defined
 both 27:11-27:12 warning undefined-symbol: 'f' is not defined
@@ -419,11 +441,13 @@ both 38:16-38:17 warning undefined-symbol: 'p' is not defined
 both 38:22-38:27 warning undefined-symbol: 'topic' is not defined
 both 39:1-39:29 warning wrong-arity: The function ch/dropped takes 1 argument but is given 2
 both 39:14-39:15 warning undefined-symbol: 'p' is not defined
+both 42:10-42:100 error wrong-type: this is a vector | Give ch a value that fits, or change the declared type.
 both 42:11-42:13 warning undefined-symbol: 'ch' is not defined
 both 42:40-42:48 warning undefined-symbol: 'on-error' is not defined
 both 42:50-42:57 warning undefined-symbol: 'suggest' is not defined
 both 42:74-42:82 warning undefined-symbol: 'on-close' is not defined
 both 42:95-42:98 error wrong-type: this is nil | To take the first value that is not nil, write (?? Boolean nil).
+both 43:15-43:25 error wrong-type: this is a vector | Give pump a value that fits, or change the declared type.
 both 43:16-43:20 warning undefined-symbol: 'pump' is not defined
 both 44:19-44:25 warning undefined-symbol: 'accept' is not defined
 both 44:35-44:47 warning undefined-symbol: 'milliseconds' is not defined

@@ -638,7 +638,7 @@ internal sealed partial class Server
                 else if (TypeSyntax.IsLiteral(test) && test is not BooleanValue)
                     Report(Evaluator.NotCondition(test, test, form));
                 else if (test is Symbol or List { IsEmpty: false, First: KeywordValue } && KnownAs(test) is { } tested
-                         && Unify.Never(tested.Type, new NamedType("Boolean")))
+                         && Relations.Refuses(tested.Type, new NamedType("Boolean")))
                     Report(Evaluator.NotConditionType(test, form, tested));
         }
 
@@ -807,18 +807,15 @@ internal sealed partial class Server
             var (meant, at) = Read(written, Named(file, lists, quiet: true));
             if (meant.Equals(TypeExpr.Any)
                 || thrown.Holds(new TextRange(index.Offset(member.Written.Position), index.Offset(member.Written.Position)))
-                || KnownAs(last) is { } given && !ConvertsNot(given.Type, meant))
+                // What a void member's body gives is dropped.
+                || meant is NamedType { Name: "void" }
+                // .NET takes nil for a reference.
+                || KnownAs(last) is { } given && (given.Type.Equals(TypeExpr.Nil) || !Relations.Refuses(given.Type, meant)))
                 continue;
             if (Evaluator.Unfit(member.Name, new DeclaredParameter(Evaluator.TheResult, meant, Unify.Show(meant), member.ReturnsElsewhere ? default : at), last, member.Written,
                     KnownAs, typeSource.IsLanguage) is { } wrong)
                 Report(wrong);
         }
-
-        // .NET takes nil for a reference and widens a number, so neither is said to be wrong.
-        static bool ConvertsNot(TypeExpr given, TypeExpr wanted) =>
-            !given.Equals(TypeExpr.Nil) && Unify.Never(given, wanted) && !(IsNumber(given) && IsNumber(wanted));
-
-        static bool IsNumber(TypeExpr type) => !Unify.Never(type, new NamedType("Number"));
 
         // What the shape of a macro says each expression of a call gives. The conditions of the language's own forms are
         // told as conditions, above.

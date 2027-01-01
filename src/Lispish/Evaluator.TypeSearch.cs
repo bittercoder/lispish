@@ -75,16 +75,18 @@ public sealed partial class Evaluator
     }
 
     // How far a parameter or result type is from the one asked for, the least being exact; null where it is no match.
-    // A parameter of Any takes everything, so it says nothing of the function and does not count.
+    // A parameter of Any or Object takes everything, so it says nothing of the function and does not count.
     private static int? Distance(TypeExpr? declared, TypeExpr asked, bool accepting)
     {
         if (declared is null) return null;
         var known = TypeSubstitution.WithoutNil(TypeSubstitution.Of(declared, _ => TypeExpr.Any));
         if (known.Equals(TypeExpr.Any)) return null;
         if (known.ToString() == asked.ToString()) return 0;
+        // Object takes everything but nil, so it says as little of a function as Any does.
+        if (accepting && known is NamedType { Name: "Object" }) return null;
         var (from, to) = accepting ? (asked, known) : (known, asked);
         if (from is DeclaredType { Record.Union: { } union } && to.ToString() == union.Name) return 1;
-        return TypeRules.Between(from, to) == Fit.Always ? 1 : null;
+        return Relations.Fits(from, to) ? 1 : null;
     }
 
     // The distance of the closest way of calling a name that takes, or gives, the type; null where none does.

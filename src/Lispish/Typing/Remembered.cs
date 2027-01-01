@@ -138,7 +138,7 @@ internal static class Remembered
             NamedType { Name: "Any", Arguments.Count: 0 } => true,
             NamedType { Arguments.Count: 0 } wide => mark is NamedType { Arguments.Count: 0 } narrow
                 && BuiltInType.All.ContainsKey(narrow.Name) && BuiltInType.All.ContainsKey(wide.Name)
-                && TypeRules.Between(narrow, wide) == Fit.Always,
+                && Relations.Fits(narrow, wide),
             _ => false
         };
 
