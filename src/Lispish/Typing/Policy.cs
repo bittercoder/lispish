@@ -21,8 +21,8 @@ internal enum Question
     ResultOfBranch
 }
 
-// Which questions are asked. This is the whole of what strict mode changes: Relations and Inference give the same
-// answers in every mode.
+// Which questions are asked, which is what strict mode changes. Relations gives the same answers in every mode, and so
+// does Inference except for (expect Any x): see Inference.TakesExpectedAny.
 internal sealed class Policy
 {
     private readonly bool _strict;
@@ -39,6 +39,8 @@ internal sealed class Policy
         _ => _strict
     };
 
-    // A verdict that raises no question, such as a value that only may be nil, is reported in no mode.
-    public bool Reports(Verdict verdict) => verdict.IsRefusal && Asks(Question.NeverFits);
+    // The question that a verdict raises. One that raises none, such as a value that only may be nil, is reported in no mode.
+    private static Question? RaisedBy(Verdict verdict) => verdict.IsRefusal ? Question.NeverFits : null;
+
+    public bool Reports(Verdict verdict) => RaisedBy(verdict) is { } question && Asks(question);
 }

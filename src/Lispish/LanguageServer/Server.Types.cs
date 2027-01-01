@@ -7,7 +7,7 @@ internal sealed partial class Server
     /// <summary>The scope of a session whose definitions the text may use, as (check ...) at a REPL asks of.</summary>
     private Environment? Session { get; init; }
 
-    // Told of each type that a check judges and does not find to fit entirely.
+    // Told of each Judgement that a check makes.
     public Action<Judgement>? OnJudged { get; set; }
 
     // With a question, nothing is judged: it is put to what was read, and its answer given.

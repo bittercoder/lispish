@@ -292,7 +292,7 @@ public sealed partial class Evaluator
               // What a written collection holds has been judged item by item, so only its kind is left.
               ? judgements.Reports(given, Head(from.Type), Head(declared.Type))
               : given is Symbol or List && (judgements.Reports(given, from.Type, declared.Type)
-                  || from.Type.Because is not null && judgements.Reports(given, Head(from.Type), Head(declared.Type))))
+                  || from.Type.Because is not null && Relations.Refuses(Head(from.Type), Head(declared.Type))))
             ? WrongKnown(function, declared, given, from)
             : null;
 
