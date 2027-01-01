@@ -15,6 +15,24 @@ internal sealed partial class Server
         // Those of a def whose value is not written out.
         public System.Collections.Generic.List<(Symbol Name, List Form)> ValueDefinitions { get; } = [];
 
+        // A method is chosen by these, so its parameters hold them.
+        private void DeclareSpecialised(IEnumerable<SExprBase> parameters)
+        {
+            foreach (var parameter in parameters)
+            {
+                if (parameter is not List { Count: 2, First: Symbol { Position.IsKnown: true } name } pair
+                    || pair[1] is not Symbol type)
+                    continue;
+                // As when it runs, int is any whole number of 64 bits.
+                var written = type.Name == "int" ? new Symbol("Int64") { Position = type.Position } : type;
+                var (meant, position) = Read(written, Named(file, lists, quiet: true));
+                if (meant.Equals(TypeExpr.Any)) continue;
+                var at = _index.Offset(name.Position);
+                _declaredAt[at] = new DeclaredParameter(name.Name, meant, Unify.Show(meant), position);
+                _parametersAt[at] = meant;
+            }
+        }
+
         // Each definition of the document, for the names of its types and its defaults.
         private void ReadDefinitions(IReadOnlyList<SymbolResolver.Call> calls)
         {
@@ -73,6 +91,9 @@ internal sealed partial class Server
 
                     continue;
                 }
+
+                if (form is { Count: >= 4, First: Symbol { Name: "defmethod" } } && BindingList.Items(form[2]) is { } specialised)
+                    DeclareSpecialised(specialised);
 
                 if (Function(file, lists, form, unknown: true) is not var (closure, parameters)) continue;
                 // A macro's body is what makes the code, not what a call of it gives.

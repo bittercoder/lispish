@@ -63,6 +63,11 @@ internal sealed partial class Server
                     if (TextDefinition.Of(text, node) is { Parameters: var parameters })
                         yield return new TextRange(parameters.Start, parameters.End);
                 }
+                // The body of a method is code.
+                else if (word == "defmethod")
+                {
+                    if (node.Children.Count > 2) yield return new TextRange(node.Children[2].Start, node.Children[2].End);
+                }
                 else
                 {
                     yield return new TextRange(node.Start, node.End);
