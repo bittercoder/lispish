@@ -61,7 +61,7 @@ public sealed partial class Evaluator
 
     // Reads code with what can be told of it without running it: what was written and what was declared, and not what the
     // library says of itself, which was never checked and so is not offered to be declared.
-    private Server Certain(Environment scope) => Server.ForCheck(() => this, session: scope, libraryClaims: false);
+    private Checker Certain(Environment scope) => new(() => this, session: scope, libraryClaims: false);
 
     private static string? Offered(Inferred? found) =>
         found is null || found.Type.Equals(TypeExpr.Any) || found.Type.Equals(TypeExpr.Nil) || found.Type is NamedType { Name: "Nothing" }

@@ -389,10 +389,6 @@ public sealed partial class Evaluator
     private (IEnumerable<SExprBase> Expressions, ModuleHeader? Header) ReadFile(
         string path, string text, bool allowModule)
     {
-        // A first line such as #!/usr/bin/env lispish is for the shell. Its newline stays, to keep the line numbers.
-        if (text.StartsWith("#!", StringComparison.Ordinal))
-            text = text.IndexOf('\n') is >= 0 and var end ? text[end..] : "";
-
         // A library's positions are places for a debugger but, as the core's are, unknown to errors, which are shown where
         // the program called in.
         var file = Libraries.IsLibrary(path)

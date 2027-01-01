@@ -214,7 +214,7 @@ public static partial class Parser
             {
                 var c = _text[_pos];
                 if (reader.IsBlank(c)) SkipTo(_pos + 1);
-                else if (c == ';')
+                else if (c == ';' || Scanning.StartsShebang(_text, _pos))
                 {
                     var end = _text[_pos..].IndexOf('\n');
                     SkipTo(end < 0 ? _text.Length : _pos + end);
