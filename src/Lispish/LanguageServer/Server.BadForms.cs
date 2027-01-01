@@ -206,6 +206,7 @@ internal sealed partial class Server
     private static void Referred(List require, FileInfo module, string? name, Func<SExprBase, TextRange> rangeOf, Report add)
     {
         if (module.ModuleName is null) return;
+        Hiding(require, rangeOf, add);
         var items = require.ToArray();
         var at = Array.FindIndex(items, i => i is KeywordValue { Name: "refer" });
         if (at < 0 || at + 1 >= items.Length || items[at + 1] is not List referred) return;
@@ -213,6 +214,27 @@ internal sealed partial class Server
             if (!module.ExportList.Contains(symbol.Name))
                 add(rangeOf(symbol), $"{name} does not export {symbol.Name}", Warning, "module",
                     advice: Advice.Near(symbol.Name, Suggest.Similar(symbol.Name, module.ExportList)));
+    }
+
+    // A referred name is written bare, so one that is a form's hides the form in the file that refers it.
+    private static void Hiding(List require, Func<SExprBase, TextRange> rangeOf, Report add)
+    {
+        var items = require.ToArray();
+        SExprBase[] After(string option)
+        {
+            var at = Array.FindIndex(items, i => i is KeywordValue keyword && keyword.Name == option);
+            return at >= 0 && at + 1 < items.Length && items[at + 1] is List list ? [.. list] : [];
+        }
+
+        var renamed = After("rename").OfType<List>().Where(p => p is { Count: 2 } && p[0] is Symbol && p[1] is Symbol)
+            .ToDictionary(p => ((Symbol)p[0]).Name, p => (Symbol)p[1]);
+        foreach (var referred in After("refer").OfType<Symbol>())
+        {
+            var local = renamed.GetValueOrDefault(referred.Name, referred);
+            if (Evaluator.CoreForms.Find(local.Name) is { Form.Reserved: false })
+                add(rangeOf(local), $"'{local.Name}' hides the built-in form '{local.Name}' here; lisp/{local.Name} is still the built-in one",
+                    Warning, "shadowed-form");
+        }
     }
 
     // alias/name, where the module that the alias stands for does not export the name.

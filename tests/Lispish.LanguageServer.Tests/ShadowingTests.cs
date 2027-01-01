@@ -49,6 +49,31 @@ public class ShadowingTests
     public void AnExportThatItsModuleNeverCallsIsNot(string source, int warnings) =>
         Assert.Equal(warnings, Of(source).Count);
 
+    // The name is bare where it is referred, so there it does hide the form.
+    [Theory]
+    [InlineData("(require \"m.lsp\" :refer (cond))", 1)]
+    [InlineData("(require \"m.lsp\" :refer (cond) :rename ((cond choose)))", 0)]
+    [InlineData("(require \"m.lsp\" :refer (f) :rename ((f cond)))", 1)]
+    [InlineData("(require \"m.lsp\" :as m)", 0)]
+    public void AReferredNameThatHidesAFormIsAWarning(string require, int warnings)
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            File.WriteAllText(Path.Combine(folder.FullName, "m.lsp"), "(module m (export cond f))\n(defn cond [x] x)\n(defn f [] 1)");
+            var main = Path.Combine(folder.FullName, "main.lsp");
+            File.WriteAllText(main, require);
+            var server = Server.ForCheck(() => new Evaluator());
+            server.Reach(main);
+
+            Assert.Equal(warnings, server.Check(main).Item2.Count(f => f.Code == "shadowed-form"));
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
     [Theory]
     [InlineData("(def if 1)")]
     [InlineData("(defn f [do] do)\n(f 1)")]
