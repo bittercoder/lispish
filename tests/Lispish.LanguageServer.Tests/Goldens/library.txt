@@ -1346,12 +1346,12 @@ strict 152:7-152:19 hint strict: flow/connect returns Map, as worked out | Write
 strict 181:7-181:22 hint strict: flow/disconnect returns Map, as worked out | Write it, so that it is checked and stays so.
 strict 191:7-191:21 hint strict: flow/reconnect returns Map, as worked out | Write it, so that it is checked and stays so.
 strict 234:7-234:16 hint strict: flow/diff returns (or (Map Any Any) Map Vector), as worked out | Write it, so that it is checked and stays so.
-strict 260:7-260:24 hint strict: flow/diff-summary returns String, as worked out | Write it, so that it is checked and stays so.
-strict 289:7-289:19 hint strict: flow/outline returns Vector, as worked out | Write it, so that it is checked and stays so.
-strict 303:7-303:19 hint strict: %ft-prefixed returns Symbol, as worked out | Write it, so that it is checked and stays so.
-strict 405:7-405:18 hint strict: flow/inline returns Map, as worked out | Write it, so that it is checked and stays so.
-strict 429:7-429:22 hint strict: flow/add-policy returns Map, as worked out | Write it, so that it is checked and stays so.
-strict 446:7-446:24 hint strict: flow/with-fixture returns Map, as worked out | Write it, so that it is checked and stays so.
+strict 261:7-261:24 hint strict: flow/diff-summary returns String, as worked out | Write it, so that it is checked and stays so.
+strict 290:7-290:19 hint strict: flow/outline returns Vector, as worked out | Write it, so that it is checked and stays so.
+strict 304:7-304:19 hint strict: %ft-prefixed returns Symbol, as worked out | Write it, so that it is checked and stays so.
+strict 406:7-406:18 hint strict: flow/inline returns Map, as worked out | Write it, so that it is checked and stays so.
+strict 430:7-430:22 hint strict: flow/add-policy returns Map, as worked out | Write it, so that it is checked and stays so.
+strict 447:7-447:24 hint strict: flow/with-fixture returns Map, as worked out | Write it, so that it is checked and stays so.
 == src/Lispish/lib/core/flow.lsp
 strict 23:7-23:17 hint strict: %flow-text returns String, as worked out | Write it, so that it is checked and stays so.
 strict 26:7-26:20 hint strict: %flow-problem returns Map, as worked out | Write it, so that it is checked and stays so.

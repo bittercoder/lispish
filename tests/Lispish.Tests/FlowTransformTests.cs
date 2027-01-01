@@ -460,6 +460,19 @@ public class FlowTransformTests
                 """));
 
     [Fact]
+    public void InlineNamesThePortsOfASubflowWhenAnEdgeReadsAPortItHasNot() =>
+        Assert.Contains("its outputs ports are :out", Fail(Nested + """
+
+            (let [nodes (get outer :nodes)]
+              (flow/inline (assoc outer :nodes (assoc nodes 'out (assoc (get nodes 'out) :in [(flow/ref '[enrich :wrong])])))))
+            """));
+
+    [Fact]
+    public void DiffSummaryTakesEdgesWrittenAsLists() =>
+        Assert.Equal("\"added edge a -> b\"",
+            Eval("(flow/diff-summary {:edges {:added (list (list 'a nil 'b))}})"));
+
+    [Fact]
     public void InlineRefusesANodeThatIsNotASubflow() =>
         Assert.Contains("is a stage, not a subflow", Fail(Linear + "(flow/inline lin 'dbl)"));
 

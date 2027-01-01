@@ -32,10 +32,10 @@
   (assoc graph :nodes (assoc (:nodes (%assume %Graph graph)) id node)))
 
 (defn %ft-reads? [node id] :returns Boolean
-  (any? (fn [(e :type Map)] (equals (get e :from) id)) (:in (%assume %Node node))))
+  (any? (fn [e] (equals (get e :from) id)) (:in (%assume %Node node))))
 
 ; The ids, in order, of the nodes that read the id.
-(defn %ft-consumers [(graph :type Map) id] :returns (Seq Symbol)
+(defn %ft-consumers [(graph :type Map) id] :returns Seq
   (let [g (%assume %Graph graph)]
     (filter (fn [other] (%ft-reads? (get (:nodes g) other) id)) (:order g))))
 
@@ -115,7 +115,7 @@
     (reduce (fn [(g :type Map) other]
               (let [n (%assume %Node (get (:nodes (%assume %Graph g)) other))]
                 (%ft-put g other
-                         (assoc n :in (%flow-vec (map (fn [(e :type Map)]
+                         (assoc n :in (%flow-vec (map (fn [e]
                                                         (if (equals (get e :from) id)
                                                             (assoc (assoc e :from (:from producer)) :port (:port producer))
                                                             e))
@@ -157,7 +157,7 @@
         to (%ft-node graph to-id)
         node (%assume %Node to)
         edge (flow/ref (%assume (or Symbol Seq) from-ref))]
-    (when (any? (fn [(e :type Map)] (%ft-same-ref? e edge)) (:in node))
+    (when (any? (fn [e] (%ft-same-ref? e edge)) (:in node))
       (%flow-fail (:name (%assume %Graph graph)) :duplicate-edge to-id (:loc node)
                   (str "already reads " (%ft-edge-text edge) ", and the same edge cannot be added twice. "
                        "To change how it reads it, use flow/reconnect")
@@ -168,14 +168,14 @@
 (defn %ft-edge-index [(graph :type Map) to-id (to :type Map) ref-in what] :returns Integer
   (let [ref (flow/ref (%assume (or Symbol Seq) ref-in))
         node (%assume %Node to)
-        i (%ft-index-where (fn [(e :type Map)] (%ft-same-ref? e ref)) (:in node))]
+        i (%ft-index-where (fn [e] (%ft-same-ref? e ref)) (:in node))]
     (if (some? i)
         i
         (%flow-fail (:name (%assume %Graph graph)) :no-such-edge to-id (:loc node)
                     (str "does not read " (%ft-edge-text ref) ", so there is no edge to " what
                          (if (empty? (:in node))
                              ". It has no inputs"
-                             (str ". It reads " (%ft-phrase (map (fn [(e :type Map)] (%ft-edge-text e)) (:in node))))))
+                             (str ". It reads " (%ft-phrase (map (fn [e] (%ft-edge-text e)) (:in node))))))
                     (hash-map :from (get ref :from))))))
 
 (defn flow/disconnect
@@ -204,7 +204,7 @@
   (let [g (%assume %Graph graph)]
     (apply concat
            (map (fn [id]
-                  (map (fn [(e :type Map)] (vector (get e :from) (get e :port) id)) (:in (%assume %Node (get (:nodes g) id)))))
+                  (map (fn [e] (vector (get e :from) (get e :port) id)) (:in (%assume %Node (get (:nodes g) id)))))
                 (:order g)))))
 
 (defn %ft-missing [(xs :type (or Seq nil)) (ys :type (or Seq nil))] :returns Seq
@@ -254,8 +254,9 @@
               (if (empty? edges) m1 (assoc m1 :edges edges)))
             '(:defaults :policies))))
 
-(defn %ft-triple-text [(t :type Vector)] :returns String
-  (str (nth 0 t) (if (some? (nth 1 t)) (str " " (nth 1 t)) "") " -> " (nth 2 t)))
+(defn %ft-triple-text [t] :returns String
+  (let [t (%assume (Seq Any) t)]
+    (str (nth 0 t) (if (some? (nth 1 t)) (str " " (nth 1 t)) "") " -> " (nth 2 t))))
 
 (defn flow/diff-summary
   "A few lines of text for the result of flow/diff: what was added, removed and changed."
@@ -275,8 +276,8 @@
                                               (str "changed node " id ": " k " " (pr-str (nth 0 pair)) " -> " (pr-str (nth 1 pair)))))
                                     (keys keys-changed))))
                                     (keys changed))))
-               (map (fn [(t :type Vector)] (str "added edge " (%ft-triple-text t))) (%assume (Seq Any) (?? (get edges :added) '())))
-               (map (fn [(t :type Vector)] (str "removed edge " (%ft-triple-text t))) (%assume (Seq Any) (?? (get edges :removed) '())))
+               (map (fn [t] (str "added edge " (%ft-triple-text t))) (%assume (Seq Any) (?? (get edges :added) '())))
+               (map (fn [t] (str "removed edge " (%ft-triple-text t))) (%assume (Seq Any) (?? (get edges :removed) '())))
                (%assume (Seq Any) (if (has? diff :defaults) (list "changed defaults") '()))
                (%assume (Seq Any) (if (has? diff :policies) (list "changed policies") '())))]
     (if (empty? lines) "no changes" (join "\n" lines))))
@@ -305,7 +306,7 @@
 (defn %ft-bad-port [(graph :type Map) id (side :type Keyword) port] :returns Nothing
   (%flow-fail (:name (%assume %Graph graph)) :bad-subflow id nil
               (str "has no " (%flow-kw-name side) " port " (if (some? port) port "to use without a name")
-                   (let [named (keys (%assume Map (?? (get (get (get (%assume Map graph) :nodes) id) :graph side) {})))]
+                   (let [named (keys (%assume Map (?? (get (get (get (get (%assume Map graph) :nodes) id) :graph) side) {})))]
                      (if (empty? named) "" (str "; its " (%flow-kw-name side) " ports are " (%ft-phrase named))))) (hash-map :port port)))
 
 ; The inner node at a port of the subflow's :inputs or :outputs; no port is the one and only.
@@ -332,9 +333,9 @@
 (defn %ft-inner-policies [(inner :type Map) (pre :type Function)] :returns Seq
   (let [g (%assume %Graph inner)]
     (filter some?
-            (map (fn [(policy :type Map)]
-                   (let [ids (filter (fn [id] (%ft-policy-matches? policy (%assume Map (get (:nodes g) id)) id)) (:order g))]
-                     (if (empty? ids) nil (assoc policy :match (apply set (map pre ids))))))
+            (map (fn [policy]
+                   (let [ids (filter (fn [id] (%ft-policy-matches? (%assume Map policy) (%assume Map (get (:nodes g) id)) id)) (:order g))]
+                     (if (empty? ids) nil (assoc (%assume Map policy) :match (apply set (map pre ids))))))
                  (%assume (Seq Any) (?? (:policies g) '()))))))
 
 ; An outer policy that named the subflow by id names its inner nodes now.
@@ -366,7 +367,7 @@
           renamed (reduce (fn [(m :type Map) iid]
                             (let [n (%ft-bake-defaults (%assume Map (get (:nodes g) iid)) defaults)]
                               (assoc m (pre iid)
-                                     (assoc n :in (%flow-vec (map (fn [(e :type Map)] (assoc e :from (pre (get e :from))))
+                                     (assoc n :in (%flow-vec (map (fn [e] (assoc e :from (pre (get e :from))))
                                                                   (:in (%assume %Node n))))))))
                           {} (:order g))
           fed (reduce (fn [(m :type Map) e]
@@ -379,7 +380,7 @@
           outer (reduce (fn [(m :type Map) other]
                           (let [n (%assume %Node (get (:nodes outer-graph) other))]
                             (assoc m other
-                                   (assoc n :in (%flow-vec (map (fn [(e :type Map)]
+                                   (assoc n :in (%flow-vec (map (fn [e]
                                                                   (if (equals (get e :from) id)
                                                                       (assoc (assoc e :from (pre (%ft-inner-end graph id inner :outputs (get e :port)))) :port nil)
                                                                       e))
@@ -390,7 +391,7 @@
       (let [nodes (reduce (fn [(m :type Map) iid] (assoc m (pre iid) (get fed (pre iid)))) outer (:order g))
             order (%flow-vec (apply concat (map (fn [x] (if (equals x id) (%assume (Seq Any) (map pre (:order g))) (list x)))
                                                 (:order outer-graph))))
-            policies (%flow-vec (concat (map (fn [(p :type Map)] (%ft-widen-policy p id inner pre))
+            policies (%flow-vec (concat (map (fn [p] (%ft-widen-policy (%assume Map p) id inner pre))
                                              (%assume (Seq Any) (?? (:policies outer-graph) '())))
                                         (%ft-inner-policies inner pre)))
             inputs (if (some? single-in) (%ft-retarget (%assume Map (?? (:inputs outer-graph) {})) id single-in) (:inputs outer-graph))
