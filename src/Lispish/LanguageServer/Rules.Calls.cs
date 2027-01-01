@@ -1,0 +1,133 @@
+namespace Lispish.LanguageServer;
+
+// The rules that judge what calls are given.
+internal sealed partial class Server
+{
+    // What the calls of functions, records and the steps of threading forms give them.
+    private sealed class CallsRule(CheckContext context) : CheckRule(context)
+    {
+        public override void Run()
+        {
+            foreach (var (call, use) in Context.Server.CallSites(File, Text, Syntax, ByStart, Resolver, Opaque))
+            {
+                // An accessor such as (remove [this handler] ...) is no call of the function by its name.
+                if (use.IsLocal || Reassigned.Contains(use.Name) || Context.Headers.Contains(call.Start)
+                    || Lists.At(call.Start) is not { } written)
+                    continue;
+                JudgeCall(use.Name, written, new TextRange(call.Start, call.End));
+            }
+
+            foreach (var (form, headIsLocal, isStep, span) in Judged)
+                if (!headIsLocal && !isStep && !Skipped.Holds(span) && form is { Count: > 2, First: Symbol { Name: "->" or "->>" } thread }
+                    && TypeSource.IsLanguage(thread))
+                    JudgeSteps(form, last: thread.Name == "->>");
+        }
+
+        private void JudgeSteps(List form, bool last)
+        {
+            foreach (var (head, call, _) in Steps(form, last))
+            {
+                if (head is not Symbol { Position.IsKnown: true } function) continue;
+                var start = Index.Offset(function.Position);
+                if (ByStart.TryGetValue(start, out var use) && !use.IsLocal && !Reassigned.Contains(use.Name))
+                    JudgeCall(use.Name, call, new TextRange(start, start + function.Name.Length));
+            }
+        }
+
+        private void JudgeCall(string name, List written, TextRange span)
+        {
+            if (Thrown.Holds(span)) return;
+            if (!Context.Callees.TryGetValue(name, out var callee)) Context.Callees[name] = callee = Context.Callee(name);
+            if (name == "with" && callee is null && File.Definitions.All(d => d.Name != "with")) CheckCopy(written);
+            if (callee is null && Context.RecordCalled(name) is { } record && written.Count - 1 == record.Fields.Count)
+            {
+                foreach (var (field, argument) in record.Fields.Zip(written.Rest))
+                    if (Evaluator.Unfit(name, new DeclaredParameter(field.Name, field.Type, field.Type.ToString(), field.At),
+                            argument, written, KnownAs, TypeSource.IsLanguage) is { } wrong)
+                        Report(wrong);
+            }
+            else if (callee is var (closure, macro))
+            {
+                // A macro is given a name as it is written, not what it stands for.
+                foreach (var wrong in Evaluator.UnfitArguments(closure, written, macro ? _ => null : KnownAs,
+                         TypeSource.IsLanguage))
+                    Report(wrong);
+                if (!macro) JudgeArities(closure, written);
+                if (closure.Rules is { } rules && Evaluator.BrokenRule(
+                        CallSignature.Of(closure.Name ?? name, closure.Written()) with { Rules = rules }, written) is { } broken)
+                    Emit(broken.Diagnostic, broken.Position, broken.Detail, "argument-rule");
+            }
+            else if (!Skipped.Holds(span))
+            {
+                var library = Context.Made(name) ?? Context.LibraryOnce(name);
+                if (library is null) return;
+                foreach (var wrong in Evaluator.UnfitArguments(library, written, KnownAs, TypeSource.IsLanguage))
+                    Report(wrong);
+                if (library.Rules.Count > 0 && Evaluator.BrokenRule(library, written) is { } broken)
+                    Emit(broken.Diagnostic, broken.Position, broken.Detail, "argument-rule");
+            }
+        }
+
+        // A function given where one that is called with another number of arguments is declared.
+        private void JudgeArities(ClosureValue closure, List call)
+        {
+            if (closure.Types is not { } types) return;
+            foreach (var (place, argument) in Evaluator.Placed(closure, call))
+                if (types.Each[place] is { } declared
+                    && Mismatch.Held(declared.Type) is FunctionType { Rest: null, Keys: null } asked
+                    && ParametersOf(argument) is { } parameters
+                    && Evaluator.UnfitArity(Evaluator.CalledName(closure, call), declared, asked, argument, parameters) is { } wrong)
+                    Report(wrong);
+        }
+
+        // The parameters of a function that is written where it is given, or is the program's.
+        private IEnumerable<SExprBase>? ParametersOf(SExprBase given)
+        {
+            if (given is List { Count: >= 3, First: Symbol { Name: "fn" or "lambda" } } lambda)
+                return BindingList.Items(lambda[1]);
+            if (given is not Symbol { Position.IsKnown: true } name
+                || !ByStart.TryGetValue(Index.Offset(name.Position), out var use) || use.IsLocal || Reassigned.Contains(use.Name)
+                || File.Definitions.Where(d => d.Name == use.Name && d.SymbolKind != 6).Take(2).ToList() is not [{ Broken: false } definition]
+                || Lists.At(definition.Start) is not { Count: > 2, First: Symbol head } form)
+                return null;
+            var word = Evaluator.Unprefixed(head.Name);
+            if (DefinitionHeads.IsDefn(word))
+                return form.Count > DefnLayout.ParametersAt(form)
+                    ? TextDefinition.Parameters(form, word) is List made ? made : null
+                    : null;
+            // Not (define (name a) (fn ...)), which gives a function rather than being it.
+            return DefinitionHeads.IsDefine(word) && (form[1] is Symbol || form[1] is List named && TypeSyntax.IsAnnotated(named))
+                   && form[2] is List { Count: >= 3, First: Symbol { Name: "fn" or "lambda" } } bound
+                ? BindingList.Items(bound[1])
+                : null;
+        }
+
+        // The fields that with is given and their values, where the record that is copied is certain.
+        private void CheckCopy(List call)
+        {
+            // A function of the file that has a record's name is what is called, not the record.
+            if (call.Count < 3
+                || call[1] is List { IsEmpty: false, First: Symbol made }
+                    && File.Definitions.Any(d => d.Name == made.Name && d.Form is not ("defrecord" or "defunion"))
+                || KnownAs(call[1])?.Type is not RecordStaticType record)
+                return;
+            var fields = record.Fields.Select(f => f.Name).ToList();
+            for (var i = 2; i < call.Count; i += 2)
+            {
+                if (call[i] is not KeywordValue { Position.IsKnown: true } key) continue;
+                if (fields.IndexOf(key.Name) is >= 0 and var at)
+                {
+                    var field = record.Fields[at];
+                    if (i + 1 < call.Count && Evaluator.Unfit(record.Name,
+                            new DeclaredParameter(field.Name, field.Type, field.Type.ToString(), field.At),
+                            call[i + 1], call, KnownAs, TypeSource.IsLanguage) is { } wrong)
+                        Report(wrong);
+                    continue;
+                }
+
+                var diagnostic = Evaluator.UnknownFieldDiagnostic(record.Name, fields, key);
+                Emit(diagnostic, key.Position, diagnostic.Primary!.Text!, "unknown-field");
+            }
+        }
+    }
+}

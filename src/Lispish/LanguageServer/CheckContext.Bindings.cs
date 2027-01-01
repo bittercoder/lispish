@@ -1,0 +1,273 @@
+namespace Lispish.LanguageServer;
+
+// What each name of a file is bound to and narrowed by, from which its type is worked out.
+internal sealed partial class Server
+{
+    private sealed partial class CheckContext
+    {
+        // The calls that are judged, with the list that each was read as.
+        private readonly System.Collections.Generic.List<(List Form, bool HeadIsLocal, bool IsStep, TextRange Span)> _judged = [];
+        // The members of types are written as calls are, and what their parameters take is declared.
+        private readonly HashSet<int> _headers = [];
+        private readonly Spans _metadata = new();
+        private readonly System.Collections.Generic.List<Member> _bodies = [];
+        private readonly HashSet<List> _baseCalls = new(ReferenceEqualityComparer.Instance);
+        private readonly Dictionary<int, (Symbol Name, SExprBase Start)> _cells = [];
+
+        public System.Collections.Generic.List<(List Form, bool HeadIsLocal, bool IsStep, TextRange Span)> Judged => _judged;
+        public HashSet<int> Headers => _headers;
+        public Spans Metadata => _metadata;
+        public System.Collections.Generic.List<Member> Bodies => _bodies;
+        public HashSet<List> BaseCalls => _baseCalls;
+
+        public void Bind()
+        {
+            CollectCalls();
+            DeclareAllMembers();
+            BindNames();
+            BindCells();
+            NarrowNames();
+        }
+
+        private void CollectCalls()
+        {
+            foreach (var (written, headIsLocal, isStep, _) in resolver.Calls)
+            {
+                if (!written.Position.IsKnown) continue;
+                var start = _index.Offset(written.Position);
+                var span = new TextRange(start, Parser.EndOfExpression(text, start) ?? start + 1);
+                if (!opaque.Holds(span) && lists.At(start) is { IsEmpty: false } read) _judged.Add((read, headIsLocal, isStep, span));
+            }
+        }
+
+        private void DeclareAllMembers()
+        {
+            foreach (var (form, headIsLocal, _, _) in _judged)
+                if (!headIsLocal && form.First is Symbol { Name: var word } definer && MemberForms.Contains(word)
+                    && _typeSource.IsLanguage(definer))
+                    DeclareMembers(MembersOf(form), word);
+            _judged.RemoveAll(j => _headers.Contains(j.Span.Start) || _metadata.Holds(j.Span));
+        }
+
+        private void DeclareMembers(Members _members, string word)
+        {
+            var quiet = Named(file, lists, quiet: true);
+            var form = _members.Form;
+            var self = word switch
+            {
+                "defrecord" when form.Count > 1 && form[1] is Symbol record => quiet(record),
+                "extend" when form.Count > 1 && form[1] is Symbol extended => quiet(extended),
+                _ => TypeExpr.Any
+            };
+            foreach (var written in _members.Metadata)
+                if (written.Position.IsKnown)
+                {
+                    var start = _index.Offset(written.Position);
+                    _metadata.Add(new TextRange(start, Parser.EndOfExpression(text, start) ?? start + 1));
+                }
+
+            _baseCalls.UnionWith(_members.BaseCalls);
+            var properties = _members.Properties.ToDictionary(p => p.Key, p => Read(p.Value, quiet).Type);
+            foreach (var member in _members.All)
+            {
+                if (member.Written.Position.IsKnown) _headers.Add(_index.Offset(member.Written.Position));
+                // A method of extend returns what the protocol says that its function does.
+                if (word == "extend" && form is { Count: > 2 } && form[2] is Symbol protocol)
+                {
+                    var (returns, own) = server.ProtocolResult(file, lists, protocol.Name.Split('/')[^1], member.Name);
+                    _bodies.Add(member with { Returns = returns, ReturnsElsewhere = !own });
+                }
+                else _bodies.Add(member);
+                for (var i = 0; i < member.Parameters.Count; i++)
+                {
+                    var (name, type) = member.Parameters[i];
+                    if (DeclarationOf(name) is not { } at) continue;
+                    var isSelf = i == 0 && member.HasSelf;
+                    if (isSelf && properties.Count > 0 && member.Written.Position.IsKnown)
+                    {
+                        _selves[at] = properties;
+                        var start = _index.Offset(member.Written.Position);
+                        _chains.Add((new TextRange(start, Parser.EndOfExpression(text, start) ?? start + 1), name.Name, at));
+                    }
+                    var (meant, position) = type is not null ? Read(type, quiet)
+                        : isSelf ? (self, default) : (TypeExpr.Any, default);
+                    if (!meant.Equals(TypeExpr.Any))
+                        _declaredAt[at] = new DeclaredParameter(name.Name, meant, Unify.Show(meant), position);
+                }
+            }
+        }
+
+        public (TypeExpr Type, SourcePosition At) Read(SExprBase written, Func<Symbol, TypeExpr> named)
+        {
+            try
+            {
+                return (TypeSyntax.Read(written, named), written.Position);
+            }
+            catch (EvalException)
+            {
+                return (TypeExpr.Any, default);
+            }
+        }
+
+        private int? SelfBefore(Symbol owner)
+        {
+            var offset = _index.Offset(owner.Position);
+            foreach (var (member, name, at) in _chains)
+                if (name == owner.Name && member.Start < offset && offset < member.End)
+                    return at;
+            return null;
+        }
+
+        private Inferred? Property(Symbol target, string name) =>
+            target.Position.IsKnown && (DeclarationOf(target) ?? SelfBefore(target)) is { } at && _selves.TryGetValue(at, out var properties) && properties.TryGetValue(name, out var type)
+                && !type.Equals(TypeExpr.Any)
+                ? new(type, $"{name} is declared {type}")
+                : null;
+
+        private void BindNames()
+        {
+            // What each name is bound to, for its type to be worked out from where it is asked.
+            foreach (var (form, headIsLocal, _, _) in _judged)
+            {
+                if (form.First is not Symbol head) continue;
+                var language = !headIsLocal && _typeSource.IsLanguage(head);
+                BindRest(form, head);
+                if (head.Name == "let" && form.Count > 1 && BindingList.Items(form[1]) is { } bindings)
+                    for (var i = 0; i + 1 < bindings.Count; i += 2)
+                        BindEach(bindings[i], bindings[i + 1]);
+                else if (language && head.Name == "loop" && form.Count > 2 && BindingList.Items(form[1]) is { } looped)
+                    BindLoop(form, [.. looped]);
+                else if (form.Count == 3 && Evaluator.Unprefixed(head.Name) is var definer && DefinitionHeads.IsDefine(definer)
+                         && !DefinitionHeads.IsAsync(definer))
+                    BindEach(form[1] is List annotated && TypeSyntax.IsAnnotated(annotated)
+                        ? TypeSyntax.Split(annotated).Parameter
+                        : form[1], form[2]);
+                else if (!headIsLocal && Inference.BindShaped(form, BindPattern, BindValue)) continue;
+                else if (language && head.Name == "match" && form.Count > 3)
+                {
+                    var matched = form[1];
+                    var clauses = Inference.MatchClauses(form);
+                    for (var i = 0; i < clauses.Count; i++)
+                    {
+                        var earlier = i;
+                        BindPattern(clauses[i].Pattern, () => Inference.LeftFor(Inference.TypeOf(matched), clauses.Take(earlier)));
+                    }
+                }
+                else if (!headIsLocal)
+                    for (var argument = 0; argument < form.Count - 1; argument++)
+                    {
+                        if (form[argument + 1] is not List { Count: >= 3, First: Symbol { Name: "fn" or "lambda" } } lambda
+                            || BindingList.Items(lambda[1]) is not { } parameters)
+                            continue;
+                        for (var parameter = 0; parameter < parameters.Count; parameter++)
+                            if (parameters[parameter] is Symbol bound && DeclarationOf(bound) is { } at)
+                            {
+                                var (call, which, place) = (form, argument, parameter);
+                                Inference.Bind(at, () => Inference.ParameterOf(call, which, place));
+                            }
+                    }
+            }
+        }
+
+        private void NarrowNames()
+        {
+            // Only once every name is bound, and before any type is asked for.
+            foreach (var (form, headIsLocal, _, _) in _judged)
+                if (!headIsLocal)
+                {
+                    Inference.Narrow(form);
+                    Inference.NarrowShaped(form);
+                }
+        }
+
+        private void BindEach(SExprBase name, SExprBase value)
+        {
+            if (Destructuring.IsPattern(name)) BindPattern(name, () => Inference.TypeOf(value));
+            else
+            {
+                BindValue(name, value);
+                if (name is Symbol symbol) Cell(symbol, value);
+            }
+        }
+
+        private void BindLoop(List loop, IReadOnlyList<SExprBase> bindings)
+        {
+            var carried = new System.Collections.Generic.List<(int At, Symbol Name, SExprBase Start)?>();
+            for (var i = 0; i + 1 < bindings.Count; i += 2)
+                if (bindings[i] is Symbol symbol && DeclarationOf(symbol) is { } at)
+                    carried.Add((at, symbol, bindings[i + 1]));
+                else
+                {
+                    BindPattern(bindings[i], () => null);
+                    carried.Add(null);
+                }
+
+            Inference.BindLoop(loop, carried);
+        }
+
+        // The rest parameter of a function is a list of what its type says.
+        private void BindRest(List form, Symbol head)
+        {
+            var word = Evaluator.Unprefixed(head.Name);
+            var parameters = DefinitionHeads.IsLambda(word) && form.Count > 1 ? BindingList.Items(form[1])
+                : (DefinitionHeads.IsDefn(word) || word == "defmacro") && form.Count > DefnLayout.ParametersAt(form)
+                    ? BindingList.Items(form[DefnLayout.ParametersAt(form)])
+                    : null;
+            if (parameters is null) return;
+            var rest = Array.FindIndex(parameters.ToArray(), Evaluator.IsRestMarker);
+            if (rest < 0 || rest + 1 >= parameters.Count) return;
+            var (written, type) = parameters[rest + 1] is List annotated && TypeSyntax.IsAnnotated(annotated)
+                ? TypeSyntax.Split(annotated)
+                : (parameters[rest + 1], null);
+            if (written is not Symbol name || DeclarationOf(name) is not { } at) return;
+            // That it is a list is plain from the &, so no hint says so.
+            _obvious.Add(at);
+            Inference.Bind(at, () =>
+            {
+                var item = type is not null && _typeSource.ReadType(type, []) is { } read ? read : TypeExpr.Any;
+                return new(new NamedType("List", item), $"{name.Name} gathers the arguments after &");
+            });
+        }
+
+        // An atom that the file only reads and writes by name holds what is written to it.
+        private void Cell(Symbol name, SExprBase value)
+        {
+            if (value is List { Count: >= 2, First: Symbol { Name: "atom" } atom } _made && _typeSource.IsLanguage(atom)
+                && DeclarationOf(name) is { } at && (file.ModuleName is null || !file.Exports.Contains(name.Name)))
+                _cells[at] = (name, _made[1]);
+        }
+
+        private void BindCells()
+        {
+            if (_cells.Count == 0) return;
+            var uses = new Dictionary<int, int>();
+            var writes = _cells.Keys.ToDictionary(at => at, _ => new System.Collections.Generic.List<List>());
+            foreach (var (form, headIsLocal, _, _) in _judged)
+                if (!headIsLocal && form is { Count: >= 2, First: Symbol { Name: "deref" or "reset!" or "swap!" or "compare-and-set!" } head }
+                    && _typeSource.IsLanguage(head) && form[1] is Symbol target && DeclarationOf(target) is { } at
+                    && writes.TryGetValue(at, out var written))
+                {
+                    uses[at] = uses.GetValueOrDefault(at) + 1;
+                    if (head.Name != "deref") written.Add(form);
+                }
+
+            foreach (var (at, (name, start)) in _cells)
+                if (resolver.Resolve(at) is { } resolution
+                    && resolution.Occurrences.Count(o => !o.IsDeclaration) == uses.GetValueOrDefault(at))
+                    Inference.BindCell(at, name, start, writes[at]);
+        }
+
+        private void BindValue(SExprBase name, SExprBase value)
+        {
+            if (name is not Symbol symbol || DeclarationOf(symbol) is not { } at) return;
+            Inference.BindValue(at, symbol, value);
+            if (TypeSyntax.IsLiteral(value)) _obvious.Add(at);
+        }
+
+        // Where a pattern's names hold what is not nil, its type is that of what is there.
+        private void BindPattern(SExprBase pattern, Func<Inferred?> given) => Inference.BindPattern(pattern, given, (name, type) =>
+        {
+            if (DeclarationOf(name) is { } at) Inference.Bind(at, type);
+        });
+    }
+}

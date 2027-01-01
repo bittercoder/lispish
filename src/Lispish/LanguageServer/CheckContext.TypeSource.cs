@@ -1,0 +1,157 @@
+namespace Lispish.LanguageServer;
+
+// What inference is told of the file that it works out the types of.
+internal sealed partial class Server
+{
+    private sealed partial class CheckContext
+    {
+        public void SetUpTypeSource()
+        {
+            SetUpNames();
+            SetUpCalls();
+            SetUpReports();
+        }
+
+        private void SetUpNames()
+        {
+            _typeSource.Declared = symbol => DeclaredAs(symbol) is { } declared
+                ? new Inferred(declared.Type, $"{symbol.Name} is declared {declared.Written}", declared.At)
+                : symbol.Name.Split('.') is [var owner, var property]
+                    && Property(new Symbol(owner) { Position = symbol.Position }, property) is { } held
+                    ? held
+                    : OfSession(symbol);
+            _typeSource.Property = Property;
+            _typeSource.IsMacro = head =>
+                head.Position.IsKnown && byStart.TryGetValue(_index.Offset(head.Position), out var use) && !use.IsLocal
+                && (_callees.TryGetValue(use.Name, out var known) ? known : _callees[use.Name] = Callee(use.Name)) is { Macro: true };
+            _typeSource.BindingOf = DeclarationOf;
+            // Asked of every call, so remembered by name.
+            var languages = Remembered(name => file.Definitions.All(d => d.Name != name) && server._crossFile.OriginOf(file, name) is null);
+            _typeSource.IsLanguage = head =>
+                !(head.Position.IsKnown && byStart.TryGetValue(_index.Offset(head.Position), out var use) && use.IsLocal)
+                && languages(head.Name);
+            var results = new Dictionary<string, Inferred?>(StringComparer.Ordinal);
+            var byName = file.Definitions.Where(d => d.SymbolKind != 6).ToLookup(d => d.Name, StringComparer.Ordinal);
+            _typeSource.ResultOf = head =>
+            {
+                if (!head.Position.IsKnown || !byStart.TryGetValue(_index.Offset(head.Position), out var use)
+                    || use.IsLocal || _reassigned.Contains(use.Name))
+                    return null;
+                if (results.TryGetValue(use.Name, out var known)) return known;
+                // A function in terms of itself gives nothing that is known from that call.
+                results[use.Name] = null;
+                var origin = server._crossFile.OriginOf(file, use.Name);
+                var (defining, own) = origin is { } found ? (found.File, found.Name) : (file, use.Name);
+                // What a module that ships with Lispish gives is in its types, not in how it is written.
+                if (origin?.File.IsBuiltIn == true) return null;
+                var gives = origin is null && !byName[own].Any() ? server.ResultInSession(own)
+                    : defining.Uri != file.Uri ? server.ResultElsewhere(defining, own)
+                    : Body(byName[own], lists) is { } body ? Inference.TypeOf(body)
+                    : null;
+                return results[use.Name] = gives is null || gives.Type.Equals(TypeExpr.Any) || gives.Type is NamedType { Name: "Nothing" }
+                    ? null
+                    : new(SumTypes.Widened(gives.Type), $"{use.Name} gives {Unify.Show(SumTypes.Widened(gives.Type))}");
+            };
+            _typeSource.FrameVerb = head =>
+                head.Position.IsKnown && byStart.TryGetValue(_index.Offset(head.Position), out var use) && use.IsLocal
+                || file.Definitions.Any(d => d.Name == head.Name)
+                    ? null
+                    // What a session has required, the text of a line need not.
+                    : FrameVerbNames.Named(head.Name, file.Requires,
+                        name => server.Session is null ? null : Evaluator.LibraryNameIn(server.Session, name));
+            _typeSource.UnknownColumn = (message, at, label, hint, name, near, origin) => Emit(new Diagnostic("Unknown column")
+            {
+                Primary = new Label(at, label),
+                Text = message,
+                Hint = hint,
+                Fixes = FixEdits.Renames(at, name, near)
+            }, at, message, "unknown-column");
+        }
+
+        private void SetUpCalls()
+        {
+            var shapes = FormsInText.Of(text, server.FormsFor(file), syntax);
+            _typeSource.ShapeOf = head =>
+                head.Position.IsKnown && byStart.TryGetValue(_index.Offset(head.Position), out var use) && !use.IsLocal
+                    ? shapes.Find(use.Name)
+                    : null;
+            _typeSource.ReadType = (written, variables) =>
+            {
+                try
+                {
+                    var named = Named(file, lists);
+                    return TypeSyntax.Read(written, symbol => variables.Contains(symbol.Name) ? new TypeVariable(symbol.Name) : named(symbol));
+                }
+                catch (EvalException)
+                {
+                    return null;
+                }
+            };
+            _typeSource.CalleeOf = head =>
+            {
+                if (!head.Position.IsKnown || !byStart.TryGetValue(_index.Offset(head.Position), out var use)
+                    || use.IsLocal || _reassigned.Contains(use.Name))
+                    return null;
+                if (Records().GetValueOrDefault(use.Name) is RecordStaticType record)
+                    return new Callable.Constructor(record);
+                if (!_callees.TryGetValue(use.Name, out var found)) _callees[use.Name] = found = Callee(use.Name);
+                if (found is var (closure, macro)) return macro ? null : new Callable.Program(closure);
+                if (Made(use.Name) is { } _made) return new Callable.Library(_made);
+                var library = LibraryOnce(use.Name);
+                return library is null || !server.LibraryClaims ? null : new Callable.Library(library);
+            };
+            _typeSource.DotNetCall = call =>
+            {
+                if (call.First is not Symbol head || _reassigned.Contains(head.Name)) return null;
+                var instance = head.Package is null && DotNet.IsMemberName(head.Name);
+                var _made = head is { Package: null, Name: "new" } && _typeSource.IsLanguage(head);
+                if (head.Package is null && !instance && !_made) return null;
+                var taken = _made || instance ? 1 : 0;
+                if (call.Count <= taken) return null;
+                var written = head.Package is { } package ? new Symbol(package) { Position = head.Position }
+                    : _made ? call[1] as Symbol
+                    // The receiver's type is what is declared of it, or the class that it is made of on the spot.
+                    : call[1] is List { Count: > 1, First: Symbol { Name: "new" } } constructed ? constructed[1] as Symbol
+                    : Inference.TypeOf(call[1])?.Type is NamedType { Arguments.Count: 0 } of ? new Symbol(of.Name)
+                    : null;
+                if (written is null
+                    || Named(file, lists, quiet: true)(written) is not NamedType { Name: var typeName }
+                    || BuiltInType.All.ContainsKey(typeName) || !DotNet.TryFindType(typeName, out var type))
+                    return null;
+                var name = _made ? $"new {DotNet.NameOf(type)}" : head.ToSyntax();
+                var member = _made ? "new" : instance ? head.Name[1..] : head.Name;
+                return DotNet.DeclaredSignature(type, member, instance, call.Count - 1 - taken, name) is { } signature
+                    ? (signature, BindingList.Build([head, .. call.Skip(1 + taken)], call.Position))
+                    : null;
+            };
+            _typeSource.StaticResult = call =>
+            {
+                if (call.First is not Symbol { Package: { } package } head || _reassigned.Contains(head.Name)
+                    || Named(file, lists, quiet: true)(new Symbol(package) { Position = head.Position }) is not NamedType { Name: var typeName }
+                    || BuiltInType.All.ContainsKey(typeName) || !DotNet.TryFindType(typeName, out var type)
+                    || DotNet.StaticResult(type, head.Name, call.Count - 1) is not { } result)
+                    return null;
+                return new(result, $"{head.ToSyntax()} returns {Unify.Show(result)}");
+            };
+        }
+
+        private void SetUpReports()
+        {
+            void JudgedWith(string title, string code, string message, SourcePosition at, string label, Inferred origin, string hint) =>
+                Emit(new Diagnostic(title)
+                {
+                    Primary = new Label(at, label),
+                    Secondary = origin.At.IsKnown && origin.Why is not null ? [new Label(origin.At, origin.Why)] : [],
+                    Text = message,
+                    Hint = hint
+                }, at, message, code);
+
+            _typeSource.Report = (message, at, label, origin, hint) =>
+                JudgedWith("Wrong type", "wrong-type", message, at, label, origin, hint);
+            _typeSource.ReportStrict = (message, at, label, origin, hint) =>
+            {
+                if (strict) JudgedWith("Unknown field", "strict", message, at, label, origin, hint);
+            };
+        }
+    }
+}
