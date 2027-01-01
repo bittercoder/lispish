@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 namespace Lispish.LanguageServer;
 
 // The values that declared types refuse, as far as that can be told from the text: a literal, a name of a declared type,
@@ -633,25 +634,35 @@ internal sealed partial class Server
                 if (asked.Name == "fits?") Read(form[2], UnlessLocal);
             }
 
-        // A generic method of a class has type variables of its own, which .NET knows when it runs.
-        var generic = new Spans(Forms(text, syntax.Top, w => MemberForms.Contains(w)));
+        var typed = Forms(text, syntax.Top, w => MemberForms.Contains(w)).ToList();
         foreach (var (form, headIsLocal, _, span) in judged)
             if (!headIsLocal && form is { Count: 3, First: Symbol { Name: "cast" or "as" } conversion, Rest.First: Symbol { Package: null, Position.IsKnown: true } type }
-                && !skipped.Holds(span) && !thrown.Holds(span) && !generic.Holds(span) && typeSource.IsLanguage(conversion)
-                && NoSuchType(type.Name))
+                && !skipped.Holds(span) && !thrown.Holds(span) && typeSource.IsLanguage(conversion)
+                && NoSuchType(type.Name, span))
                 Emit(DotNet.UnknownType(type.Name, type.Position).Diagnostic, type.Position, $"unknown type {type.Name}", "unknown-type");
 
         // A name with a dot may be of an assembly that is not loaded here.
-        bool NoSuchType(string name) =>
+        bool NoSuchType(string name, TextRange at) =>
             name.IndexOfAny(['.', '/']) < 0 && !DotNet.TryFindType(name, out _)
             && (TypeNames.TrySplitGeneric(name, out var definition, out var arguments)
-                ? arguments.Any(NoSuchType) || Unheard(definition)
-                : Unheard(name));
+                ? arguments.Any(a => NoSuchType(a, at)) || Unheard(definition, at)
+                : Unheard(name, at));
 
-        bool Unheard(string name) =>
+        bool Unheard(string name, TextRange at) =>
             names.Complete && !names.Known.Contains(name) && TypeAliases.Open(name) is null
-            && Session?.TryLookupAlias(name, out _) != true && Session?.TryLookup(name, out _) != true
-            && !_workspace.Files.Any(f => f.Definitions.Any(d => d.Name == name));
+            // What a loaded file imports is not followed.
+            && !file.Requires.Any(r => r.IsLoad)
+            && !Evaluator.IsAliasWithoutRunning(name, Session)
+            && Session?.TryLookup(name, out _) != true
+            && !_workspace.Files.Any(f => f.Definitions.Any(d => d.Name == name))
+            && !IsTypeVariable(name, at);
+
+        // A class or a method may have type variables of its own, which .NET knows when it runs.
+        bool IsTypeVariable(string name, TextRange at)
+        {
+            var declares = new Regex($@"\((?:(?:def[\w-]*|method|static|override)\s+)?[^\s()\[\]<>]+<(?:[^<>]*,)?\s*{Regex.Escape(name)}\s*(?:,[^<>]*)?>");
+            return typed.Any(m => m.Start <= at.Start && at.End <= m.End && declares.IsMatch(text[m.Start..m.End]));
+        }
 
         foreach (var (written, _, _, _) in resolver.Calls)
         {
@@ -807,8 +818,8 @@ internal sealed partial class Server
 
         foreach (var (name, type, form) in definitions)
             if (form[2].Position.IsKnown && !thrown.Holds(new TextRange(index.Offset(form[2].Position), index.Offset(form[2].Position)))
-                && resolver.Resolve(index.Offset(name.Position)) is { Declaration: { } declaration }
-                && declaredAt.GetValueOrDefault(declaration.Range.Start) is { } defined
+                // A name that is defined twice may be declared another type each time.
+                && declaredAt.GetValueOrDefault(index.Offset(name.Position)) is { } defined
                 && Evaluator.Unfit("def", defined, form[2], form, KnownAs, typeSource.IsLanguage) is { } wrong)
                 Report(wrong);
 

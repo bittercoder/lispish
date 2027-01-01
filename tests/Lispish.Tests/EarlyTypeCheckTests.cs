@@ -46,6 +46,7 @@ public sealed class EarlyTypeCheckTests
     [InlineData("(as Nope 1)")]
     [InlineData("(cast String 1)")]
     [InlineData("(cast List<Nope> 1)")]
+    [InlineData("(defclass Box (method Get [this (v Object)] Object (cast Nope v)))\n(.Get (new Box) 1)")]
     public void Check_says_what_running_says(string source)
     {
         var ran = Ran(source);
@@ -91,9 +92,12 @@ public sealed class EarlyTypeCheckTests
     [InlineData("(defn f [(p :type Pid)] :returns Pid p)\n(defn g [] (f (self)))")]
     [InlineData("(defn g [(a :type Agent)] :returns (or Atom Agent) a)")]
     [InlineData("(cast int \"1\")")]
+    [InlineData("(defn f [e] (as NoMatchingClause e))")]
+    [InlineData("(load \"helpers.lsp\")\n(defn f [x] (as StringBuilder x))")]
+    [InlineData("(defn n [] :returns Integer 1)\n(defn s [] :returns String \"a\")\n(def (x :type Integer) (n))\n(def (x :type String) (s))")]
     [InlineData("(import System.Text.StringBuilder)\n(defn f [x] (as StringBuilder x))")]
     [InlineData("(defn f [x] (cast System.Collections.Generic.List<int> x))")]
-    [InlineData("(defclass Box [] (method Get<T> [(v :type Object)] :returns T (cast T v)))")]
+    [InlineData("(defclass Box (method Get<T> [this (v Object)] T (cast T v)))")]
     [InlineData("(defrecord P [x])\n(defn f [v] (as P v))")]
     public void Check_takes_what_running_does(string source) => Assert.Empty(Found(source));
 
