@@ -57,9 +57,10 @@ test("the pages write tokens for the current version, and only tokens that there
         const text = fs.readFileSync(path.join(root, name), "utf8");
         // The upgrading page shows upgrades from older versions.
         if (name !== "site/upgrading.md") assert.deepEqual(hardCoded(text, version), [], `${name}: write a token`);
-        if (!name.startsWith("site/")) continue;
-        const known = ["{{version}}", "{{series}}", "{{next}}"];
-        const tokens = text.match(/\{\{\w+\}\}/g) ?? [];
+        // The main README names the tokens to say how they are written.
+        if (name === "README.md") continue;
+        const known = name.startsWith("site/") ? ["{{version}}", "{{series}}", "{{next}}"] : [];
+        const tokens = text.match(/\{\{\s*\w+\s*\}\}/g) ?? [];
         assert.deepEqual(tokens.filter(token => !known.includes(token)), [], name);
     }
 });

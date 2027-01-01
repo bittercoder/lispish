@@ -71,3 +71,6 @@ request, tags it and publishes. If it fails before the merge, fix `main` and run
 
 To fix the released docs without releasing, make the fix on `main`, cherry-pick it to `docs-stable`, and run
 `gh workflow run pages.yml`. The next release resets the branch, so never fix something only there.
+
+The released site is built by the builder on `docs-stable`. While that branch has no `DocTokens.cs` (0.8.0 and
+earlier), write the numbers in place of `{{series}}` and `{{version}}` there.
