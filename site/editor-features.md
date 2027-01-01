@@ -60,6 +60,8 @@ depends on which of these features your editor supports.
 - **Rename** a local in its scope, or a global everywhere it's used, including export lists and importing files.
 - **Quick fixes** put right what an error or warning found, such as a missing `)` or a misspelt name. You can also
   add a definition to a module's export list, or format just the form you're in.
+- **Write a function** from a call of a name that isn't defined. For `(area width "cm")`, the quick fix writes
+  `(defn area [width (a :type String)] nil)` above the form that calls it, with the types of the arguments where they're known.
 - **Declare parameter types** from what a function does with them. With the cursor on the name or parameters of
   `(defn make-point [x y] (Point x y))`, where `Point` is a record with typed fields, the action gives `x` and `y` the types
   of those fields. A parameter is left alone if the function tests it, assigns it or only sometimes passes it on.
