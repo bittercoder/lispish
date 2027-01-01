@@ -66,7 +66,7 @@ internal static partial class Admit
             case List { Count: > 1, First: Symbol { Name: "atom" or "tref" } head } cell
                 when isLanguage(head) && wanted is NamedType { Name: "Atom" or "TRef", Arguments: [var held] } holder
                      && holder.Name.Equals(head.Name, StringComparison.OrdinalIgnoreCase):
-                return [new(new(-1), cell[1], held)];
+                return [new(new(-1) { IntoCell = true }, cell[1], held)];
             case List { Count: > 1, First: Symbol head } call:
                 var made = head.Name switch
                 {

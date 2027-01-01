@@ -1,0 +1,18 @@
+error: Wrong type
+  ┌─ types-atom-wrong-value.lsp:3:4
+  │
+1 │ (defn f [(a :type (Atom Integer))]
+  │                   -------------- a is declared here
+  ⋮
+3 │ (f (atom "ten"))
+  │    ^^^^^^^^^^^^ this is an Atom
+
+f expects a to be:
+
+    (Atom Integer)
+
+But it was given:
+
+    #<atom "ten">
+
+Give a a value that fits, or change its declared type.

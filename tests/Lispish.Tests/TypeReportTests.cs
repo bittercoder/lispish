@@ -31,6 +31,11 @@ public sealed class TypeReportTests
     public void A_wrong_use_of_a_library_global_is_reported(string code) => Assert.NotEmpty(Found(code));
 
     [Theory]
+    [InlineData("(defn f [] :returns Integer (let [count 0] (set! count 1) (whole (+ count 1))))")]
+    [InlineData("(defn f [(count :type Integer)] :returns Integer (set! count 2) (whole count))")]
+    public void A_name_of_the_program_is_not_taken_for_the_language_s(string code) => Assert.Empty(Found(code));
+
+    [Theory]
     [InlineData("set?", "Set")]
     [InlineData("vector?", "Vector")]
     public void A_test_for_a_collection_narrows_what_is_unknown(string test, string type) =>

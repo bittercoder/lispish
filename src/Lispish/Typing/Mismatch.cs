@@ -6,7 +6,10 @@ internal readonly record struct PathStep(int Index, SExprBase? Key = null, bool 
     // The field of a record that the step is into.
     public string? Field { get; init; }
 
-    public override string ToString() => Field is not null ? $"field {Field}"
+    // A step into what an atom or a tref holds.
+    public bool IntoCell { get; init; }
+
+    public override string ToString() => IntoCell ? "the value" : Field is not null ? $"field {Field}"
         : Key is null ? Index < 0 ? "an item" : $"item {Index + 1}"
         : IsKey ? $"the key {Key.ToSyntax()}"
         : Key is KeywordValue ? $"key {Key.ToSyntax()}" : $"the value at {Key.ToSyntax()}";

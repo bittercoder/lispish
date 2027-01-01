@@ -197,6 +197,10 @@ internal sealed partial class Inference
             case "swap!" when parts.Length > 2:
                 result = Swap(call);
                 return result is not null;
+            // Gives nil, which the signature says; what it writes is checked as a swap!'s is.
+            case "commute!" when parts.Length > 2:
+                Swap(call);
+                return false;
             case "apply" when parts.Length > 2:
                 result = Applied(parts[1], parts[2..]);
                 return true;

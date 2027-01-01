@@ -240,7 +240,7 @@ internal sealed partial class Inference
         if (declared is not null)
         {
             if (written is not null && Refuses(write, written.Type, declared.Type))
-                Report($"swap!: {Said(write[1])} holds {Unify.Show(declared.Type)}, but {Said(write[2])} gives {Unify.Show(written.Type)}",
+                Report($"{((Symbol)write.First).Name}: {Said(write[1])} holds {Unify.Show(declared.Type)}, but {Said(write[2])} gives {Unify.Show(written.Type)}",
                     PositionOf(write[2], write), $"this gives {Unify.Show(written.Type)}", declared,
                     $"Give a function that gives {Unify.Show(declared.Type)}, or change what {Said(write[1])} is declared to hold.");
             return declared;

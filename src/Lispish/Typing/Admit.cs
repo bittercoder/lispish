@@ -103,7 +103,8 @@ internal static partial class Admit
             || AcceptsMap(map, type, key, held, passes)),
         "Function" => Evaluator.IsCallable(value),
         "Atom" => value is AtomCell atom && (type.Arguments is not [var item] || Accepts(atom.Value, item, passes)),
-        "TRef" => value is TRefCell tref && (type.Arguments is not [var item] || Accepts(tref.Value, item, passes)),
+        "TRef" => value is TRefCell tref && (type.Arguments is not [var item]
+            || Accepts(Transaction.Current?.Read(tref) ?? tref.Value, item, passes)),
         "Pid" => value is PidValue,
         "Ref" => value is RefValue,
         "Chan" => value is ChanValue,

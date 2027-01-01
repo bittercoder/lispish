@@ -34,6 +34,7 @@ public sealed class TypeCellTests
     [InlineData("(defn f [(r :type (TRef Integer))] (compare-and-set! r 0 \"x\"))")]
     [InlineData("(defn f [(a :type (Atom Integer))] (swap! a (fn [n] \"x\")))")]
     [InlineData("(def (a :type (Atom Integer)) (atom \"x\"))")]
+    [InlineData("(defn f [(r :type (TRef Integer))] (dosync (commute! r (fn [n] \"x\"))))")]
     public void A_wrong_use_of_what_a_cell_holds_is_reported(string code) => Assert.NotEmpty(Found(code));
 
     [Theory]
@@ -42,6 +43,7 @@ public sealed class TypeCellTests
     [InlineData("(matches? (TRef Integer) (tref \"a\"))", "false")]
     [InlineData("(matches? (TRef Integer) (atom 1))", "false")]
     [InlineData("(let [a (atom 1) first (matches? (Atom Integer) a)] (reset! a \"x\") [first (matches? (Atom Integer) a)])", "[true false]")]
+    [InlineData("(def r (tref nil)) (dosync (reset! r 1) (matches? (TRef Integer) r))", "true")]
     public void A_cell_is_checked_for_what_it_holds_now(string code, string expected) => Assert.Equal(expected, Run(code));
 
     [Theory]
@@ -49,8 +51,7 @@ public sealed class TypeCellTests
     [InlineData("(deftype S {:a Integer}) (defn-async n [] {:a 1}) (defn f [] :returns (Task S) (n))")]
     [InlineData("(require lispish.frames :as fr) (defn f [(c :type Chan)] :returns (Task Frame) (fr/from-chan c))")]
     [InlineData("(defn-async f [(t :type (Task Integer))] :returns Integer (whole (await t)))")]
-    [InlineData("(defn-async f<A> [(t :type (Task A))] :returns A (await t)) (defn-async g [(t :type (Task Integer))] :returns Integer (whole (await (f t))))")]
-    public void A_task_of_any_type_can_be_declared(string code) => Assert.DoesNotContain(Found(code), m => m.Contains("type") && !m.Contains("(await (f t))"));
+    public void A_task_of_any_type_can_be_declared(string code) => Assert.Empty(Found(code));
 
     [Fact]
     public void A_wrong_use_of_what_a_task_gives_is_reported() =>

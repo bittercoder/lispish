@@ -40,7 +40,10 @@ internal sealed partial class Server
         // What a global of the language holds, where the file and what it requires have nothing of the name.
         private Inferred? OfLanguage(Symbol symbol)
         {
-            if (symbol.Package is not null || DeclarationOf(symbol) is not null || file.Named(symbol.Name).Any()
+            // A name that something in the text binds or assigns is not the language's.
+            if (symbol.Package is not null || !symbol.Position.IsKnown || _reassigned.Contains(symbol.Name)
+                || resolver.Resolve(_index.Offset(symbol.Position)) is { } bound && bound.Occurrences.Any(o => o.IsDeclaration)
+                || file.Named(symbol.Name).Any()
                 || server._crossFile.OriginOf(file, symbol.Name) is not null)
                 return null;
             if (symbol.Name == "*args*") return new(new NamedType("List", new NamedType("String")));
