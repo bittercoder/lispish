@@ -32,7 +32,8 @@ library it uses.
 
 Every function needs a result type, either declared with `:returns` or worked out from its body. Where Lispish works
 one out, your editor shows it as a hint, with a fix that writes it down. A result it can't work out is an error, such as
-that of a recursive function or of one that gives back an untyped parameter.
+that of a recursive function or of one that gives back an untyped parameter. For a function that can return any value,
+write `:returns Any`. Its caller then has to check the value before it passes it to a typed parameter.
 
 ## Unknown values
 
