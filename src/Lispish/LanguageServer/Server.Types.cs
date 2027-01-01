@@ -89,6 +89,7 @@ internal sealed partial class Server
         var variableResults = new System.Collections.Generic.List<(ClosureValue Closure, List Form, List Last)>();
         // Those that return a type variable, which only a value of it can be.
         var genericResults = new System.Collections.Generic.List<(ClosureValue Closure, SExprBase Last)>();
+        var definitions = new System.Collections.Generic.List<(Symbol Name, SExprBase Type, List Form)>();
 
         // Each definition of the document, for the names of its types and its defaults.
         foreach (var (written, _, _, _) in resolver.Calls)
@@ -105,6 +106,9 @@ internal sealed partial class Server
             {
                 if (Evaluator.UnfitDefinition(name, type, form[2], Named(file, lists, unknown: true), constraint) is { } wrong)
                     Report(wrong);
+                // A value that is not written out is judged by what it is known to be.
+                else if (!TypeSyntax.IsLiteral(form[2]) && form[2] is Symbol or List)
+                    definitions.Add((name, type, form));
                 if (resolver.Resolve(index.Offset(name.Position)) is not null
                     && Evaluator.ReadWithoutRunning(name.Name, BindingList.Build([annotated], default),
                         Named(file, lists), constraints: constraint) is { Types.Each: [{ } defined] })
@@ -629,6 +633,26 @@ internal sealed partial class Server
                 if (asked.Name == "fits?") Read(form[2], UnlessLocal);
             }
 
+        // A generic method of a class has type variables of its own, which .NET knows when it runs.
+        var generic = new Spans(Forms(text, syntax.Top, w => MemberForms.Contains(w)));
+        foreach (var (form, headIsLocal, _, span) in judged)
+            if (!headIsLocal && form is { Count: 3, First: Symbol { Name: "cast" or "as" } conversion, Rest.First: Symbol { Package: null, Position.IsKnown: true } type }
+                && !skipped.Holds(span) && !thrown.Holds(span) && !generic.Holds(span) && typeSource.IsLanguage(conversion)
+                && NoSuchType(type.Name))
+                Emit(DotNet.UnknownType(type.Name, type.Position).Diagnostic, type.Position, $"unknown type {type.Name}", "unknown-type");
+
+        // A name with a dot may be of an assembly that is not loaded here.
+        bool NoSuchType(string name) =>
+            name.IndexOfAny(['.', '/']) < 0 && !DotNet.TryFindType(name, out _)
+            && (TypeNames.TrySplitGeneric(name, out var definition, out var arguments)
+                ? arguments.Any(NoSuchType) || Unheard(definition)
+                : Unheard(name));
+
+        bool Unheard(string name) =>
+            names.Complete && !names.Known.Contains(name) && TypeAliases.Open(name) is null
+            && Session?.TryLookupAlias(name, out _) != true && Session?.TryLookup(name, out _) != true
+            && !_workspace.Files.Any(f => f.Definitions.Any(d => d.Name == name));
+
         foreach (var (written, _, _, _) in resolver.Calls)
         {
             if (!written.Position.IsKnown) continue;
@@ -781,6 +805,13 @@ internal sealed partial class Server
             Report(Evaluator.NotOfVariable(closure.Name ?? "the function", closure.Returns!, last, given));
         }
 
+        foreach (var (name, type, form) in definitions)
+            if (form[2].Position.IsKnown && !thrown.Holds(new TextRange(index.Offset(form[2].Position), index.Offset(form[2].Position)))
+                && resolver.Resolve(index.Offset(name.Position)) is { Declaration: { } declaration }
+                && declaredAt.GetValueOrDefault(declaration.Range.Start) is { } defined
+                && Evaluator.Unfit("def", defined, form[2], form, KnownAs, typeSource.IsLanguage) is { } wrong)
+                Report(wrong);
+
         foreach (var (closure, form, last) in writtenResults)
             if (last.Position.IsKnown && !thrown.Holds(new TextRange(index.Offset(last.Position), index.Offset(last.Position)))
                 && Evaluator.Unfit(closure.Name ?? "the function", closure.Returns!, last, form, KnownAs, typeSource.IsLanguage) is { } wrong)
@@ -869,6 +900,7 @@ internal sealed partial class Server
             var written = head.Name switch
             {
                 "expect" or "matches?" or "explain" when form.Count == 3 => [form[1]],
+                "fits?" when form.Count == 3 => [form[1], form[2]],
                 "defunion" => form.Skip(2).OfType<List>().SelectMany(c => c.Skip(1)).OfType<List>()
                     .Where(TypeSyntax.IsAnnotated).Select(field => TypeSyntax.Split(field).Type),
                 _ => Enumerable.Empty<SExprBase>()

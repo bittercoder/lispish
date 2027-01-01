@@ -55,7 +55,7 @@ Between says Never, a value fits both | number -> number | 36 | Ratio -> Byte: 0
 Never is true, a value fits both (only empty collections) | collection -> Seq | 12 | (Set Double) -> (Seq Keyword): #{}
 Never is true, a value fits both (only empty collections) | collection -> collection | 4 | (Array Char) -> (Array Int32): (array)
 Never is true, a value fits both | Bounded -> Variable | 3 | (Number :min 0) -> B: 0
-Never is true, a value fits both | Seq -> Seq | 4 | (Seq Double) -> (Seq Keyword): ()
+Never is true, a value fits both | Seq -> Seq | 7 | (Seq Atom) -> (Seq Double): ()
 Never is true, a value fits both | Seq -> Union | 1 | Seq -> (or Map Ratio): {}
 Never is true, a value fits both | Seq -> atom | 5 | Seq -> Function: []
 Never is true, a value fits both | Seq -> collection | 2 | Seq -> Map: {}

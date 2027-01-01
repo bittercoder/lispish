@@ -8,7 +8,7 @@ internal static partial class DotNet
     [GeneratedRegex(@"#\d+")]
     private static partial Regex DefinitionNumber();
 
-    private static EvalException UnknownType(string name, SourcePosition at) =>
+    internal static EvalException UnknownType(string name, SourcePosition at) =>
         new($"Unknown .NET type: {name}", at)
         {
             Explain = where =>

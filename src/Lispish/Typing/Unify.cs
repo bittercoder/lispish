@@ -97,6 +97,9 @@ internal static class Unify
         }
     }
 
+    // The values that are handles to something, which nothing converts.
+    private static readonly HashSet<string> HandleNames = ["Agent", "Atom", "Chan", "Pid", "Ref", "TRef"];
+
     // A built-in type that says what its values are.
     private static bool IsPlain(string name) =>
         name is not ("Any" or "Object" or "Seq") && BuiltInType.All.ContainsKey(name);
@@ -116,6 +119,7 @@ internal static class Unify
         // What a sequence function gives is no single value.
         if (given.Name == "Seq") return IsPlain(wanted.Name) && !SequenceNames.Contains(wanted.Name) && wanted.Name != "nil";
         if (!IsPlain(given.Name) || !IsPlain(wanted.Name)) return false;
+        if (HandleNames.Contains(given.Name) && wanted.Name != "Function") return true;
         // What one kind of collection holds does not make it another kind.
         if (given.Arguments.Count > 0 || wanted.Arguments.Count > 0)
             (given, wanted) = (new NamedType(given.Name), new NamedType(wanted.Name));
