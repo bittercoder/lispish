@@ -1,16 +1,14 @@
 (needs async match errors)
 
-; A server, which is what call and tell are given.
-(defn %server? [x] (or (pid? x) (keyword? x)))
-
 ; The clauses of a receive as a match that says whether a message fits one: each result is true, and nothing else is false.
-(defn %receive-accepting [parsed]
-  (concat (apply concat (map (fn [clause]
-                               (concat (list (first clause))
-                                       (if (empty? (nth 2 clause)) '() (list :when (first (nth 2 clause))))
-                                       (list `(fn-async [] "%helper" ~(second clause)))))
-                             parsed))
-          (if (any? %match-else? parsed) '() (list :else false))))
+(defn %receive-accepting [(parsed :type (or Seq nil))] :returns (or Seq nil)
+  (concat (expect (or Seq nil) (apply concat (map (fn [(clause :type (or Seq nil))]
+                                                    (concat (list (first clause))
+                                                            (let [guard (expect (or Seq nil) (nth 2 clause))]
+                                                              (if (empty? guard) (list) (list :when (first guard))))
+                                                            (list `(fn-async [] "%helper" ~(second clause)))))
+                                                  parsed)))
+          (if (any? %match-else? parsed) (list) (list :else false))))
 
 ; (receive pattern result... [(after milliseconds body...)]) waits, in a process, for the first message that a pattern
 ; fits, and gives the value of its result. The patterns are those of match, and a guard may follow a pattern, as in
@@ -20,7 +18,7 @@
 ; A timeout written any other way would be read as a pattern, and the receive would wait for ever. The clauses are
 ; walked as they are read, a pattern, perhaps a guard, and a result, since :after is a message like any other when it is
 ; a pattern. It is taken for a timeout when the time and perhaps what to do are all that is left.
-(defn %receive-check-timeout [clauses]
+(defn %receive-check-timeout [(clauses :type (or Seq nil))] :returns nil
   (unless (empty? clauses)
     (let [form (first clauses)
           following (rest clauses)
@@ -47,22 +45,24 @@
         timed? (and (list? final) (not (empty? final)) (symbol? (first final)) (equals (str (first final)) "after")
                     (odd? (count clauses)))
         arms (if timed? (take (- (count clauses) 1) clauses) clauses)
-        milliseconds (if timed? (second final) nil)
-        after-body (if timed? (rest (rest final)) '())
+        milliseconds (if timed? (second (expect (or Seq nil) final)) nil)
+        after-body (if timed? (rest (rest (expect (or Seq nil) final))) '())
         message (gensym "message")
         each (gensym "each")]
-    (when (any? (fn [clause] (and (not (empty? (nth 2 clause))) (awaits? (first (nth 2 clause)))))
-                (%match-clauses arms "receive"))
+    (when (any? (fn [(clause :type (or Seq nil))]
+                  (let [guard (expect (or Seq nil) (nth 2 clause))]
+                    (and (not (empty? guard)) (awaits? (first guard)))))
+                (expect (or Seq nil) (%match-clauses arms "receive")))
       (%union-fail "receive" "a guard cannot await, as it is run for each message that comes in"))
-    (when (and timed? (< (count final) 2)) (raise-error "receive: after expects (after milliseconds body...)"
-                                                        :title "Missing timeout" :label "this after says nothing of how long to wait"
-                                                        :hint "Give the milliseconds and what to do then, as in (receive x x (after 1000 :nothing))."))
+    (when (and timed? (< (count (expect (or Seq nil) final)) 2)) (raise-error "receive: after expects (after milliseconds body...)"
+                                                                              :title "Missing timeout" :label "this after says nothing of how long to wait"
+                                                                              :hint "Give the milliseconds and what to do then, as in (receive x x (after 1000 :nothing))."))
     (when (and (not timed?) (empty? arms)) (raise-error "receive: needs a pattern to wait for, or an after"
                                                         :title "Nothing to receive" :label "there is nothing to wait for"
                                                         :hint "Give a pattern and its result, as in (receive (list :done x) x)."))
     (if (empty? arms)
         `(do (await (receive-message (fn [~each] false) ~milliseconds)) ~@after-body)
-        (let [parsed (%match-clauses arms "receive")
+        (let [parsed (expect (or Seq nil) (%match-clauses arms "receive"))
               accept `(fn [~each] "%helper" (match ~each ~@(%receive-accepting parsed)))
               ; What is accepted is the result of the clause that fits, as a function: the patterns and guards have been run
               ; once, for the message, and what is left is to run it.
@@ -97,26 +97,26 @@
 ; The arguments are checked before anything waits, so that a wrong one is raised at the call, awaited or not.
 (defn call
   "Asks a server, which is a pid or a registered name, and waits for its answer: 5 seconds unless told. It is an error if the server ends before it answers, or does not in time."
-  [server request &optional (timeout 5000)]
-  (check-arg server (%server? server) "a pid or a registered name")
+  [server request &optional (timeout 5000)] :returns Any
+  (check-arg server (or (pid? server) (keyword? server)) "a pid or a registered name")
   (check-arg timeout (or (nil? timeout) (and (integer? timeout) (not (neg? timeout))))
              "a number of milliseconds, 0 or more, or nil for no limit")
   (%outside-transaction-wait "call")
   (%ask server request timeout))
 
-(defn-async %ask [server request timeout]
+(defn-async %ask [(server :type (or Pid Keyword)) request timeout] :returns Any
   (if (%in-process?)
-      (%call-answer (await (%call server request timeout)))
+      (%call-answer (expect (or Seq nil) (await (%call server request timeout))))
       (let [answer (promise-chan)]
         (spawn (fn-async []
                  (try (let [said (await (%call server request timeout))]
                         (>! answer (vector true said)))
                    (catch System.Exception e (>! answer (vector false e))))))
         (let [outcome (<! answer)]
-          (if (nth 0 outcome) (%call-answer (nth 1 outcome)) (%call-failed (nth 1 outcome)))))))
+          (if (nth 0 outcome) (%call-answer (expect (or Seq nil) (nth 1 outcome))) (%call-failed (nth 1 outcome)))))))
 
 ; What stopped the process that was asking for a caller outside one, raised again for that caller.
-(defn %call-failed [e]
+(defn %call-failed [e] :returns Any
   (raise-error (.Message e) :title "Call failed" :label "this call failed"
                :hint "Check that the server is running and that the pid or name is its own."
                :exception e))
@@ -124,7 +124,7 @@
 ; What %call gives: the server's answer, or why it ended without one. The error is raised here, by whoever asked, so that
 ; it is shown the same from inside a process and outside one. The reason a server crashed ends in where it did, which the
 ; report of the crash shows, so it is left out.
-(defn %call-answer [outcome]
+(defn %call-answer [(outcome :type (or Seq nil))] :returns Any
   (if (nth 0 outcome)
       (nth 1 outcome)
       (let [message (str "call: the server ended before it answered: "
@@ -134,7 +134,7 @@
                      :hint "The server crashed or stopped before it replied. A crash is reported where it happens."
                      :exception (new System.InvalidOperationException message)))))
 
-(defn-async %call [server request timeout]
+(defn-async %call [(server :type (or Pid Keyword)) request timeout] :returns Any
   (let [pid (if (pid? server) server (?? (whereis server) (throw (new System.InvalidOperationException (str "call: no server is registered as " (pr-str server))))))
         ref (monitor pid)]
     (send pid (list :call (self) ref request))
@@ -148,6 +148,6 @@
 (defn tell
   "Tells a server, which is a pid or a registered name, something, and does not wait."
   [server message]
-  (check-arg server (%server? server) "a pid or a registered name")
+  (check-arg server (or (pid? server) (keyword? server)) "a pid or a registered name")
   (send server (list :tell message))
   :ok)
