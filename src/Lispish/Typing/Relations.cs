@@ -91,7 +91,7 @@ internal static class Relations
             // Two declarations can be written alike, as two modules' Shape are.
             (NamedType x, NamedType y) => Equals(x.Declared?.Definition, y.Declared?.Definition)
                 && x.Arguments.Zip(y.Arguments).All(p => Same(p.First, p.Second)),
-            (DeclaredType x, DeclaredType y) => ReferenceEquals(x.Record, y.Record),
+            (DeclaredType x, DeclaredType y) => x.IsRecord == y.IsRecord && ReferenceEquals(x.Record, y.Record),
             _ => true
         };
 
