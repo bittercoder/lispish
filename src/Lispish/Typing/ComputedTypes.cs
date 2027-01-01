@@ -12,6 +12,11 @@ internal static class ComputedTypes
         public SExprBase Written { get; } = written;
 
         private protected override string Spelled() => Written.ToSyntax();
+
+        private protected override bool SameParts(TypeExpr other) =>
+            other is Uncomputed uncomputed && Written.Equals(uncomputed.Written);
+
+        private protected override int Hash() => Written.ToSyntax().GetHashCode(StringComparison.Ordinal);
     }
 
     /// <summary>Whether a computed type is written anywhere in the type.</summary>

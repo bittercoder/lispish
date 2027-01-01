@@ -13,4 +13,6 @@ internal sealed class RecordStaticType(string name, Lazy<IReadOnlyList<RecordSta
     public IReadOnlyList<Field> Fields => fields.Value;
 
     private protected override string Spelled() => name;
+
+    private protected override (string, IReadOnlyList<TypeExpr>)? Atom => (name, []);
 }
