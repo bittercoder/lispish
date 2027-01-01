@@ -320,7 +320,7 @@ internal static class TypeSyntax
 
             var (fits, takes, example) = constraint.IsBuiltIn
                 ? BuiltInTakes(constraint.Name, value)
-                : (Mismatch.IsData(value) && TypeRules.Accepts(value, constraint.Parameters[i].Type),
+                : (Mismatch.IsData(value) && Admit.Accepts(value, constraint.Parameters[i].Type),
                     $"a value of type {constraint.Parameters[i].Type} for {constraint.Parameters[i].Name}", null);
             if (!fits)
                 throw Bad($"{name} takes {takes}, but was given {value.ToSyntax()}", at, $"this is not {takes}",

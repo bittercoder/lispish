@@ -141,7 +141,7 @@ public sealed partial class Evaluator
     private EvalException? WrongInside(string name, string subject, DeclaredParameter declared, SExprBase value,
         Environment scope, SExprBase? written, SourcePosition at)
     {
-        var found = Mismatch.Find(value, declared.Type, written: false, Passes(scope, at));
+        var found = Admit.FirstRefusal(value, declared.Type, written: false, Passes(scope, at));
         if (found is null || found is { Trouble: Trouble.Wrong, Path.Count: 0 }) return null;
         var reached = false;
         var position = written is null ? default : found.PositionIn(written, out reached);

@@ -68,27 +68,6 @@ internal sealed record Mismatch(Trouble Trouble, IReadOnlyList<PathStep> Path, S
         _ => false
     };
 
-    /// <summary>The first thing in <paramref name="value"/> that the type refuses, or null.</summary>
-    public static Mismatch? Find(SExprBase value, TypeExpr type, bool written, Func<SExprBase, SExprBase, bool>? passes = null) =>
-        All(value, type, written, passes).FirstOrDefault();
-
-    /// <summary>As <see cref="Find"/>, but everything that the type refuses.</summary>
-    public static IEnumerable<Mismatch> All(SExprBase value, TypeExpr type, bool written,
-        Func<SExprBase, SExprBase, bool>? passes = null)
-    {
-        if (written && value is Symbol or List) yield break;
-        var inner = false;
-        foreach (var found in Inner(value, type, written, passes))
-        {
-            inner = true;
-            yield return found;
-        }
-
-        // What holds code is not yet the value that it will be.
-        if (inner || written && !IsData(value)) yield break;
-        if (!TypeRules.Accepts(value, type, passes)) yield return new(Trouble.Wrong, [], value, type);
-    }
-
     /// <summary>The first key of a written map that its shape does not have, or null.</summary>
     public static Mismatch? FindUnknownKey(SExprBase value, TypeExpr type)
     {
@@ -126,76 +105,6 @@ internal sealed record Mismatch(Trouble Trouble, IReadOnlyList<PathStep> Path, S
         BoundedType bounded => Held(bounded.Type),
         WhereType where => Held(where.Type),
         _ => type
-    };
-
-    private static IEnumerable<Mismatch> Inner(SExprBase value, TypeExpr type, bool written,
-        Func<SExprBase, SExprBase, bool>? passes)
-    {
-        IEnumerable<Mismatch> Of(SExprBase held, TypeExpr of) => All(held, of, written, passes);
-
-        IEnumerable<Mismatch> Items(IEnumerable<SExprBase> items, Func<int, TypeExpr> of) =>
-            items.SelectMany((held, i) => Of(held, of(i)).Select(m => m.Within(new(i))));
-
-        var held = Held(type);
-        // A value of another union is wrong as a whole.
-        if (value is RecordValue { Type.Sum: { } sum } node
-            && TypeArguments.Applied(held) is (var definition, { Count: > 0 } typeArguments)
-            && (definition is null || sum.Equals(definition)))
-        {
-            foreach (var deep in TypeArguments.Find(node, typeArguments, passes))
-                foreach (var wrong in Of(deep.Value, deep.Type))
-                    yield return wrong with { Path = [.. deep.Path, .. wrong.Path] };
-            yield break;
-        }
-
-        switch (value, held)
-        {
-            case (FrameValue frame, NamedType { Name: "Frame", Arguments: [var applied] }) when FrameSchema.Columns(applied) is { } columns:
-                if (FrameSchema.Find(frame, columns, held, passes) is { } column) yield return column;
-                break;
-            case (MapValue map, ShapeType shape):
-                // A key that is worked out may be any of them.
-                var computed = written && map.Items.Keys.Any(k => k is Symbol or List);
-                if (written && FindUnknownKey(value, held) is { Path.Count: 0 } unknown) yield return unknown;
-                if (!computed)
-                    foreach (var entry in shape.Entries)
-                        if (!entry.Optional && !map.Items.ContainsKey(new KeywordValue(entry.Key)))
-                            yield return new(Trouble.MissingKey, [], value, type) { Key = new KeywordValue(entry.Key) };
-                foreach (var entry in shape.Entries)
-                    if (map.Items.TryGetValue(new KeywordValue(entry.Key), out var has))
-                        foreach (var wrong in Of(has, entry.Type))
-                            yield return wrong.Within(new(0, new KeywordValue(entry.Key)));
-                break;
-            case (MapValue map, NamedType { Name: "Map", Arguments: [var key, var of] }):
-                foreach (var entry in map.Items.OrderBy(e => (e.Key.Position.Line, e.Key.Position.Column))
-                             .ThenBy(e => e.Key.ToSyntax(), StringComparer.Ordinal))
-                {
-                    foreach (var wrong in Of(entry.Key, key)) yield return wrong.Within(new(0, entry.Key, IsKey: true));
-                    foreach (var wrong in Of(entry.Value, of)) yield return wrong.Within(new(0, entry.Key));
-                }
-
-                break;
-            case (List or VectorValue or DotNetObject, TupleType tuple) when TypeRules.Items(value) is { } items:
-                var all = items.ToList();
-                if (all.Count != tuple.Items.Count) yield return new(Trouble.Count, [], value, tuple);
-                else
-                    foreach (var wrong in Items(all, i => tuple.Items[i]))
-                        yield return wrong;
-                break;
-            // A set has no places to name, so only sequences are walked.
-            case (_, NamedType { Arguments: [var each] } named)
-                when value is not SetValue && IsKind(value, named.Name) && TypeRules.Items(value) is { } walked:
-                foreach (var wrong in Items(walked, _ => each)) yield return wrong;
-                break;
-        }
-    }
-
-    private static bool IsKind(SExprBase value, string name) => value switch
-    {
-        List => name is "List" or "Seq",
-        VectorValue => name is "Vector" or "Seq",
-        DotNetObject => name is "Array" or "Seq",
-        _ => name is "Seq"
     };
 
     internal static bool IsData(SExprBase code) => code switch

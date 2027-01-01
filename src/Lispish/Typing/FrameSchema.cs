@@ -58,7 +58,7 @@ internal static class FrameSchema
                 return new(Trouble.MissingColumn, [], frame, type) { Key = key };
             }
 
-            var nil = TypeRules.Accepts(NilValue.Instance, entry.Type, passes);
+            var nil = Admit.Accepts(NilValue.Instance, entry.Type, passes);
             var all = column.Type != FrameType.Any && TypeRules.Between(Cells(column.Type), WithoutNil(entry.Type)) == Fit.Always;
             if (all && (nil || column.Present() == column.Length)) continue;
             for (var row = 0; row < column.Length; row++)
@@ -66,7 +66,7 @@ internal static class FrameSchema
                 {
                     if (!nil) return new(Trouble.MissingCell, [new(row)], frame, entry.Type) { Key = key };
                 }
-                else if (!all && !TypeRules.Accepts(column[row], entry.Type, passes))
+                else if (!all && !Admit.Accepts(column[row], entry.Type, passes))
                 {
                     return new(Trouble.ColumnType, [new(row)], new KeywordValue(column.Type.Name()), entry.Type) { Key = key };
                 }

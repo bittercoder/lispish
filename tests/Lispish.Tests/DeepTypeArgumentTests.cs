@@ -95,7 +95,7 @@ public sealed class DeepTypeArgumentTests
     [Fact]
     public void ARecursiveFunctionChecksEachNodeOnce()
     {
-        var before = TypeArguments.NodesChecked;
+        var before = Admit.NodesChecked;
 
         var sum = Run("""
             (defunion Tree<A> (leaf) (node (left :type (Tree A)) (v :type A) (right :type (Tree A))))
@@ -110,7 +110,7 @@ public sealed class DeepTypeArgumentTests
 
         Assert.Equal("10000", sum);
         // 10000 nodes, and the 10001 leaves between them.
-        Assert.Equal(20001, TypeArguments.NodesChecked - before);
+        Assert.Equal(20001, Admit.NodesChecked - before);
     }
 
     [Fact]
