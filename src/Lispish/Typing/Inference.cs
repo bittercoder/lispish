@@ -145,7 +145,8 @@ internal sealed partial class Inference(ITypeSource source)
                 NilValue => new(TypeExpr.Nil),
                 Symbol symbol => Refine(symbol, source.Declared(symbol) ?? (source.BindingOf(symbol) is { } at ? OfBinding(at) : null)),
                 VectorValue vector => Items("Vector", vector.Items),
-                SetValue set => Items("Set", set.Items),
+                // In an order of their own, which a set's items and a map's entries have none of from one run to the next.
+                SetValue set => Items("Set", set.Items.OrderBy(item => item.ToSyntax(), StringComparer.Ordinal)),
                 MapValue map => Map(map),
                 List { IsEmpty: false } call => Call(call),
                 _ => null
@@ -198,8 +199,9 @@ internal sealed partial class Inference(ITypeSource source)
 
     private Inferred Map(MapValue map)
     {
-        var keys = Items("Map", map.Items.Keys)!.Type as NamedType;
-        var values = Items("Map", map.Items.Values)!.Type as NamedType;
+        var entries = map.Items.OrderBy(e => e.Key.ToSyntax(), StringComparer.Ordinal).ToList();
+        var keys = Items("Map", entries.Select(e => e.Key))!.Type as NamedType;
+        var values = Items("Map", entries.Select(e => e.Value))!.Type as NamedType;
         return new(new NamedType("Map", keys!.Arguments[0], values!.Arguments[0]));
     }
 
@@ -211,7 +213,7 @@ internal sealed partial class Inference(ITypeSource source)
         if (worked is not null && call.First is Symbol { Name: "first" or "second" or "last" or "nth" or "get" } lookup
             && source.IsLanguage(lookup))
             worked = worked with { LookedUp = worked.Type };
-        return _calls[call] = worked;
+        return _calls[call] = RefineLookup(call, worked);
     }
 
     private Inferred? Worked(List call)
@@ -694,13 +696,17 @@ internal sealed partial class Inference(ITypeSource source)
     private Inferred? Field(KeywordValue key, Inferred target, SExprBase written, SourcePosition at)
     {
         var type = TypeSubstitution.WithoutNil(target.Type);
-        // A key of nil is nil, and the nil that a lookup gave is not asked about yet.
-        var absent = !target.Lookup && target.Type is UnionType whole && whole.Choices.Contains(TypeExpr.Nil);
+        // A key of nil is nil, and so is a key that may be left out.
+        var absent = HoldsNil(target.Type);
         TypeExpr Read(TypeExpr held) => absent ? TypeSubstitution.Union(held, TypeExpr.Nil) : held;
         if (Intersection.ShapeIn(type) is { } shape)
-            return shape.Entries.FirstOrDefault(e => e.Key == key.Name) is { } entry
-                ? new(Read(entry.Type), target.Why, target.At)
-                : null;
+        {
+            if (shape.Entries.FirstOrDefault(e => e.Key == key.Name) is not { } entry) return null;
+            var left = entry.Optional && !HoldsNil(entry.Type);
+            var field = new Inferred(Read(left ? TypeSubstitution.Union(entry.Type, TypeExpr.Nil) : entry.Type), target.Why, target.At);
+            // Where nil comes only of a target that a lookup gave, it is that lookup's.
+            return absent && target.Lookup && !left && !HoldsNil(entry.Type) ? LookedUpNil(field) : field;
+        }
         var cases = Members(type).Select(CaseOf).ToList();
         if (cases.Count == 0 || cases.Any(c => c is null)) return null;
         var lacking = cases.Where(c => c!.Fields.All(f => f.Name != key.Name)).Select(c => c!).ToList();

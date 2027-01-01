@@ -45,4 +45,42 @@ public class MayBeNilTests
     [InlineData("(defunion Expr<T> (lit (value :type T)))\n(defn run<T> [(e :type (Expr T))] :returns Integer 1)\n(defn f [(e :type (Expr Integer))] :returns Integer (run e))")]
     public void A_type_that_only_is_not_wholly_known_is_not_taken_to_be_nil(string text) =>
         Assert.DoesNotContain(Found(text), found => found.Code == "may-be-nil");
+
+    private const string Person = "(deftype P {:name (or String nil) :nick (Optional String)})\n(deftype Q {:name String})\n";
+
+    [Theory]
+    [InlineData("(defn f [(p :type P)] :returns String (if (some? (:name p)) (:name p) \"x\"))")]
+    [InlineData("(defn f [(p :type P)] :returns String (if (nil? (get p :name)) \"x\" (get p :name)))")]
+    [InlineData("(defn f [(p :type P)] :returns String (if (has? p :nick) (:nick p) \"x\"))")]
+    [InlineData("(defn f [(p :type P)] :returns String (if (not= (:name p) nil) (take-text (:name p)) \"x\"))")]
+    [InlineData("(defn f [(x :type (or String nil))] :returns String (when (nil? x) (raise-error \"no\")) x)")]
+    [InlineData("(defn f [(p :type P)] :returns String (unless (some? (:nick p)) (raise-error \"no\")) (:nick p))")]
+    public void A_key_or_name_that_a_test_has_ruled_nil_out_of_is_not_reported(string text) => Assert.Empty(Found(Person + text));
+
+    [Theory]
+    [InlineData("(defn f [(p :type P)] :returns String (if (has? p :name) (:name p) \"x\"))", "may-be-nil")]
+    [InlineData("(defn f [(p :type P) (q :type P)] :returns String (if (some? (:name p)) (:name q) \"x\"))", "may-be-nil")]
+    [InlineData("(defn f [(p :type P)] :returns String (:nick p))", "may-be-nil")]
+    [InlineData("(defn f [(p :type (or Q nil))] :returns String (:name p))", "may-be-nil")]
+    [InlineData("(defn f [(xs :type (List Q))] :returns String (:name (first xs)))", "nil-lookup")]
+    [InlineData("(defn f [(xs :type (List String)) (b :type Boolean)] :returns String (if b (first xs) \"a\"))", "nil-lookup")]
+    [InlineData("(defn f [(xs :type (List String)) (b :type Boolean)] :returns String (cond b (first xs) :else \"a\"))", "nil-lookup")]
+    [InlineData("(defn f [(xs :type (List String)) (y :type (or String nil))] :returns String (?? y (first xs)))", "nil-lookup")]
+    [InlineData("(defn f [(xs :type (List String)) (b :type Boolean)] :returns String (if b (first xs) nil))", "may-be-nil")]
+    public void A_nil_that_is_kept_is_reported_as_what_gave_it(string text, string code) =>
+        Assert.Equal(code, Assert.Single(Found(Person + text)).Code);
+
+    [Theory]
+    [InlineData("(defn f [(x :type (or String nil))] :returns String x)", "Declare :returns (or String nil)")]
+    [InlineData("(defn g [(s :type String)] :returns Integer 1)\n(defn f [(x :type (or String nil))] :returns Integer (g x))", "Declare s as (or String nil)")]
+    [InlineData("(defn f [(x :type (or String Integer))] :returns String x)", "Declare :returns (or String Integer)")]
+    public void A_wider_declaration_is_offered_as_a_fix(string text, string title)
+    {
+        var fix = Assert.Single(Assert.Single(Found(text)).Fixes);
+
+        Assert.Equal(title, fix.Title);
+        var (start, end, written) = Assert.Single(fix.Edits);
+        var whole = Takes + text;
+        Assert.Empty(new Checker(() => new Evaluator(), strict: true).CheckText(whole[..start] + written + whole[end..]));
+    }
 }
