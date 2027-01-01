@@ -135,6 +135,14 @@ internal static partial class DotNet
         if (Types.TryGetValue(name, out type!)) return true;
         if (Keywords.TryGetValue(name, out type!)) return true;
 
+        // A type that is known by a published name, such as a record's, is not found in an assembly as an array of itself.
+        if (name.EndsWith("[]", StringComparison.Ordinal) && TryFindType(name[..^2], out var item))
+        {
+            type = item.MakeArrayType();
+            if (!type.IsCollectible) Types[name] = type;
+            return true;
+        }
+
         if (TypeNames.TrySplitGeneric(name, out var definition, out var arguments))
         {
             if (!TryMakeGeneric(definition, arguments, out type)) return false;
