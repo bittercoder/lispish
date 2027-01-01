@@ -41,7 +41,7 @@
 
 (defn cell
   "The value in the row at the index and the column of that name, or nil if there is no such row."
-  [frame index name]
+  [frame index name] :returns Any
   (%frame-cell frame index name))
 
 (defn column-names
