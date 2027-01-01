@@ -1,5 +1,5 @@
 // What the checker finds in the Playground's program: marks under what is wrong, and a card, shown where the pointer
-// is, with what is wrong there, the ways to put it right and what the name there is.
+// is or on F1 at the cursor, with what is wrong there, the ways to put it right and what the name there is.
 import { coded } from './doc-card.js';
 import { create } from './dom.js';
 import { segments, shiftSpans } from './highlight.js';
@@ -15,7 +15,7 @@ export function createCodeCheck(runtime, editor) {
     const { input } = editor;
     const marks = create('pre', { class: 'lispish-marks', 'aria-hidden': 'true' });
     editor.layers.insertBefore(marks, input);
-    const card = create('div', { class: 'lispish-hover-card', role: 'tooltip' });
+    const card = create('div', { class: 'lispish-hover-card', role: 'tooltip', tabindex: '-1' });
     card.hidden = true;
     editor.element.append(card);
 
@@ -109,6 +109,31 @@ export function createCodeCheck(runtime, editor) {
         }
     }
 
+    // Where on the page the character at an offset is drawn.
+    function rectAt(offset) {
+        const walker = document.createTreeWalker(marks, NodeFilter.SHOW_TEXT);
+        const range = document.createRange();
+        let at = 0;
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            if (offset < at + node.data.length) {
+                range.setStart(node, offset - at);
+                range.setEnd(node, offset - at + 1);
+                return range.getClientRects()[0];
+            }
+            at += node.data.length;
+        }
+    }
+
+    async function showAtCursor() {
+        let offset = input.selectionStart;
+        // A cursor just after a name is about that name.
+        if (offset > 0 && /^[\s)\]}]?$/.test(input.value.charAt(offset))) offset--;
+        const rect = rectAt(offset);
+        if (!rect) return;
+        await show(pointed = offset, rect.left + 16, rect.top + rect.height / 2);
+        if (!card.hidden && document.activeElement === input) card.focus({ preventScroll: true });
+    }
+
     // The text of a hover, which is Markdown: fenced blocks of code, and paragraphs that may have code in them.
     const prose = markdown => markdown.split(/```\w*\n([\s\S]*?)\n```/).flatMap((part, i) => i % 2
         ? [coded(runtime.highlight, 'pre', 'lispish-hover-code', part)]
@@ -178,7 +203,20 @@ export function createCodeCheck(runtime, editor) {
     card.addEventListener('mouseenter', stay);
     card.addEventListener('mouseleave', leave);
     input.addEventListener('input', changed);
-    input.addEventListener('keydown', close);
+    input.addEventListener('keydown', event => {
+        close();
+        if (event.key !== 'F1' || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+        event.preventDefault();
+        showAtCursor();
+    });
+    card.addEventListener('keydown', event => {
+        if (event.key !== 'Escape') return;
+        close();
+        input.focus({ preventScroll: true });
+    });
+    card.addEventListener('focusout', ({ relatedTarget }) => {
+        if (relatedTarget && !card.contains(relatedTarget)) close();
+    });
     addEventListener('scroll', ({ target }) => {
         if (!card.contains(target)) close();
     }, true);
