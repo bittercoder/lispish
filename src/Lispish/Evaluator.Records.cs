@@ -182,8 +182,19 @@ public sealed partial class Evaluator
             ? Unmade(symbol.Name, new DeclaredType(symbol.Name, record, null))
             : _pendingUnions.ContainsKey((space, symbol.Name))
                 ? Unmade(symbol.Name, new DeclaredType(symbol.Name, null, CaseTest(space, symbol.Name)))
-                : TypeNamedBy(symbol, env), constraint => ConstraintNamedBy(constraint, env));
+                : OfItself(record, symbol, env) ?? TypeNamedBy(symbol, env), constraint => ConstraintNamedBy(constraint, env));
         return Declare(field, written, type, form);
+    }
+
+    // A .NET generic type of the record itself, such as List<node> in node, can only be found once the class is made.
+    private static DeclaredType? OfItself(RecordType record, Symbol written, Environment env)
+    {
+        if (!written.Name.Contains('<')) return null;
+        var name = ExpandTypeName(written, env);
+        if (DotNet.GenericOf(name, record.Name, typeof(object)) is null) return null;
+        return new DeclaredType(name, null, new BuiltinFunction(name, (args, _) => Boolean(
+            args[0] is DotNetObject { Value: { } held }
+            && DotNet.GenericOf(name, record.Name, record.ClrType())!.IsInstanceOfType(held))));
     }
 
     private readonly ConcurrentDictionary<(string Space, string Name), bool> _pendingUnions = new();

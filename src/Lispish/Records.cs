@@ -161,24 +161,32 @@ public sealed record RecordValue(RecordType Type, ImmutableArray<SExprBase> Valu
 
     internal override bool MayBeSequence => IsSequence;
 
-    // Whether a BigInteger is in a field of type Integer, whose .NET type cannot hold it. In the browser, where fields
-    // have no converters, any BigInteger would be written as an object of its properties.
-    private bool Overflows() => Values.Where((value, i) => value is BigIntValue && (OperatingSystem.IsBrowser()
-        || Type.Types[i] is { Type: var type } && TypeRules.Carry(type).Carrier is var carrier
-        && (Nullable.GetUnderlyingType(carrier) ?? carrier) == typeof(long))).Any();
+    // A union's class says which case was written, which it cannot do for a struct.
+    private bool IsCase => HasObject && Type is { Union: not null, IsStruct: false };
+
+    // Whether .NET would write the record's object wrongly, or could not make it, for what this record or one that it
+    // holds has: a BigInteger in a field of type Integer, or, in the browser, where classes and fields are without their
+    // JSON attributes, a union's case or any BigInteger.
+    private bool WritesByHand() => OperatingSystem.IsBrowser() && IsCase
+        || RuntimeHelpers.TryEnsureSufficientExecutionStack()
+        && Values.Where((value, i) => value is RecordValue { HasObject: true } held && held.WritesByHand()
+            || value is BigIntValue && (OperatingSystem.IsBrowser()
+                || Type.Types[i] is { Type: var type } && TypeRules.Carry(type).Carrier is var carrier
+                && (Nullable.GetUnderlyingType(carrier) ?? carrier) == typeof(long))).Any();
 
     internal override bool TryWriteJson(Utf8JsonWriter writer, JsonSerializerOptions options)
     {
         if (IsSequence) return false;
         // As .NET writes the record's object, so that what is written in a list can be read as what is written alone.
         // What has no .NET object is written field by field.
-        if (HasObject && !Overflows() && TryMakeObject() is { } made)
+        if (HasObject && !WritesByHand() && TryMakeObject() is { } made)
         {
             JsonSerializer.Serialize(writer, made, DotNet.WrittenAs(made), options);
             return true;
         }
 
         writer.WriteStartObject();
+        if (IsCase) writer.WriteString("$type", Type.Name);
         for (var i = 0; i < Values.Length; i++)
         {
             writer.WritePropertyName(HasObject ? DotNet.MemberName(Type.Fields[i]) : Type.Fields[i]);

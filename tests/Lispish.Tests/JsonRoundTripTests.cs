@@ -64,6 +64,35 @@ public class JsonRoundTripTests
         AssemblyLoadContextKind.Collectible));
 
     [Fact]
+    public void ACaseThatHoldsALargeNumberStillSaysWhichItIs() => Assert.Equal(
+        "\"{\\\"a\\\":{\\\"$type\\\":\\\"big\\\",\\\"N\\\":99999999999999999999}}\"",
+        Eval("(defunion size (big (n :type Integer)) (none)) "
+             + "(System.Text.Json.JsonSerializer:Serialize {:a (big 99999999999999999999)})",
+            AssemblyLoadContextKind.Collectible));
+
+    [Theory]
+    [InlineData("System.Guid", "(System.Guid:NewGuid)")]
+    [InlineData("System.DateTime", "(System.DateTime:Parse \"2020-01-02T03:04:05\")")]
+    public void AMapKeyedByADotNetValueRoundTrips(string type, string key) => Assert.Equal("true", Eval(
+        $"{RoundTrip} (defrecord r [(m :type (Map {type} Integer))]) (def v (r {{{key} 1}})) (= v (round-trip v))",
+        AssemblyLoadContextKind.Collectible));
+
+    [Fact]
+    public void ALargeNumberInARecordThatARecordHoldsIsWrittenInFull() => Assert.Equal(
+        "\"{\\\"a\\\":{\\\"I\\\":{\\\"N\\\":99999999999999999999}}}\"",
+        Eval("(defrecord inner [(n :type Integer)]) (defrecord outer [(i :type inner)]) "
+             + "(System.Text.Json.JsonSerializer:Serialize {:a (outer (inner 99999999999999999999))})",
+            AssemblyLoadContextKind.Collectible));
+
+    [Fact]
+    public void AFieldCanBeAGenericTypeOfItsOwnRecord() => Assert.Equal("true", Eval(
+        "(defrecord node [(kids :type System.Collections.Generic.List<node>)]) "
+        + "(def kids (new System.Collections.Generic.List<node>)) (.Add kids (node (new System.Collections.Generic.List<node>))) "
+        + "(def v (node kids)) (def back (System.Text.Json.JsonSerializer:Deserialize "
+        + "(System.Text.Json.JsonSerializer:Serialize v) (.GetType (cast object v)))) (= 1 (.Count (.Kids back)))",
+        AssemblyLoadContextKind.Collectible));
+
+    [Fact]
     public void ARedefinedExceptionKeepsItsName() => Assert.Equal("\"Gone\"", Eval(
         "(defexception Gone []) (defexception Gone []) (.Name (.GetType (new Gone)))",
         AssemblyLoadContextKind.Collectible));
