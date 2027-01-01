@@ -8,8 +8,7 @@ internal sealed partial class Server
         public override void Run()
         {
             if (Context.Imports is not { } imports) return;
-            var steps = Judged.Where(j => j.IsStep).Select(j => j.Form).ToHashSet(ReferenceEqualityComparer.Instance);
-            foreach (var form in Lists.Forms) JudgeChains(form, steps);
+            foreach (var form in Lists.Forms) JudgeChains(form);
             foreach (var (form, headIsLocal, isStep, span) in Judged)
             {
                 if (headIsLocal || isStep || Skipped.Holds(span) || form.First is not Symbol head) continue;
@@ -22,7 +21,7 @@ internal sealed partial class Server
             }
         }
 
-        private void JudgeChains(SExprBase code, HashSet<object?> steps)
+        private void JudgeChains(SExprBase code)
         {
             switch (code)
             {
@@ -35,21 +34,20 @@ internal sealed partial class Server
                 case List { IsEmpty: false, First: Symbol { Name: var threading } } list
                     when threading == "doto" || threading.Contains("->", StringComparison.Ordinal):
                     for (var i = 1; i < list.Count; i++)
-                        if (i == 1 || list[i] is not (Symbol or List)) JudgeChains(list[i], steps);
+                        if (i == 1 || list[i] is not (Symbol or List)) JudgeChains(list[i]);
                         else if (list[i] is List step)
-                            foreach (var item in step.Skip(1)) JudgeChains(item, steps);
+                            foreach (var item in step.Skip(1)) JudgeChains(item);
                     break;
                 case List { IsEmpty: false } list:
-                    // A step of -> is given one more argument than is written in it.
-                    if (list.First is Symbol head && !steps.Contains(list)) JudgeChain(head, list.Count - 1);
-                    else JudgeChains(list.First, steps);
-                    foreach (var item in list.Rest) JudgeChains(item, steps);
+                    if (list.First is Symbol head) JudgeChain(head, list.Count - 1);
+                    else JudgeChains(list.First);
+                    foreach (var item in list.Rest) JudgeChains(item);
                     break;
                 case VectorValue vector:
-                    foreach (var item in vector.Items) JudgeChains(item, steps);
+                    foreach (var item in vector.Items) JudgeChains(item);
                     break;
                 case MapValue map:
-                    foreach (var item in map.Items.Values) JudgeChains(item, steps);
+                    foreach (var item in map.Items.Values) JudgeChains(item);
                     break;
             }
         }
