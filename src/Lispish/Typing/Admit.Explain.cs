@@ -60,9 +60,10 @@ internal static partial class Admit
             yield break;
         }
 
-        // Each type of an and may say where inside. Only a shape alone can tell that a key is not one it has.
+        // Each type of an and may say where inside. Only all of them together can tell that a key is not one it has.
         if (held is IntersectionType both)
         {
+            if (written && Mismatch.FindUnknownKey(value, both) is { } stray) yield return stray;
             var inside = both.All
                 .Select(part => Held(value, part, written, passes)
                     .Where(w => w.Trouble != Trouble.UnknownKey).ToList())

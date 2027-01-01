@@ -136,6 +136,22 @@ that type's range. The value isn't converted:
 `nil` is .NET's `null`. A parameter of type `String` doesn't accept it. Write `(or String nil)` to allow it. This is
 like `string?` in C#, except that Lispish also checks it as the program runs.
 
+You can also write it as C# does. `Int32?` means the same as `(or Int32 nil)`, and so does `Nullable<Int32>`:
+
+```lisp
+(defn label [(seat :type Int32?)]
+  (if (nil? seat) "standing" (str "seat " seat)))
+
+(list (label nil) (label 12))
+;=> ("standing" "seat 12")
+```
+
+The `?` goes on the whole type or on an item of a Lispish type, as in `(List Int32?)`. It can't go inside a .NET name
+such as `List<Int32?>`.
+
+Class members take the same spellings. A member that returns `Int32?` can give `nil`, which one that returns `Int32`
+can't.
+
 Some details of a Lispish type, such as a constraint, have no equivalent in a .NET class. Lispish stores them on the class as [metadata](dotnet-types.md#lispish-types-on-net-types).
 
 Next, the [types tutorial](types-tutorial.md) takes a program from no types to strict mode.

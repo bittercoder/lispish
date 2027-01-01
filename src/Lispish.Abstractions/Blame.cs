@@ -25,4 +25,7 @@ internal sealed record Blame(int Argument, string Function, string Expected, SEx
 
     /// <summary>For an argument that is wrong for another reason than its type: the title, and what to say under it.</summary>
     public (string Title, string Note)? Fault { get; init; }
+
+    /// <summary>With <see cref="Fault"/>, what was expected of what and what was given in its place.</summary>
+    public (string Intro, string Expected, string Given)? Wanted { get; init; }
 }
