@@ -32,9 +32,9 @@ internal sealed partial class Inference
         ["pid?"] = (new NamedType("Pid"), true),
         ["symbol?"] = (new NamedType("Symbol"), false),
         ["list?"] = (new NamedType("List"), false),
-        ["vector?"] = (new NamedType("Vector"), false),
+        ["vector?"] = (new NamedType("Vector"), true),
         ["hash-map?"] = (new NamedType("Map"), true),
-        ["set?"] = (new NamedType("Set"), false),
+        ["set?"] = (new NamedType("Set"), true),
         // The libraries' own test of what first and rest take.
         ["%seqable?"] = (TypeSubstitution.Union(new NamedType("Seq"), TypeExpr.Nil), true)
     };

@@ -501,6 +501,8 @@ internal sealed partial class Inference(ITypeSource source)
     // What walking a value gives, or null where it cannot be told.
     private static TypeExpr? ItemsOf(TypeExpr type, string container) => type switch
     {
+        // What a cell or a task holds is not walked.
+        NamedType { Name: "Atom" or "TRef" or TypeNames.Task, Name: var holder } when holder != container => null,
         NamedType { Name: "String" } when container == "Seq" => new NamedType("Char"),
         NamedType { Arguments: [var item], Name: var name } when container == "Seq" || name == container => item,
         UnionType union when TypeSubstitution.WithoutNil(union) is var one && one != union => ItemsOf(one, container),
