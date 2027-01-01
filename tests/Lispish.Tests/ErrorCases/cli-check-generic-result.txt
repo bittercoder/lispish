@@ -1,0 +1,11 @@
+error: Wrong result
+  ┌─ main.lsp:1:44
+  │
+1 │ (defn first-or<A> [(a :type A)] :returns A 1)
+  │                                          - the result is declared here
+  │                                            ^ this is an Integer, not A
+
+A stands for whatever type the caller uses, so only a value that came in as A can be returned.
+
+Return a value of type A, or change :returns.
+Checked 1 file: 1 error.

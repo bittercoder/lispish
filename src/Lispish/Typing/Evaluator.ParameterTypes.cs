@@ -414,6 +414,9 @@ public sealed partial class Evaluator
         }
     };
 
+    internal DeclaredParameter ReadDefined(Symbol name, SExprBase type, Environment env) =>
+        ReadDeclared(name.Name, type, name, env, running: true);
+
     // Without running, what a name means is what the caller says of it, or else it is kept as written.
     private DeclaredParameter ReadDeclared(string name, SExprBase type, SExprBase whole, Environment env, bool running,
         Func<Symbol, TypeExpr>? named = null, Dictionary<string, TypeExpr>? variables = null,
@@ -712,10 +715,21 @@ public sealed partial class Evaluator
         List.Cons(new BuiltinFunction(macro.Name, (args, at) => CheckResult(macro.Name, macro.Returns!, args[0], macro.Environment, at)),
             new List(code), call.Position);
 
-    // (def (name :type T) value)
-    internal SExprBase CheckDefined(Symbol name, SExprBase type, SExprBase value, SExprBase written, Environment env)
+    // (set! name value), where the name has a declared type.
+    internal SExprBase CheckAssigned(Symbol name, SExprBase value, List form, Environment env)
     {
-        var declared = ReadDeclared(name.Name, type, name, env, running: true);
+        if (env.DeclaredOf(name.Name) is not var (declared, scope)) return value;
+        var written = form[2];
+        if (!TryAdmit("set!", declared, value, scope, written.Position, out var bound))
+            throw WrongArgument("set!", declared, value, scope, written, form.Position);
+        return Mismatch.HasShape(declared.Type) && UnknownKey("set!", declared, written, form.Position) is { } unknown
+            ? throw unknown
+            : bound;
+    }
+
+    // (def (name :type T) value)
+    internal SExprBase CheckDefined(DeclaredParameter declared, Symbol name, SExprBase value, SExprBase written, Environment env)
+    {
         var unknown = UnknownKey("def", declared, written, written.Position);
         if (TryAdmit("def", declared, value, env, written.Position, out var bound))
             return unknown is null ? bound : throw unknown;

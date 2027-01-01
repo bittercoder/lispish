@@ -15,6 +15,9 @@ internal sealed class Cell(Environment owner, SExprBase value)
     public readonly Environment Owner = owner;
     public SExprBase Value = value;
 
+    // The type that def declared for the name, which set! holds a new value to.
+    public DeclaredParameter? Declared;
+
     private WeakReference<Cell>? _weak;
 
     /// <summary>One weak reference to this binding, for all that remember it.</summary>
@@ -524,7 +527,7 @@ public sealed class Environment(Environment? parent = null)
     private void DefineInDictionary(ConcurrentDictionary<string, Cell> bindings, string name, SExprBase value)
     {
         // A cell that another scope owns is only shared here, so defining the name makes a cell of this scope's own.
-        if (bindings.TryGetValue(name, out var cell) && cell.Owner == this) cell.Value = value;
+        if (bindings.TryGetValue(name, out var cell) && cell.Owner == this) (cell.Value, cell.Declared) = (value, null);
         else bindings[name] = new Cell(this, value);
     }
 
@@ -654,6 +657,34 @@ public sealed class Environment(Environment? parent = null)
         }
 
         return false;
+    }
+
+    /// <summary>Records the declared type of a name just defined in this scope, or that it now has none.</summary>
+    internal void Declare(string name, DeclaredParameter? declared)
+    {
+        // A parameter defined again has to be marked, or the function's declaration of it would still hold.
+        if (declared is null && Closure?.Parameters.Contains(name) != true) return;
+        if (OwnCell(name) is { } cell) cell.Declared = declared ?? new DeclaredParameter(name, TypeExpr.Any, "Any", default);
+    }
+
+    /// <summary>
+    /// The declared type of the binding that <c>set!</c> of a name would change, with the scope its tests run in, or
+    /// null if it has none. A rest parameter's type is of its items, so it is given none.
+    /// </summary>
+    internal (DeclaredParameter Declared, Environment Scope)? DeclaredOf(string name)
+    {
+        for (var scope = this; scope is not null; scope = scope.Parent)
+        {
+            var cell = scope._bindings?.GetValueOrDefault(name);
+            if (cell?.Declared is { } defined) return (defined, cell.Owner);
+            if (scope.Closure is { Types: { } types } closure && closure.Parameters.IndexOf(name) is >= 0 and var at)
+                return closure.IsVariadic && at == closure.Required + closure.OptionalCount || types.Each[at] is not { } declared
+                    ? null
+                    : (declared, types.Scope);
+            if (cell is not null || scope._bindings is null && scope.IndexOf(name) >= 0) return null;
+        }
+
+        return null;
     }
 
     /// <summary>

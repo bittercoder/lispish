@@ -1,0 +1,17 @@
+error: Wrong type
+  ┌─ set-wrong-type.lsp:2:13
+  │
+1 │ (def (total :type Integer) 0)
+  │                   ------- total is declared here
+2 │ (set! total "oops")
+  │             ^^^^^^ this is a String
+
+set! expects total to be:
+
+    Integer
+
+But it was given:
+
+    "oops"
+
+Give total a value that fits, or change its declared type.

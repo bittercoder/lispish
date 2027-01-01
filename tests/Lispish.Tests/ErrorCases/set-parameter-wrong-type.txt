@@ -1,0 +1,21 @@
+error: Wrong type
+  ┌─ set-parameter-wrong-type.lsp:2:15
+  │
+1 │ (defn clear [(count :type Integer)]
+  │                           ------- count is declared here
+2 │   (set! count nil)
+  │               ^^^ this is nil
+
+set! expects count to be:
+
+    Integer
+
+But it was given:
+
+    nil
+
+To let count be nil, declare it as (or Integer nil).
+
+Called from:
+
+    set-parameter-wrong-type.lsp:4:1, calling clear

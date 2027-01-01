@@ -79,7 +79,8 @@ internal static class Unify
             case (RecordStaticType, FunctionType):
                 return false;
             case (RecordStaticType record, RecordStaticType second):
-                return record.Name != second.Name;
+                return record.Name != second.Name
+                    || record.Module.Length > 0 && second.Module.Length > 0 && record.Module != second.Module;
             case (RecordStaticType record, DeclaredType declared):
                 return declared.Record is { } own && own.Name != record.Name;
             case (RecordStaticType, NamedType named):
