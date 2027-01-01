@@ -33,7 +33,7 @@ public sealed class RelateTests
 
     [Theory]
     [InlineData("Double", "Integer", "Maybe")]
-    [InlineData("Decimal", "Number", "Maybe")]
+    [InlineData("Decimal", "Number", "Yes")]
     [InlineData("Number", "String", "No")]
     [InlineData("Byte", "Int32", "Yes")]
     [InlineData("String", "Seq", "No")]

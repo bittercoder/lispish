@@ -33,6 +33,10 @@ public class TypeRulesTests
     [InlineData("5000000000", "Int32", false)]
     [InlineData("1.5", "Int32", false)]
     [InlineData("5", "Double", true)]
+    [InlineData("5", "Decimal", true)]
+    [InlineData("\\a", "Decimal", false)]
+    [InlineData("\\a", "System.Int128", false)]
+    [InlineData("\\a", "Char", true)]
     [InlineData("nil", "String", false)]
     [InlineData("nil", "Object", false)]
     [InlineData("nil", "Any", true)]
@@ -68,6 +72,7 @@ public class TypeRulesTests
     [InlineData("String", "Number", "No")]
     [InlineData("String", "Seq", "No")]
     [InlineData("Int32", "Number", "Yes")]
+    [InlineData("Decimal", "Number", "Yes")]
     public void OneTypeFitsAnother(string from, string to, string answer) => Assert.Equal(answer, Relations.Relate(T(from), T(to)).Answer.ToString());
 
     [Fact]

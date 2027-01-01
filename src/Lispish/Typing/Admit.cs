@@ -93,8 +93,13 @@ internal static partial class Admit
     {
         null => value is RecordValue record && record.Type.Name == name,
         { IsGenericTypeDefinition: true } open => value is DotNetObject { Value: { } held } && TypeRules.Is(held.GetType(), open),
+        // A character is no number, though .NET converts one to decimal and some other number types.
+        { } found when value is CharacterValue && IsNumber(Nullable.GetUnderlyingType(found) ?? found) => false,
         { } found => DotNet.TryConvert(value, found, out _)
     };
+
+    private static bool IsNumber(System.Type type) => type != typeof(char) && type.GetInterfaces()
+        .Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(System.Numerics.INumberBase<>));
 
     private static bool AllOf(IEnumerable<SExprBase> items, NamedType type, Func<SExprBase, SExprBase, bool>? passes) =>
         type.Arguments is not [var item] || items.All(i => Accepts(i, item, passes));
