@@ -30,6 +30,9 @@ public class EvalException(string message, SourcePosition position, Exception? c
     /// <summary>Whether this says that no value can be of a type as written, which check counts as an error.</summary>
     internal bool IsImpossibleType { get; set; }
 
+    /// <summary>A declared type that could be written wider to take what was given, and where it is written.</summary>
+    internal (SourcePosition At, string Subject, string Was, string Now)? Widen { get; init; }
+
     /// <summary>Whether raise-error or throw raised this, to say something about what the code was given.</summary>
     internal bool Deliberate { get; set; }
 

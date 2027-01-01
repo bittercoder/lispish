@@ -27,6 +27,12 @@ internal sealed partial class Inference
                     if (later is not List { IsEmpty: false, First: Symbol { Name: "catch" or "finally" } })
                         Say(Facts(check[2], true), later);
 
+        for (var i = 1; i < inSequence; i++)
+            if (Guard(parts[i]) is var (test, passed))
+                foreach (var later in parts.Skip(i + 1))
+                    if (later is not List { IsEmpty: false, First: Symbol { Name: "catch" or "finally" } })
+                        Say(Facts(test, passed), later);
+
         switch (head.Name)
         {
             case "check-on-error" when parts.Length == 5:
@@ -63,6 +69,16 @@ internal sealed partial class Inference
         code is List { IsEmpty: false, First: Symbol head } call && head.Name == name && source.IsLanguage(head)
             ? call.ToArray()
             : null;
+
+    // (when test ... (throw e)), after which the test is known to have failed; of unless, to have passed.
+    private (SExprBase Test, bool Passed)? Guard(SExprBase code)
+    {
+        var passed = Called(code, "unless") is not null;
+        var parts = Called(code, passed ? "unless" : "when");
+        return parts is { Length: > 2 } && (Called(parts[^1], "throw") ?? Called(parts[^1], "raise-error")) is not null
+            ? (parts[1], passed)
+            : null;
+    }
 
     private void NarrowMatch(Symbol tested, List<MatchClause> clauses)
     {
@@ -118,15 +134,24 @@ internal sealed partial class Inference
     private Inferred? Joined(IEnumerable<SExprBase?> branches)
     {
         Inferred? joined = null;
+        var lookups = true;
         foreach (var branch in branches)
         {
             // A branch that is not written gives nil.
             if ((branch is null ? new(TypeExpr.Nil) : TypeOf(branch)) is not { } found) return null;
+            lookups &= found.Lookup || !HoldsNil(found.Type);
             joined = joined is null ? found : new(Unify.Join(joined.Type, found.Type));
         }
 
-        return joined is null || joined.Type.Equals(TypeExpr.Any) ? null : joined;
+        return joined is null || joined.Type.Equals(TypeExpr.Any) ? null : lookups ? LookedUpNil(joined) : joined;
     }
+
+    private static bool HoldsNil(TypeExpr type) =>
+        type.Equals(TypeExpr.Nil) || type is UnionType union && union.Choices.Contains(TypeExpr.Nil);
+
+    // Where the only nil that a value can be is one that a lookup gave, it is spoken of as the lookup's.
+    private static Inferred LookedUpNil(Inferred found) =>
+        HoldsNil(found.Type) ? found with { LookedUp = found.Type } : found;
 
     private Inferred? Last(IReadOnlyList<SExprBase> body) => body.Count == 0 ? new(TypeExpr.Nil) : TypeOf(body[^1]);
 
@@ -187,9 +212,13 @@ internal sealed partial class Inference
             case "??" when parts.Length > 1:
                 result = TypeOf(parts[1]);
                 foreach (var other in parts.Skip(2))
-                    result = result is null || TypeOf(other) is not { } next
-                        ? null
-                        : new(Unify.Join(NotNil(result.Type), next.Type));
+                {
+                    // Only the last of them can give its nil.
+                    if (result is null || TypeOf(other) is not { } next) return (result = null) is null;
+                    result = new(Unify.Join(NotNil(result.Type), next.Type));
+                    if (next.Lookup) result = LookedUpNil(result);
+                }
+
                 return true;
             // What the libraries say of a value without checking it.
             case "%assume" when parts.Length == 3:

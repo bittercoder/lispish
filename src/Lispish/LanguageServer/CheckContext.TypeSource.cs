@@ -159,7 +159,7 @@ internal sealed partial class Server
         private void SetUpMembers()
         {
             var imported = new System.Collections.Generic.List<string>(server.Session?.Imports() ?? []);
-            var loaded = LoadedWith().ToList();
+            var loaded = server.LoadedWith(file).ToList();
             // A file that does not parse may import anything. It is reported where it is asked for.
             if (loaded.Any(f => Diagnostics.FirstError(f.Text) is not null)) return;
             foreach (var space in lists.Forms.Concat(loaded.SelectMany(f => new SourceLists(f.Text).Forms))
@@ -221,27 +221,6 @@ internal sealed partial class Server
             }
 
             return type is not null && mayBeNil ? TypeSubstitution.Union(type, TypeExpr.Nil) : type;
-        }
-
-        // The other files whose imports this one may run with: those that load it, and all that those and it load.
-        private IEnumerable<FileInfo> LoadedWith()
-        {
-            var found = new Dictionary<string, FileInfo>(StringComparer.Ordinal) { [file.Uri] = file };
-            var pending = new Queue<FileInfo>([file]);
-            while (pending.TryDequeue(out var next))
-            {
-                var loaded = next.Requires.Where(r => r.IsLoad)
-                    .Select(r => server._workspace.Resolve(next, r));
-                var loaders = next.ModuleName is null
-                    ? server._workspace.Importers(next).Where(i => i.Require.IsLoad).Select(i => i.File)
-                    : [];
-                foreach (var other in loaded.Concat(loaders))
-                    // What a module loads is in its own scope, which a file that loads the module does not share.
-                    if (other is not null && found.TryAdd(other.Uri, other)) pending.Enqueue(other);
-            }
-
-            found.Remove(file.Uri);
-            return found.Values;
         }
 
         // What each (import name) names, wherever it is written.
