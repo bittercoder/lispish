@@ -151,6 +151,18 @@ public sealed partial class Completer
     // The type of an expression as if it were written in place of a form, which keeps the names that the form sees.
     internal TypeExpr? TypeInPlaceOf(string text, Node form, string expression)
     {
+        var question = (text, form.Start, expression);
+        if (Asked?.TryGetValue(question, out var known) == true) return known;
+        var found = AskTypeInPlaceOf(text, form, expression);
+        if (Asked is not null) Asked[question] = found;
+        return found;
+    }
+
+    // What has been asked and found, where a host asks the same more than once.
+    internal Dictionary<(string Text, int At, string Expression), TypeExpr?>? Asked { get; init; }
+
+    private TypeExpr? AskTypeInPlaceOf(string text, Node form, string expression)
+    {
         var without = text[..form.Start] + (form.Closed ? text[form.End..] : "");
         var (closed, offset) = Closed(without, form.Start, form.Start, $"(do {expression})");
         var server = Server.ForCheck(() => evaluator);
