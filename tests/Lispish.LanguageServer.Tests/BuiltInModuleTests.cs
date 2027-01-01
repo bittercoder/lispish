@@ -122,9 +122,9 @@ public class BuiltInModuleTests
             .Select(d => (string)d!["message"]!);
 
     [Theory]
-    [InlineData("(f/column 5 :a)", "this is an Integer\nGive frame a value")]
-    [InlineData("(f/column df 5)", "this is an Integer\nGive name a value")]
-    [InlineData("(defn total [(d :type Frame)] (inc (f/column d :a)))", "this is a vector\nGive x a value")]
+    [InlineData("(f/column 5 :a)", "this is an Integer\nPass a value of type Frame in its place")]
+    [InlineData("(f/column df 5)", "this is an Integer\nPass a value of type (or Keyword String")]
+    [InlineData("(defn total [(d :type Frame)] (inc (f/column d :a)))", "this is a vector\nPass a value of type Number in its place")]
     // Its options declare types of their own, beside those of its other parameters.
     [InlineData("(f/join 5 df :on :a)", "this is an Integer")]
     public void AnArgumentThatDoesNotFitTheTypeIsReported(string source, string message)
@@ -139,7 +139,7 @@ public class BuiltInModuleTests
     {
         using var client = Open("(require lispish.frames :refer (column))\n(column 5 :a)");
 
-        Assert.StartsWith("this is an Integer\nGive frame a value", Assert.Single(Messages(client)));
+        Assert.StartsWith("this is an Integer\nPass a value of type Frame in its place", Assert.Single(Messages(client)));
     }
 
     [Fact]
