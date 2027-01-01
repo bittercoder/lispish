@@ -4,7 +4,7 @@
 ; size that is asked for, as padding does. "repeats" are the
 ; effects that a transaction does again each time it is run again.
 
-(pure
+'(pure
   ; numbers
   + - * / = /= != not= equals < <= > >= inc dec zero? pos? neg? abs quot rem mod even? odd? min max
   number? integer? string? symbol? keyword? not xor nil? some? identity
@@ -24,17 +24,17 @@
 
 ; These are pure but for the function that they are given, which is their first argument. A function of the program's
 ; that calls one of its own parameters is worked out in the same way.
-(given
+'(given
   map mapcat filter remove reduce some every? any? take-while %for-each)
 
-(reads
+'(reads
   deref)
 
-(effects
+'(effects
   swap! reset! compare-and-set! commute! set-validator! send send-off tell reply spawn spawn-link spawn-monitor
   put! >! >!! <! <!! offer! poll! close! exit link unlink monitor demonitor register unregister group-join group-leave
   group-send gensym load)
 
-(repeats
+'(repeats
   print println printf display display! update-display show-frame show-html show-image show-json show-mermaid show-svg
   add! remove! set-pair-first! set-pair-second! add-watch remove-watch)

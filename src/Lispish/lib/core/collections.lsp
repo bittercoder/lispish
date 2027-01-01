@@ -33,7 +33,7 @@
       (some? (.GetMethod (.GetType x) "ContainsKey"))))
 
 ; Which kind of mutable collection a .NET object is, or nil, for the error when one is called.
-(defn %mutable-kind [x]
+(defn %mutable-kind [x] :returns (or String nil)
   (cond (%dictionary? x) "dictionary"
         (some? (.GetMethod (.GetType x) "IsSubsetOf")) "set"))
 
@@ -46,7 +46,7 @@
 ; The value for a key, or else the default, which is nil if none is given. A vector or string is read by index.
 (defn get
   "The value for a key in a dictionary, at an index of a vector or string, or in a set the item itself; else the default, which is nil if none is given."
-  [dictionary key &optional default]
+  [dictionary key &optional default] :returns Any
   (cond (hash-map? dictionary) (%map-get dictionary key default)
         (or (vector? dictionary) (%string? dictionary)) (%at dictionary key default)
         (set? dictionary) (if (%map-has? dictionary key) key default)
@@ -62,7 +62,7 @@
 ; Adds the key or replaces its value, and gives back the value.
 (defn put!
   "Adds the key to a dictionary or replaces its value, and gives back the value."
-  [dictionary key value]
+  [dictionary key value] :returns Any
   (when (equals key nil) (raise-error nil :blame key :expected "a key other than nil"))
   (if (some? (as System.Collections.Generic.IDictionary<string,object> dictionary))
       (set! (.Item (as System.Collections.Generic.IDictionary<string,object> dictionary) key) value)
