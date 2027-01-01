@@ -124,10 +124,12 @@ internal sealed partial class Inference
                 result = Joined(choices);
                 return true;
             case "do":
+                result = Last(parts[1..]);
+                return true;
             // Gives what its body ends in, once the transaction commits.
             case "dosync" when parts.Length > 1:
                 // (dosync :isolation :snapshot body...) has an option before its body.
-                result = Last(parts[(head == "dosync" && parts[1] is KeywordValue ? Math.Min(3, parts.Length) : 1)..]);
+                result = Last([.. parts.Skip(parts[1] is KeywordValue { Name: "isolation" } ? 3 : 1)]);
                 return true;
             case "let" when parts.Length > 2:
                 result = TypeOf(parts[^1]);
@@ -159,9 +161,6 @@ internal sealed partial class Inference
                 return true;
             case "loop" when parts.Length > 2:
                 result = TypeOf(parts[^1]);
-                return true;
-            case "send" when parts.Length >= 3:
-                result = TypeOf(parts[1]) is { } to ? Sent(to.Type, parts[2]) : null;
                 return true;
             case "deref" when parts is [_, Symbol cell] && CellOf(cell) is { } held:
                 result = held;

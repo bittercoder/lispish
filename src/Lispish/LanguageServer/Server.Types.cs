@@ -616,18 +616,17 @@ internal sealed partial class Server
 
         // The types that a question about a type is written with are read only when it runs.
         foreach (var (form, headIsLocal, _, span) in judged)
-            if (!headIsLocal && !skipped.Holds(span) && !thrown.Holds(span)
-                && form is { Count: 3, First: Symbol { Name: "expect" or "matches?" or "explain" or "fits?" } asked }
-                && typeSource.IsLanguage(asked))
+            if (!headIsLocal && form is { Count: 3, First: Symbol { Name: "expect" or "matches?" or "explain" or "fits?" } asked }
+                && !skipped.Holds(span) && !thrown.Holds(span) && typeSource.IsLanguage(asked))
             {
                 var named = Named(file, lists, unknown: true);
                 // A local may hold a type.
-                Func<Symbol, TypeExpr> unlessLocal = symbol =>
+                TypeExpr UnlessLocal(Symbol symbol) =>
                     symbol.Position.IsKnown && byStart.TryGetValue(index.Offset(symbol.Position), out var use) && use.IsLocal
                         ? TypeExpr.Any
                         : named(symbol);
-                Read(form[1], unlessLocal);
-                if (asked.Name == "fits?") Read(form[2], unlessLocal);
+                Read(form[1], UnlessLocal);
+                if (asked.Name == "fits?") Read(form[2], UnlessLocal);
             }
 
         foreach (var (written, _, _, _) in resolver.Calls)
