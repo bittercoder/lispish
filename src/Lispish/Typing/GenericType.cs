@@ -9,6 +9,14 @@ internal sealed class GenericType(string name, IReadOnlyList<string> variables, 
 
     private protected override string Spelled() => name;
 
+    // A generic union is the union; a generic name of any other type is its variables and what it stands for.
+    private protected override (string, IReadOnlyList<TypeExpr>)? Atom => body.Declared is null ? null : (name, []);
+
+    private protected override bool SameParts(TypeExpr other) => other is GenericType generic
+        && generic.Body.Declared is null && Variables.SequenceEqual(generic.Variables) && body.Equals(generic.Body);
+
+    private protected override int Hash() => body.Declared is null ? body.GetHashCode() : base.Hash();
+
     // The type with each variable replaced, shown as it was applied.
     public TypeExpr Apply(IReadOnlyList<TypeExpr> arguments)
     {

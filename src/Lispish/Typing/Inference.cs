@@ -471,7 +471,7 @@ internal sealed partial class Inference(ITypeSource source)
                 Report(
                     $"{name}: {parameters[i].Name} must give {Unify.Show(asked)}, but {Said(arguments[i])} gives {Unify.Show(gave.Type)}",
                     PositionOf(arguments[i], call), $"this gives {Unify.Show(gave.Type)}", gave,
-                    asked.ToString() == "Boolean"
+                    asked.Equals(new NamedType("Boolean"))
                         ? "To ask whether there is a value, use some?."
                         : $"Give {name} a function that gives {Unify.Show(asked)}.");
             else bindings.Match(function.Result, gave.Type, gave);

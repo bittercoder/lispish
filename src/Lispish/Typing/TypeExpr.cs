@@ -2,24 +2,16 @@ namespace Lispish;
 
 /// <summary>
 /// A type as it is written: what carries it in .NET, and what Lispish knows beyond that, such as a set of values, a bound
-/// or whether <c>nil</c> is allowed. Two that are written alike are equal.
+/// or whether <c>nil</c> is allowed. Two are equal that are made of the same, whatever names <c>deftype</c> gives them;
+/// types that two modules declare by one name are not equal.
 /// </summary>
-public abstract class TypeExpr : IEquatable<TypeExpr>
+public abstract partial class TypeExpr : IEquatable<TypeExpr>
 {
     /// <summary>Anything, <c>nil</c> included.</summary>
     public static readonly TypeExpr Any = new NamedType("Any");
 
     /// <summary>The type of <c>nil</c>.</summary>
     public static readonly TypeExpr Nil = new NamedType("nil");
-
-    /// <inheritdoc/>
-    public bool Equals(TypeExpr? other) => other is not null && ToString() == other.ToString();
-
-    /// <inheritdoc/>
-    public sealed override bool Equals(object? obj) => Equals(obj as TypeExpr);
-
-    /// <inheritdoc/>
-    public sealed override int GetHashCode() => ToString().GetHashCode(StringComparison.Ordinal);
 
     // The name that deftype gave it, which is how it is shown in place of what it stands for.
     private string? _alias;
@@ -31,6 +23,8 @@ public abstract class TypeExpr : IEquatable<TypeExpr>
 
     // The type written out, whatever name it was given.
     internal string WorkedOut => Spelled();
+
+    internal string? Alias => _alias;
 
     internal TypeExpr Named(string alias)
     {
@@ -85,15 +79,7 @@ public sealed class NamedType(string name, params TypeExpr[] arguments) : TypeEx
     private protected override string Spelled() =>
         Arguments.Count == 0 ? Unnumbered(Name) : Applied(Unnumbered(Name), Arguments);
 
-    // A type that a program declares is found by its name and a number, which the program did not write.
-    private static string Unnumbered(string name)
-    {
-        var number = name.IndexOf('#');
-        if (number < 0) return name;
-        var end = number + 1;
-        while (end < name.Length && char.IsAsciiDigit(name[end])) end++;
-        return name[..number] + name[end..];
-    }
+    private protected override (string, IReadOnlyList<TypeExpr>)? Atom => (Name, Arguments);
 }
 
 /// <summary>A record or union that the program declares, which is matched by what it was declared as.</summary>
@@ -118,6 +104,8 @@ internal sealed class DeclaredType(string name, RecordType? record, SExprBase? t
     public SExprBase? Test { get; } = test;
 
     private protected override string Spelled() => Arguments.Count == 0 ? name : Applied(name, Arguments);
+
+    private protected override (string, IReadOnlyList<TypeExpr>)? Atom => (name, Arguments);
 }
 
 /// <summary>A type variable that a signature declares, such as the <c>A</c> of <c>name&lt;A&gt;</c>.</summary>
@@ -131,6 +119,11 @@ public sealed class TypeVariable(string name) : TypeExpr
 
     /// <inheritdoc/>
     private protected override string Spelled() => Name;
+
+    private protected override bool SameParts(TypeExpr other) => other is TypeVariable variable
+        && Name == variable.Name && Constraints.SequenceEqual(variable.Constraints);
+
+    private protected override int Hash() => Name.GetHashCode(StringComparison.Ordinal);
 }
 
 /// <summary>A fixed number of types, by position.</summary>
@@ -141,6 +134,10 @@ public sealed class TupleType(params TypeExpr[] items) : TypeExpr
 
     /// <inheritdoc/>
     private protected override string Spelled() => Applied("Tuple", Items);
+
+    private protected override bool SameParts(TypeExpr other) => other is TupleType tuple && Items.SequenceEqual(tuple.Items);
+
+    private protected override int Hash() => HashOf(Items);
 }
 
 /// <summary>One key of a shape.</summary>
@@ -168,6 +165,11 @@ public sealed class ShapeType(params ShapeEntry[] entries) : TypeExpr
         static string Key(ShapeEntry entry) => KeySpelled(entry.Key);
     }
 
+    private protected override bool SameParts(TypeExpr other) =>
+        other is ShapeType shape && Open == shape.Open && Entries.SequenceEqual(shape.Entries);
+
+    private protected override int Hash() => HashOf(Entries);
+
     internal static string KeySpelled(string key) =>
         key.Any(c => char.IsWhiteSpace(c) || "()[]{}\"';".Contains(c)) ? new StringValue(key).ToSyntax() : ":" + key;
 }
@@ -180,6 +182,10 @@ public sealed class UnionType(params TypeExpr[] choices) : TypeExpr
 
     /// <inheritdoc/>
     private protected override string Spelled() => Applied("or", Choices);
+
+    private protected override bool SameParts(TypeExpr other) => other is UnionType union && Choices.SequenceEqual(union.Choices);
+
+    private protected override int Hash() => HashOf(Choices);
 }
 
 /// <summary>All of several types at once, such as two interfaces.</summary>
@@ -190,6 +196,11 @@ public sealed class IntersectionType(params TypeExpr[] all) : TypeExpr
 
     /// <inheritdoc/>
     private protected override string Spelled() => Applied("and", All);
+
+    private protected override bool SameParts(TypeExpr other) =>
+        other is IntersectionType intersection && All.SequenceEqual(intersection.All);
+
+    private protected override int Hash() => HashOf(All);
 }
 
 /// <summary>One value of a set, and what is said of it.</summary>
@@ -216,6 +227,13 @@ public sealed class ValuesType(bool open, params TypeValue[] values) : TypeExpr
     /// <inheritdoc/>
     private protected override string Spelled() => Applied(Open ? "suggest" : "one-of",
         Values.Select(v => v.Description is null ? v.Value.ToSyntax() : $"({v.Value.ToSyntax()} {new StringValue(v.Description).ToSyntax()})"));
+
+    // An enum is a type of its own, which its name says.
+    private protected override bool SameParts(TypeExpr other) => other is ValuesType values && Open == values.Open
+        && IsEnum == values.IsEnum && (!IsEnum || Alias == values.Alias)
+        && Values.Select(v => v.Value).SequenceEqual(values.Values.Select(v => v.Value));
+
+    private protected override int Hash() => HashOf(Values.Select(v => v.Value));
 }
 
 /// <summary>A constraint on a value of a type.</summary>
@@ -248,6 +266,12 @@ public sealed class BoundedType(TypeExpr type, params Bound[] bounds) : TypeExpr
         var type = Type.ToString();
         return type.EndsWith(')') ? $"{type[..^1]} {rest})" : $"({type} {rest})";
     }
+
+    private protected override bool SameParts(TypeExpr other) => other is BoundedType bounded && Type.Equals(bounded.Type)
+        && Bounds.Count == bounded.Bounds.Count && Bounds.Zip(bounded.Bounds)
+            .All(p => p.First.Name == p.Second.Name && p.First.Values.SequenceEqual(p.Second.Values));
+
+    private protected override int Hash() => HashCode.Combine(Type, Bounds.Count);
 }
 
 /// <summary>A type with a test that only running can answer.</summary>
@@ -264,6 +288,11 @@ public sealed class WhereType(TypeExpr type, SExprBase test, string description)
 
     /// <inheritdoc/>
     private protected override string Spelled() => Applied("where", [Type, Test.ToSyntax(), new StringValue(Description).ToSyntax()]);
+
+    private protected override bool SameParts(TypeExpr other) => other is WhereType where && Type.Equals(where.Type)
+        && Test.Equals(where.Test) && Description == where.Description;
+
+    private protected override int Hash() => HashCode.Combine(Type, Description);
 }
 
 /// <summary>A function and its result, as <c>(fn [A] B)</c>.</summary>
@@ -289,4 +318,10 @@ public sealed class FunctionType(IReadOnlyList<TypeExpr> parameters, TypeExpr re
         if (Keys is not null) parameters = parameters.Append($"&key {Keys}");
         return $"(fn [{string.Join(' ', parameters)}] {Result})";
     }
+
+    private protected override bool SameParts(TypeExpr other) => other is FunctionType function
+        && Parameters.SequenceEqual(function.Parameters) && Result.Equals(function.Result)
+        && Equals(Rest, function.Rest) && Equals(Keys, function.Keys);
+
+    private protected override int Hash() => HashCode.Combine(HashOf(Parameters), Result);
 }

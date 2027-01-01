@@ -343,7 +343,7 @@ internal sealed partial class Inference
             // What and or or gives is the value that decides it, and not only true or false.
             case "and" or "or":
                 var decided = args.Select(Of).ToList();
-                return decided.Count > 0 && decided.All(t => t?.ToString() == "Boolean") ? new NamedType("Boolean") : null;
+                return decided.Count > 0 && decided.All(new NamedType("Boolean").Equals) ? new NamedType("Boolean") : null;
             // Of one column these are summaries of it, whatever it holds.
             case "min" or "max" when args is [var only]:
                 return Of(only);
