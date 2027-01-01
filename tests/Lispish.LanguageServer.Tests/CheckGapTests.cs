@@ -76,4 +76,11 @@ public class CheckGapTests
         Assert.Contains(":radius", offered);
         Assert.DoesNotContain(":method", offered);
     }
+
+    // Only an empty list is of both, so what never fits there is reported as it is between two lists.
+    [Theory]
+    [InlineData("(defn f [(m :type (Map Keyword (List Integer)))] m)\n(defn g [(s :type {:a (List String)})] (f s))")]
+    [InlineData("(defn f [(s :type {:a (List Integer)})] s)\n(defn g [(m :type (Map Keyword (List String)))] (f m))")]
+    public void Items_that_never_fit_are_reported_between_a_shape_and_a_map(string source) =>
+        Assert.Contains("wrong-type", Codes(source));
 }
