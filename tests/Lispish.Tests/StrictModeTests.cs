@@ -211,7 +211,7 @@ public sealed class StrictModeTests
     [InlineData(Shape + "(defn f [s] :returns Integer (match s (Circle 1) 1 (Square x) 2))", "Match does not cover every case")]
     [InlineData("(defn f [(c :type (one-of \"a\" \"b\"))] :returns Integer (match c \"a\" 1))", "Match does not cover every case")]
     [InlineData(Nap + "(defn f [x] :returns Integer (-> x (nap)))", "Unknown value")]
-    [InlineData(Nap + "(def m {:a 1})\n(->> m :a nap)", "Unknown value")]
+    [InlineData(Nap + "(def m (mutable-dict (:a 1)))\n(->> m :a nap)", "Unknown value")]
     public void Something_wrong(string source, string title) => Assert.Equal(title, Assert.Single(Errors(source)).Whole!.Title);
 
     [Fact]
