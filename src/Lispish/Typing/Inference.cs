@@ -615,12 +615,12 @@ internal sealed partial class Inference(ITypeSource source)
     private Inferred? Field(KeywordValue key, Inferred target, SExprBase written, SourcePosition at)
     {
         var type = TypeSubstitution.WithoutNil(target.Type);
-        // A key of nil is nil.
-        var absent = target.Type is UnionType whole && whole.Choices.Contains(TypeExpr.Nil);
+        // A key of nil is nil, and the nil that a lookup gave is not asked about yet.
+        var absent = !target.Lookup && target.Type is UnionType whole && whole.Choices.Contains(TypeExpr.Nil);
         TypeExpr Read(TypeExpr held) => absent ? TypeSubstitution.Union(held, TypeExpr.Nil) : held;
         if (Intersection.ShapeIn(type) is { } shape)
             return shape.Entries.FirstOrDefault(e => e.Key == key.Name) is { } entry
-                ? Looked(new(Read(entry.Type), target.Why, target.At), entry.Type)
+                ? new(Read(entry.Type), target.Why, target.At)
                 : null;
         var cases = Members(type).Select(CaseOf).ToList();
         if (cases.Count == 0 || cases.Any(c => c is null)) return null;
@@ -660,13 +660,7 @@ internal sealed partial class Inference(ITypeSource source)
         if (joined.Equals(TypeExpr.Any)) return null;
         if (cases is [{ } single] && !absent) return new(joined, $"{single.Name}'s {key.Name} is declared {joined}", held[0].At);
         var read = Read(joined);
-        return Looked(new(read, $"{key.ToSyntax()} of {Said(written)} is {Unify.Show(read)}"), joined);
-
-        // The nil of a key read from what a lookup gave is the lookup's, unless the key may hold nil itself.
-        Inferred Looked(Inferred found, TypeExpr own) =>
-            absent && target.Lookup && !(own is UnionType choices && choices.Choices.Contains(TypeExpr.Nil))
-                ? found with { LookedUp = found.Type }
-                : found;
+        return new(read, $"{key.ToSyntax()} of {Said(written)} is {Unify.Show(read)}");
     }
 
     private sealed record Case(string Name, IReadOnlyList<(string Name, TypeExpr Type, SourcePosition At)> Fields);
