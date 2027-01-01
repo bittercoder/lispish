@@ -67,17 +67,18 @@ public sealed partial class Evaluator
         return InLanguage(from);
     }
 
-    // Whether a scope is one of the language's own code, which is neither in a program nor in a module.
+    // Whether a scope is one of the language's own code: the core, or one of the libraries that ship with it.
     private static bool InLanguage(Environment scope)
     {
         for (var at = scope; at is not null; at = at.Parent)
-            if (at.IsProgramTop || at.ModuleName is not null) return false;
+            if (at.ModuleName is { } module) return Libraries.IsReserved(module);
+            else if (at.IsProgramTop) return false;
         return true;
     }
 
     // The names that the session has given types to, with the types, for completion.
     internal IEnumerable<(string Name, TypeExpr Type)> AliasedInSession() =>
-        _aliasedTypes.Keys.Where(name => !IsPrivateShape(name)).Select(name => (name, Type: AliasInSession(name)))
+        _aliasedTypes.Keys.Select(name => (name, Type: AliasInSession(name)))
             .Where(a => a.Type is not null).Select(a => (a.name, a.Type!));
 
     internal TypeExpr? AliasInSession(string name) =>
@@ -98,8 +99,7 @@ public sealed partial class Evaluator
             ? new TypeVariable(symbol.Name)
             : TypeNamedBy(symbol, env), keyword => ConstraintNamedBy(keyword, env));
         // A library's private name means nothing to whoever calls it, so what it stands for is shown.
-        var shownAsWritten = IsPrivateShape(name.Name)
-            && (env.ModuleName is { } module ? Libraries.IsReserved(module) : InLanguage(env));
+        var shownAsWritten = IsPrivateShape(name.Name) && InLanguage(env);
         var type = variables.Count > 0 ? new GenericType(name.Name, variables, read)
             : shownAsWritten ? read
             : read.Named(name.Name);

@@ -12,7 +12,7 @@ internal sealed class SourceLists(string text)
     public IReadOnlyList<SExprBase> Forms => _forms ??= SourceStore.Parse(text);
 
     /// <summary>Whether the text is of a core file, which begins by saying what others it needs.</summary>
-    public bool Needs => _needs ??= Forms is [List { First: Symbol { Name: "needs" } }, ..];
+    public bool Needs => _needs ??= Forms is [List { IsEmpty: false, First: Symbol { Name: "needs" } }, ..];
 
     public List? At(int offset)
     {

@@ -70,7 +70,9 @@ internal sealed partial class Server
 
             // And what a program's own file declares is taken to be meant by its name, however it was required.
             if (required.IsBuiltIn) return;
-            foreach (var name in theirs.Own) types.TryAdd(name, theirs.All[name]);
+            // A module keeps its private types, where a loaded file that is none shares them.
+            foreach (var name in theirs.Own)
+                if (required.ModuleName is null || !Evaluator.IsPrivateShape(name)) types.TryAdd(name, theirs.All[name]);
         }
 
         void Declared(SourceLists lists)

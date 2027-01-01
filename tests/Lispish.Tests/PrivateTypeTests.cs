@@ -53,4 +53,26 @@ public sealed class PrivateTypeTests
 
         Assert.DoesNotContain(findings, f => f.Code == "unknown-type");
     }
+
+    [Fact]
+    public void Check_does_not_give_a_module_another_ones_private_type()
+    {
+        using var folder = new ScriptFolder();
+        folder.Write("shapes.lsp", "(module my.shapes (export total))\n(deftype %Line {:total Integer})\n(defn total [] 1)");
+        var main = folder.Path.Replace('\\', '/') + "/main.lsp";
+
+        var findings = Lispish.LanguageServer.Server.ForCheck(() => new Evaluator())
+            .CheckText(new Uri(main).AbsoluteUri, "(require \"shapes.lsp\")\n(defn f [(line :type %Line)] line)\n(f 5)");
+
+        Assert.DoesNotContain(findings, f => f.Message.Contains("%Line"));
+    }
+
+    [Fact]
+    public void Check_reads_a_file_whose_first_form_is_empty()
+    {
+        var findings = Lispish.LanguageServer.Server.ForCheck(() => new Evaluator())
+            .CheckText("file:///check.lsp", "()\n(defn f [(x :type %Foo)] x)");
+
+        Assert.Contains(findings, f => f.Code == "unknown-type");
+    }
 }
