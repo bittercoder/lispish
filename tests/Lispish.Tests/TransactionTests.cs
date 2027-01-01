@@ -619,7 +619,8 @@ public class TransactionTests
             """));
     }
 
-    // The body takes another path when it runs again, and each limit must still be its own.
+    // The body takes another path when it runs again, and each limit must still be its own. The first limit of
+    // quick has to outlast the 5 ms before the rerun, however late a loaded machine wakes.
     [Fact]
     public void ATimeLimitIsNotTakenByAnotherAfterARerun()
     {
@@ -633,11 +634,11 @@ public class TransactionTests
                   (or-else (do (when (= @a 0) (retry)) :got) (after 60000 :slow-gave-up)))))
             (def quick (dosync-async
               (if @fast
-                  (or-else (do (when (= @a 0) (retry)) :got) (after 30 :quick-gave-up))
+                  (or-else (do (when (= @a 0) (retry)) :got) (after 500 :quick-gave-up))
                   (or-else (do (when (= @a 0) (retry)) :got) (after 60000 :slow-not-yet-up)))))
             (System.Threading.Thread:Sleep 5)
             (dosync (reset! fast false))
-            (System.Threading.Thread:Sleep 100)
+            (System.Threading.Thread:Sleep 700)
             (dosync (reset! a 1))
             (if (= (await quick) :got) :slow-not-yet (await quick))
             """));
