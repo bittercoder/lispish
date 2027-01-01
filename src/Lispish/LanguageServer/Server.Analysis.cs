@@ -617,6 +617,7 @@ internal sealed partial class Server
         foreach (var use in uses.Where(u => !u.IsLocal && !u.IsDeclaration && u.Kind == UseKind.Code))
         {
             var name = use.Name;
+            if (!opaque.Holds(use.Range) && Specialised(file, name, use.Range, known, add)) continue;
             if (known.Contains(name) || Session?.TryLookup(name, out _) == true || ClauseWords.Contains(name) || GlobalNames.Contains(Evaluator.Unprefixed(name))
                 || usesWebHost && WebHost.Names.Contains(name) || IsNotPlain(name) || typeNames.Any(name.Contains)) continue;
             if (opaque.Holds(use.Range)) continue;
@@ -625,6 +626,27 @@ internal sealed partial class Server
             add(use.Range, $"'{name}' is not defined", Warning, "undefined-symbol",
                 advice: AdviseName(name, use.Range, syntax, resolver, known));
         }
+    }
+
+    // Name<Type>, where Name is a generic .NET method that the program has a name for: the name is known, so what may be
+    // wrong is a type argument. A name with a dot may be of an assembly that is not loaded here.
+    private bool Specialised(FileInfo file, string name, TextRange use, HashSet<string> known, Report add)
+    {
+        if (!TypeNames.TrySplitGeneric(name, out var definition, out var arguments)) return false;
+        var bare = definition[..definition.IndexOf('<')];
+        // A function that the file writes is not a .NET method, and takes no type arguments.
+        if (!known.Contains(bare) || file.Named(bare).Any(d => d.Form is "defn" or "defn-async" or "defmacro"))
+            return false;
+
+        foreach (var argument in arguments)
+        {
+            if (argument.IndexOfAny(['.', '/', '<', '[']) >= 0 || known.Contains(argument)
+                || DotNet.TryFindArgument(argument, out _) || TypeAliases.Open(argument) is not null
+                || Session?.TryLookup(argument, out _) == true || Evaluator.IsAliasWithoutRunning(argument, Session)) continue;
+            add(use, $"no type is named {argument}", Error, "unknown-type", advice: AdviseType(argument));
+        }
+
+        return true;
     }
 
     // The names that (import Namespace.Type), (import Type :as name) and (import (Namespace Type...)) give to types, wherever they are written.

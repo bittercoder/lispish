@@ -1,0 +1,9 @@
+error: Unbound symbol
+  ┌─ dotnet-constructor-dot.lsp:1:15
+  │
+1 │ (def builder (System.Text.StringBuilder.))
+  │               ^^^^^^^^^^^^^^^^^^^^^^^^^^ nothing is named System.Text.StringBuilder.
+
+To make an object, write (new System.Text.StringBuilder) with the constructor's arguments after the type.
+
+    (def builder (new System.Text.StringBuilder))

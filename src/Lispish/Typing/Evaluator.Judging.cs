@@ -241,7 +241,7 @@ public sealed partial class Evaluator
 
     /// <summary>As <see cref="UnfitArguments(ClosureValue, List, Func{SExprBase, DeclaredParameter}, Func{Symbol, bool})"/>, of a library function.</summary>
     internal IEnumerable<EvalException> UnfitArguments(CallSignature signature, List call,
-        Func<SExprBase, DeclaredParameter?> declaredAs, Func<Symbol, bool> isLanguage, Judgements judgements)
+        Func<SExprBase, DeclaredParameter?> declaredAs, Func<Symbol, bool> isLanguage, Judgements judgements, bool builtIn)
     {
         if (signature.Name is "reset!" or "compare-and-set!" && call.Count > 2 && signature.Accepts(call.Count - 1)
             && declaredAs(call[1]) is { } cell
@@ -252,7 +252,7 @@ public sealed partial class Evaluator
 
         foreach (var (name, written, argument) in Placed(signature, call))
         {
-            var declared = new DeclaredParameter(name, written, written.ToString(), default);
+            var declared = new DeclaredParameter(name, written, written.ToString(), default) { BuiltIn = builtIn };
             if (Unfit(signature.Name, declared, argument, call, declaredAs, isLanguage, judgements) is { } wrong) yield return wrong;
         }
     }
@@ -534,7 +534,7 @@ public sealed partial class Evaluator
                 Primary = new Label(default, $"this is {Inference.Article(from.Written)}"),
                 Secondary = from.At.IsKnown ? [new Label(from.At, from.Why!)] : [],
                 Text = message,
-                Hint = $"Give {declared.Name} a value that fits, or change the declared type."
+                Hint = declared.BuiltIn ? BuiltInAdvice(declared) : $"Give {declared.Name} a value that fits, or change the declared type."
             }
         };
     }

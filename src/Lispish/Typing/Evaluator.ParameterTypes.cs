@@ -10,6 +10,9 @@ internal sealed record DeclaredParameter(string Name, TypeExpr Type, string Writ
     // Whether the type was not declared but is what a matches? found.
     public bool Matched { get; init; }
 
+    // Whether this is a parameter of a built-in, which a program cannot declare another way.
+    public bool BuiltIn { get; init; }
+
     // Whether what is known by this is what a lookup gave.
     public bool Lookup { get; init; }
 
@@ -643,6 +646,7 @@ public sealed partial class Evaluator
     private bool TryAdmit(string name, DeclaredParameter declared, SExprBase value, Environment scope, SourcePosition at,
         out SExprBase bound)
     {
+        _justRefused = null;
         var fits = Fits(value, declared.Type, scope, at);
         bound = fits ? Checking(name, declared, Converted(value, declared.Type), scope, at) : value;
         return fits;
@@ -828,7 +832,9 @@ public sealed partial class Evaluator
     };
 
     private static string Advice(DeclaredParameter declared, SExprBase given) =>
-        given is LazySeq or VectorTail or ConsSequence
+        declared.BuiltIn
+        ? BuiltInAdvice(declared)
+        : given is LazySeq or VectorTail or ConsSequence
         && TypeSubstitution.WithoutNil(declared.Type) is NamedType { Name: "List" } list
         ? $"Declare {declared.Name} as {SeqInPlaceOf(declared.Type, list)}, which takes any sequence."
         : declared.Type is DeclaredProtocol { Protocol: var protocol } && given is not NilValue
@@ -838,6 +844,8 @@ public sealed partial class Evaluator
         : given is NilValue && !Unify.HasVariables(declared.Type)
         ? $"To let {declared.Name} be nil, declare it as (or {declared.Written} nil)."
         : $"Give {declared.Name} a value that fits, or change its declared type.";
+
+    private static string BuiltInAdvice(DeclaredParameter declared) => $"Pass a value of type {declared.Written} in its place.";
 
     // What extend calls the type of a value, or null where it has no name for it.
     private static string? ExtendedName(SExprBase given) =>

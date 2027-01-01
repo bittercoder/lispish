@@ -26,6 +26,12 @@ public sealed class StrictFollowsTests
     [InlineData("(defn f [] :returns (List Map) (unknowns))")]
     [InlineData("(defn f [] :returns (List Map) (strict-check))")]
     [InlineData("(defn f [] :returns (List Map) (signature need))")]
+    [InlineData("(defn-async f [] :returns Integer (let [t (one 1)] (need (await t))))")]
+    [InlineData("(def job (one 1))\n(defn-async f [] :returns Integer (need (await job)))")]
+    [InlineData("(flow g (a (flow/source (list 1))) (b (flow/sink println) :in a))\n(defn name-of [(f :type Flow)] :returns Any (:name f))\n(name-of g)")]
+    [InlineData("(pipeline p (flow/source (list 1)) (flow/sink println))\n(defn name-of [(f :type Flow)] :returns Any (:name f))\n(name-of p)")]
+    [InlineData("(defendpoints Api (get \"/a/{id}\" [(id int) (q string)] string (str (need id) (text q))))")]
+    [InlineData("(defn name-of [(f :type Flow)] :returns Any (:name f))\n(name-of (flow/add-node (flow/graph 'x) 'a (flow/source (list 1))))")]
     [InlineData("(defn f [x] :returns Integer (unless (integer? x) (raise-error \"no\")) (need x))")]
     [InlineData("(defn f [x] :returns Integer (when (not (integer? x)) (println x) (throw (System.Exception \"no\"))) (need x))")]
     [InlineData("(defn f [x] :returns Integer (if (integer? x) nil (raise-error \"no\")) (need x))")]
@@ -39,6 +45,10 @@ public sealed class StrictFollowsTests
     [InlineData("(defn f [] :returns String (receive (add n) (text n) (stop) \"a\"))")]
     [InlineData("(defn f [(m :type (Map Keyword Integer))] :returns String (text (get m :a 0)))")]
     [InlineData("(def total (agent 0))\n(send total + 1)\n(text @total)")]
+    [InlineData("(defn-async f [] :returns String (let [t (one 1)] (text (await t))))")]
+    [InlineData("(flow g (a (flow/source (list 1))) (b (flow/sink println) :in a))\n(need g)")]
+    [InlineData("(defendpoints Api (get \"/a\" [(q string)] (str (need q))))")]
+    [InlineData("(defrecord Flow [x])\n(flow g (a (flow/source (list 1))) (b (flow/sink println) :in a))\n(defn f [(r :type Flow)] :returns Any (:x r))\n(f g)")]
     [InlineData("(defn f [x] :returns String (unless (integer? x) (raise-error \"no\")) (text x))")]
     public void What_is_followed_is_checked(string source) => Assert.Equal("wrong-type", Assert.Single(Errors(source)).Code);
 

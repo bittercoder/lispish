@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Lispish.Site;
 
 namespace Lispish.Tests;
 
@@ -31,7 +32,7 @@ public sealed class StrictCleanDocsTests
     public void The_code_of_a_page_is_strict_clean(string page)
     {
         var problems = new List<string>();
-        foreach (var (line, code) in Blocks(File.ReadAllLines(Path.Combine(Site(), page))))
+        foreach (var (line, code) in Blocks(Lines(page)))
         {
             if (Reported.Any(r => r.Page == page && code.Any(l => l.Contains(r.Holds, StringComparison.Ordinal))))
                 continue;
@@ -46,6 +47,9 @@ public sealed class StrictCleanDocsTests
 
         Assert.True(problems.Count == 0, string.Join('\n', problems));
     }
+
+    private static string[] Lines(string page) =>
+        DocTokens.Fill(File.ReadAllText(Path.Combine(Site(), page))).ReplaceLineEndings("\n").Split('\n');
 
     // Each lisp fence, and each Lispish side of a compare fence, with the line of the page that it starts at.
     private static IEnumerable<(int Line, IReadOnlyList<string> Code)> Blocks(string[] lines)

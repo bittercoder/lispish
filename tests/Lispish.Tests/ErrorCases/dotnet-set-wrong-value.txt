@@ -1,0 +1,11 @@
+error: Cannot be set
+  ┌─ dotnet-set-wrong-value.lsp:2:3
+  │
+2 │   (set! (.Length text) "3"))
+  │   ^^^^^^^^^^^^^^^^^^^^^^^^^ .Length does not take "3"
+
+Give .Length a value of type Integer.
+
+Called from:
+
+    dotnet-set-wrong-value.lsp:3:1, calling shorten
