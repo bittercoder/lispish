@@ -22,7 +22,7 @@ internal sealed partial class Server
         bool? own;
         try
         {
-            own = LanguageClause.StrictIn(lists.Forms, text);
+            own = LanguageClause.StrictIn(lists.Forms);
         }
         catch (ParseException)
         {
@@ -224,7 +224,7 @@ internal sealed partial class Server
             {
                 // Only what the file binds: a name of another file or of the library says nothing here.
                 declaration = declarationOf(symbol);
-                if (declaration is null || file.Definitions.Any(d => d.Name == symbol.Name && d.Form != "def")) return;
+                if (declaration is null || file.Definitions.Any(d => d.NameStart == declaration && d.Form != "def")) return;
             }
             else if (((List)argument).First is Symbol made && IsUnasked(made))
             {

@@ -26,7 +26,7 @@ public static class Parinfer
         while (i < n)
         {
             var c = text[i];
-            if (c == ';')
+            if (c == ';' || Scanning.StartsShebang(text, i))
             {
                 while (i < n && text[i] != '\n') kinds[i++] = Kind.Comment;
             }

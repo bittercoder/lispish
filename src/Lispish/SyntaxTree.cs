@@ -127,6 +127,7 @@ internal sealed class SyntaxNode
         switch (text[position])
         {
             case ';':
+            case '#' when Scanning.StartsShebang(text, position):
                 var end = text.IndexOf('\n', position);
                 position = end < 0 ? text.Length : end;
                 return new SyntaxNode

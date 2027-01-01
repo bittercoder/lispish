@@ -156,6 +156,12 @@ internal sealed class ParinferEngine
         {
             var line = lines[li];
             starts[li] = depth > 0;
+            if (li == 0 && Scanning.StartsShebang(line, 0))
+            {
+                Array.Fill(mask[0], true);
+                continue;
+            }
+
             for (var x = 0; x < line.Length; x++)
             {
                 var c = line[x];
