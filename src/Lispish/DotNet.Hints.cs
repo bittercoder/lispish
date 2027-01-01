@@ -31,7 +31,7 @@ internal static partial class DotNet
     internal static IReadOnlyList<string> TypesNamed(string name) => AppDomain.CurrentDomain.GetAssemblies()
         .Where(a => !a.IsDynamic)
         .SelectMany(ExportedTypes)
-        .Where(t => !IsDefinedByName(t))
+        .Where(t => !IsDefinedByName(t) && !IsUnnamespaced(t))
         .Where(t => !t.IsNested && !t.IsGenericType && string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase))
         .Select(t => t.FullName!)
         .Distinct()

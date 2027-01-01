@@ -392,7 +392,7 @@ internal static partial class DotNet
         return AppDomain.CurrentDomain.GetAssemblies()
             .Where(a => !a.IsDynamic)
             .SelectMany(ExportedTypes)
-            .Where(t => !IsDefinedByName(t) && !t.IsNested && !string.IsNullOrEmpty(t.Namespace));
+            .Where(t => !IsDefinedByName(t) && !IsUnnamespaced(t) && !t.IsNested && !string.IsNullOrEmpty(t.Namespace));
     }
 
     private static Type[] ExportedTypes(Assembly assembly)
