@@ -5,7 +5,7 @@ public class NullableTypeSpellingTests
     private static string Run(string source)
     {
         using var own = new Evaluator();
-        return own.EvalAll(source)[^1].ToSyntax();
+        return own.EvalAll(source).ToSyntax();
     }
 
     [Theory]

@@ -95,8 +95,13 @@ internal sealed record Mismatch(Trouble Trouble, IReadOnlyList<PathStep> Path, S
                 // A key is known where any of the types has it, so the shapes are judged as one.
                 var shapes = all.All.Select(Held).OfType<ShapeType>().ToList();
                 if (shapes.Count > 0)
-                    return FindUnknownKey(map, new ShapeType([.. shapes.SelectMany(s => s.Entries).DistinctBy(e => e.Key)])
-                        { Open = shapes.Any(s => s.Open) });
+                {
+                    var entries = shapes.SelectMany(s => s.Entries).GroupBy(e => e.Key, (_, same) => same.Count() == 1
+                        ? same.First()
+                        : same.First() with { Type = new IntersectionType([.. same.Select(e => e.Type)]) });
+                    return FindUnknownKey(map, new ShapeType([.. entries]) { Open = shapes.Any(s => s.Open) });
+                }
+
                 return all.All.Select(part => FindUnknownKey(map, part)).FirstOrDefault(m => m is not null);
             case (MapValue map, NamedType { Name: "Map", Arguments: [_, var of] }):
                 return map.Items.Select(e => FindUnknownKey(e.Value, of)?.Within(new(0, e.Key))).FirstOrDefault(m => m is not null);
