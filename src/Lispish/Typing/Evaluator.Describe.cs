@@ -93,7 +93,7 @@ public sealed partial class Evaluator
             .. ways.Select(way => way.With(way.AsWritten.Select((p, i) =>
                 record.Types.ElementAtOrDefault(i) is { } declared ? p with { Type = declared.Type } : p)) with
             {
-                Result = new DeclaredType(record.Name, record, null), Knowledge = Knowledge.CheckedAtRunTime
+                Result = new RunRecord(record.Name, record), Knowledge = Knowledge.CheckedAtRunTime
             })
         ];
     }

@@ -756,7 +756,7 @@ internal sealed partial class Inference(ITypeSource source)
     {
         if (type is DeclaredType { IsRecord: true } record)
             return new(record.Name,
-                [.. record.Fields.Select(f => (f.Name, DeclaredIn(record, f, ArgumentsOf(type, record)), f.At))]);
+                [.. record.Fields.Select(f => (f.Name, DeclaredIn(record, f, record.Arguments), f.At))]);
         if (type.Declared is not { Definition: { Kind: not TypeDefKind.Choice } definition } use
             || definition.Case(use.CaseName ?? definition.Name) is not { } made)
             return null;
@@ -764,8 +764,9 @@ internal sealed partial class Inference(ITypeSource source)
             [.. made.Fields.Select(f => (f.Name, FieldType(f.Type, definition, made, use.Arguments), default(SourcePosition)))]);
     }
 
-    private static IReadOnlyList<TypeExpr> ArgumentsOf(TypeExpr type, DeclaredType record) =>
-        record.Declared is { } use ? ArgumentsOf(type, use.Definition) : [];
+    // What the sum that the record is a case of is applied to in a value of this type.
+    private static IReadOnlyList<TypeExpr> ArgumentsIn(TypeExpr value, DeclaredType record) =>
+        record.Declared is { } use ? ArgumentsOf(value, use.Definition) : [];
 
     // A case of a sum is read with its fields untyped, so their types come from the declaration.
     private static TypeExpr DeclaredIn(DeclaredType record, RecordField field, IReadOnlyList<TypeExpr> arguments) =>

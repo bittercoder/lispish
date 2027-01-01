@@ -87,7 +87,7 @@ public sealed partial class Evaluator
         // What never returns gives no value of any type.
         if (!accepting && known is NamedType { Name: "Nothing" }) return null;
         var (from, to) = accepting ? (asked, known) : (known, asked);
-        if (from is DeclaredType { Record.Union: { } union } && to.Equals(new NamedType(union.Name))) return 1;
+        if (from is RunRecord { Record.Union: { } union } && to.Equals(new NamedType(union.Name))) return 1;
         return Relations.Fits(from, to) ? 1 : null;
     }
 

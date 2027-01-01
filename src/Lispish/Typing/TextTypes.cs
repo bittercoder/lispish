@@ -39,7 +39,7 @@ internal static class TextTypes
             else if (((Symbol)form.First).Name == "defrecord")
             {
                 if (form.Count > 2 && form[1] is Symbol record)
-                    known[record.Name] = new DeclaredType(record.Name,
+                    known[record.Name] = new WrittenRecord(record.Name,
                         new Lazy<IReadOnlyList<RecordField>>(Fields(form, Named)));
             }
             else if (Read(form, Named) is var (name, type))
