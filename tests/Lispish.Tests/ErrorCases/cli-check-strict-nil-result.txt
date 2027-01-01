@@ -1,0 +1,11 @@
+error: May be nil
+  ┌─ main.lsp:2:64
+  │
+2 │ (defn label-of [(label :type (or String nil))] :returns String label)
+  │                              --------------- label is declared (or String nil)
+  │                                                                ^^^^^ this may be nil, as it is (or String nil)
+
+label-of: the result must be String, but label may be nil
+
+Give a value for nil, as in (?? label fallback), or declare :returns (or String nil).
+Checked 1 file: 1 error.

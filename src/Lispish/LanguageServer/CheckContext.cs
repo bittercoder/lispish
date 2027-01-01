@@ -138,7 +138,13 @@ internal sealed partial class Server
             if (seen.Add((found.Range, found.Message, code))) findings.Add(found);
         }
 
-        public void Report(EvalException error) => Emit(error.Diagnostic, error.Position, error.Detail, "wrong-type");
+        public void Report(EvalException error) => Report(error,
+            error.Diagnostic.Title == Evaluator.TitleOf(Question.MayBeNil) ? Question.MayBeNil : Question.NeverFits);
+
+        public void Report(EvalException error, Question raised) =>
+            Emit(error.Diagnostic, error.Position, error.Detail, CodeOf(raised));
+
+        public static string CodeOf(Question raised) => raised == Question.MayBeNil ? "may-be-nil" : "wrong-type";
 
         private void Spelled(Symbol written, string spelled)
         {

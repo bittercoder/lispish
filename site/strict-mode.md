@@ -37,6 +37,18 @@ If Lispish can't work it out, that's an error. This happens with a recursive fun
 parameter. If a function can return anything, write `:returns Any`. Callers then have to check the value before passing it
 to a typed parameter.
 
+### Before you turn it on
+
+To see what strict mode would report before you turn it on, call `(strict-check my.module)` on a loaded module. With no
+argument, it checks your own definitions.
+
+```lisp
+(defn id [x] x)
+
+(:title (first (strict-check)))
+;=> "Result of unknown type"
+```
+
 ## Unknown values
 
 You can't pass a value of unknown type to a parameter that has a type. This includes the parameters of built-in
@@ -74,9 +86,9 @@ You can't pass a [union](unions.md) where one specific case is needed, such as a
 
 ## Every case
 
-When you add a value to an enum, you want to find the code that doesn't handle it. A `match` on a [union](unions.md) must always handle every case or end with `:else`. Strict mode asks the same of a
-`match` on an [enum or a `one-of`](value-sets.md). If the value
-can also be `nil`, add a clause for `nil`.
+When you add a value to an enum, you want to find the code that doesn't handle it. A `match` on a [union](unions.md)
+must always handle every case or end with `:else`. Strict mode asks the same of a `match` on an
+[enum or a `one-of`](value-sets.md). If the value can also be `nil`, add a clause for `nil`.
 
 The same applies to other declared types. Handle each type in an `(or ...)`, both `true` and `false`, and both empty and
 non-empty lists. A .NET enum can hold numbers without a name, so it always needs `:else` or `_`. Strict mode also warns
@@ -99,11 +111,32 @@ first:
   (:amount p))   ; error: refused has no key :amount
 ```
 
+## Values that may be nil
+
+A value that may be `nil` is a common source of errors. In strict mode, you can't use one where `nil` isn't accepted:
+
+```lisp no-run
+(defn greet [(name :type (or String nil))] :returns String
+  name)   ; error: name may be nil
+```
+
+You can fix this in three ways. Give a fallback value with `??`, test the value with `some?` or `if-let`, or declare the
+result as `(or String nil)`. This example uses `??`:
+
+```lisp
+(defn greet [(name :type (or String nil))] :returns String
+  (?? name "friend"))
+```
+
+These errors have the code `may-be-nil`. You can change how your editor shows them with
+`lispish.diagnostics.severity`. A `nil` returned by `first`, `second`, `last`, `nth` or `get` isn't reported.
+
 ## What it doesn't find
 
-Strict mode checks that types are known, not that every value will fit. It doesn't report the following mistakes, which can still cause an error or a wrong value when the program runs:
+Strict mode checks that types are known, and that a value that may be `nil` is handled. It doesn't check that every value
+will fit. It doesn't report the following mistakes, which can still cause an error or a wrong value when the program runs:
 
-- A value that might not fit, such as an `(or String nil)` passed to a `String` parameter.
+- A value that may be of another type, such as an `(or String Integer)` passed to a `String` parameter.
 - `(first xs)` of an empty list, which is `nil` even where the result is declared `Integer`.
 - A misspelled key of a map shape, such as `(:nam o)`.
 - Using `set!` to give a `defmethod` parameter, or a property setter's value, a different type. For a `defmethod`,
@@ -116,15 +149,3 @@ Strict mode checks that types are known, not that every value will fit. It doesn
 `Int32` limits a number to a range, but arithmetic can leave that range. `(+ x 1)` is an `Integer`, so it may not fit a
 result declared `Int32`. Dividing two integers can return a ratio. Use `Integer` and `Number` for your own values, and
 `Int32` or `Double` where .NET requires them.
-
-## Before you turn it on
-
-To see what strict mode would report before you turn it on, call `(strict-check my.module)` on a loaded module. With no
-argument, it checks your own definitions.
-
-```lisp
-(defn id [x] x)
-
-(:title (first (strict-check)))
-;=> "Result of unknown type"
-```

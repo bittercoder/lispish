@@ -60,7 +60,7 @@ public sealed partial class Evaluator
         void Add(IReadOnlyList<Finding> findings, string text, string? file)
         {
             var index = new TextIndex(text);
-            foreach (var finding in findings.Where(f => f.Code is "strict" or "incomplete-match" && f.Severity <= 2).OrderBy(f => f.Range.Start))
+            foreach (var finding in findings.Where(f => f.Code is "strict" or "may-be-nil" or "incomplete-match" && f.Severity <= 2).OrderBy(f => f.Range.Start))
             {
                 var entries = new System.Collections.Generic.List<(string, SExprBase)>();
                 if (file is not null) entries.Add(("file", new StringValue(file)));
