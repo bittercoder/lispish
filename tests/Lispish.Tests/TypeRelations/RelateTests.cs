@@ -32,7 +32,7 @@ public sealed class RelateTests
     [InlineData("Number", "String", "No")]
     [InlineData("Byte", "Int32", "Yes")]
     [InlineData("String", "Seq", "No")]
-    [InlineData("System.Uri", "System.Text.StringBuilder", "No")]
+    [InlineData("System.Version", "System.Text.StringBuilder", "No")]
     // A name that nothing here has may be an interface that a program declares.
     [InlineData("Named", "Priced", "Maybe")]
     public void ByName(string given, string wanted, string answer) =>
