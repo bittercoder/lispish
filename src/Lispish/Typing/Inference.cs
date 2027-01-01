@@ -586,7 +586,7 @@ internal sealed partial class Inference(ITypeSource source)
     {
         var arguments = call.Rest.ToArray();
         if (call.First is not Symbol head) return null;
-        if (argument == 1 && head.Name is "swap!" or "send" or "send-off" && source.IsLanguage(head))
+        if (argument == 1 && head.Name is "swap!" or "commute!" or "send" or "send-off" && source.IsLanguage(head))
             return GivenByCell(arguments, parameter);
         if (source.CalleeOf(head) is not { } callee) return null;
         var parameters = callee switch
@@ -615,7 +615,10 @@ internal sealed partial class Inference(ITypeSource source)
     // The function that swap! or send is given takes what the cell holds, then the further arguments.
     private Inferred? GivenByCell(SExprBase[] arguments, int parameter)
     {
-        if (parameter > 0) return parameter + 1 < arguments.Length ? TypeOf(arguments[parameter + 1]) : null;
+        if (parameter > 0)
+            return parameter + 1 < arguments.Length && TypeOf(arguments[parameter + 1]) is { } further
+                ? further with { Type = SumTypes.Widened(further.Type) }
+                : null;
         var target = arguments[0];
         if (TypeOf(target) is { } cell && HeldBy(cell.Type) is { } item)
             return cell with { Type = item, Why = $"{Said(target)} holds {Unify.Show(item)}" };

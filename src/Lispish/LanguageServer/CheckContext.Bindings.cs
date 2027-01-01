@@ -222,9 +222,10 @@ internal sealed partial class Server
         private void BindNames(System.Collections.Generic.List<(List Form, bool HeadIsLocal, bool IsStep, TextRange Span)> calls)
         {
             // What each name is bound to, for its type to be worked out from where it is asked.
-            foreach (var (form, headIsLocal, _, _) in calls)
+            foreach (var (form, headIsLocal, isStep, _) in calls)
             {
-                if (form.First is List { Count: >= 3, First: Symbol { Name: "fn" or "lambda" } } called)
+                // A step is written without the value that it is given first.
+                if (!isStep && form.First is List { Count: >= 3, First: Symbol { Name: "fn" or "lambda" } } called)
                     BindCalled(called, form);
                 if (form.First is not Symbol head) continue;
                 var language = !headIsLocal && _typeSource.IsLanguage(head);
@@ -291,12 +292,12 @@ internal sealed partial class Server
         {
             if (BindingList.Items(lambda[1]) is not { } parameters) return;
             var arguments = call.Rest.ToArray();
-            for (var i = 0; i < parameters.Count && i < arguments.Length && !Evaluator.IsRestMarker(parameters[i]); i++)
-                if (parameters[i] is Symbol bound && DeclarationOf(bound) is { } at)
-                {
-                    var argument = arguments[i];
-                    Inference.Bind(at, () => Inference.TypeOf(argument));
-                }
+            for (var i = 0; i < parameters.Count && i < arguments.Length; i++)
+            {
+                // After &optional, &key or &, parameters and arguments no longer pair by place.
+                if (parameters[i] is Symbol { Name: ['&', ..] }) break;
+                BindValue(parameters[i], arguments[i]);
+            }
         }
 
         private FileInfo[]? _loadedWith;

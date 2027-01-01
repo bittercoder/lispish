@@ -38,6 +38,9 @@ internal sealed class AsWritten
     public bool ReachesAdded(TextRange range) =>
         _added.Any(a => range.Start < a.At + a.Length && range.End > a.At);
 
+    /// <summary>Where an offset of the text as it was written is in <see cref="Text"/>.</summary>
+    public int Moved(int offset) => _added.Aggregate(offset, (moved, a) => moved >= a.At ? moved + a.Length : moved);
+
     /// <summary>Where an offset of <see cref="Text"/> is in the text as it was written.</summary>
     public int Written(int offset)
     {

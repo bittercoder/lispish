@@ -62,8 +62,8 @@ internal sealed partial class Server
         }
     }
 
-    // A cast, an as or a pattern of a match that names no type, and a pattern that match has none of the shape of. Each
-    // fails when it runs.
+    // A cast, an as or a pattern of a match or a catch that names no type, and a pattern that match or catch has none of
+    // the shape of. Each fails when it runs.
     private sealed class NamedTypesRule(CheckContext context) : CheckRule(context)
     {
         public override void Run()
@@ -75,6 +75,15 @@ internal sealed partial class Server
                         if (clause.Pattern is not KeywordValue)
                             Pattern(clause.Pattern, span);
 
+            foreach (var (form, headIsLocal, isStep, span) in Judged)
+                if (!headIsLocal && !isStep && !Skipped.Holds(span) && !Thrown.Holds(span)
+                    && form.First is Symbol { Name: "try" } attempt && TypeSource.IsLanguage(attempt))
+                    foreach (var clause in form.Rest.OfType<List>())
+                        // A clause with no name for what is caught is reported by the form's own check.
+                        if (clause is { Count: >= 3, First: Symbol { Name: "catch" } }
+                            && clause[2] is Symbol { Package: null })
+                            CatchPattern(clause[1], span);
+
             foreach (var (form, headIsLocal, _, span) in Judged)
                 if (!headIsLocal && !Skipped.Holds(span) && !Thrown.Holds(span))
                     TypeArgumentsIn(form, span);
@@ -84,6 +93,32 @@ internal sealed partial class Server
                     && !Skipped.Holds(span) && !Thrown.Holds(span) && TypeSource.IsLanguage(conversion)
                     && NoSuchType(type.Name, span))
                     Emit(DotNet.UnknownType(type.Name, type.Position).Diagnostic, type.Position, $"unknown type {type.Name}", "unknown-type");
+        }
+
+        private void CatchPattern(SExprBase pattern, TextRange at)
+        {
+            try
+            {
+                TryForm.CheckExceptionPattern(pattern, symbol =>
+                {
+                    if (DotNet.TryFindType(symbol.Name, out var type)
+                        || (type = BuiltInType.Converted(symbol.Name)) is not null)
+                        // The program's own exception types are not there before it runs, and may be named like .NET's.
+                        return Context.Server._workspace.Files.Any(f => f.Named(symbol.Name).Any()) ? null : type;
+                    // A name in lower case is most likely a variable, and is reported as one that is not defined.
+                    if (symbol.Position.IsKnown && char.IsUpper(symbol.Name[0]) && NoSuchType(symbol.Name, at))
+                    {
+                        Emit(DotNet.UnknownType(symbol.Name, symbol.Position).Diagnostic, symbol.Position,
+                            $"unknown type {symbol.Name}", "unknown-type");
+                    }
+
+                    return null;
+                }, properties: true);
+            }
+            catch (EvalException error) when (error.Position.IsKnown)
+            {
+                Emit(error.Diagnostic, error.Position, error.Detail, "bad-form");
+            }
         }
 
         // The types written in Type<...>:Member, Type:Member<...> and (new Type<...>).
@@ -174,10 +209,7 @@ internal sealed partial class Server
             switch (list.First)
             {
                 case KeywordValue:
-                    var written = new List([new Symbol("list"), .. list]).ToSyntax();
-                    Wrong(list, "a list in a pattern starts with list",
-                        $"match: a list is matched with {written}, got {list.ToSyntax()}",
-                        $"To match a list that starts with {list.First.ToSyntax()}, write {written}.");
+                    Refuse(list);
                     return;
                 // What follows these is a value, not a pattern.
                 case Symbol { Name: "quote" or "==" or "%empty" }:
@@ -203,14 +235,13 @@ internal sealed partial class Server
                     var builtIn = BuiltInType.Named(type.Name) is not null;
                     var unknown = !builtIn && NoSuchType(type.Name, at);
                     if (!unknown && !builtIn) return;
-                    if (parts.Length % 2 == 0 || parts.Where((_, i) => i % 2 == 1).Any(p => p is not KeywordValue))
-                        NotAPattern(list);
+                    if (PatternRefusal.Of(list) is not null) Refuse(list);
                     else if (unknown)
                         Emit(DotNet.UnknownType(type.Name, type.Position).Diagnostic, type.Position,
                             $"unknown type {type.Name}", "unknown-type");
                     return;
                 case StringValue or IntValue:
-                    NotAPattern(list);
+                    Refuse(list);
                     return;
             }
         }
@@ -220,15 +251,12 @@ internal sealed partial class Server
             foreach (var pattern in patterns) Pattern(pattern, at);
         }
 
-        private void NotAPattern(List pattern) =>
-            Wrong(pattern, $"{pattern.ToSyntax()} is not a pattern",
-                $"match: a type pattern is (Type name), got {pattern.ToSyntax()}",
-                "A type pattern is a type and one name, such as (String s).");
-
-        private void Wrong(List pattern, string label, string message, string hint)
+        private void Refuse(List pattern)
         {
-            if (pattern.Position.IsKnown)
-                Emit(new Diagnostic("Unknown pattern")
+            if (!pattern.Position.IsKnown || PatternRefusal.Of(pattern) is not var (label, said, hint)) return;
+            // A run names the form that it is in, where the message does not.
+            var message = said.StartsWith("match: ", StringComparison.Ordinal) ? said : $"match: {said}";
+            Emit(new Diagnostic("Unknown pattern")
                 {
                     Primary = new Label(pattern.Position, label),
                     Text = message,

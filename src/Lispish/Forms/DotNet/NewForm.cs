@@ -22,7 +22,7 @@ internal sealed class NewForm() : BuiltInForm("new")
 
         if (name.Name is "Type" or "type" && !DotNet.TryFindType(context.ExpandAliases(name), out _))
             throw context.BadForm("new expects (new Type argument...)", list);
-        var type = context.FindType(name);
+        var type = ConversionForm.TypeNamed(context, name);
         // A loop, as a delegate made of a method of the context is felt where objects are made often.
         var args = new SExprBase[list.Count - 2];
         var next = 0;

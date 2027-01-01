@@ -48,7 +48,7 @@ public sealed class PlaygroundChecker
 
     /// <summary>What the name at an offset is, or null if there is nothing to say of what is there.</summary>
     public PlaygroundHover? Hover(string source, int offset) =>
-        offset >= 0 && offset < source.Length && _checker.Value.Hover(Brackets.Closed(source), offset) is var (range, markdown)
+        offset >= 0 && offset < source.Length && _checker.Value.Hover(source, offset) is var (range, markdown)
             ? new PlaygroundHover(range.Start, range.End - range.Start, markdown)
             : null;
 

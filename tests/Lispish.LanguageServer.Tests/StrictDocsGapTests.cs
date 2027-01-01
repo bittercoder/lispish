@@ -13,7 +13,19 @@ public sealed class StrictDocsGapTests
     [InlineData("(def total (atom 0)) (swap! total (fn [n x] (+ n x)) 2)")]
     [InlineData("(def total (agent 0)) (send total (fn [n] (/ n 0)))")]
     [InlineData("((fn [a b] (+ a b)) 1 2)")]
+    [InlineData("(def total (atom 0)) (swap! total (fn [n] (if (> n 0) n 0))) (+ 1 (deref total))")]
+    [InlineData("(def total (atom 0)) (swap! total (fn [n] (identity n))) (+ 1 (deref total))")]
+    [InlineData("(defn bump [(t :type (TRef Integer))] (dosync (commute! t (fn [n] (+ n 1)))))")]
+    [InlineData("(defunion shape (circle r) (square w)) ((fn [s] (match s (circle r) r (square w) w)) (circle 1))")]
     public void Nothing_is_unknown(string program) => Assert.Empty(Found(program));
+
+    [Fact]
+    public void A_step_is_not_given_the_arguments_that_are_written() =>
+        Assert.DoesNotContain(Found("(-> \"x\" ((fn [a b] (str (count a) b)) 1))"), m => m.Contains("Integer"));
+
+    [Fact]
+    public void Arguments_after_optional_are_not_paired_by_place() =>
+        Assert.DoesNotContain(Found("((fn [a &optional b c] (count b)) 1 \"two\" 3)"), m => m.Contains("Integer"));
 
     [Theory]
     [InlineData("(def total (atom 0)) (swap! total (fn [s] (count s)))")]
