@@ -144,7 +144,7 @@ internal sealed partial class Inference
             // What decides it is given back, so it is a Boolean only where every part is.
             case "and" or "or" when parts.Length > 1:
                 var decided = parts.Skip(1).Select(TypeOf).ToList();
-                result = decided.All(d => d?.Type.Equals(new NamedType("Boolean")) ?? false) ? new(new NamedType("Boolean")) : null;
+                result = decided.All(d => d is not null && (d.Type.Equals(Never) || d.Type.Equals(new NamedType("Boolean")))) ? new(new NamedType("Boolean")) : null;
                 return true;
             case "do":
                 result = Last(parts[1..]);

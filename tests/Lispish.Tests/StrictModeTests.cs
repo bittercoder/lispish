@@ -36,6 +36,16 @@ public sealed class StrictModeTests
         Assert.Empty(Errors(File.ReadAllText(System.IO.Path.Combine(root!, "src/Lispish/lib/core", name + ".lsp"))));
     }
 
+    // The types added for strict mode are checked when these run.
+    [Theory]
+    [InlineData("(sort-by inc nil)")]
+    [InlineData("(sort-by inc > nil)")]
+    public void A_typed_library_still_takes_nil(string source)
+    {
+        using var evaluator = new Evaluator();
+        Assert.Equal("()", evaluator.EvalAll(source).ToSyntax());
+    }
+
     [Theory]
     [InlineData("(defn f [x] (check-arg x (number? x) \"a number\") (inc x))")]
     [InlineData("(defn f [x] (check-arg x (matches? Number x) \"a number\") (let [] (inc x)))")]
@@ -45,6 +55,7 @@ public sealed class StrictModeTests
     [InlineData("(defn f [x] :returns Boolean (if (hash-map? x) (empty? (keys x)) false))")]
     [InlineData("(defn f [x] :returns Boolean (not (and (number? x) (neg? x))))")]
     [InlineData("(defn f [x] :returns Boolean (not (or (nil? x) (pid? x))))")]
+    [InlineData("(defn f [x] :returns Boolean (not (or (nil? x) (raise-error \"x\"))))")]
     public void A_checked_argument_has_the_type_that_was_asked_of_it(string source) =>
         Assert.Empty(Errors(source));
 

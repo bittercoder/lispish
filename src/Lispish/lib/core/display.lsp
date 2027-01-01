@@ -122,10 +122,10 @@
   "Makes every value for which (test value) is true displayable, as the bundle that (bundle value) gives; registering the same bundle function again replaces it. The test must not throw. For values that are plain data and so have no type to extend Displayable for."
   [test bundle] :returns (or Seq nil)
   (swap! %display-hooks
-         (fn [(hooks :type Seq)] (append (filter (fn [(hook :type Seq)] (not (equals (second hook) bundle))) hooks) (list (list test bundle))))))
+         (fn [(hooks :type (or Seq nil))] (append (filter (fn [(hook :type (or Seq nil))] (not (equals (second hook) bundle))) hooks) (list (list test bundle))))))
 
 (defn %display-hook [value] :returns (or Seq nil)
-  (first (filter (fn [(hook :type Seq)] ((first hook) value)) (expect Seq (deref %display-hooks)))))
+  (first (filter (fn [(hook :type (or Seq nil))] ((first hook) value)) (expect (or Seq nil) (deref %display-hooks)))))
 
 (defn %displayable? [value] :returns Boolean (or (some? (%display-hook value)) (satisfies? Displayable value)))
 
@@ -141,7 +141,7 @@
 ; The forms other than the plain text, by name, but with the images last: an image is a picture of what the others
 ; describe, so a host that can draw the description (a page, which draws Mermaid) takes the first, and one that is
 ; given pictures only (a terminal) takes them.
-(defn %display-order [(keys :type Seq)] :returns Seq
+(defn %display-order [(keys :type (or Seq nil))] :returns (or Seq nil)
   (let [images (filter (fn [k] (.StartsWith k "image/")) keys)]
     (concat (sort (filter (fn [k] (not (.StartsWith k "image/"))) keys)) (sort images))))
 

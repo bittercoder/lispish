@@ -75,7 +75,7 @@
         (and (list? test) (equals (first test) '<!)) (nth 1 test)
         true test))
 
-(defn %select-default? [(clause :type Seq)] :returns Boolean
+(defn %select-default? [(clause :type (or Seq nil))] :returns Boolean
   (equals (first clause) :default))
 
 ; The code for a clause's body, with the clause's binding naming the value, and the channel if it is a [value channel] pair.
@@ -103,9 +103,9 @@
         (or (equals (first clause) '<!) (equals (first clause) '>!))
         (%select-fail clause "this is an operation, not a clause around one")
         (< (count clause) 2) (%select-fail clause "this has no name for the value")
-        (and (list? (first clause)) (equals (first (expect Seq (first clause))) '>!) (not (= (count (expect Seq (first clause))) 3)))
+        (and (list? (first clause)) (equals (first (expect (or Seq nil) (first clause))) '>!) (not (= (count (expect (or Seq nil) (first clause))) 3)))
         (%select-fail (first clause) ">! takes a channel and a value")
-        (and (list? (first clause)) (equals (first (expect Seq (first clause))) '<!) (not (= (count (expect Seq (first clause))) 2)))
+        (and (list? (first clause)) (equals (first (expect (or Seq nil) (first clause))) '<!) (not (= (count (expect (or Seq nil) (first clause))) 2)))
         (%select-fail (first clause) "<! takes a channel")
         (not (%select-named? (second clause)))
         (%select-fail (second clause) "this is not a name for the value, or [value channel]")
@@ -122,7 +122,7 @@
         clauses (if priority? (rest forms) forms)
         _ (doseq [c clauses] (%select-check c))
         default (first (filter %select-default? clauses))
-        operations (filter (fn [(c :type Seq)] (not (%select-default? c))) clauses)
+        operations (filter (fn [(c :type (or Seq nil))] (not (%select-default? c))) clauses)
         defaults (filter %select-default? clauses)
         result (gensym "select")
         chosen (gensym "chosen")]
@@ -133,5 +133,5 @@
                                  ~@(if (some? default) '(:default nil) '())))
            ~chosen (nth 0 ~result)]
        (cond
-        ~@(apply concat (map (fn [i (c :type Seq)] `((equals ~chosen ~i) ~(%select-body (second c) result (rest (rest c))))) (range (count operations)) operations))
-        true ~(if (some? default) `(do ~@(rest (expect Seq default))) `(throw (new System.InvalidOperationException "select: no clause was chosen")))))))
+        ~@(apply concat (map (fn [i (c :type (or Seq nil))] `((equals ~chosen ~i) ~(%select-body (second c) result (rest (rest c))))) (range (count operations)) operations))
+        true ~(if (some? default) `(do ~@(rest (expect (or Seq nil) default))) `(throw (new System.InvalidOperationException "select: no clause was chosen")))))))

@@ -7,7 +7,7 @@
 ; Takes from the channel and delivers to the pid, until the channel closes, the target ends, or the pump is stopped.
 ; The control channel gets the exit signals of the owner and the pump's stop, and the down message of the target. A
 ; failure to take is the channel's error; delivering does not fail, as sending to an ended process does nothing.
-(defn-async %forward-loop [(ch :type Chan) (control :type Chan) (deliver :type Function)] :returns Seq
+(defn-async %forward-loop [(ch :type Chan) (control :type Chan) (deliver :type Function)] :returns (or Seq nil)
   (let [step (expect Seq
                      (try
                        (select :priority
@@ -23,7 +23,7 @@
   (let [control (mailbox->chan '(:down :exit))
         deliver (%forward-deliver pid tell?)]
     (monitor pid)
-    (let [step (expect Seq (await (%forward-loop ch control deliver)))]
+    (let [step (expect (or Seq nil) (await (%forward-loop ch control deliver)))]
       (cond
        (equals (first step) :closed)
        (do (when (?? on-close false) (deliver (list :channel-closed ch))) :normal)

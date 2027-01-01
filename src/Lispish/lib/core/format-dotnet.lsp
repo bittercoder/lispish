@@ -5,7 +5,7 @@
 ; The culture is the invariant one, as for the other ways of formatting, unless one comes first.
 (defn %format-provider? [x] (not (equals (as System.IFormatProvider x) nil)))
 
-(defn %format-with [culture control (args :type Seq)] :returns String
+(defn %format-with [culture control (args :type (or Seq nil))] :returns String
   ; .NET takes a single null to be no arguments at all, so nil is given as the empty text it would show as
   (try
     (apply System.String:Format culture control (map (fn [x] (if (equals x nil) "" x)) args))
@@ -29,14 +29,14 @@
   (%format-with culture control args))
 
 (defn %interpolation-pairs [bindings] :returns nil
-  (let [items (expect Seq (%list-items bindings))]
+  (let [items (expect (or Seq nil) (%list-items bindings))]
     (when (= (mod (count items) 2) 1)
       (let [name (pr-str (first (reverse items)))]
         (%syntax-error bindings "Missing value" (str "$: " name " has no value") (str name " is the last, with no value")
                        "Write a value after each name, as in ($ [name \"sam\"] \"Hello {name}\").")))))
 
 ; What comes before the template: (bindings culture), where culture is a list of one expression or of none.
-(defn %interpolation-options [(options :type Seq) bindings culture] :returns Seq
+(defn %interpolation-options [(options :type (or Seq nil)) bindings culture] :returns (or Seq nil)
   (if (empty? options)
       (list bindings culture)
       (let [option (first options)]
@@ -65,7 +65,7 @@
     (unless (string? template) (%format-fail "$: the template must be a string, got " (pr-str template)))
     (let [options (%interpolation-options (reverse (rest backwards)) (list) (list))
           read (%read-interpolation template)
-          call (if (empty? (expect Seq (second options)))
+          call (if (empty? (expect (or Seq nil) (second options)))
                    `(format ~@read)
-                   `(%format-in ~@(expect Seq (second options)) ~@read))]
-      (if (empty? (expect Seq (first options))) call `(let [~@(expect Seq (first options))] ~call)))))
+                   `(%format-in ~@(expect (or Seq nil) (second options)) ~@read))]
+      (if (empty? (expect (or Seq nil) (first options))) call `(let [~@(expect (or Seq nil) (first options))] ~call)))))

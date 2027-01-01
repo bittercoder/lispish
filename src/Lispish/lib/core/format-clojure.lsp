@@ -11,10 +11,10 @@
 
 (defmethod net-format [spec (x ratio)] (net-format spec (double x)))
 
-(defn %needs-integer [name x] :returns Integer
+(defn %needs-integer [name x] :returns Any
   (if (integer? x) x (%format-fail "cj-format: " name " needs an integer, got " (pr-str x))))
 
-(defn %needs-number [name x] :returns Number
+(defn %needs-number [name x] :returns Any
   (if (number? x) x (%format-fail "cj-format: " name " needs a number, got " (pr-str x))))
 
 ; The digits of a number that is not negative, in a radix up to 16, in front of those already found. Written here
@@ -45,16 +45,16 @@
     "S" (.ToUpperInvariant (%format-value "s" commas precision x))
     "c" (str x)
     "d" (net-format (if commas "N0" "D") (%needs-integer "%d" x))
-    "x" (%java-radix (%needs-integer "%x" x) 16)
-    "X" (.ToUpperInvariant (%java-radix (%needs-integer "%X" x) 16))
-    "o" (%java-radix (%needs-integer "%o" x) 8)
+    "x" (%java-radix (expect Integer (%needs-integer "%x" x)) 16)
+    "X" (.ToUpperInvariant (%java-radix (expect Integer (%needs-integer "%X" x)) 16))
+    "o" (%java-radix (expect Integer (%needs-integer "%o" x)) 8)
     "b" (if (not (or (equals x nil) (equals x false))) "true" "false")
     "f" (net-format (str (if commas "N" "F") (?? precision 6)) (%needs-number "%f" x))
     "e" (net-format (str "0." (.PadLeft "" (?? precision 6) \0) "e+00") (%needs-number "%e" x))
     (%format-fail "cj-format: unknown directive %" conversion)))
 
 ; One directive, such as "%-8.2f". Returns what it writes and the arguments it has left.
-(defn %format-directive [directive (args :type Seq) control] :returns Seq
+(defn %format-directive [directive (args :type (or Seq nil)) control] :returns (or Seq nil)
   (let [match (System.Text.RegularExpressions.Regex:Match directive "^%([-+0,]*)(\\d*)(?:\\.(\\d+))?([A-Za-z%])$")
         group (fn [(n :type Integer)] (.Value (first (drop n (.Groups match)))))]
     (cond (not (.Success match)) (%format-fail "cj-format: incomplete directive in " (pr-str control))
@@ -73,7 +73,7 @@
                   (rest args))))))
 
 ; Splitting on the directives leaves them at the odd places, between the text to keep.
-(defn %format-pieces [(pieces :type Seq) (args :type Seq) out control] :returns String
+(defn %format-pieces [(pieces :type (or Seq nil)) (args :type (or Seq nil)) out control] :returns String
   (let [text (first pieces)]
     (when (.Contains text "%") (%format-fail "cj-format: incomplete directive in " (pr-str control)))
     (.Append out text)
@@ -81,13 +81,13 @@
         (.ToString out)
         (let [done (%format-directive (second pieces) args control)]
           (.Append out (first done))
-          (%format-pieces (rest (rest pieces)) (expect Seq (second done)) out control)))))
+          (%format-pieces (rest (rest pieces)) (expect (or Seq nil) (second done)) out control)))))
 
 ; (cj-format "%s is %d" name age)
 (defn cj-format
   "Formats the arguments with Clojure-style % directives, such as (cj-format \"%s is %d\" name age)."
   [control & args] :returns String
-  (%format-pieces (drop 0 (expect Seq (System.Text.RegularExpressions.Regex:Split control "(%[-+0,]*\\d*(?:\\.\\d+)?[A-Za-z%])")))
+  (%format-pieces (drop 0 (expect (or Seq nil) (System.Text.RegularExpressions.Regex:Split control "(%[-+0,]*\\d*(?:\\.\\d+)?[A-Za-z%])")))
                   args
                   (new System.Text.StringBuilder)
                   control))

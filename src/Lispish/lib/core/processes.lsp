@@ -4,13 +4,13 @@
 (defn %server? [x] :returns Boolean (or (pid? x) (keyword? x)))
 
 ; The clauses of a receive as a match that says whether a message fits one: each result is true, and nothing else is false.
-(defn %receive-accepting [(parsed :type Seq)] :returns Seq
-  (concat (expect Seq (apply concat (map (fn [(clause :type Seq)]
-                               (concat (list (first clause))
-                                       (let [guard (expect Seq (nth 2 clause))]
-                                         (if (empty? guard) (list) (list :when (first guard))))
-                                       (list `(fn-async [] "%helper" ~(second clause)))))
-                             parsed)))
+(defn %receive-accepting [(parsed :type (or Seq nil))] :returns (or Seq nil)
+  (concat (expect (or Seq nil) (apply concat (map (fn [(clause :type (or Seq nil))]
+                                                    (concat (list (first clause))
+                                                            (let [guard (expect (or Seq nil) (nth 2 clause))]
+                                                              (if (empty? guard) (list) (list :when (first guard))))
+                                                            (list `(fn-async [] "%helper" ~(second clause)))))
+                                                  parsed)))
           (if (any? %match-else? parsed) (list) (list :else false))))
 
 ; (receive pattern result... [(after milliseconds body...)]) waits, in a process, for the first message that a pattern
@@ -21,7 +21,7 @@
 ; A timeout written any other way would be read as a pattern, and the receive would wait for ever. The clauses are
 ; walked as they are read, a pattern, perhaps a guard, and a result, since :after is a message like any other when it is
 ; a pattern. It is taken for a timeout when the time and perhaps what to do are all that is left.
-(defn %receive-check-timeout [(clauses :type Seq)] :returns nil
+(defn %receive-check-timeout [(clauses :type (or Seq nil))] :returns nil
   (unless (empty? clauses)
     (let [form (first clauses)
           following (rest clauses)
@@ -48,24 +48,24 @@
         timed? (and (list? final) (not (empty? final)) (symbol? (first final)) (equals (str (first final)) "after")
                     (odd? (count clauses)))
         arms (if timed? (take (- (count clauses) 1) clauses) clauses)
-        milliseconds (if timed? (second (expect Seq final)) nil)
-        after-body (if timed? (rest (rest (expect Seq final))) '())
+        milliseconds (if timed? (second (expect (or Seq nil) final)) nil)
+        after-body (if timed? (rest (rest (expect (or Seq nil) final))) '())
         message (gensym "message")
         each (gensym "each")]
-    (when (any? (fn [(clause :type Seq)]
-                  (let [guard (expect Seq (nth 2 clause))]
+    (when (any? (fn [(clause :type (or Seq nil))]
+                  (let [guard (expect (or Seq nil) (nth 2 clause))]
                     (and (not (empty? guard)) (awaits? (first guard)))))
-                (expect Seq (%match-clauses arms "receive")))
+                (expect (or Seq nil) (%match-clauses arms "receive")))
       (%union-fail "receive" "a guard cannot await, as it is run for each message that comes in"))
-    (when (and timed? (< (count (expect Seq final)) 2)) (raise-error "receive: after expects (after milliseconds body...)"
-                                                        :title "Missing timeout" :label "this after says nothing of how long to wait"
-                                                        :hint "Give the milliseconds and what to do then, as in (receive x x (after 1000 :nothing))."))
+    (when (and timed? (< (count (expect (or Seq nil) final)) 2)) (raise-error "receive: after expects (after milliseconds body...)"
+                                                                              :title "Missing timeout" :label "this after says nothing of how long to wait"
+                                                                              :hint "Give the milliseconds and what to do then, as in (receive x x (after 1000 :nothing))."))
     (when (and (not timed?) (empty? arms)) (raise-error "receive: needs a pattern to wait for, or an after"
                                                         :title "Nothing to receive" :label "there is nothing to wait for"
                                                         :hint "Give a pattern and its result, as in (receive (list :done x) x)."))
     (if (empty? arms)
         `(do (await (receive-message (fn [~each] false) ~milliseconds)) ~@after-body)
-        (let [parsed (expect Seq (%match-clauses arms "receive"))
+        (let [parsed (expect (or Seq nil) (%match-clauses arms "receive"))
               accept `(fn [~each] "%helper" (match ~each ~@(%receive-accepting parsed)))
               ; What is accepted is the result of the clause that fits, as a function: the patterns and guards have been run
               ; once, for the message, and what is left is to run it.
@@ -109,14 +109,14 @@
 
 (defn-async %ask [(server :type (or Pid Keyword)) request timeout] :returns Any
   (if (%in-process?)
-      (%call-answer (expect Seq (await (%call server request timeout))))
+      (%call-answer (expect (or Seq nil) (await (%call server request timeout))))
       (let [answer (promise-chan)]
         (spawn (fn-async []
                  (try (let [said (await (%call server request timeout))]
                         (>! answer (vector true said)))
                    (catch System.Exception e (>! answer (vector false e))))))
         (let [outcome (<! answer)]
-          (if (nth 0 outcome) (%call-answer (expect Seq (nth 1 outcome))) (%call-failed (nth 1 outcome)))))))
+          (if (nth 0 outcome) (%call-answer (expect (or Seq nil) (nth 1 outcome))) (%call-failed (nth 1 outcome)))))))
 
 ; What stopped the process that was asking for a caller outside one, raised again for that caller.
 (defn %call-failed [e] :returns Any
@@ -127,7 +127,7 @@
 ; What %call gives: the server's answer, or why it ended without one. The error is raised here, by whoever asked, so that
 ; it is shown the same from inside a process and outside one. The reason a server crashed ends in where it did, which the
 ; report of the crash shows, so it is left out.
-(defn %call-answer [(outcome :type Seq)] :returns Any
+(defn %call-answer [(outcome :type (or Seq nil))] :returns Any
   (if (nth 0 outcome)
       (nth 1 outcome)
       (let [message (str "call: the server ended before it answered: "

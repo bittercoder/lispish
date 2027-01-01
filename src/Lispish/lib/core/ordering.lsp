@@ -28,18 +28,18 @@
         (check-arg more (%seqable? (first more)) "a collection" :hint (%collection-hint (first more)))))
   (let [before? (if (empty? more) ordered? x)
         items (if (empty? more) x (first more))
-        merge (fn [(a :type Seq) (b :type Seq) (done :type Seq)]
+        merge (fn [(a :type (or Seq nil)) (b :type (or Seq nil)) (done :type (or Seq nil))]
                 (cond (empty? a) (concat (reverse done) b)
                       (empty? b) (concat (reverse done) a)
                       (before? (first b) (first a)) (merge a (rest b) (cons (first b) done))
                       :else (merge (rest a) b (cons (first a) done))))
-        split (fn [(xs :type Seq)]
+        split (fn [(xs :type (or Seq nil))]
                 (if (<= (count xs) 1)
                     xs
                     (let [half (/ (count xs) 2)
                           middle (int half)]
                       (merge (split (take middle xs)) (split (drop middle xs)) (list)))))]
-    (let [all (expect Seq (apply list (cached-seq items)))]
+    (let [all (expect (or Seq nil) (apply list (cached-seq items)))]
       (if (empty? more)
           (try (apply list (split all))
             (catch System.Exception e (%sort-refused all x e)))
@@ -57,11 +57,11 @@
         (do (check-arg x (%function? x) "a function that says whether one key comes before another")
           (check-arg more (%seqable? (first more)) "a collection" :hint (%collection-hint (first more)))))
     (map second
-         (sort (fn [(a :type Seq) (b :type Seq)] (before? (first a) (first b)))
-               (map (fn [item] [(key item) item]) (expect Seq items))))))
+         (sort (fn [(a :type (or Seq nil)) (b :type (or Seq nil))] (before? (first a) (first b)))
+               (map (fn [item] [(key item) item]) (expect (or Seq nil) items))))))
 
 ; What sort's own ordering refuses is the items given, so it is they that are marked.
-(defn %sort-refused [(all :type Seq) x e] :returns Any
+(defn %sort-refused [(all :type (or Seq nil)) x e] :returns Any
   (let [odd (first (filter (fn [item] (not (%comparable? (first all) item))) all))]
     (raise-error (str "cannot order " (pr-str (first all)) " and " (pr-str odd))
                  :title "Values that cannot be ordered" :blame x :label "these cannot be put in order"
