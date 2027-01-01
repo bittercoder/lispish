@@ -1,7 +1,7 @@
 # Functions for C# developers
 
-A Lispish function is like a method without a class or types. [Functions](functions.md) covers parameters, docstrings
-and scope.
+A Lispish function is like a method without a class, whose [types](csharp-types.md) are optional.
+[Functions](functions.md) covers parameters, docstrings and scope.
 
 ```compare csharp
 double Area(double width, double height)
