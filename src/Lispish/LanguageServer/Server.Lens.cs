@@ -102,7 +102,7 @@ internal sealed partial class Server
 
     // What a call can name: a function or macro, or a record's constructor.
     private static Definition? FunctionNamed(FileInfo file, string name) =>
-        file.Definitions.FirstOrDefault(d => d.Name == name && d.SymbolKind is 12 or 23);
+        file.Named(name).FirstOrDefault(d => d.SymbolKind is 12 or 23);
 
     private JsonNode? PrepareCallHierarchy(JsonNode? parameters)
     {

@@ -378,10 +378,10 @@ public class AnalysisDiagnosticsTests
         Assert.Contains(first, n => (string?)n["uri"] == ws.UriOf("main.lsp"));
         // Only the body changes: the next thing published is lib's own, and a later signature change republishes main.
         client.Open(ws.UriOf("lib.lsp"), "(module lib (export twice))\n(defn twice [x] (* x 2))");
+        Assert.Equal(ws.UriOf("lib.lsp"), (string?)client.Notification("textDocument/publishDiagnostics")["uri"]);
         client.Open(ws.UriOf("lib.lsp"), "(module lib (export twice))\n(defn twice [x y] (* x y))");
-        var after = new[] { client.Notification("textDocument/publishDiagnostics"), client.Notification("textDocument/publishDiagnostics"),
-            client.Notification("textDocument/publishDiagnostics") };
-        Assert.Equal([ws.UriOf("lib.lsp"), ws.UriOf("lib.lsp"), ws.UriOf("main.lsp")], after.Select(n => (string?)n["uri"]));
+        var after = new[] { client.Notification("textDocument/publishDiagnostics"), client.Notification("textDocument/publishDiagnostics") };
+        Assert.Equal([ws.UriOf("lib.lsp"), ws.UriOf("main.lsp")], after.Select(n => (string?)n["uri"]));
     }
 
     [Fact]

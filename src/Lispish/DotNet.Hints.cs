@@ -8,8 +8,11 @@ internal static partial class DotNet
     [GeneratedRegex(@"#\d+")]
     private static partial Regex DefinitionNumber();
 
-    internal static EvalException UnknownType(string name, SourcePosition at) =>
-        new($"Unknown .NET type: {name}", at)
+    internal static EvalException UnknownType(string name, SourcePosition at)
+    {
+        // A record that is a type argument is found by its name and a number, which the program did not write.
+        name = DefinitionNumber().Replace(name, "");
+        return new($"Unknown .NET type: {name}", at)
         {
             Explain = where =>
             {
@@ -28,6 +31,7 @@ internal static partial class DotNet
                 };
             }
         };
+    }
 
     // The generic types of a short name that take these type arguments, each written in full with them.
     private static IReadOnlyList<string> GenericTypesNamed(string name, IReadOnlyList<string> arguments) =>
@@ -60,6 +64,7 @@ internal static partial class DotNet
                 var (hint, near) = MemberHint(type, name, isStatic);
                 return new Diagnostic("Unknown member")
                 {
+                    Primary = new Label(default, $"{NameOf(type)} has no {name}"),
                     Text = $"{NameOf(type)} has no public {(isStatic ? "static" : "instance")} member named {name}.",
                     Hint = hint,
                     Fixes = FixEdits.Renames(where, name, near)
@@ -103,7 +108,7 @@ internal static partial class DotNet
                     Expected = signatures.Count == 0 ? null : string.Join('\n', signatures),
                     ActualIntro = "But it was given:",
                     Actual = $"({string.Join(' ', args.Select(a => IsAboveChar(a) ? "Rune" : Blame.TypeName(a)))})",
-                    Primary = refusal is { } refused ? new Label(default, refused.Label) : null,
+                    Primary = new Label(default, refusal?.Label ?? $"{DefinitionNumber().Replace(name, "")} does not take these arguments"),
                     Hint = high
                         ? "A character above FFFF does not fit in a .NET char, so it is given as a System.Text.Rune."
                         : refusal?.Hint

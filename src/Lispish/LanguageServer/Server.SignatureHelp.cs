@@ -43,7 +43,7 @@ internal sealed partial class Server
             return null;
         if (ProtocolText.Find(origin.File.Text, Syntax.Of(origin.File.Text), origin.Name) is { } declared)
             return declared.Signature;
-        if (origin.File.Definitions.FirstOrDefault(d => d.Name == origin.Name && d.SymbolKind is Definitions.Function or Definitions.Struct) is not { } imported
+        if (origin.File.Named(origin.Name).FirstOrDefault(d => d.SymbolKind is Definitions.Function or Definitions.Struct) is not { } imported
             || SignatureOfDefinition(origin.File.Text, imported) is not { } its)
             return null;
         // A built-in module's function is named as it is written here.

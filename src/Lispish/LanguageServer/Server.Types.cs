@@ -14,7 +14,7 @@ internal sealed partial class Server
     private Inferred? WrongTypes(FileInfo file, string text, SourceLists lists, Syntax syntax,
         Dictionary<int, SymbolResolver.Use> byStart, SymbolResolver resolver, Spans opaque, ProgramNames names,
         List<Finding> findings, HashSet<(TextRange, string, string)> seen, Dictionary<int, TypeExpr> worked,
-        Func<Inference, SourceLists, Inferred?>? question = null)
+        Func<CheckContext, SourceLists, Inferred?>? question = null)
     {
         // A question is of the types alone, whatever mode its file is in.
         var policy = question is null && SeverityOf("strict", Error) > 0 && IsStrict(file, text, lists)
@@ -22,14 +22,14 @@ internal sealed partial class Server
             : Policy.Loose;
         var context = new CheckContext(this, file, text, lists, syntax, byStart, resolver, opaque, names, findings, seen,
             new Judgements(policy, OnJudged));
-        context.Read();
-        if (question is not null) return question(context.Inference, lists);
+        context.Read(asking: question is not null);
+        if (question is not null) return question(context, lists);
 
         context.Prepare();
         // What is found is listed in the order that these find it.
         CheckRule[] rules =
         [
-            new ExpectedTypesRule(context), new NamedTypesRule(context), new ConditionsRule(context), new CallsRule(context), new AssignmentsRule(context),
+            new ExpectedTypesRule(context), new NamedTypesRule(context), new ConditionsRule(context), new CallsRule(context), new MembersRule(context), new AssignmentsRule(context),
             new ResultsRule(context), new ShapesRule(context), new WrittenTypesRule(context), new WorkedTypesRule(context),
             new LanguageClauseRule(context), new UnknownsRule(context), new MatchesRule(context)
         ];

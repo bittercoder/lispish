@@ -16,9 +16,9 @@ internal sealed partial class Server
         public System.Collections.Generic.List<(Symbol Name, List Form)> ValueDefinitions { get; } = [];
 
         // Each definition of the document, for the names of its types and its defaults.
-        private void ReadDefinitions()
+        private void ReadDefinitions(IReadOnlyList<SymbolResolver.Call> calls)
         {
-            foreach (var (written, _, _, _) in resolver.Calls)
+            foreach (var (written, _, _, _) in calls)
             {
                 if (!written.Position.IsKnown) continue;
                 var start = _index.Offset(written.Position);

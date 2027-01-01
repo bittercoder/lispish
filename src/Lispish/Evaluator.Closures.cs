@@ -114,7 +114,7 @@ public sealed partial class Evaluator
             : ReadRules(declaration, names, required, rest ? required + optional : -1, declared, typeVariables, name);
 
         var returns = result is null ? null : ReadDeclared(TheResult, result, result, env, running, named, variables);
-        if (returns?.Type.Match is { } match)
+        if (returns?.Type.Spelling.Match is { } match)
         {
             var taken = names.Select(n => n.TrimEnd()).ToList();
             var matched = taken.IndexOf(match.Parameter);

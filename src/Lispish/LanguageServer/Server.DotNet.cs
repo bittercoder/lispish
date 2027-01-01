@@ -47,7 +47,7 @@ internal sealed partial class Server
 
     // Whether a document defines something of that name, which would stand in the way of a framework type of it.
     private bool DefinedHere(FileInfo file, string name) =>
-        file.Definitions.Any(d => d.Name == name) || _crossFile.OriginOf(file, name) is not null;
+        file.Named(name).Any() || _crossFile.OriginOf(file, name) is not null;
 
     // The static members of a class that a name means, if it is one defclass without a base class that could add more.
     private HashSet<string>? ClassOf(FileInfo file, string name)
