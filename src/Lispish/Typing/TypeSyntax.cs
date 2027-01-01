@@ -5,7 +5,7 @@ namespace Lispish;
 // Reads a type as a program writes it, and the ":type T" that ends an annotated parameter.
 internal static class TypeSyntax
 {
-    internal static readonly string[] Operators = ["or", "and", "one-of", "suggest", "where", "Integer", "Number", "String", "List", "Vector", "Set", "LazySeq", "Array", "Seq", "Map", "Tuple", "fn", "Optional",
+    internal static readonly string[] Operators = ["or", "and", "one-of", "suggest", "where", "Integer", "Number", "String", "List", "Vector", "Set", "LazySeq", "Array", "Seq", "Map", "Atom", "TRef", "Task", "Tuple", "fn", "Optional",
         .. ComputedTypes.Operators, MatchType.Word, MatchArg.Word];
 
     public static bool IsTypeKeyword(SExprBase item) => item is KeywordValue { Name: "type" };
@@ -96,6 +96,8 @@ internal static class TypeSyntax
                     return Bounded(named(head), list, rest, naming);
                 if (head.Name is "List" or "Vector" or "Set" or "LazySeq" or "Array" or "Seq" or "Map")
                     return Applied(head, list, rest, naming);
+                if (Holds(head.Name) && rest is not [] && IsBuiltInHolder(naming.Named, head))
+                    return Applied(head, list, rest, naming);
                 // A constraint of the program's own may narrow any other type.
                 if (rest is [KeywordValue, ..] && (char.IsUpper(head.Name[0]) || head.Name.Contains('.')))
                     return Bounded(named(head), list, rest, naming);
@@ -106,6 +108,21 @@ internal static class TypeSyntax
             default:
                 throw Bad($"expected a type, got {written.ToSyntax()}", written.Position, "this is not a type",
                     "Write the name of a type, such as String or Integer.");
+        }
+    }
+
+    private static bool Holds(string head) => head is "Atom" or "TRef" or "Task";
+
+    // A program's own type may have one of these names, and then the name is that.
+    private static bool IsBuiltInHolder(Func<Symbol, TypeExpr> named, Symbol head)
+    {
+        try
+        {
+            return named(head) is NamedType { Arguments.Count: 0 } meant && (meant.Name == head.Name || meant.Name == TypeNames.Task);
+        }
+        catch (EvalException)
+        {
+            return false;
         }
     }
 

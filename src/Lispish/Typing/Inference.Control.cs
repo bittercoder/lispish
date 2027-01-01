@@ -185,6 +185,12 @@ internal sealed partial class Inference
             case "loop" when parts.Length > 2:
                 result = TypeOf(parts[^1]);
                 return true;
+            case "deref" when parts is [_, var target] && TypeOf(target) is { } cellOf && HeldBy(cellOf.Type) is { } item:
+                result = cellOf with { Type = item, Why = $"{Said(target)} holds {Unify.Show(item)}" };
+                return true;
+            case "await" when parts is [_, var task] && TypeOf(task) is { } awaited && HeldBy(awaited.Type, TypeNames.Task) is { } given:
+                result = awaited with { Type = given, Why = $"{Said(task)} gives {Unify.Show(given)}" };
+                return true;
             case "deref" when parts is [_, Symbol cell] && CellOf(cell) is { } held:
                 result = held;
                 return true;

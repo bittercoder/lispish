@@ -63,6 +63,10 @@ internal static partial class Admit
             case VectorValue vector: return Sequence("Vector", vector.Items);
             case SetValue set: return Sequence("Set", set.Items);
             case MapValue map: return Entries(map.Items.Select(e => (e.Key, e.Value)));
+            case List { Count: > 1, First: Symbol { Name: "atom" or "tref" } head } cell
+                when isLanguage(head) && wanted is NamedType { Name: "Atom" or "TRef", Arguments: [var held] } holder
+                     && holder.Name.Equals(head.Name, StringComparison.OrdinalIgnoreCase):
+                return [new(new(-1), cell[1], held)];
             case List { Count: > 1, First: Symbol head } call:
                 var made = head.Name switch
                 {

@@ -233,10 +233,29 @@ internal sealed partial class Inference
     // What swap! gives, which is what it writes, or else what is known of all that the cell holds.
     private Inferred? Swap(List write)
     {
-        var held = write[1] is Symbol cell ? CellOf(cell) : null;
+        var target = TypeOf(write[1]);
+        var declared = target is not null && HeldBy(target.Type) is { } item ? target with { Type = item } : null;
+        var held = declared ?? (write[1] is Symbol cell ? CellOf(cell) : null);
         var written = Assuming(() => Running(held, write, TypeOf));
+        if (declared is not null)
+        {
+            if (written is not null && Refuses(write, written.Type, declared.Type))
+                Report($"swap!: {Said(write[1])} holds {Unify.Show(declared.Type)}, but {Said(write[2])} gives {Unify.Show(written.Type)}",
+                    PositionOf(write[2], write), $"this gives {Unify.Show(written.Type)}", declared,
+                    $"Give a function that gives {Unify.Show(declared.Type)}, or change what {Said(write[1])} is declared to hold.");
+            return declared;
+        }
+
         return written is null || written.Type.Equals(TypeExpr.Any) ? held : written;
     }
+
+    // What a declared atom or tref holds, or what awaiting a declared task gives; null where that is not said.
+    public static TypeExpr? HeldBy(TypeExpr type, params string[] holders) =>
+        TypeSubstitution.WithoutNil(type) is NamedType { Arguments: [var item], Name: var name }
+        && (holders.Length == 0 ? name is "Atom" or "TRef" : holders.Contains(name))
+        && !item.Equals(TypeExpr.Any)
+            ? item
+            : null;
 
     // Asks of the code that a swap! runs, with what the cell holds standing in for its first argument; null where
     // that cannot be written.
