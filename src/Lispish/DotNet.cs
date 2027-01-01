@@ -178,7 +178,7 @@ internal static partial class DotNet
 
         var found = new Type[arguments.Count];
         for (var i = 0; i < arguments.Count; i++)
-            if (!TryFindType(arguments[i], out found[i]!))
+            if (!TryFindArgument(arguments[i], out found[i]!))
                 return false;
 
         try
@@ -190,6 +190,14 @@ internal static partial class DotNet
         {
             return false;
         }
+    }
+
+    // A type argument may also be written with Lispish's name for it. Integer is then long.
+    public static bool TryFindArgument(string name, out Type type)
+    {
+        if (TryFindType(name, out type)) return true;
+        type = (name == "Integer" ? typeof(long) : BuiltInType.Converted(name))!;
+        return type is not null;
     }
 
     private static bool TryFindLoaded(string name, out Type type)

@@ -186,14 +186,19 @@ public sealed partial class Evaluator
         return Declare(field, written, type, form);
     }
 
-    // A .NET generic type of the record itself, such as List<node> in node, can only be found once the class is made.
-    private static DeclaredType? OfItself(RecordType record, Symbol written, Environment env)
+    // A .NET generic type of the record itself, such as List<node> in node, or of the union that it is a case of, can
+    // only be found once the class is made.
+    private DeclaredType? OfItself(RecordType record, Symbol written, Environment env)
     {
         if (!written.Name.Contains('<')) return null;
         var name = ExpandTypeName(written, env);
-        if (DotNet.GenericOf(name, record.Name, typeof(object)) is null) return null;
-        return new DeclaredType(name, null, new BuiltinFunction(name, (args, _) => Boolean(
-            DotNet.TryConvert(args[0], DotNet.GenericOf(name, record.Name, record.ClrType())!, out DotNet.Converted _))));
+        var space = env.ModuleName ?? "";
+        var self = _pendingUnions.Keys.Where(k => k.Space == space).Select(k => k.Name).Append(record.Name)
+            .FirstOrDefault(n => DotNet.GenericOf(name, n, typeof(object)) is not null);
+        if (self is null) return null;
+        var own = self == record.Name;
+        return new DeclaredType(name, null, new BuiltinFunction(name, (args, _) => Boolean(DotNet.TryConvert(args[0],
+            DotNet.GenericOf(name, self, own ? record.ClrType() : record.UnionClass!(self)!)!, out DotNet.Converted _))));
     }
 
     private readonly ConcurrentDictionary<(string Space, string Name), bool> _pendingUnions = new();
@@ -245,7 +250,8 @@ public sealed partial class Evaluator
         if (BuiltInType.All.ContainsKey(written)) return true;
         if (TypeNames.TrySplitGeneric(written, out _, out var arguments)
             && BuiltInType.All.ContainsKey(WithoutTypeArguments(written)))
-            return arguments.All(a => NamesAType(a, env));
+            return arguments.Count == BuiltInType.ArgumentCount(WithoutTypeArguments(written))
+                   && arguments.All(a => NamesAType(a, env));
         return DotNet.TryFindType(ExpandArgument(written, env, null, null), out _);
     }
 

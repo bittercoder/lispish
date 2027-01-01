@@ -14,8 +14,19 @@ internal sealed partial class Server
         bool Hidden(TextRange range) => opaque.Holds(range);
 
         foreach (var use in uses.Where(u => !u.IsLocal && !u.IsDeclaration && u.Kind == UseKind.Code && IsSystemType(u.Name)))
-            if (!Hidden(use.Range) && !DefinedHere(file, use.Name) && !FrameworkType(use.Name, out _))
+        {
+            if (Hidden(use.Range) || DefinedHere(file, use.Name) || FrameworkType(use.Name, out _)) continue;
+            // Type.Member is read as a static member, and what follows it is checked with the other chains.
+            if (Evaluator.DotParts(use.Name) is { } parts && StaticStart(parts) is var (owner, member))
+            {
+                var name = parts[member].Text;
+                if (DotNet.StaticMembers(owner, name).Length == 0)
+                    add(use.Range, $"'{DotNet.NameOf(owner)}' has no public static member '{name}'", Warning, "unknown-member",
+                        advice: Advice.Near(name, DotNet.MemberHint(owner, name, true).Near));
+            }
+            else
                 add(use.Range, $"'{use.Name}' is not a .NET type", Warning, "unknown-type", advice: AdviseType(use.Name));
+        }
 
         foreach (var qualified in resolver.QualifiedNames)
         {
@@ -35,6 +46,19 @@ internal sealed partial class Server
                 add(qualified.Range, $"'{qualified.Type}' has no static member '{member}'", Warning, "unknown-member",
                     advice: Advice.Near(member, Suggest.Similar(member, statics)));
         }
+    }
+
+    // The type that the longest start of a dotted name is, and the part after it, which names its static member.
+    private static (Type Type, int Member)? StaticStart(IReadOnlyList<(string Text, bool Safe)> parts)
+    {
+        for (var member = parts.Count - 1; member >= 1; member--)
+        {
+            var name = string.Join('.', parts.Take(member).Select(p => p.Text));
+            if (IsSystemType(name) && FrameworkType(name, out var type) && !type.ContainsGenericParameters)
+                return (type, member);
+        }
+
+        return null;
     }
 
     // A written type of the System namespaces, which the runtime itself provides.

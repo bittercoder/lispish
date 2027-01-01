@@ -203,6 +203,8 @@ internal static partial class DotNet
                 return other.ClrType();
             case DeclaredType declared when GenericOf(declared.Name, record.Name, builder) is { } ofItself:
                 return ofItself;
+            case DeclaredType declared when union is not null && GenericOf(declared.Name, union.Name, @base!) is { } ofUnion:
+                return ofUnion;
             case DeclaredType declared:
                 return declared.Arguments.Count == 0 && union?.Name == declared.Name ? @base! : record.UnionClass(declared.ToString()) ?? typeof(object);
             case UnionType { Choices: var choices } when choices.Where(c => !c.Equals(TypeExpr.Nil)).ToList() is [var one]:
@@ -243,7 +245,14 @@ internal static partial class DotNet
             }
 
             if (!TypeNames.TrySplitGeneric(part, out var definition, out var arguments))
-                return TryFindType(part, out var found) ? found : null;
+                return TryFindArgument(part, out var found) ? found : null;
+            // A generic union names itself with its variables, as Tree<A> does, and has one class for all of them.
+            if (definition[..definition.IndexOf('<')] == name)
+            {
+                used = true;
+                return self;
+            }
+
             var types = arguments.Select(Find).ToArray();
             return TryFindType(definition, out var open) && !types.Contains(null)
                 ? open.MakeGenericType(types!)

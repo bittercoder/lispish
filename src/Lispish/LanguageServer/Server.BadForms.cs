@@ -177,7 +177,11 @@ internal sealed partial class Server
             var require = file.Requires.FirstOrDefault(r => !r.IsLoad && r.ByName == byName
                 && (byName ? r.Target == ModuleNames.ToFile(target) : r.Target == target));
             if (require is null) continue;
-            if (_workspace.Resolve(file, require) is { } found) Referred(list, found, found.ModuleName, rangeOf, add);
+            if (_workspace.Resolve(file, require) is { } found)
+            {
+                Referred(list, found, found.ModuleName, rangeOf, add);
+                Unreadable("require", target, found, rangeOf(list[1]), add);
+            }
             else if (Missing(file, byName ? ModuleNames.ToFile(target) : target, byName)
                      // A package form can give any module, and nothing is restored to see.
                      && !(byName && _workspace.Files.Any(f => f.HasPackageForm)))
@@ -191,10 +195,21 @@ internal sealed partial class Server
 
         foreach (var form in forms)
         {
-            if (form is List { Count: 2 } load && Evaluator.Is(load.First, "load")
-                && load[1] is StringValue path && Missing(file, path.Value, byName: false))
+            if (form is not List { Count: 2 } load || !Evaluator.Is(load.First, "load") || load[1] is not StringValue path)
+                continue;
+            if (Missing(file, path.Value, byName: false))
                 add(rangeOf(load[1]), $"load: there is no file {path.Value}", Warning, "module");
+            else if (_workspace.Resolve(file, new RequireInfo(path.Value, false, null, [], IsLoad: true)) is { } loaded)
+                Unreadable("load", path.Value, loaded, rangeOf(load[1]), add);
         }
+    }
+
+    // A file that does not parse, which stops the program that asks for it before it starts.
+    private static void Unreadable(string form, string target, FileInfo found, TextRange at, Report add)
+    {
+        if (Diagnostics.Of(found.Text).FirstOrDefault(f => f.Severity == Error) is not { } wrong) return;
+        var line = new TextIndex(found.Text).PositionOf(wrong.Range.Start).Line + 1;
+        add(at, $"{form}: {target} does not parse: {wrong.Message} on line {line}", Warning, "module");
     }
 
     // Whether there is no such file on disk, looked for where running the program would.

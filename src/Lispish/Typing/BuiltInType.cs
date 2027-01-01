@@ -60,6 +60,30 @@ internal sealed record BuiltInType(string Name, Type? Carrier, BuiltinType?[]? K
     public static Type? Converted(string name) =>
         Named(name) is { Member: true, Carrier: { } carrier } found && found.Name == carrier.Name ? carrier : null;
 
+    // How many types a name is applied to, as in Map<String,Integer>.
+    public static int ArgumentCount(string name) => name switch
+    {
+        "Map" => 2,
+        "List" or "Vector" or "Set" or "LazySeq" or "Array" or "Seq" or "Atom" or "TRef" => 1,
+        _ => 0
+    };
+
+    // What is wrong with how many types the built-in types in a written name are applied to; null if nothing is.
+    public static string? WrongArguments(string written)
+    {
+        if (!TypeNames.TrySplitGeneric(written, out var definition, out var arguments)) return null;
+        var name = definition[..definition.IndexOf('<')];
+        if (Named(name) is null) return arguments.Select(WrongArguments).FirstOrDefault(w => w is not null);
+        var wanted = ArgumentCount(name);
+        if (arguments.Count == wanted) return arguments.Select(WrongArguments).FirstOrDefault(w => w is not null);
+        return wanted switch
+        {
+            2 => $"{name} takes a key type and a value type, as in {name}<String,Integer>.",
+            1 => $"{name} takes the type of its items, as in {name}<String>.",
+            _ => $"{name} takes no type arguments."
+        };
+    }
+
     /// <summary>The type that a name stands for, which may be written as <c>lispish/Name</c>.</summary>
     public static BuiltInType? Named(string name) =>
         All.GetValueOrDefault(name.StartsWith(Own, StringComparison.Ordinal) ? name[Own.Length..] : name);
