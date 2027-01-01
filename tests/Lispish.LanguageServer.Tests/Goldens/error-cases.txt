@@ -147,6 +147,8 @@ both 1:17-1:19 warning bad-form: defclass has no () member | A class has no list
 both 1:15-1:46 warning bad-form: defclass has no :implments member here | Did you mean :implements?
 == tests/Lispish.Tests/ErrorCases/class-property-accessor.lsp
 both 1:29-1:43 warning bad-form: defclass has no gte member here | Did you mean get?
+== tests/Lispish.Tests/ErrorCases/cli-check-defunion-name/main.lsp
+both 1:1-1:32 warning bad-form: the macro defunion refused this
 == tests/Lispish.Tests/ErrorCases/cli-check-frame-column/main.lsp
 both 3:17-3:23 error unknown-column: there is no column :fruti; the columns are :fruit :units | Did you mean :fruit?
 == tests/Lispish.Tests/ErrorCases/cli-check-frame-compared/main.lsp
@@ -448,8 +450,26 @@ both 1:19-1:23 warning bad-form: this is not an option of defmeta | After the pa
 both 1:25-1:33 warning bad-form: metadata cannot go on this | A target is one of :function, :macro, :value, :record, :union, :case, :enum, :enum-value, :class, :field and 2 more.
 == tests/Lispish.Tests/ErrorCases/defn-typed-parameter.lsp
 both 1:32-1:45 warning bad-form: this has no :type | Write it as (name :type String).
+== tests/Lispish.Tests/ErrorCases/defprotocol-same-name.lsp
+both 1:20-1:24 warning bad-form: this is the protocol's name too | Name the function for what it does, as in (defprotocol Shown (show [x])).
+== tests/Lispish.Tests/ErrorCases/defunion-as-no-parameters.lsp
+both 1:27-1:30 warning bad-form: this union has no type parameters | Name the parameters, as in (defunion Shape<A> (circle ... :as (Shape Integer)) ...), or remove the :as.
+== tests/Lispish.Tests/ErrorCases/defunion-as-not-last.lsp
+both 1:42-1:45 warning bad-form: this is not at the end of the case | Write the case as (lit ... :as (Expr Integer)).
+== tests/Lispish.Tests/ErrorCases/defunion-as-not-the-union.lsp
+both 1:46-1:53 warning bad-form: this is not an instance of the union | Write the case as (lit ... :as (Expr Integer)).
+== tests/Lispish.Tests/ErrorCases/defunion-case-not-a-list.lsp
+both 1:1-1:35 warning bad-form: each case is a list | Write each case as its name and its fields in parentheses, as in (circle radius).
+== tests/Lispish.Tests/ErrorCases/defunion-doc-string.lsp
+both 1:1-3:19 warning bad-form: a union's name is followed by its cases | Remove the string, and write what it says in a comment above the defunion.
 == tests/Lispish.Tests/ErrorCases/defunion-misspelled-clause.lsp
 both 1:29-1:37 warning bad-form: defunion has no :memebrs clause | Did you mean :members? The clauses are :members and :meta.
+== tests/Lispish.Tests/ErrorCases/defunion-records-static.lsp
+both 1:1-2:49 warning bad-form: these members go to each case's record | Write a function beside the union instead, as in (defn unit-shape [] (circle 1)).
+== tests/Lispish.Tests/ErrorCases/defunion-records-struct.lsp
+both 1:1-1:41 warning bad-form: this union's cases are records, which share a base class | Remove :struct. A union of .NET types can be a struct, as in (defunion Id :struct long string).
+== tests/Lispish.Tests/ErrorCases/defunion-same-type-twice.lsp
+both 1:19-1:23 warning bad-form: this type is already a case | Name each type once.
 == tests/Lispish.Tests/ErrorCases/deprecate-no-since.lsp
 strict 1:7-1:10 hint strict: old returns Integer, as worked out | Write it, so that it is checked and stays so.
 == tests/Lispish.Tests/ErrorCases/deprecate-not-a-name.lsp
@@ -1182,6 +1202,8 @@ both 1:1-1:12 warning bad-form: meta-of needs a key too | For example: (meta-of 
 == tests/Lispish.Tests/ErrorCases/meta-twice.lsp
 strict 2:7-2:16 hint strict: get-order returns Integer, as worked out | Write it, so that it is checked and stays so.
 both 2:38-2:43 error metadata: route is already given | Keep one, or declare the key with :repeats true.
+== tests/Lispish.Tests/ErrorCases/meta-union-types.lsp
+both 1:1-1:50 warning bad-form: a union of .NET types takes no metadata | Remove the (:meta ...), or write each case with its fields.
 == tests/Lispish.Tests/ErrorCases/meta-unknown-key.lsp
 strict 2:7-2:16 hint strict: get-order returns Integer, as worked out | Write it, so that it is checked and stays so.
 both 2:25-2:29 error metadata: no metadata key is named rout | Did you mean route?
