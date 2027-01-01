@@ -366,6 +366,28 @@ public class AnalysisDiagnosticsTests
     }
 
     [Fact]
+    public void AWriteToAnAtomAddedInALoadingFileRepublishesTheAtomsFile()
+    {
+        const string Shared = "(define counter (atom 0))\n(defn f [(n :type String)] :returns String n)\n(f (deref counter))";
+        using var ws = new TempWorkspace(("shared.lsp", Shared), ("main.lsp", "(load \"shared.lsp\")"));
+        using var client = new TestClient();
+        client.Initialize(ws.RootUri, [ws.RootUri]);
+        client.Open(ws.UriOf("shared.lsp"), Shared);
+        Assert.Single(Select(client.Notification("textDocument/publishDiagnostics"), "wrong-type"));
+        client.Open(ws.UriOf("main.lsp"), "(load \"shared.lsp\")\n(reset! counter \"one\")");
+        var published = new[] { client.Notification("textDocument/publishDiagnostics"), client.Notification("textDocument/publishDiagnostics") };
+
+        var again = Assert.Single(published, n => (string?)n["uri"] == ws.UriOf("shared.lsp"));
+        Assert.Empty(Select(again, "wrong-type"));
+
+        // Closed unsaved, the write is gone, and the file is told so.
+        client.Notify("textDocument/didClose", new JsonObject { ["textDocument"] = new JsonObject { ["uri"] = ws.UriOf("main.lsp") } });
+        var after = new[] { client.Notification("textDocument/publishDiagnostics"), client.Notification("textDocument/publishDiagnostics") };
+        var restored = Assert.Single(after, n => (string?)n["uri"] == ws.UriOf("shared.lsp"));
+        Assert.Single(Select(restored, "wrong-type"));
+    }
+
+    [Fact]
     public void ChangingOnlyABodyDoesNotRepublishImporters()
     {
         using var ws = new TempWorkspace(("lib.lsp", "(module lib (export twice))\n(defn twice [x] (* 2 x))"));
