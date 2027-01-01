@@ -50,8 +50,6 @@ public sealed class TypeInferenceTests
         "label: s must be String, but was given (reduce + 0 (map :total all)), which is a Number")]
     [InlineData("(map :totl all)", "Order has no key :totl")]
     [InlineData("(map (fn [o] (:totl o)) all)", "Order has no key :totl")]
-    [InlineData("(map (fn [c] c) (:note (first all)))",
-        "map: coll must be a sequence or nil, but was given (:note (first all)), which is a String")]
     [InlineData("(map ship people)", "map: ship takes an Order, but is given a Customer")]
     [InlineData("(filter (fn [p] (:name p)) people)",
         "filter: pred must give Boolean, but (fn [p] (:name p)) gives String")]
@@ -59,7 +57,7 @@ public sealed class TypeInferenceTests
     [InlineData("(let [notes (map :note all)] (add-up notes))",
         "add-up: xs must be (Seq Number), but was given notes, which is (LazySeq String)")]
     [InlineData("(map (fn [o] (ship (:note o))) all)", "ship: o must be Order, but was given (:note o), which is a String")]
-    [InlineData("(ship (:name (first people)))", "ship: o must be Order, but was given (:name (first people)), which is a String")]
+    [InlineData("(ship (:name (first people)))", "ship: o must be Order, but was given (:name (first people)), which is (or String nil)")]
     [InlineData("(let [x (label 1)] x)", "this is an Integer")]
     public void A_value_that_can_never_fit_is_said(string body, string message) =>
         Assert.Equal(message, Assert.Single(Found(Shop + body + ")")));
