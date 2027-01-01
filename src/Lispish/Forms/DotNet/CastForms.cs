@@ -34,9 +34,7 @@ internal abstract class ConversionForm(string name) : BuiltInForm(name)
     internal static Type TypeNamed(EvalContext context, Symbol name, bool forPattern = false)
     {
         var written = context.ExpandAliases(name);
-        return BuiltInType.Converted(written) is { } own && !DotNet.TryFindType(written, out _)
-            ? own
-            : context.FindType(name, forPattern);
+        return DotNet.TryFindWritten(written, out var type) ? type : context.FindType(name, forPattern);
     }
 
     // The name of the type, where the form is written as it should be.

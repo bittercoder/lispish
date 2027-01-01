@@ -13,9 +13,22 @@ internal sealed partial class Server
     {
         bool Hidden(TextRange range) => opaque.Holds(range);
 
-        foreach (var use in uses.Where(u => !u.IsLocal && !u.IsDeclaration && u.Kind == UseKind.Code && IsSystemType(u.Name)))
+        foreach (var use in uses.Where(u => !u.IsLocal && !u.IsDeclaration && u.Kind == UseKind.Code
+                                           && (IsSystemType(u.Name) || IsConstructorDot(u.Name))))
         {
             if (Hidden(use.Range) || DefinedHere(file, use.Name) || FrameworkType(use.Name, out _)) continue;
+            if (IsConstructorDot(use.Name))
+            {
+                var made = use.Name[..^1];
+                add(use.Range, $"nothing is named {use.Name}", Warning, "unknown-type",
+                    advice: new Advice(Evaluator.ConstructorDotHint(use.Name), (text, range) =>
+                        range.Start > 0 && text[range.Start - 1] == '('
+                            ? [new DocumentFix($"Write new {made}", Confidence.Likely,
+                                [(range.Start, range.End, $"new {made}")])]
+                            : []));
+                continue;
+            }
+
             // Type.Member is read as a static member, and what follows it is checked with the other chains.
             if (Evaluator.DotParts(use.Name) is { } parts && StaticStart(parts) is var (owner, member)
                 && !WrittenAsType(file.Text, use.Range.Start))
@@ -28,6 +41,10 @@ internal sealed partial class Server
             else
                 add(use.Range, $"'{use.Name}' is not a .NET type", Warning, "unknown-type", advice: AdviseType(use.Name));
         }
+
+        // (Type.) is how Clojure makes an object.
+        bool IsConstructorDot(string name) =>
+            name is [.., not '.', '.'] && DotNet.TryFindType(name[..^1], out _) && !DefinedHere(file, name);
 
         foreach (var qualified in resolver.QualifiedNames)
         {
