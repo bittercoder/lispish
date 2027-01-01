@@ -295,10 +295,16 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
     function accept() {
         const { text: taken, cursor } = applyCompletion(
             input.value, suggestions.start, input.selectionStart, suggestions.items[selected]);
-        closeSuggestions();
-        set(taken);
+        replace(taken);
         input.setSelectionRange(cursor, cursor);
+    }
+
+    // Puts other text in the place of the input's, as typing does, so that it can be undone and is heard of.
+    function replace(value) {
         input.focus();
+        const change = changeBetween(input.value, value);
+        if (change) edit(change.start, change.end, change.insert);
+        closeSuggestions();
     }
 
     // With all, every name is offered, even where none has been started.
@@ -471,6 +477,8 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
         input,
         sync,
         newLine,
+        /** Puts other text in the place of the input's, as typing does, so that it can be undone. */
+        replace,
         /** Resolves when the brackets for what has been typed are in, which they are a moment after it. */
         settled: () => pending,
         set,

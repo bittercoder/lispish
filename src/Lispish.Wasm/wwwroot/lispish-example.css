@@ -105,10 +105,48 @@
     white-space: pre;
 }
 
-.lispish-painted {
+.lispish-painted,
+.lispish-marks {
     pointer-events: none;
     padding-right: 2ch !important; /* room for the cursor at the end of the longest line */
 }
+
+/* A copy of the text that is not seen but for the lines under what is wrong. */
+.lispish-marks {
+    color: transparent;
+}
+
+.lispish-problem-mark { text-decoration: underline wavy var(--lispish-error); text-decoration-skip-ink: none; }
+.lispish-problem-mark[data-severity='warning'] { text-decoration-color: var(--lispish-mark); }
+
+.lispish-hover-card {
+    position: fixed;
+    z-index: 12; /* over the signature panel */
+    box-sizing: border-box;
+    width: max-content;
+    max-width: min(520px, calc(100vw - 16px));
+    max-height: min(360px, calc(100vh - 16px));
+    padding: 10px 14px;
+    overflow: auto;
+    border: 1px solid var(--lispish-border);
+    border-radius: 8px;
+    background: var(--lispish-popup, var(--lispish-background));
+    box-shadow: 0 6px 20px rgb(0 0 0 / 18%);
+    color: var(--lispish-text);
+    font: 13px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+    text-align: left;
+    white-space: normal;
+}
+
+.lispish-hover-card[hidden] { display: none; }
+.lispish-hover-card > * + * { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--lispish-border); }
+.lispish-hover-card p { margin: 0 0 6px; white-space: pre-wrap; }
+.lispish-hover-card p:last-child { margin-bottom: 0; }
+.lispish-hover-card pre,
+.lispish-hover-card code,
+.lispish-problem-message { font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.lispish-hover-card pre { margin: 0 0 6px; padding: 0; border: 0; background: none; color: inherit; white-space: pre-wrap; }
+.lispish-hover-card .lispish-fix { margin-bottom: 0; }
 
 .lispish-input {
     box-sizing: border-box;

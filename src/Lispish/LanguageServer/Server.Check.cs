@@ -1,3 +1,5 @@
+using System.Text.Json.Nodes;
+
 namespace Lispish.LanguageServer;
 
 // What the checker asks of the server, which is used as it is, with no client.
@@ -31,7 +33,30 @@ internal sealed partial class Server
     /// <summary>What is found in a text that is not in any file.</summary>
     public IReadOnlyList<Finding> CheckText(string uri, string text)
     {
-        _workspace.SetOpen(uri, text);
+        Take(uri, text);
         return Examine(uri, text);
+    }
+
+    public (TextRange Range, string Markdown)? HoverText(string uri, string text, int offset)
+    {
+        Take(uri, text);
+        _documents[uri] = text;
+        var index = new TextIndex(text);
+        var (line, character) = index.PositionOf(offset);
+        var shown = Hover(new JsonObject
+        {
+            ["textDocument"] = new JsonObject { ["uri"] = uri },
+            ["position"] = new JsonObject { ["line"] = line, ["character"] = character }
+        });
+        if (shown?["range"] is not { } range) return null;
+        int At(string end) => index.Offset((int)range[end]!["line"]!, (int)range[end]!["character"]!);
+        return (new TextRange(At("start"), At("end")), (string)shown["contents"]!["value"]!);
+    }
+
+    // There is no client whose messages would say when what was worked out of the old text is to be dropped.
+    private void Take(string uri, string text)
+    {
+        _workspace.SetOpen(uri, text);
+        _formsFor.Clear();
     }
 }

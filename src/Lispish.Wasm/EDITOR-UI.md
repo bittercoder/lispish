@@ -33,3 +33,13 @@ At the cursor, about the name being typed.
 | Retired badge, advice | "obsolete" or "deprecated" at the top right of the card, and what to write instead under the title | `.lispish-retired-badge`, `.lispish-doc-card-advice` |
 | Card title | The name and what it does, under the kind badge | `.lispish-doc-card-summary` |
 | Card signature, details, card example, legend | The rest of the card, top to bottom | `.lispish-doc-card-*` |
+
+## Problems and hover
+
+In the Playground's program editor. The program is checked when typing pauses.
+
+| Name | What it is | In the code |
+|---|---|---|
+| Problem mark | The wavy line under what is wrong, red for an error and olive or yellow for a warning | `.lispish-problem-mark`, `code-check.js` |
+| Hover card | The box under the line that the pointer is on: the problems there, then what the name there is | `.lispish-hover-card` |
+| Problem message | What is wrong and what to do about it, in the hover card, with its Apply fix buttons | `.lispish-problem` |

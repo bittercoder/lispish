@@ -1,10 +1,12 @@
 // The Playground's editor: the shared one, with line numbers that take breakpoints and a mark on the line that the
 // debugger is at.
+import { createCodeCheck } from './code-check.js';
 import { create, createEditor } from './lispish-editor.js';
 
 export function createCodeView(runtime, { onEdit, onBreakpoint }) {
     const editor = createEditor(runtime, 'Lispish program');
     const { input } = editor;
+    const check = createCodeCheck(runtime, editor);
     const gutter = create('div', { class: 'lispish-gutter' });
     const note = create('span', { class: 'lispish-line-note' });
     const mark = create('div', { class: 'lispish-line-mark', 'aria-hidden': 'true' }, note);
@@ -43,12 +45,14 @@ export function createCodeView(runtime, { onEdit, onBreakpoint }) {
     return {
         element,
         editor,
+        check,
         input,
         breakpoints,
         toggleAtCursor: () => toggle(input.value.slice(0, input.selectionStart).split('\n').length),
         set(code) {
             editor.set(code);
             number();
+            check.changed();
         },
         /** Marks a line as where the program is, with a few words after its code; no line removes the mark. */
         highlight(line, words = '') {
