@@ -61,7 +61,7 @@ internal sealed partial class Server
             foreach (var exported in required.Exports)
             {
                 var name = exported.TrimEnd('?');
-                if (!theirs.All.TryGetValue(name, out var type) || TypeDefs.Of(type) is null && type is not DeclaredType { Protocol: not null }) continue;
+                if (!theirs.All.TryGetValue(name, out var type) || TypeDefs.Of(type) is null && type is not DeclaredProtocol) continue;
                 foreach (var referred in require.Refer)
                     if (referred.Name == exported) types.TryAdd(referred.Local.TrimEnd('?'), type);
                 if (require.Alias is { } alias) types.TryAdd($"{alias}/{name}", type);
@@ -106,7 +106,7 @@ internal sealed partial class Server
 
         IReadOnlyList<RecordField> FieldsOf(List record) => TextTypes.Fields(record, Field, placed: isRoot);
 
-        DeclaredType CaseRecord(string name, List written) => new(name,
+        WrittenRecord CaseRecord(string name, List written) => new(name,
             new Lazy<IReadOnlyList<RecordField>>(() => TextTypes.FieldsIn(TypeDefs.SplitCase(written).Fields, Field, placed: isRoot)));
 
         void Union(List form, string name, IReadOnlyList<string> variables)
@@ -183,7 +183,7 @@ internal sealed partial class Server
                         var (record, declaredFields) = (name, form);
                         var declaration = TypeDef.Record(module, record,
                             () => TypeDefs.Fields(Evaluator.WrittenFields(declaredFields), [], Meaning, Rule));
-                        types.TryAdd(name, new DeclaredType(record,
+                        types.TryAdd(name, new WrittenRecord(record,
                                 new Lazy<IReadOnlyList<RecordField>>(() => FieldsOf(declaredFields)))
                             .Declaring(new(declaration, [])));
                         break;
@@ -195,8 +195,8 @@ internal sealed partial class Server
                         break;
                     // What satisfies it can be added to, so only strict mode says that a value does not.
                     case "defprotocol":
-                        types.TryAdd(name, new DeclaredType(name, null,
-                            new BuiltinFunction(name, (_, _) => BooleanValue.True)) { Protocol = name });
+                        types.TryAdd(name, new DeclaredProtocol(name, name,
+                            new BuiltinFunction(name, (_, _) => BooleanValue.True)));
                         break;
                 }
             }

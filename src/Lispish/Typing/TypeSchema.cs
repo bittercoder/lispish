@@ -77,7 +77,7 @@ internal static class TypeSchema
         public string Write(TypeExpr type)
         {
             if (type.Declared is { Definition.Kind: not TypeDefKind.Choice } use) return Reference(type, use);
-            if (type is DeclaredType { IsOnlyWritten: false } declared) return ByName(Text(declared.Name), declared.Arguments);
+            if (type is RunType declared) return ByName(Text(declared.Name), declared.Arguments);
             var written = Spelled(type);
             // A name that deftype gave, or the declaration that a choice is of, is how it is shown.
             return type.Spelling.Alias is null ? written : $"(%as {Text(type.ToString())} {written})";
@@ -86,7 +86,7 @@ internal static class TypeSchema
         private string Reference(TypeExpr type, TypeDefUse use)
         {
             var name = use.CaseName ?? use.Definition.Name;
-            var arguments = type is DeclaredType { IsOnlyWritten: false } declared ? declared.Arguments : use.Arguments;
+            var arguments = type is RunType declared ? declared.Arguments : use.Arguments;
             var index = !use.Definition.Equals(self) && classOf(use.Definition) is { } made ? Index(made) : -1;
             var plain = index < 0
                 ? ByName(Text(name), arguments)
