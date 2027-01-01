@@ -224,6 +224,8 @@ internal sealed partial class Server
             // What each name is bound to, for its type to be worked out from where it is asked.
             foreach (var (form, headIsLocal, _, _) in calls)
             {
+                if (form.First is List { Count: >= 3, First: Symbol { Name: "fn" or "lambda" } } called)
+                    BindCalled(called, form);
                 if (form.First is not Symbol head) continue;
                 var language = !headIsLocal && _typeSource.IsLanguage(head);
                 BindRest(form, head);
@@ -232,6 +234,11 @@ internal sealed partial class Server
                         BindEach(bindings[i], bindings[i + 1]);
                 else if (language && head.Name == "loop" && form.Count > 2 && BindingList.Items(form[1]) is { } looped)
                     BindLoop(form, [.. looped]);
+                else if (language && head.Name is "flow" or "pipeline" && form.Count > 1 && form[1] is Symbol flow)
+                {
+                    if (DeclarationOf(flow) is { } at)
+                        Inference.Bind(at, () => new(new NamedType("Map"), $"{flow.Name} is a flow"));
+                }
                 else if (form.Count == 3 && Evaluator.Unprefixed(head.Name) is var definer && DefinitionHeads.IsDefine(definer)
                          && !DefinitionHeads.IsAsync(definer))
                     BindEach(form[1] is List annotated && TypeSyntax.IsAnnotated(annotated)
@@ -276,6 +283,19 @@ internal sealed partial class Server
                 {
                     Inference.Narrow(form);
                     Inference.NarrowShaped(form);
+                }
+        }
+
+        // A function that is called where it is written takes the arguments of that call.
+        private void BindCalled(List lambda, List call)
+        {
+            if (BindingList.Items(lambda[1]) is not { } parameters) return;
+            var arguments = call.Rest.ToArray();
+            for (var i = 0; i < parameters.Count && i < arguments.Length && !Evaluator.IsRestMarker(parameters[i]); i++)
+                if (parameters[i] is Symbol bound && DeclarationOf(bound) is { } at)
+                {
+                    var argument = arguments[i];
+                    Inference.Bind(at, () => Inference.TypeOf(argument));
                 }
         }
 

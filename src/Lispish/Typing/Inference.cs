@@ -585,7 +585,10 @@ internal sealed partial class Inference(ITypeSource source)
     public Inferred? ParameterOf(List call, int argument, int parameter)
     {
         var arguments = call.Rest.ToArray();
-        if (call.First is not Symbol head || source.CalleeOf(head) is not { } callee) return null;
+        if (call.First is not Symbol head) return null;
+        if (argument == 1 && head.Name is "swap!" or "send" or "send-off" && source.IsLanguage(head))
+            return GivenByCell(arguments, parameter);
+        if (source.CalleeOf(head) is not { } callee) return null;
         var parameters = callee switch
         {
             Callable.Program { Closure: var closure } => ParametersOf(closure),
@@ -607,6 +610,16 @@ internal sealed partial class Inference(ITypeSource source)
         if (parameter >= types.Count || types[parameter].Equals(TypeExpr.Any)) return null;
         var items = arguments.Length > argument + 1 ? $", an item of {Said(arguments[^1])}" : "";
         return new(types[parameter], $"this is {Article(Unify.Show(types[parameter]))}{items}", origin?.At ?? default);
+    }
+
+    // The function that swap! or send is given takes what the cell holds, then the further arguments.
+    private Inferred? GivenByCell(SExprBase[] arguments, int parameter)
+    {
+        if (parameter > 0) return parameter + 1 < arguments.Length ? TypeOf(arguments[parameter + 1]) : null;
+        var target = arguments[0];
+        if (TypeOf(target) is { } cell && HeldBy(cell.Type) is { } item)
+            return cell with { Type = item, Why = $"{Said(target)} holds {Unify.Show(item)}" };
+        return target is Symbol name ? CellOf(name) : null;
     }
 
     private Inferred? ResultOf(string caller, SExprBase written, List<TypeExpr> given, Inferred? origin, List call,

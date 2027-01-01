@@ -163,6 +163,9 @@ internal sealed partial class Inference
             case "quote" when parts.Length == 2:
                 result = Quoted(parts[1]);
                 return true;
+            case "flow" or "pipeline" when parts.Length > 1:
+                result = new(new NamedType("Map"), "a flow is a map");
+                return true;
             case "do":
                 result = Last(parts[1..]);
                 return true;
