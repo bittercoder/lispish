@@ -5,7 +5,16 @@ internal sealed partial class Server
 {
     private sealed partial class CheckContext
     {
-        public int? DeclarationOf(Symbol symbol) =>
+        public int? DeclarationOf(Symbol symbol)
+        {
+            Need(symbol);
+            if (Resolved(symbol) is not { } declaration) return null;
+            Need(declaration);
+            return declaration;
+        }
+
+        // Where a name is declared, without reading anything for it.
+        private int? Resolved(Symbol symbol) =>
             symbol.Position.IsKnown && !_reassigned.Contains(symbol.Name)
             && resolver.Resolve(_index.Offset(symbol.Position)) is { } resolution
             && resolution.Occurrences.Count(o => o.IsDeclaration) == 1
@@ -24,7 +33,7 @@ internal sealed partial class Server
         // What a name of the session holds, where the text binds nothing by it.
         private Inferred? OfSession(Symbol symbol) =>
             server.Session is not null && DeclarationOf(symbol) is null && !_reassigned.Contains(symbol.Name)
-            && file.Definitions.All(d => d.Name != symbol.Name) && Evaluator.TypeOfName(symbol.Name, server.Session) is { } type
+            && !file.Named(symbol.Name).Any() && Evaluator.TypeOfName(symbol.Name, server.Session) is { } type
                 ? new(type)
                 : null;
 
@@ -44,7 +53,7 @@ internal sealed partial class Server
                 if (unknown && written.Position.IsKnown
                     && (name.StartsWith("lispish/", StringComparison.Ordinal)
                         || name.IndexOfAny(['.', '/']) < 0 && names.Complete && !names.Known.Contains(name)
-                        && !server._workspace.Files.Any(f => f.Definitions.Any(d => d.Name == name))))
+                        && !server._workspace.Files.Any(f => f.Named(name).Any())))
                     Emit(Evaluator.UnknownTypeDiagnostic(written), written.Position, $"unknown type {name}", "unknown-type");
 
                 return TypeExpr.Any;
@@ -67,10 +76,12 @@ internal sealed partial class Server
             }
 
             if (given is not Symbol symbol) return null;
+            Need(symbol);
             if (!symbol.Position.IsKnown || _reassigned.Contains(symbol.Name)
                 || resolver.Resolve(_index.Offset(symbol.Position)) is not { } resolution
                 || resolution.Occurrences.Count(o => o.IsDeclaration) != 1)
                 return null;
+            Need(resolution.Declaration!.Range.Start);
             return _declaredAt.GetValueOrDefault(resolution.Declaration!.Range.Start);
         }
 

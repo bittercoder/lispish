@@ -265,6 +265,23 @@ medians of 15 runs; allocation is for one call, one check or one completion.
 | a union | 671 ns | 736 B |
 | `(Vector Integer)`, the same 1,000 items each time | 491 ns | 600 B |
 
+Since then a definition is looked up by name, a type question reads only the functions it needs, and diagnostics wait
+until nothing more has arrived. `--types` now times completion and diagnostics separately, after an edit of a server that
+has nothing left to do, for a name and for a key of a record, whose type has to be worked out. Before and after on the
+same machine on 2027-01-01, with a load average of 7 to 50, medians of three runs:
+
+| File of typed functions | 100 | 300 | 1,000 |
+|---|---:|---:|---:|
+| type pass of one check | 10 to 9 ms | 23 to 23 ms | 96 to 44 ms |
+| check | 41 to 28 ms | 122 to 75 ms | 331 to 144 ms |
+| completion of a name after an edit | 24 to 8 ms | 66 to 16 ms | 344 to 53 ms |
+| completion of a key after an edit | 11 to 9 ms | 29 to 25 ms | 113 to 89 ms |
+
+The diagnostics row of `--types` is timed from the edit, so it includes the completion and the 25 ms that the server
+waits. The key's edit does not parse, so its diagnostics are the parse error alone.
+
+The figures of `54a61087`:
+
 | File of typed functions | 250 | 1,000 |
 |---|---:|---:|
 | check | 67 ms, 25 MB | 448 ms, 93 MB |

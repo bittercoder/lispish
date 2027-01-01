@@ -48,7 +48,7 @@ internal sealed class CrossFile(Workspace workspace)
         var found = new Dictionary<string, string>();
         foreach (var name in names.Concat(prefixes.SelectMany(p => names.Select(n => $"{p}/{n}"))))
             if (OriginOf(file, name) is { } origin && origin.File != file
-                && origin.File.Definitions.FirstOrDefault(d => d.Name == origin.Name && d.Aliased is not null) is { } definition)
+                && origin.File.Named(origin.Name).FirstOrDefault(d => d.Aliased is not null) is { } definition)
                 found[name] = definition.Aliased!;
         return found;
     }
@@ -60,13 +60,7 @@ internal sealed class CrossFile(Workspace workspace)
         return Direct(origin.File, origin.Name, null, 0) is { } next && next != origin ? Follow(next, depth + 1) : origin;
     }
 
-    private static bool Defines(FileInfo file, string name)
-    {
-        for (var i = 0; i < file.Definitions.Count; i++)
-            if (file.Definitions[i].SymbolKind != 6 && file.Definitions[i].Name == name)
-                return true;
-        return false;
-    }
+    private static bool Defines(FileInfo file, string name) => file.Named(name).Any(d => d.SymbolKind != 6);
 
     private Origin? Direct(FileInfo file, string name, int? at, int depth)
     {

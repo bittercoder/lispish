@@ -16,7 +16,7 @@ internal sealed partial class Server
         const string uri = "file:///session.lsp";
         _workspace.SetOpen(uri, text);
         var found = _workspace.Find(uri) is { } file
-            ? Ask(file, text, (inference, lists) => Body(file, lists, name) is { } body ? inference.TypeOf(body) : null)
+            ? Ask(file, text, (context, lists) => Body(file, lists, name) is { } body ? context.TypeOf(body) : null)
             : null;
         _across.Remove(("session", name));
         return found is null ? null : found with { At = default };
@@ -71,8 +71,9 @@ internal sealed partial class Server
         var declarations = resolver.Uses.Where(u => u.IsDeclaration && u.Range.Start < offset).ToList();
         var index = new TextIndex(text);
         var syntax = Syntax.Of(text);
-        return Ask(file, text, (inference, lists) =>
+        return Ask(file, text, (context, lists) =>
         {
+            var inference = context.Inference;
             if (foreign is not null)
                 inference.Foreign = code => foreign(code, text, inference, name =>
                 {
@@ -88,7 +89,9 @@ internal sealed partial class Server
                     inference.Foreign = asked;
                     return said ?? new(TypeExpr.Any);
                 });
-            return Written(lists.Forms, offset, index) is { } code ? question(inference, code) : null;
+            if (Written(lists.Forms, offset, index) is not { } code) return null;
+            context.Need(code);
+            return question(inference, code);
         });
     }
 
@@ -133,7 +136,7 @@ internal sealed partial class Server
 
     // The last expression of the one function by a name that declares no result, where its body is what it gives.
     private static SExprBase? Body(FileInfo file, SourceLists lists, string name) =>
-        Body(file.Definitions.Where(d => d.Name == name && d.SymbolKind != 6), lists);
+        Body(file.Named(name).Where(d => d.SymbolKind != 6), lists);
 
     private static SExprBase? Body(IEnumerable<Definition> definitions, SourceLists lists)
     {
@@ -154,14 +157,14 @@ internal sealed partial class Server
     {
         if (!_across.Add((file.Uri, name))) return null;
         var found = Ask(file, file.Text,
-            (inference, lists) => Body(file, lists, name) is { } body ? inference.TypeOf(body) : null);
+            (context, lists) => Body(file, lists, name) is { } body ? context.TypeOf(body) : null);
         _across.Remove((file.Uri, name));
         // A place in another file cannot be shown beside this one.
         return found is null ? null : found with { At = default };
     }
 
     // Reads a file as a check of its types does, and puts a question to what it has read.
-    private Inferred? Ask(FileInfo file, string text, Func<Inference, SourceLists, Inferred?> question)
+    private Inferred? Ask(FileInfo file, string text, Func<CheckContext, SourceLists, Inferred?> question)
     {
         if (Diagnostics.Of(text).Count > 0 || ResolverOf(file.Uri, text) is not { } resolver) return null;
         var syntax = Syntax.Of(text);
