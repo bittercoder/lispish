@@ -33,7 +33,7 @@ internal sealed partial class Inference
         ["symbol?"] = (new NamedType("Symbol"), false),
         ["list?"] = (new NamedType("List"), false),
         ["vector?"] = (new NamedType("Vector"), false),
-        ["hash-map?"] = (new NamedType("Map"), false),
+        ["hash-map?"] = (new NamedType("Map"), true),
         ["set?"] = (new NamedType("Set"), false)
     };
 
@@ -110,7 +110,7 @@ internal sealed partial class Inference
     {
         if (!head.Name.EndsWith('?') || source.ReadType(new Symbol(head.Name[..^1]), []) is not { } read) return null;
         var type = read is GenericType open ? open.Body : read;
-        return type is RecordStaticType || type.Declared is { Definition.Kind: not TypeDefKind.Choice } ? type : null;
+        return type is DeclaredType { IsRecord: true } || type.Declared is { Definition.Kind: not TypeDefKind.Choice } ? type : null;
     }
 
     private void Say(IEnumerable<(Symbol Name, Fact Fact)> facts, SExprBase code)
@@ -255,7 +255,7 @@ internal sealed partial class Inference
                 && (asked.CaseName is null || asked.CaseName == use.CaseName)
                 && (asked.Arguments.Count == 0 || asked.Arguments.SequenceEqual(use.Arguments));
         // A constraint that deftype named is a choice of one, which its base type speaks for.
-        return member.Declared is null or { Definition.Kind: TypeDefKind.Choice } && TypeRules.Between(member, type) == Fit.Always;
+        return member.Declared is null or { Definition.Kind: TypeDefKind.Choice } && Relations.Fits(member, type);
     }
 
     private static bool CanHold(TypeExpr member, SExprBase value) => member switch
@@ -266,11 +266,11 @@ internal sealed partial class Inference
         // Numbers of different types may be equal.
         NamedType { Arguments.Count: 0, Name: var name } when LiteralName(value) is "Integer" or "Decimal" or "Double" =>
             name is not ("String" or "Keyword" or "Boolean" or "Char"),
-        _ => LiteralName(value) is not { } literal || !Unify.Never(new NamedType(literal), member)
+        _ => LiteralName(value) is not { } literal || !Relations.Refuses(new NamedType(literal), member)
     };
 
     private static TypeExpr OneOf(ValuesType set, Func<SExprBase, bool> keep) =>
-        new ValuesType(false, [.. set.Values.Where(v => keep(v.Value))]) { IsEnum = set.IsEnum };
+        new ValuesType(false, [.. set.Values.Where(v => keep(v.Value))]) { EnumName = set.EnumName };
 
     // A value of an enum is the same however it is spelled.
     private static bool Same(ValuesType set, SExprBase one, SExprBase other) =>

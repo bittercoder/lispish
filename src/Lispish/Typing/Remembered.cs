@@ -51,13 +51,12 @@ internal static class Remembered
         return true;
     }
 
-    // A dictionary or set, which is marked as a whole with its own type.
-    public static bool Whole(object items, int count, TypeExpr type, Func<SExprBase, SExprBase, bool>? passes, Func<bool> check)
+    // A dictionary or set is marked as a whole with its own type.
+    public static bool IsMarked(object items, TypeExpr type) => Wholes.TryGetValue(items, out var mark) && Covers(mark, type);
+
+    public static void Mark(object items, int count, TypeExpr type, Func<SExprBase, SExprBase, bool>? passes)
     {
-        if (Wholes.TryGetValue(items, out var mark) && Covers(mark, type)) return true;
-        if (!check()) return false;
         if (count > 0 && Keeps(type, passes)) Wholes.AddOrUpdate(items, type);
-        return true;
     }
 
     /// <summary>The type that a dictionary's or set's items were found to fit, or null.</summary>
@@ -129,18 +128,31 @@ internal static class Remembered
 
     public static bool IsMade(ISequence sequence) => LazyEnd(sequence) is null;
 
+    // Asked of every call that takes a collection already checked, which is too often to work the relation out again.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(string, string), bool> BuiltInFits = [];
+
     // Whether what was found to fit the one is known to fit the other.
     public static bool Covers(TypeExpr mark, TypeExpr asked) =>
         Same(mark, asked)
         || asked switch
         {
-            UnionType union => union.Choices.Any(c => Covers(mark, c)),
+            UnionType union => CoversAny(mark, union.Choices),
             NamedType { Name: "Any", Arguments.Count: 0 } => true,
             NamedType { Arguments.Count: 0 } wide => mark is NamedType { Arguments.Count: 0 } narrow
                 && BuiltInType.All.ContainsKey(narrow.Name) && BuiltInType.All.ContainsKey(wide.Name)
-                && TypeRules.Between(narrow, wide) == Fit.Always,
+                && BuiltInFits.GetOrAdd((narrow.Name, wide.Name),
+                    static (_, pair) => Relations.Fits(pair.narrow, pair.wide), (narrow, wide)),
             _ => false
         };
+
+    // By index, as a lambda that reads the mark would be allocated on every call of Covers.
+    private static bool CoversAny(TypeExpr mark, IReadOnlyList<TypeExpr> choices)
+    {
+        for (var i = 0; i < choices.Count; i++)
+            if (Covers(mark, choices[i]))
+                return true;
+        return false;
+    }
 
     // By what is checked, not by how it is written: a record that is defined again is another type.
     private static bool Same(TypeExpr a, TypeExpr b) => ReferenceEquals(a, b)
@@ -149,13 +161,13 @@ internal static class Remembered
     private static bool SameAsWritten(TypeExpr a, TypeExpr b) => (a, b) switch
     {
         (NamedType x, NamedType y) => x.Name == y.Name && AllSame(x.Arguments, y.Arguments),
-        (DeclaredType x, DeclaredType y) => ReferenceEquals(x.Record, y.Record) && ReferenceEquals(x.Test, y.Test)
+        (DeclaredType { IsOnlyWritten: false } x, DeclaredType { IsOnlyWritten: false } y) => ReferenceEquals(x.Record, y.Record) && ReferenceEquals(x.Test, y.Test)
             && AllSame(x.Arguments, y.Arguments),
         (UnionType x, UnionType y) => AllSame(x.Choices, y.Choices),
         (IntersectionType x, IntersectionType y) => AllSame(x.All, y.All),
         (ValuesType x, ValuesType y) => x.Open == y.Open && x.Values.SequenceEqual(y.Values),
         (TupleType x, TupleType y) => AllSame(x.Items, y.Items),
-        (FunctionType x, FunctionType y) => x.ToString() == y.ToString(),
+        (FunctionType x, FunctionType y) => x.Equals(y),
         (ShapeType x, ShapeType y) => x.Entries.Count == y.Entries.Count && x.Entries.Zip(y.Entries)
             .All(p => p.First.Key == p.Second.Key && p.First.Optional == p.Second.Optional && Same(p.First.Type, p.Second.Type)),
         (BoundedType x, BoundedType y) => x.Bounds.Count == y.Bounds.Count && Same(x.Type, y.Type)
@@ -181,7 +193,7 @@ internal static class Remembered
         _ when TypeArguments.SumOf(type) is { } use => TypeArguments.Keeps(use.Definition, use.Arguments, passes),
         NamedType named => KeepsName(named.Name) && named.Arguments.All(a => Keeps(a, passes)),
         // Without what runs them, a union's test is taken to pass.
-        DeclaredType declared => declared.Protocol is null && (declared.Record is not null || passes is not null)
+        DeclaredType { IsOnlyWritten: false } declared => declared.Protocol is null && (declared.Record is not null || passes is not null)
             && (declared.Arguments.Count == 0 || declared.Declared is { } of
                 && TypeArguments.Keeps(of.Definition, declared.Arguments, passes)),
         UnionType union => union.Choices.All(c => Keeps(c, passes)),

@@ -168,7 +168,7 @@ public sealed partial class Evaluator
             reader.Names[name] = builder;
             var spec = reader.ReadClass(members.Rest);
             var scope = new ClassScope { Type = builder };
-            return (spec, new NamedBodies(this, EvalMethods(reader.Functions, env, scope)));
+            return (spec, new NamedBodies(this, EvalMethods(reader.Functions, reader.Taken, env, scope)));
         };
 
     // A record's field can be of the record itself, or of the union it is a case of, which have no names yet.
@@ -182,8 +182,18 @@ public sealed partial class Evaluator
             ? Unmade(symbol.Name, new DeclaredType(symbol.Name, record, null))
             : _pendingUnions.ContainsKey((space, symbol.Name))
                 ? Unmade(symbol.Name, new DeclaredType(symbol.Name, null, CaseTest(space, symbol.Name)))
-                : TypeNamedBy(symbol, env), constraint => ConstraintNamedBy(constraint, env));
+                : OfItself(record, symbol, env) ?? TypeNamedBy(symbol, env), constraint => ConstraintNamedBy(constraint, env));
         return Declare(field, written, type, form);
+    }
+
+    // A .NET generic type of the record itself, such as List<node> in node, can only be found once the class is made.
+    private static DeclaredType? OfItself(RecordType record, Symbol written, Environment env)
+    {
+        if (!written.Name.Contains('<')) return null;
+        var name = ExpandTypeName(written, env);
+        if (DotNet.GenericOf(name, record.Name, typeof(object)) is null) return null;
+        return new DeclaredType(name, null, new BuiltinFunction(name, (args, _) => Boolean(
+            DotNet.TryConvert(args[0], DotNet.GenericOf(name, record.Name, record.ClrType())!, out DotNet.Converted _))));
     }
 
     private readonly ConcurrentDictionary<(string Space, string Name), bool> _pendingUnions = new();
@@ -194,6 +204,10 @@ public sealed partial class Evaluator
     // The union that a name stands for where it is written: that of the module, or else the only one of the name.
     private RecordUnion? FindUnion(string name, Environment env)
     {
+        // A declaration that is in scope says which module's it is, whatever it is called here.
+        if (env.LookupDeclaration(name) is { Kind: TypeDefKind.Sum } declared
+            && _unions.TryGetValue((declared.Module, declared.Name), out var union))
+            return union;
         name = name[(name.LastIndexOf('/') + 1)..];
         if (_unions.TryGetValue((env.ModuleName ?? "", name), out var own)) return own;
         var found = _unions.Where(u => u.Key.Name == name).Take(2).ToList();
@@ -203,12 +217,38 @@ public sealed partial class Evaluator
     // The class of the record or union of records that a name stands for, or null.
     private Type? RecordClass(string name, Environment env) =>
         env.TryLookupType(name, out var record) ? record.ClrType()
-        : FindUnion(name, env) is { } union && env.TryLookup(name + "?", out _) ? ClassOf(union)
+        : FindUnion(name, env) is { } union
+          && (env.LookupDeclaration(name) is { Kind: TypeDefKind.Sum } || env.TryLookup(name + "?", out _)) ? ClassOf(union)
         : null;
 
     private readonly ConcurrentDictionary<Type, string> _recordClassNames = new();
 
-    // The name that the class of a record or union of records is found by, where a .NET type's name is written.
+    // The class of a generic union is the same whatever it is applied to, so Tree<Integer> is the class of Tree.
+    internal string? GenericUnionName(string written, Environment env)
+    {
+        if (!TypeNames.TrySplitGeneric(written, out _, out var arguments)) return null;
+        var name = WithoutTypeArguments(written);
+        var key = (env.ModuleName ?? "", name);
+        // The module's own union of the name comes first, which has no class yet while it is being declared.
+        if (!_genericUnions.ContainsKey(key) && !_pendingUnions.ContainsKey(key) && FindUnion(name, env) is { } union)
+            key = (union.Space ?? "", union.Name);
+        return _genericUnions.TryGetValue(key, out var variables)
+               && variables.Count == arguments.Count
+               && arguments.All(a => NamesAType(a, env))
+            ? name
+            : null;
+    }
+
+    // Whether a union can be applied to what is written, which may be a Lispish type that .NET has no name for.
+    private bool NamesAType(string written, Environment env)
+    {
+        if (BuiltInType.All.ContainsKey(written)) return true;
+        if (TypeNames.TrySplitGeneric(written, out _, out var arguments)
+            && BuiltInType.All.ContainsKey(WithoutTypeArguments(written)))
+            return arguments.All(a => NamesAType(a, env));
+        return DotNet.TryFindType(ExpandArgument(written, env, null, null), out _);
+    }
+
     internal string? RecordClassName(string name, Environment env)
     {
         if (BuiltInType.All.ContainsKey(name)) return null;
@@ -253,7 +293,7 @@ public sealed partial class Evaluator
     }
 
     private static BuiltinFunction CaseTest(string space, string union) => new(union + "?", (args, _) =>
-        Boolean(args[0] is RecordValue { Type.Union: { } of } && of.Name == union && (of.Space ?? "") == space));
+        Boolean(Admit.IsCaseOf(args[0], space, union))) { TestsUnion = (space, union) };
 
     // The record types by name, whichever scope defined them, for (record-fields "name"), which match reads at expansion.
     private readonly ConcurrentDictionary<string, RecordType> _recordTypes = new();

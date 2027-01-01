@@ -201,8 +201,10 @@ internal static partial class DotNet
                 for (var i = 0; i < together.Count; i++)
                     if (together[i] == other) return builders[i];
                 return other.ClrType();
+            case DeclaredType declared when GenericOf(declared.Name, record.Name, builder) is { } ofItself:
+                return ofItself;
             case DeclaredType declared:
-                return union?.Name == declared.ToString() ? @base! : record.UnionClass(declared.ToString()) ?? typeof(object);
+                return declared.Arguments.Count == 0 && union?.Name == declared.Name ? @base! : record.UnionClass(declared.ToString()) ?? typeof(object);
             case UnionType { Choices: var choices } when choices.Where(c => !c.Equals(TypeExpr.Nil)).ToList() is [var one]:
                 var carrier = CarrierOfField(one, record, builder, union, @base, together, builders);
                 return carrier.IsValueType && !ContainsBuilder(carrier) && Nullable.GetUnderlyingType(carrier) is null
@@ -211,6 +213,41 @@ internal static partial class DotNet
             default:
                 var found = TypeRules.Carry(type).Carrier;
                 return found == typeof(void) ? typeof(object) : found;
+        }
+    }
+
+    /// <summary>
+    /// The generic type that a name such as <c>List&lt;node&gt;</c> writes, with <paramref name="self"/> as the argument
+    /// of that name; null if no argument, at any depth, is the name.
+    /// </summary>
+    public static Type? GenericOf(string written, string name, Type self)
+    {
+        var used = false;
+        try
+        {
+            var made = Find(written);
+            return used ? made : null;
+        }
+        // A constraint of the definition that the argument does not meet.
+        catch (ArgumentException)
+        {
+            return null;
+        }
+
+        Type? Find(string part)
+        {
+            if (part == name)
+            {
+                used = true;
+                return self;
+            }
+
+            if (!TypeNames.TrySplitGeneric(part, out var definition, out var arguments))
+                return TryFindType(part, out var found) ? found : null;
+            var types = arguments.Select(Find).ToArray();
+            return TryFindType(definition, out var open) && !types.Contains(null)
+                ? open.MakeGenericType(types!)
+                : null;
         }
     }
 

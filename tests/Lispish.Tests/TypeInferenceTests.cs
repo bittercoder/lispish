@@ -28,7 +28,6 @@ public sealed class TypeInferenceTests
     [InlineData("(add-up (first all))")]
     [InlineData("(ship (first (reverse (filter :paid (take 2 all)))))")]
     [InlineData("(add-up (map (fn [a b] (+ a b)) [1 2] [3 4]))")]
-    [InlineData("(map (fn [c] c) (:note (first all)))")]
     [InlineData("(map (fn [e] e) {:a 1})")]
     [InlineData("(add-up (map inc [1 2 3]))")]
     [InlineData("(add-up [(reduce + 0 (map :total all))])")]
@@ -51,6 +50,8 @@ public sealed class TypeInferenceTests
         "label: s must be String, but was given (reduce + 0 (map :total all)), which is a Number")]
     [InlineData("(map :totl all)", "Order has no key :totl")]
     [InlineData("(map (fn [o] (:totl o)) all)", "Order has no key :totl")]
+    [InlineData("(map (fn [c] c) (:note (first all)))",
+        "map: coll must be a sequence or nil, but was given (:note (first all)), which is a String")]
     [InlineData("(map ship people)", "map: ship takes an Order, but is given a Customer")]
     [InlineData("(filter (fn [p] (:name p)) people)",
         "filter: pred must give Boolean, but (fn [p] (:name p)) gives String")]
@@ -68,7 +69,7 @@ public sealed class TypeInferenceTests
     [InlineData("(defrecord R (:meta (since \"1\")) [a])\n(:a (R 1))", 0)]
     [InlineData("(inc (reduce (fn [best x] (if (or (nil? best) (> x best)) x best)) nil [1 2]))", 0)]
     [InlineData("(defn say [a b] \"x\")\n(defn n [(x :type String)] x)\n(n (reduce say 0 [1 2]))", 0)]
-    [InlineData("(defn n [(o :type Keyword)] o)\n(reduce (fn [best o] (when best (n best)) o) nil [:a])", 0)]
+    [InlineData("(defn n [(o :type Keyword)] o)\n(reduce (fn [best o] (when (some? best) (n best)) o) nil [:a])", 0)]
     public void Edges_are_judged_as_they_should_be(string code, int count) => Assert.Equal(count, Found(code).Count);
 
     [Fact]

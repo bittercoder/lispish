@@ -168,7 +168,7 @@ internal sealed partial class Server
     {
         if (definitions.FirstOrDefault(d => d.Name == name && d.SymbolKind != 6) is { } own) return (TypeOf(own), modifiers);
         if (file is not null && _crossFile.OriginOf(file, name) is { } origin
-            && origin.File.Definitions.FirstOrDefault(d => d.Name == origin.Name && d.SymbolKind != 6) is { } imported)
+            && origin.File.Named(origin.Name).FirstOrDefault(d => d.SymbolKind != 6) is { } imported)
             return (TypeOf(imported), modifiers);
         if (Evaluator.Describe(name) is var (kind, _))
             return kind switch

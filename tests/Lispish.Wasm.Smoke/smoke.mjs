@@ -49,6 +49,23 @@ const tests = {
         assert.equal(kind, 'error');
         assert.deepEqual(JSON.parse(shape).fixes, [{ title: 'Did you mean total?', source: '(def total 1)\n(+ total 1)' }]);
     },
+    async 'a union case in JSON has its fields and says which case it is, also with a large integer'() {
+        const source = `(defunion opt (some-of (n :type Integer)) (none-of)) (defrecord held [(x :type opt)])
+            (println (System.Text.Json.JsonSerializer:Serialize
+              {:a (held (some-of 1)) :b (held (some-of 99999999999999999999))}))`;
+        const [, text] = (await once(source)).find(([kind]) => kind === 'printed');
+        assert.ok(text.includes('"a":{"X":{"$type":"some-of","N":1}}'), text);
+        assert.ok(text.includes('"b":{"X":{"$type":"some-of","N":99999999999999999999}}'), text);
+    },
+    async 'a case passed straight to JSON says which it is, and what is worked out is written'() {
+        const source = `(defunion size (big (n :type Integer)) (none))
+            (defrecord held [(s :type size)] (:members (property Twice Int32 (get [this] 2))))
+            (println (System.Text.Json.JsonSerializer:Serialize (big 1)))
+            (println (System.Text.Json.JsonSerializer:Serialize (list (held (big 2)))))`;
+        const output = await once(source);
+        const printed = output.filter(([kind]) => kind === 'printed').map(([, text]) => text.trim());
+        assert.deepEqual(printed, ['{"$type":"big","N":1}', '[{"S":{"$type":"big","N":2},"Twice":2}]'], JSON.stringify(output));
+    },
     async 'code that never ends is stopped at the limit of steps, and what follows is run'() {
         const output = await collect((code, shown) => lispish.RunAsync(code, 100_000, shown),
             '(defn spin [n] (spin (+ n 1))) (spin 0)');

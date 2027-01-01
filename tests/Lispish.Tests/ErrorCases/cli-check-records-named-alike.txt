@@ -1,0 +1,10 @@
+error: Wrong type
+  ┌─ main.lsp:4:32
+  │
+4 │ (defn f [(c :type Boolean)] (g (if c (a/mk) (b/mk))))
+  │                                ^^^^^^^^^^^^^^^^^^^^ this is (or a/Order b/Order)
+
+g: s must be String, but was given (if c (a/mk) (b/mk)), which is (or a/Order b/Order)
+
+Give s a value that fits, or change the declared type.
+Checked 3 files: 1 error.

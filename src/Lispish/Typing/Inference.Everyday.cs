@@ -21,10 +21,14 @@ internal sealed partial class Inference
         if (_probedBindings is null) source.Report(message, at, label, origin, hint);
     }
 
-    private void ReportStrict(string message, SourcePosition at, string label, Inferred origin, string hint)
+    private void MayLackKey(string message, SourcePosition at, string label, Inferred origin, string hint)
     {
-        if (_probedBindings is null) source.ReportStrict(message, at, label, origin, hint);
+        if (_probedBindings is null) source.MayLackKey(message, at, label, origin, hint);
     }
+
+    // What is judged on an assumption is not one of the check's judgements.
+    private bool Refuses(SExprBase site, TypeExpr given, TypeExpr wanted) =>
+        _probedBindings is null ? source.Refuses(site, given, wanted) : Relations.Refuses(given, wanted);
 
     private void UnknownColumn(string message, SourcePosition at, string label, string hint, string name,
         IReadOnlyList<string> near, Inferred origin)
@@ -175,56 +179,104 @@ internal sealed partial class Inference
         Assuming(() =>
         {
             if (TypeOf(start) is not { } first) return null;
-            Inferred? held = first with { Type = SumTypes.Widened(first.Type), Why = $"{name.Name} is an atom of {Said(start)}" };
-            var changed = true;
-            for (var round = 0; changed && held is not null && round < Rounds; round++)
+            var made = first with { Type = SumTypes.Widened(first.Type), Why = $"{name.Name} is an atom of {Said(start)}" };
+            var held = Widest(made, before =>
             {
-                var before = held;
+                Inferred? next = before;
                 foreach (var write in writes)
                 {
                     // What a write reads of the atom is what it holds so far.
-                    _cellTypes[at] = held;
+                    _cellTypes[at] = next;
                     switch (((Symbol)write.First).Name)
                     {
                         case "reset!" when write.Count == 3:
-                            held = Widen(held, write[2]);
+                            next = Widen(next, write[2]);
                             break;
                         case "compare-and-set!" when write.Count == 4:
-                            held = Widen(held, write[3]);
+                            next = Widen(next, write[3]);
                             break;
                         case "swap!" when write.Count > 2:
-                            held = Swapped(held, write);
+                            next = Swapped(next, write);
                             break;
                     }
 
-                    if (held is null) break;
+                    if (next is null) break;
                 }
 
-                changed = !ReferenceEquals(before, held);
-                Forget();
-            }
+                return next;
+            });
 
             // An atom that only ever holds nil is waiting for something that is written elsewhere.
-            return changed || held?.Type.Equals(TypeExpr.Nil) == true ? null : held;
+            return held?.Type.Equals(TypeExpr.Nil) == true ? null : held;
         });
 
-    // (swap! cell f args...) writes what (f held args...) gives.
-    private Inferred? Swapped(Inferred? held, List write)
+    // What a type that starts so comes to where each turn widens it, or null where it does not come to rest.
+    private Inferred? Widest(Inferred start, Func<Inferred, Inferred?> turn)
     {
-        if (held is null) return null;
-        var given = new Symbol("held");
-        var parts = write.ToArray();
-        var applied = parts[2] switch
+        var held = start;
+        for (var round = 0; round < Rounds; round++)
         {
-            Symbol function => BindingList.Build([function, given, .. parts[3..]], write.Position),
+            var next = turn(held);
+            Forget();
+            if (next is null) return null;
+            if (ReferenceEquals(next, held)) return held;
+            held = next;
+        }
+
+        return null;
+    }
+
+    // (swap! cell f args...) writes what (f held args...) gives.
+    private Inferred? Swapped(Inferred? held, List write) =>
+        held is null ? null : Running(held, write, code => Widen(held, code));
+
+    // What swap! gives, which is what it writes, or else what is known of all that the cell holds.
+    private Inferred? Swap(List write)
+    {
+        var held = write[1] is Symbol cell ? CellOf(cell) : null;
+        var written = Assuming(() => Running(held, write, TypeOf));
+        return written is null || written.Type.Equals(TypeExpr.Any) ? held : written;
+    }
+
+    // Asks of the code that a swap! runs, with what the cell holds standing in for its first argument; null where
+    // that cannot be written.
+    private Inferred? Running(Inferred? held, List write, Func<SExprBase, Inferred?> ask)
+    {
+        // No source can write the space, so where nothing is known it is looked up as nothing.
+        var given = new Symbol("held cell");
+        var parts = write.ToArray();
+        var code = parts[2] switch
+        {
+            Symbol or KeywordValue => BindingList.Build([parts[2], given, .. parts[3..]], write.Position),
             List { Count: >= 3, First: Symbol { Name: "fn" or "lambda" } } lambda => lambda.Last(),
             _ => null
         };
-        if (applied is null) return null;
-        _given[given] = held;
-        var next = Widen(held, applied);
+        if (code is null) return null;
+        if (held is not null) _given[given] = held;
+        var found = ask(code);
         _given.Remove(given);
-        return next;
+        return found;
+    }
+
+    // What reduce has so far: its start, and all that the function gives of that.
+    private Inferred? Accumulated(List call, int argument)
+    {
+        if (call.Count != 4 || argument != 0
+            || call[1] is not List { Count: >= 3, First: Symbol { Name: "fn" or "lambda" } } lambda
+            || BindingList.Items(lambda[1]) is not [Symbol so, ..]
+            || source.BindingOf(so) is not { } at)
+            return null;
+        return Assuming(() =>
+        {
+            if (TypeOf(call[2]) is not { } start) return null;
+            var first = start with { Type = SumTypes.Widened(start.Type), Why = $"{so.Name} starts as {Said(call[2])}" };
+            return Widest(first, held =>
+            {
+                _bound[at] = held;
+                _probedBindings!.Add(at);
+                return Widen(held, lambda.Last());
+            });
+        });
     }
 
     private Inferred? CellOf(Symbol cell)
@@ -247,7 +299,7 @@ internal sealed partial class Inference
             case List { Count: >= 3, First: Symbol { Name: "fn" or "lambda" } } lambda:
                 return TypeOf(lambda.Last());
             case Symbol head when source.CalleeOf(head) is Callable.Program { Closure: var closure }:
-                if (closure.IsAsync || closure.TypeVariables.Count > 0 || closure.Returns is { Type.Match: not null }) return null;
+                if (closure.IsAsync || closure.TypeVariables.Count > 0 || closure.Returns is { Type.Spelling.Match: not null }) return null;
                 if (closure.Returns is null) return source.ResultOf(head);
                 result = closure.Returns.Type;
                 break;
@@ -335,7 +387,7 @@ internal sealed partial class Inference
         if (type is NamedType { Name: "Map", Arguments: [var keys, var values] })
         {
             var wanted = key is KeywordValue ? "Keyword" : key is StringValue ? "String" : null;
-            if (wanted is not null && !Unify.Never(new NamedType(wanted), keys) && !values.Equals(TypeExpr.Any))
+            if (wanted is not null && !Relations.Refuses(new NamedType(wanted), keys) && !values.Equals(TypeExpr.Any))
                 held = mayBeMissing ? TypeSubstitution.Union(values, TypeExpr.Nil) : values;
         }
         else if (key is KeywordValue keyword)

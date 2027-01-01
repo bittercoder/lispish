@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Collections.Concurrent;
 namespace Lispish.LanguageServer;
 
@@ -25,6 +26,13 @@ internal sealed record FileInfo(string Uri, string Text, bool IsOpen, string? Mo
     }
 
     public IReadOnlyList<string> ExportList { get; init; } = [];
+
+    // Keyed by the list, so that a copy with other definitions does not answer from these.
+    private static readonly ConditionalWeakTable<IReadOnlyList<Definition>, ILookup<string, Definition>> ByName = [];
+
+    /// <summary>The definitions by a name, in the order written.</summary>
+    public IEnumerable<Definition> Named(string name) =>
+        ByName.GetValue(Definitions, static all => all.ToLookup(d => d.Name, StringComparer.Ordinal))[name];
 
     /// <summary>
     /// Whether a form that does not parse may have given names, exports or requires that cannot be read from it.

@@ -7,12 +7,15 @@ public sealed partial class Evaluator
 
     internal SExprBase Expect(SExprBase type, SExprBase written, Environment env)
     {
-        var asked = ReadType(type, env);
         // Only a written form can make Declare report a fault, so for a name it waits until a fault needs it.
-        var declared = type is Symbol ? null : Declare(TheValue, type, asked, type);
+        var read = type is Symbol ? null : ReadOnce(type, env);
+        var asked = read?.Type ?? ReadType(type, env);
+        var declared = read is null ? null : read.Declared ??= Declare(TheValue, type, asked, type) with { At = default };
         var value = Eval(written, env);
-        if (RunsNoTest(value, asked) && Admit.Accepts(value, asked)) return Converted(value, asked);
-        declared = (declared ?? Declare(TheValue, type, asked, type)) with { At = default };
+        // What a lazy sequence holds is checked as it is used, which only TryAdmit sets up.
+        if (LazyItemsOf(asked) is null && RunsNoTest(value, asked) && Admit.Accepts(value, asked))
+            return Converted(value, asked);
+        declared ??= Declare(TheValue, type, asked, type) with { At = default };
         if (TryAdmit("expect", declared, value, env, written.Position, out var bound)) return bound;
         throw WrongInside("expect", TheValue, declared, value, env, written, written.Position)
               ?? WrongValue(declared, value, written.Position);
@@ -48,7 +51,7 @@ public sealed partial class Evaluator
     internal bool FitsType(SExprBase type, SExprBase other, Environment env)
     {
         var (from, to) = (ReadType(type, env), ReadType(other, env));
-        return TypeRules.Between(from, to) == Fit.Always;
+        return Relations.Fits(from, to);
     }
 
     internal SExprBase Explain(SExprBase type, SExprBase written, Environment env)
@@ -101,7 +104,7 @@ public sealed partial class Evaluator
     // wrapped one is wrapped already.
     private SExprBase Checking(string name, DeclaredParameter declared, SExprBase value, Environment scope, SourcePosition at)
     {
-        if (Mismatch.Held(declared.Type) is not NamedType { Name: "Seq" or "LazySeq", Arguments: [var item] }
+        if (LazyItemsOf(declared.Type) is not { } item
             || value is not ISequence sequence
             // A marked cell is of a sequence that has no lazy end, so it is not walked to look for one.
             || value is ConsSequence { Checked: TypeExpr marked } && Remembered.Covers(marked, item)
@@ -111,6 +114,10 @@ public sealed partial class Evaluator
         // Apart, so that a check of what is not lazy allocates nothing for it.
         return CheckedAsUsed(name, declared, item, sequence, value.Position, scope, at);
     }
+
+    // What each item of a lazy sequence is to be, which is checked as the item is used.
+    private static TypeExpr? LazyItemsOf(TypeExpr type) =>
+        Mismatch.Held(type) is NamedType { Name: "Seq" or "LazySeq", Arguments: [var item] } ? item : null;
 
     private static bool IsCheckedFor(LazySeq sequence, TypeExpr item) =>
         sequence.Checked is TypeExpr mark && Remembered.Covers(mark, item);

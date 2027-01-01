@@ -1,0 +1,16 @@
+error: Unknown member
+  ┌─ dotnet-misspelled-member.lsp:2:3
+  │
+2 │   (.ToUper name))
+  │   ^^^^^^^^^^^^^^ String has no ToUper
+
+String has no public instance member named ToUper.
+
+Did you mean ToUpper?
+
+    (defn shout [(name :type String)]
+      (.ToUpper name))
+
+Called from:
+
+    dotnet-misspelled-member.lsp:4:1, calling shout

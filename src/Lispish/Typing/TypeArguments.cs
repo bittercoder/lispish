@@ -22,7 +22,7 @@ internal static class TypeArguments
 
     // The union that a type applies to arguments, and what to, however the type came to be.
     public static (TypeDef? Definition, IReadOnlyList<TypeExpr> Arguments) Applied(TypeExpr type) =>
-        type is DeclaredType declared ? (declared.Declared?.Definition, declared.Arguments)
+        type is DeclaredType { IsOnlyWritten: false } declared ? (declared.Declared?.Definition, declared.Arguments)
         : SumOf(type) is { } use ? (use.Definition, use.Arguments)
         : (null, []);
 

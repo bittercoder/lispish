@@ -19,6 +19,22 @@ public sealed record DotNetObject(object Value) : AtomBase
         return true;
     }
 
+    // So that a Guid or DateTime key can be read back. An enum is read from what it prints as.
+    internal override string? JsonKey(System.Text.Json.JsonSerializerOptions options)
+    {
+        if (Value is Enum) return null;
+        try
+        {
+            var written = System.Text.Json.JsonSerializer.SerializeToElement(Value, Value.GetType(), options);
+            return written.ValueKind == System.Text.Json.JsonValueKind.String ? written.GetString() : null;
+        }
+        // Any failure, such as a cycle or a property that throws, leaves the key as it prints.
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
     public override string ToSyntax()
     {
         if (Value is System.Numerics.Complex complex) return $"#C({Part(complex.Real)} {Part(complex.Imaginary)})";
@@ -118,6 +134,14 @@ internal static partial class DotNet
     {
         if (Types.TryGetValue(name, out type!)) return true;
         if (Keywords.TryGetValue(name, out type!)) return true;
+
+        // A type that is known by a published name, such as a record's, is not found in an assembly as an array of itself.
+        if (name.EndsWith("[]", StringComparison.Ordinal) && TryFindType(name[..^2], out var item))
+        {
+            type = item.MakeArrayType();
+            if (!type.IsCollectible) Types[name] = type;
+            return true;
+        }
 
         if (TypeNames.TrySplitGeneric(name, out var definition, out var arguments))
         {
@@ -368,7 +392,7 @@ internal static partial class DotNet
         return AppDomain.CurrentDomain.GetAssemblies()
             .Where(a => !a.IsDynamic)
             .SelectMany(ExportedTypes)
-            .Where(t => !IsDefinedByName(t) && !t.IsNested && !string.IsNullOrEmpty(t.Namespace));
+            .Where(t => IsListed(t) && !t.IsNested && !string.IsNullOrEmpty(t.Namespace));
     }
 
     private static Type[] ExportedTypes(Assembly assembly)

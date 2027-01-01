@@ -634,8 +634,12 @@ describe('the Playground', { timeout: 300_000 }, () => {
         assert.ok(Math.abs(marked.y + marked.height / 2 - spot.y) < 3, `${marked.y} ${spot.y}`);
         assert.ok(spot.x > marked.x && spot.x < marked.x + marked.width, `${marked.x} ${spot.x}`);
         await program.press('End');
-        await program.pressSequentially(' ;');
-        await page.waitForFunction(() => document.querySelector('.lispish-playground textarea').value.endsWith(')) ;'));
+        const ends = tail => page.waitForFunction(
+            wanted => document.querySelector('.lispish-playground textarea').value.endsWith(wanted), tail);
+        await program.pressSequentially(' ');
+        await ends('1) )');
+        await program.pressSequentially(';');
+        await ends(')) ;');
         assert.equal(await marks.filter({ hasText: '"a"' }).getAttribute('data-severity'), 'error');
 
         // The page may still be scrolling to the cursor, which closes the card, so it is pointed at until it stays.
@@ -654,6 +658,31 @@ describe('the Playground', { timeout: 300_000 }, () => {
         await marks.filter({ hasText: 'totl' }).waitFor({ state: 'detached' });
         await program.press('ControlOrMeta+z');
         assert.match(await program.inputValue(), /totl/);
+        assert.deepEqual(errors, []);
+    });
+
+    test('a comment typed where brackets are waiting goes after them', async () => {
+        const program = page.getByLabel('Lispish program');
+        const becomes = wanted => page.waitForFunction(
+            text => document.querySelector('.lispish-playground textarea').value === text, wanted);
+        const start = async () => {
+            await setProgram('(f "a")');
+            await page.locator('.lispish-painted span').first().waitFor();
+            await setProgram('');
+            await program.pressSequentially('(g x ');
+            await becomes('(g x )');
+        };
+
+        // Typed without waiting, so that answers are overtaken.
+        await start();
+        await program.pressSequentially(';; note');
+        await becomes('(g x) ;; note');
+
+        await start();
+        await program.press('Backspace');
+        await becomes('(g x)');
+        await program.pressSequentially(';');
+        await becomes('(g x);');
         assert.deepEqual(errors, []);
     });
 

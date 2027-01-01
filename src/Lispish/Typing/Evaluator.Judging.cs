@@ -26,6 +26,10 @@ public sealed partial class Evaluator
     internal SExprBase? ValueWithoutRunning(string name, Environment? env = null) =>
         (env ?? _core).TryLookup(name, out var value) ? value : null;
 
+    /// <summary>Whether a name is an alias of a .NET type in a scope, or in the core library without one.</summary>
+    internal bool IsAliasWithoutRunning(string name, Environment? env = null) =>
+        (env ?? _core).TryLookupAlias(name, out _);
+
     internal static Diagnostic UnknownTypeDiagnostic(Symbol written) => UnknownType(written).Diagnostic;
 
     /// <summary>
@@ -123,12 +127,12 @@ public sealed partial class Evaluator
     /// <paramref name="declaredAs"/> knows the type of.
     /// </summary>
     internal IEnumerable<EvalException> UnfitArguments(ClosureValue closure, List call,
-        Func<SExprBase, DeclaredParameter?> declaredAs, Func<Symbol, bool> isLanguage)
+        Func<SExprBase, DeclaredParameter?> declaredAs, Func<Symbol, bool> isLanguage, Judgements judgements)
     {
         if (closure.Types is not { } types) yield break;
         var name = CalledName(closure, call);
         foreach (var (index, argument) in Placed(closure, call))
-            if (types.Each[index] is { } declared && Unfit(name, declared, argument, call, declaredAs, isLanguage) is { } wrong)
+            if (types.Each[index] is { } declared && Unfit(name, declared, argument, call, declaredAs, isLanguage, judgements) is { } wrong)
                 yield return wrong;
     }
 
@@ -227,37 +231,22 @@ public sealed partial class Evaluator
         }
     }
 
-    internal static bool NeverBoolean(TypeExpr type) => NeverFits(type, new NamedType("Boolean"));
-
-    // Only between types whose values are never converted, as .NET's conversions are many.
-    internal static bool NeverFits(TypeExpr from, TypeExpr to) =>
-        IsUnconverted(from) && IsUnconverted(to, numbers: true) && TypeRules.Between(from, to) == Fit.Never;
-
-    private static bool IsUnconverted(TypeExpr type, bool numbers = false) => type switch
-    {
-        NamedType { Arguments.Count: 0 } named => named.Name is "nil" or "Boolean" or "String" or "Char" or "Keyword"
-                or "Symbol" or "Integer" or "Number" or "List" or "Vector" or "Set" or "Map" or "LazySeq" or "Function"
-                or "Atom" or "Agent" or "TRef" or "Chan" or "Pid" or "Ref"
-            || numbers && named.Name is "Byte" or "Int16" or "Int32" or "Int64" or "BigInteger" or "Double" or "Decimal",
-        UnionType union => union.Choices.All(c => IsUnconverted(c, numbers)),
-        _ => false
-    };
-
-    /// <summary>The signature of a function of the core library that has types to judge by, or null.</summary>
+    /// <summary>The signature of a function of the core library that declares what it takes or returns, or null.</summary>
     internal CallSignature? LibrarySignature(string name) =>
         ValueWithoutRunning(name) is BuiltinFunction or ClosureValue or GenericFunction
-        && SignaturesOf(name) is [var signature] && signature.Parameters.Any(p => p.Type is not null)
+        && SignaturesOf(name) is [var signature]
+        && (signature.Parameters.Any(p => p.Type is not null) || signature is { Result: not null, IsAwaited: false })
             ? signature
             : null;
 
     /// <summary>As <see cref="UnfitArguments(ClosureValue, List, Func{SExprBase, DeclaredParameter}, Func{Symbol, bool})"/>, of a library function.</summary>
     internal IEnumerable<EvalException> UnfitArguments(CallSignature signature, List call,
-        Func<SExprBase, DeclaredParameter?> declaredAs, Func<Symbol, bool> isLanguage)
+        Func<SExprBase, DeclaredParameter?> declaredAs, Func<Symbol, bool> isLanguage, Judgements judgements)
     {
         foreach (var (name, written, argument) in Placed(signature, call))
         {
             var declared = new DeclaredParameter(name, written, written.ToString(), default);
-            if (Unfit(signature.Name, declared, argument, call, declaredAs, isLanguage) is { } wrong) yield return wrong;
+            if (Unfit(signature.Name, declared, argument, call, declaredAs, isLanguage, judgements) is { } wrong) yield return wrong;
         }
     }
 
@@ -299,19 +288,34 @@ public sealed partial class Evaluator
     };
 
     internal EvalException? Unfit(string function, DeclaredParameter declared, SExprBase given, List call,
-        Func<SExprBase, DeclaredParameter?> declaredAs, Func<Symbol, bool> isLanguage) =>
+        Func<SExprBase, DeclaredParameter?> declaredAs, Func<Symbol, bool> isLanguage, Judgements judgements) =>
         Judged(function, declared.Name, declared, given, call.Position,
             () => WrongType(function, declared, given, given.Position, call.Position)) is { } wrong ? wrong
-        : JudgedItems(function, declared, given, declaredAs, isLanguage) is { } item ? item
+        : JudgedItems(function, declared, given, declaredAs, isLanguage, judgements) is { } item ? item
         : declaredAs(given) is { } from
           && (given is VectorValue or SetValue or MapValue
               // What a written collection holds has been judged item by item, so only its kind is left.
-              ? Unify.Never(Head(from.Type), Head(declared.Type))
-              : given is Symbol or List && Unify.Never(from.Type, declared.Type)
-              || given is Symbol or List && from.Type.Because is not null
-                  && Unify.Never(Head(from.Type), Head(declared.Type)))
+              ? judgements.Reports(given, Head(from.Type), Head(declared.Type))
+              : given is Symbol or List && (judgements.Reports(given, from.Type, declared.Type)
+                  || from.Type.Spelling.Because is not null && Relations.Refuses(Head(from.Type), Head(declared.Type))))
             ? WrongKnown(function, declared, given, from)
             : null;
+
+    internal static EvalException TypeChanged(Symbol name, TypeExpr began, TypeExpr given, SExprBase value)
+    {
+        var (was, now) = (Inference.Article(Unify.Show(began)), Inference.Article(Unify.Show(given)));
+        var message = $"set!: {name.Name} starts as {was}, but is given {now}";
+        return new EvalException(message, value.Position)
+        {
+            Explain = _ => new Diagnostic("Changed type")
+            {
+                Primary = new Label(default, $"this is {now}"),
+                Secondary = [new Label(name.Position, $"{name.Name} starts here as {was}")],
+                Text = message,
+                Hint = $"Give the new value another name, or start {name.Name} with a value of that type."
+            }
+        };
+    }
 
     private static EvalException WrongKnown(string function, DeclaredParameter declared, SExprBase given, DeclaredParameter known)
     {
@@ -357,9 +361,9 @@ public sealed partial class Evaluator
         };
     }
 
-    private static IEnumerable<RecordStaticType> RecordsIn(TypeExpr type) => type switch
+    private static IEnumerable<DeclaredType> RecordsIn(TypeExpr type) => type switch
     {
-        RecordStaticType record => [record],
+        DeclaredType { IsRecord: true } record => [record],
         NamedType named => named.Arguments.SelectMany(RecordsIn),
         UnionType union => union.Choices.SelectMany(RecordsIn),
         _ => []
@@ -367,7 +371,7 @@ public sealed partial class Evaluator
 
     private static TypeExpr InFull(TypeExpr type) => type switch
     {
-        RecordStaticType { Module.Length: > 0 } record => new NamedType($"{record.Module}/{record.Name}"),
+        DeclaredType { IsRecord: true, Module.Length: > 0 } record => new NamedType($"{record.Module}/{record.Name}"),
         NamedType named => new NamedType(named.Name, [.. named.Arguments.Select(InFull)]),
         UnionType union => TypeSubstitution.Union([.. union.Choices.Select(InFull)]),
         _ => type
@@ -376,13 +380,13 @@ public sealed partial class Evaluator
     // An item of a collection that is written out, or made by one of the language's functions, that no value of its
     // type can be. Literals in [..] and {..} are Judged's to find, which leaves sets, calls and what is worked out.
     private EvalException? JudgedItems(string function, DeclaredParameter declared, SExprBase given,
-        Func<SExprBase, DeclaredParameter?> declaredAs, Func<Symbol, bool> isLanguage)
+        Func<SExprBase, DeclaredParameter?> declaredAs, Func<Symbol, bool> isLanguage, Judgements judgements)
     {
         DeclaredParameter Expected(TypeExpr type) => declared with { Type = type, Written = type.ToString() };
 
         if (Admit.WrittenRefusals(given, declared.Type, isLanguage, (item, type) => TypeSyntax.IsLiteral(item)
                 ? IsRefused(item, Expected(type))
-                : item is Symbol or List && declaredAs(item) is { } known && Unify.Never(known.Type, type))
+                : item is Symbol or List && declaredAs(item) is { } known && judgements.Reports(item, known.Type, type))
             .FirstOrDefault() is not { } found)
             return null;
 
@@ -418,7 +422,7 @@ public sealed partial class Evaluator
     private static EvalException WrongName(string function, DeclaredParameter declared, SExprBase given, DeclaredParameter from)
     {
         var expected = Description(declared.Type) ?? declared.Written;
-        var source = from.Type.Because is { } because
+        var source = from.Type.Spelling.Because is { } because
             ? $"which gives {from.Type}, as {because}"
             : $"which {(from.Matched ? "matches? has found to be" : "is declared")} {from.Written}";
         var message = $"{function}: {declared.Name} must be {expected}, but was given {Blame.ShownWithin(given, 60)}, {source}";
@@ -426,7 +430,7 @@ public sealed partial class Evaluator
         {
             Explain = _ => new Diagnostic("Wrong type")
             {
-                Primary = new Label(default, from.Type.Because is { } why
+                Primary = new Label(default, from.Type.Spelling.Because is { } why
                     ? $"{why}, so this gives {from.Type}, not {expected}"
                     : from.Matched ? $"matches? has found this to be {from.Written}" : $"this is declared {from.Written}"),
                 Secondary = declared.At.IsKnown ? [new Label(declared.At, $"{declared.Name} is declared here")] : [],

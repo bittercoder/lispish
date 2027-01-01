@@ -2,9 +2,9 @@ error: Unknown member
   ┌─ net-prop-unknown.lsp:2:1
   │
 2 │ s.Lenght
-  │ ^^^^^^^^
+  │ ^^^^^^^^ String has no Lenght
 
-System.String has no public instance member named Lenght.
+String has no public instance member named Lenght.
 
 Did you mean Length?
 

@@ -75,6 +75,41 @@ public class LibraryTypeTests
         Assert.Empty(untyped);
     }
 
+    // A library function that says what it returns is also in a type table, which is what check reads.
+    [Fact]
+    public void A_result_that_a_library_function_declares_is_the_one_in_the_tables()
+    {
+        var assembly = typeof(Evaluator).Assembly;
+        var compared = 0;
+        var differ = new System.Collections.Generic.List<string>();
+        foreach (var resource in assembly.GetManifestResourceNames()
+                     .Where(r => r.EndsWith(".lsp", StringComparison.Ordinal) && !r.Contains("Types")))
+        {
+            using var reader = new StreamReader(assembly.GetManifestResourceStream(resource)!);
+            var forms = Parser.ParseAll(reader.ReadToEnd()).OfType<List>().Where(f => !f.IsEmpty).ToList();
+            var module = forms.Where(f => f.First is Symbol { Name: "module" }).Select(f => ((Symbol)f[1]).Name).FirstOrDefault();
+            foreach (var form in forms)
+            {
+                if (form.First is not Symbol { Name: var word } || !DefinitionHeads.IsDefn(word) || form[1] is not Symbol name)
+                    continue;
+                var body = DefnLayout.ParametersAt(form) + 1;
+                if (body < form.Count - 1 && form[body] is StringValue) body++;
+                if (DefnLayout.AfterReturns(form, body) == body) continue;
+                var table = LibraryTypes.Apply(module is null ? name.Name : $"{module}/{name.Name}",
+                    new CallSignature(name.Name, [])).Result;
+                // A function cannot declare the type variable that the table ties to an argument.
+                if (table is null or TypeVariable) continue;
+                compared++;
+                var written = TypeSyntax.Read(form[body + 1], s => new NamedType(TypeSyntax.Canonical(s.Name)));
+                if (written.ToString() != table.ToString())
+                    differ.Add($"{module} {name.Name}: declares {written}, and the table says {table}");
+            }
+        }
+
+        Assert.Empty(differ);
+        Assert.True(compared > 50, $"only {compared} results were compared");
+    }
+
     [Theory]
     [InlineData("(infer (f/lazy nil))", "Plan")]
     [InlineData("(infer (f/shape nil))", "(Vector Integer)")]
@@ -115,6 +150,7 @@ public class LibraryTypeTests
     [InlineData("(count 5)", "count expects x to be: (or Seq String nil)")]
     [InlineData("(map inc 5)", "map expects coll to be: (or Seq nil)")]
     [InlineData("(concat [1] :a)", "concat expects colls to be: (or Seq nil)")]
+    [InlineData("(xor 1 true)", "xor expects a to be: Boolean")]
     [InlineData("(show-frame 5)", "show-frame expects frame to be: (or Frame GroupedFrame)")]
     [InlineData("(defn f [(s :type String)] (inc s))", "inc: x must be Number, but was given s, which is declared String")]
     public void Check_judges_what_a_built_in_is_given(string source, string message) =>
@@ -132,4 +168,16 @@ public class LibraryTypeTests
     [InlineData("(definterface Turns (reverse [x]))\n(reverse 5)")]
     [InlineData("(defgeneric reverse [x])\n(defmethod reverse [x] x)\n(reverse 5)")]
     public void Check_says_nothing_of_what_a_built_in_takes(string source) => Assert.Empty(Messages(source));
+
+    // A table is a quoted list, so that checking the file does not take its entries for calls.
+    [Theory]
+    [InlineData("Lispish.LibraryTypes.lsp")]
+    [InlineData("Lispish.ModuleTypes.lsp")]
+    [InlineData("Lispish.LibraryTypes.Frames.lsp")]
+    [InlineData("Lispish.FormTypes.lsp")]
+    public void Check_finds_nothing_in_a_type_table(string table)
+    {
+        using var reader = new StreamReader(typeof(Evaluator).Assembly.GetManifestResourceStream(table)!);
+        Assert.Empty(Server.ForCheck(() => new Evaluator()).CheckText("file:///table.lsp", reader.ReadToEnd()));
+    }
 }

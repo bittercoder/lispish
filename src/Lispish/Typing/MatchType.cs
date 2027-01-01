@@ -16,6 +16,12 @@ internal sealed class MatchType : TypeExpr
 
     public TypeExpr Subject { get; }
 
+    private protected override bool SameParts(TypeExpr other) => other is MatchType match && Subject.Equals(match.Subject)
+        && _variables.SequenceEqual(match._variables) && _cases.SequenceEqual(match._cases)
+        && _otherwise.Equals(match._otherwise);
+
+    private protected override int Hash() => HashCode.Combine(Subject, _otherwise);
+
     private protected override string Spelled() => Applied(Word,
     [
         Subject, $"[{string.Join(' ', _variables)}]", .. _cases.Select(c => $"{c.Pattern} {c.Result}"), $"_ {_otherwise}"
@@ -101,7 +107,7 @@ internal sealed class MatchType : TypeExpr
             case UnionType union:
                 return union.Choices.Any(choice => Fits(choice, given, filled));
             default:
-                return TypeRules.Between(given, pattern) == Fit.Always;
+                return Relations.Fits(given, pattern);
         }
     }
 }

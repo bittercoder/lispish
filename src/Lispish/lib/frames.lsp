@@ -11,32 +11,32 @@
 
 (defn frame?
   "True if x is a data frame."
-  [x]
+  [x] :returns Boolean
   (%frame? x))
 
 (defn columns
   "A frame from column names, each followed by its values: (f/columns :name [\"ann\" \"bob\"] :n [1 22]). A name is a keyword or a string, and the values are any sequence, all of one length. nil is a missing value."
-  [& names-and-values]
+  [& names-and-values] :returns Frame
   (%frame-columns names-and-values))
 
 (defn rows
   "A frame from column names and rows, each a sequence of values in the order of the names: (f/rows [:name :n] [[\"ann\" 1] [\"bob\" 22]])."
-  [names data]
+  [names data] :returns Frame
   (%frame-rows names data))
 
 (defn from
   "A frame with a row for each item of a sequence of records, maps or .NET objects, or the frame itself if given one. The columns are the fields or properties in their order, but the keys of maps sorted."
-  [items]
+  [items] :returns Frame
   (%frame-from items))
 
 (defn column
   "The values of the column of that name, as a vector. The name is a keyword or a string."
-  [frame name]
+  [frame name] :returns Vector
   (%frame-column frame name))
 
 (defn row
   "The row at the index, counting from 0, as a map keyed by keyword, or nil if there is none."
-  [frame index]
+  [frame index] :returns (or Map nil)
   (%frame-row frame index))
 
 (defn cell
@@ -46,17 +46,17 @@
 
 (defn column-names
   "The names of the columns, as a vector of keywords, in order."
-  [frame]
+  [frame] :returns (Vector Keyword)
   (%frame-column-names frame))
 
 (defn shape
   "A vector of the number of rows and the number of columns."
-  [frame]
+  [frame] :returns (Vector Integer)
   (%frame-shape frame))
 
 (defn schema
   "A frame with a row for each column of the frame: its name under :column, and under :type one of :int, :double, :decimal, :string, :bool, :date and :any."
-  [frame]
+  [frame] :returns Frame
   (%frame-schema frame))
 
 (defn parse-csv
@@ -69,13 +69,13 @@
         (short-rows nil "what to do with a row with fewer values than the header"
           :type (suggest (:error "raises an error, as without this") (:fill "reads them as nil") (:skip "leaves the row out")))
         (long-rows nil "what to do with a row with more values than the header"
-          :type (suggest (:error "raises an error, as without this") (:truncate "drops them") (:skip "leaves the row out")))]
+          :type (suggest (:error "raises an error, as without this") (:truncate "drops them") (:skip "leaves the row out")))] :returns Frame
   (%frame-parse-csv text options))
 
 (defn to-csv
   "The frame as CSV text, with a line of column names."
   [frame & options
-   &key (separator "," "the character between fields, a comma unless given")]
+   &key (separator "," "the character between fields, a comma unless given")] :returns String
   (%frame-to-csv frame options))
 
 (defn parse-markdown
@@ -83,12 +83,12 @@
   [text & options
    &key (table 0 "which table, counting from 0")
         (types nil "the types of some columns, such as {:name :string}, in place of what is inferred")
-        (infer true "false keeps every column that :types does not name as text")]
+        (infer true "false keeps every column that :types does not name as text")] :returns Frame
   (%frame-parse-markdown text options))
 
 (defn to-markdown
   "The frame as a Markdown pipe table, with its numbers aligned to the right."
-  [frame]
+  [frame] :returns String
   (%frame-to-markdown frame))
 
 (defn parse-html
@@ -96,18 +96,18 @@
   [text & options
    &key (table 0 "which table, by its number counting from 0, or by its id or caption")
         (types nil "the types of some columns, such as {:name :string}, in place of what is inferred")
-        (infer true "false keeps every column that :types does not name as text")]
+        (infer true "false keeps every column that :types does not name as text")] :returns Frame
   (%frame-parse-html text options))
 
 (defn to-html
   "The frame as an HTML table element, with its text escaped."
-  [frame]
+  [frame] :returns String
   (%frame-to-html frame))
 
 (defn parse-json
   "A frame from JSON text, or from maps and vectors of the same shapes: an array of objects, an array of arrays whose first is the column names, an object with \"columns\" and \"rows\", or an object of each column's values by its name. Types are those of the JSON, so a string stays a string unless :types {:day :date} says otherwise."
   [source & options
-   &key (types nil "the types of some columns, such as {:day :date}, in place of those of the JSON")]
+   &key (types nil "the types of some columns, such as {:day :date}, in place of those of the JSON")] :returns Frame
   (%frame-parse-json source options))
 
 (defn to-json
@@ -116,7 +116,7 @@
    &key (shape :records "the shape of the text" :type (suggest (:records "an array of an object for each row")
                                                        (:rows "arrays with the names first")
                                                        (:split "an object of \"columns\" and \"rows\"")
-                                                       (:columns "an object of each column's values")))]
+                                                       (:columns "an object of each column's values")))] :returns String
   (%frame-to-json frame options))
 
 (defn read
@@ -131,7 +131,7 @@
           :type (suggest (:error "raises an error, as without this") (:fill "reads them as nil") (:skip "leaves the row out")))
         (long-rows nil "what to do with a row with more values than the header"
           :type (suggest (:error "raises an error, as without this") (:truncate "drops them") (:skip "leaves the row out")))
-        (table nil "which table of a Markdown or HTML file, counting from 0")]
+        (table nil "which table of a Markdown or HTML file, counting from 0")] :returns Frame
   (%frame-read path options))
 
 (defn write
@@ -139,7 +139,7 @@
   [frame path & options
    &key (format nil "the format, or a media type such as \"text/csv\", where the end of the name does not say" :type (suggest :csv :tsv :markdown :html :json))
         (separator nil "the character between fields of CSV or TSV")
-        (shape nil "the shape of JSON, as for to-json" :type (suggest :records :rows :split :columns))]
+        (shape nil "the shape of JSON, as for to-json" :type (suggest :records :rows :split :columns))] :returns nil
   (%frame-write frame path options))
 
 ; The verbs that take expressions are macros: a keyword in an expression is a column, and the rest is the program's own
@@ -159,7 +159,7 @@
 
 (defn grouped?
   "True if x is a grouped frame, which f/group-by gives."
-  [x]
+  [x] :returns Boolean
   (%grouped-frame? x))
 
 (defmacro group-by [frame & keys]
@@ -172,52 +172,52 @@
 
 (defn select
   "A frame of the named columns, in the order given."
-  [frame & names]
+  [frame & names] :returns (or Frame Plan)
   (%frame-select frame names))
 
 (defn drop
   "The frame without the named columns."
-  [frame & names]
+  [frame & names] :returns (or Frame Plan)
   (%frame-drop frame names))
 
 (defn rename
   "The frame with columns renamed, given as old and new names in pairs: (f/rename df :qty :units)."
-  [frame & names]
+  [frame & names] :returns (or Frame Plan)
   (%frame-rename frame names))
 
 (defn head
   "The first rows of the frame: as many as the count, or 10."
-  [frame & count]
+  [frame & count] :returns (or Frame Plan)
   (%frame-head frame count))
 
 (defn tail
   "The last rows of the frame: as many as the count, or 10."
-  [frame & count]
+  [frame & count] :returns (or Frame Plan)
   (%frame-tail frame count))
 
 (defn distinct
   "The frame without the rows that repeat an earlier one in the named columns, or in every column if none is named."
-  [frame & names]
+  [frame & names] :returns (or Frame Plan)
   (%frame-distinct frame names))
 
 (defn drop-missing
   "The frame without the rows that have a missing value in the named columns, or in any column if none is named."
-  [frame & names]
+  [frame & names] :returns (or Frame Plan)
   (%frame-drop-missing frame names))
 
 (defn fill-missing
   "The frame with the missing values of columns filled in, given as names and values in pairs: (f/fill-missing df :units 0)."
-  [frame & names-and-values]
+  [frame & names-and-values] :returns (or Frame Plan)
   (%frame-fill-missing frame names-and-values))
 
 (defn describe
   "A frame with a row for each column of the frame: :column, :type, :count of the values that are there, :missing, :distinct, and then :mean and :median of numbers, and :min and :max of numbers, strings and dates."
-  [frame]
+  [frame] :returns (or Frame Plan)
   (%frame-describe frame))
 
 (defn append
   "The rows of each frame after those of the one before, as a frame. The columns are those of any of them, by name, and a frame without one has nil in its rows. Ints widen to doubles or decimals, and other types that differ make a column of :any."
-  [frame & frames]
+  [frame & frames] :returns (or Frame Plan)
   (%frame-append (cons frame frames)))
 
 (defn join
@@ -227,14 +227,14 @@
         (how :inner "which rows are kept"
              :type (suggest (:inner "those with a match") (:left "all of the left") (:right "all of the right") (:full "all of both")
                             (:semi "the left frame's rows that have a match") (:anti "the left frame's rows that have none")))
-        (suffix "-right" "the ending of a column of the right that has a name of the left")]
+        (suffix "-right" "the ending of a column of the right that has a name of the left")] :returns (or Frame Plan)
   (%frame-join left right options))
 
 (defn pivot-longer
   "The frame with the named columns turned into rows: a row for each of them in each row. The other columns are repeated."
   [frame columns & options
    &key (names-to :name "the column that holds their names")
-        (values-to :value "the column that holds their values")]
+        (values-to :value "the column that holds their values")] :returns (or Frame Plan)
   (%frame-pivot-longer frame columns options))
 
 (defn pivot-wider
@@ -243,7 +243,7 @@
    &key (names-from nil "the column whose values name the new columns")
         (values-from nil "the column whose values fill them")
         (combine nil "what to do where more than one value belongs in a cell, or a function of a vector of them"
-                 :type (suggest :sum :mean :min :max :median :count :first :last))]
+                 :type (suggest :sum :mean :min :max :median :count :first :last))] :returns (or Frame Plan)
   (%frame-pivot-wider frame options))
 
 ; Charts. Each gives a picture, as SVG, with the data as its plain text.
@@ -257,7 +257,7 @@
         (title nil "the heading above the chart")
         (width nil "how wide it is, in pixels")
         (height nil "how tall it is, in pixels")
-        (theme nil "the colours; without it they follow the page" :type (suggest :light :dark))]
+        (theme nil "the colours; without it they follow the page" :type (suggest :light :dark))] :returns displayed
   (displayed (%frame-bar frame options) nil))
 
 (defn line
@@ -269,7 +269,7 @@
         (title nil "the heading above the chart")
         (width nil "how wide it is, in pixels")
         (height nil "how tall it is, in pixels")
-        (theme nil "the colours; without it they follow the page" :type (suggest :light :dark))]
+        (theme nil "the colours; without it they follow the page" :type (suggest :light :dark))] :returns displayed
   (displayed (%frame-line frame options) nil))
 
 (defn scatter
@@ -281,7 +281,7 @@
         (title nil "the heading above the chart")
         (width nil "how wide it is, in pixels")
         (height nil "how tall it is, in pixels")
-        (theme nil "the colours; without it they follow the page" :type (suggest :light :dark))]
+        (theme nil "the colours; without it they follow the page" :type (suggest :light :dark))] :returns displayed
   (displayed (%frame-scatter frame options) nil))
 
 (defn histogram
@@ -291,7 +291,7 @@
         (title nil "the heading above the chart")
         (width nil "how wide it is, in pixels")
         (height nil "how tall it is, in pixels")
-        (theme nil "the colours; without it they follow the page" :type (suggest :light :dark))]
+        (theme nil "the colours; without it they follow the page" :type (suggest :light :dark))] :returns displayed
   (displayed (%frame-histogram frame column options) nil))
 
 ; Lazy plans. A verb given a plan adds a step to it and does none of the work, which f/collect does.
@@ -301,7 +301,7 @@
   [plan path & options
    &key (format nil "the format, or its media type, where the name does not say" :type (suggest :csv :tsv))
         (separator nil "the character between fields")
-        (batch 20000 "the number of rows in a batch")]
+        (batch 20000 "the number of rows in a batch")] :returns Integer
   (%frame-sink plan path options))
 
 (defn scan
@@ -316,22 +316,22 @@
           :type (suggest (:error "raises an error, as without this") (:fill "reads them as nil") (:skip "leaves the row out")))
         (long-rows nil "what to do with a row with more values than the header"
           :type (suggest (:error "raises an error, as without this") (:truncate "drops them") (:skip "leaves the row out")))
-        (table nil "which table of a Markdown or HTML file, counting from 0")]
+        (table nil "which table of a Markdown or HTML file, counting from 0")] :returns Plan
   (%frame-scan path options))
 
 (defn lazy
   "A lazy plan that starts from a frame."
-  [frame]
+  [frame] :returns Plan
   (%frame-lazy frame))
 
 (defn collect
   "Runs a lazy plan and gives the frame it makes. It reads only the columns that the plan uses, and runs a filter sooner than it was written where that cannot change the result. A frame is given back as it is."
-  [plan]
+  [plan] :returns (or Frame GroupedFrame)
   (%frame-collect plan))
 
 (defn explain
   "Prints what collecting a lazy plan would do, a step to a line in the order they run, and gives back the plan."
-  [plan]
+  [plan] :returns Plan
   (println (%frame-plan-text plan))
   plan)
 
@@ -340,23 +340,24 @@
 
 (defn batch
   "(f/batch n option... source) gives a channel of frames of n rows, and of the rows left over when the source ends. The source is a frame, a lazy plan, which is run as the frames are taken, or a channel of rows such as maps or records. :timeout ms also gives a smaller frame that long after its first row came from a channel, and :buffer k holds k frames ready."
-  [size & arguments]
+  [size & arguments] :returns Chan
   (let [given (%frame-batch-arguments size arguments)
         source (nth 0 given)
         ms (nth 1 given)
         buffer (nth 2 given)]
     (if (or (%frame? source) (%frame-plan? source))
         (let [out (chan buffer)]
-          (onto-chan! out (if (%frame? source)
-                              (%frame-slices size source)
-                              (%frame-plan-batches size source)))
+          (onto-chan! out (expect (Seq Any) (if (%frame? source)
+                                                (%frame-slices size source)
+                                                (%frame-plan-batches size source))))
           out)
         (ch/map (fn [rows] (%frame-of-batch rows))
                 :buffer buffer
-                (if (some? ms) (ch/batch size :timeout ms source) (ch/batch size source))))))
+                (let [n (expect Integer size)]
+                  (if (some? ms) (ch/batch n :timeout ms source) (ch/batch n source)))))))
 
 ; Takes with chan-take rather than through ch/into, so that an error of the channel is shown at the caller's await.
-(defn-async %gather [channel taken]
+(defn-async %gather [(channel :type Chan) (taken :type (Seq Any))] :returns Frame
   (let [value (await (chan-take channel))]
     (if (nil? value)
         (%frame-gather (reverse taken))
@@ -364,5 +365,5 @@
 
 (defn from-chan
   "Gives a task for one frame of everything the channel gives until it closes, which is rows such as maps or records, or frames such as f/batch gives. A channel closed with an error throws it."
-  [channel]
-  (%gather (%frame-need-channel channel) '()))
+  [channel] :returns System.Threading.Tasks.Task
+  (%gather (expect Chan (%frame-need-channel channel)) '()))
