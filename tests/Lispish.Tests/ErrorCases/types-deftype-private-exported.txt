@@ -1,0 +1,7 @@
+error: Private definition
+  ┌─ shapes.lsp:1:27
+  │
+1 │ (module my.shapes (export %Line))
+  │                           ^^^^^ the % keeps this type in the module
+
+Take it out of the export list, or name it without the %.

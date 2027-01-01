@@ -1,0 +1,7 @@
+error: Bad type declaration
+  ┌─ types-deftype-private-generic.lsp:1:10
+  │
+1 │ (deftype %Box<T> {:value T})
+  │          ^^^^^^^ a private type is a plain name for a type
+
+Leave out % from the name, or :distinct and the type variables.

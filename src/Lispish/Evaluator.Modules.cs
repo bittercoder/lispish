@@ -56,6 +56,9 @@ public sealed partial class Evaluator
             if (IsPrivate(scope, name.Name))
                 throw MetaProblem($"module {header.Name} exports {name.Name}, which is private", name.Position,
                     "Private definition", "its (:meta (private)) keeps it in the module", "Take it out of the export list, or remove (private).");
+            if (IsPrivateShape(name.Name) && scope.OwnCell(name.Name) is { Value: TypeAliasValue })
+                throw MetaProblem($"module {header.Name} exports {name.Name}, which is private", name.Position,
+                    "Private definition", "the % keeps this type in the module", "Take it out of the export list, or name it without the %.");
             if (scope.OwnCell(name.Name) is { } cell) exports[name.Name] = cell;
             else if (scope.TryGetOwnAlias(name.Name, out var type)) types[name.Name] = type;
             else if (!declarations.ContainsKey(name.Name))
