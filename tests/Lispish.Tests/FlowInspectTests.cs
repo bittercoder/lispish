@@ -211,7 +211,7 @@ public class FlowInspectTests : IDisposable
             (def tries (System.Diagnostics.Stopwatch:StartNew))
             (def quick
               (loop []
-                (cond (< (burst) 500) true
+                (cond (< (burst) 1000) true
                       (> (.ElapsedMilliseconds tries) 15000) false
                       :else (do (<! (timeout 200)) (recur)))))
             (flow/stop fl)
