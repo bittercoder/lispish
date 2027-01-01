@@ -217,6 +217,18 @@
               "default": "error",
               "description": "A value that the type of a parameter refuses."
             },
+            "may-be-nil": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "information",
+                "hint",
+                "off"
+              ],
+              "default": "error",
+              "description": "In strict mode, a value that may be nil where nil is not taken."
+            },
             "unknown-type": {
               "type": "string",
               "enum": [

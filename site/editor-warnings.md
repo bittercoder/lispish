@@ -17,6 +17,7 @@ It's cautious, so a file with no warnings can still use a name that isn't define
 | `wrong-arity` | A call with the wrong number of arguments | warning |
 | `wrong-keyword` | A keyword that the function does not take, or the same one twice | warning |
 | `wrong-type` | A value that [a parameter's type](typed-parameters.md#before-it-runs) refuses | error |
+| `may-be-nil` | In [strict mode](strict-mode.md#values-that-may-be-nil), a value that may be `nil` where `nil` isn't taken | error |
 | `argument-rule` | A call that breaks a [rule between arguments](argument-rules.md) | error |
 | `not-pure` | A function that is [declared pure](effects.md#saying-a-function-is-pure) and isn't | error |
 | `dosync-effect` | An effect in `dosync` that [a retry repeats](effects.md#in-a-transaction) | warning |

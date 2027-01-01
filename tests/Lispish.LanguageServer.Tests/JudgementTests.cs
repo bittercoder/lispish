@@ -7,7 +7,7 @@ public class JudgementTests
     private static IReadOnlyList<Judgement> Judged(string text, bool strict) =>
         new Checker(() => new Evaluator(), strict: strict).Judgements(text);
 
-    // Neither mode reports a value that may be nil, and both record it.
+    // Both modes record a value that may be nil, whether or not it is reported.
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -29,7 +29,7 @@ public class JudgementTests
     [Fact]
     public void A_refusal_is_asked_in_every_mode_and_the_rest_only_in_strict()
     {
-        Assert.All(Enum.GetValues<Question>(), question => Assert.True(Policy.Strict.Asks(question)));
+        Assert.Equal([Question.NilFromLookup], Enum.GetValues<Question>().Where(q => !Policy.Strict.Asks(q)));
         Assert.Equal([Question.NeverFits], Enum.GetValues<Question>().Where(Policy.Loose.Asks));
     }
 }

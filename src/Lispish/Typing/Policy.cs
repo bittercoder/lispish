@@ -11,6 +11,12 @@ internal enum Question
     /// </summary>
     UnknownValue,
 
+    /// <summary>A value that only may be nil, where nil is not taken.</summary>
+    MayBeNil,
+
+    /// <summary>What first, get and the like give, which is nil where there is nothing to give.</summary>
+    NilFromLookup,
+
     /// <summary>A key read from a union of which some cases have none.</summary>
     SomeCasesLackKey,
 
@@ -36,11 +42,26 @@ internal sealed class Policy
     public bool Asks(Question question) => question switch
     {
         Question.NeverFits => true,
+        Question.NilFromLookup => false,
         _ => _strict
     };
 
-    // The question that a verdict raises. One that raises none, such as a value that only may be nil, is reported in no mode.
-    private static Question? RaisedBy(Verdict verdict) => verdict.IsRefusal ? Question.NeverFits : null;
+    // The question that a verdict raises. One that raises none, such as a number that may not be whole, is reported in no mode.
+    private static Question? RaisedBy(Verdict verdict) =>
+        verdict.IsRefusal ? Question.NeverFits
+        : verdict.Why is { } why && IsNil(why) ? Question.MayBeNil
+        : null;
 
-    public bool Reports(Verdict verdict) => RaisedBy(verdict) is { } question && Asks(question);
+    // The first union on the way down says what differs. A type that is merely unknown may be nil too, and lists no choices.
+    private static bool IsNil(Reason why) => why.Given is UnionType union
+        ? why.Kind == ReasonKind.MayBeNil && union.Choices.Contains(TypeExpr.Nil)
+        : why.Because is { } below && IsNil(below);
+
+    /// <param name="fromLookup">Whether the value judged is what a lookup gave.</param>
+    public Question? Raised(Verdict verdict, bool fromLookup = false)
+    {
+        var question = RaisedBy(verdict);
+        if (question == Question.MayBeNil && fromLookup) question = Question.NilFromLookup;
+        return question is { } asked && Asks(asked) ? asked : null;
+    }
 }

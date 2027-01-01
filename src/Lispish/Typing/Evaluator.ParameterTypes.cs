@@ -10,6 +10,9 @@ internal sealed record DeclaredParameter(string Name, TypeExpr Type, string Writ
     // Whether the type was not declared but is what a matches? found.
     public bool Matched { get; init; }
 
+    // Whether what is known by this is what a lookup gave.
+    public bool Lookup { get; init; }
+
     // The protocol whose signature this is part of.
     public string? Protocol { get; init; }
 

@@ -53,8 +53,8 @@ internal sealed partial class Server
                     else if (TypeSyntax.IsLiteral(test) && test is not BooleanValue)
                         Report(Evaluator.NotCondition(test, test, form));
                     else if (test is Symbol or List { IsEmpty: false, First: KeywordValue } && KnownAs(test) is { } tested
-                             && Context.Judgements.Reports(test, tested.Type, new NamedType("Boolean")))
-                        Report(Evaluator.NotConditionType(test, form, tested));
+                             && Context.Judgements.Raised(test, tested.Type, new NamedType("Boolean"), tested.Lookup) is { } raised)
+                        Context.Report(Evaluator.NotConditionType(test, form, tested), raised);
             }
         }
 
@@ -178,7 +178,7 @@ internal sealed partial class Server
                     // What a void member's body gives is dropped.
                     || meant is NamedType { Name: "void" }
                     // .NET takes nil for a reference.
-                    || KnownAs(last) is { } given && (given.Type.Equals(TypeExpr.Nil) || !Context.Judgements.Reports(last, given.Type, meant)))
+                    || KnownAs(last) is { } given && (given.Type.Equals(TypeExpr.Nil) || !Context.Judgements.Reports(last, given.Type, meant, given.Lookup)))
                     continue;
                 if (Unfit(member.Name, new DeclaredParameter(Evaluator.TheResult, meant, Unify.Show(meant), member.ReturnsElsewhere ? default : at), last, member.Written) is { } wrong)
                     Report(wrong);
