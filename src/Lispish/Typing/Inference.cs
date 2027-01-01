@@ -5,6 +5,11 @@ internal sealed record Inferred(TypeExpr Type, string? Why = null, SourcePositio
 {
     // That a (matches? type name) which has held says so, rather than a declaration.
     public bool Matched { get; init; }
+
+    // The type that first, get or the like gave. A copy with another type has nil from elsewhere too, or none.
+    public TypeExpr? LookedUp { get; init; }
+
+    public bool Lookup => ReferenceEquals(LookedUp, Type);
 }
 
 // What a name calls, as far as the types of a call are worked out from it.
@@ -61,14 +66,15 @@ internal interface ITypeSource
     void UnknownColumn(string message, SourcePosition at, string label, string hint, string name,
         IReadOnlyList<string> near, Inferred origin);
 
-    void Report(string message, SourcePosition at, string label, Inferred origin, string hint);
+    void Report(string message, SourcePosition at, string label, Inferred origin, string hint,
+        Question raised = Question.NeverFits);
 
     // The parameter and the body of a function of one parameter whose body is a single expression. The body has no
     // positions.
     (string Parameter, List Test)? TestOf(Symbol head);
 
     // Whether a type given where another is taken is to be reported.
-    bool Refuses(SExprBase site, TypeExpr given, TypeExpr wanted);
+    Question? Raises(SExprBase site, TypeExpr given, TypeExpr wanted, bool fromLookup);
 
     // A key that some cases of a union do not have.
     void MayLackKey(string message, SourcePosition at, string label, Inferred origin, string hint);
@@ -201,7 +207,11 @@ internal sealed partial class Inference(ITypeSource source)
     {
         if (_calls.TryGetValue(call, out var known)) return known;
         _calls[call] = null;
-        return _calls[call] = Worked(call);
+        var worked = Worked(call);
+        if (worked is not null && call.First is Symbol { Name: "first" or "second" or "last" or "nth" or "get" } lookup
+            && source.IsLanguage(lookup))
+            worked = worked with { LookedUp = worked.Type };
+        return _calls[call] = worked;
     }
 
     private Inferred? Worked(List call)
@@ -523,13 +533,13 @@ internal sealed partial class Inference(ITypeSource source)
             }
 
             var asked = bindings.Apply(function.Result);
-            if (!Unify.HasVariables(function.Result) && Refuses(arguments[i], gave.Type, function.Result))
+            if (!Unify.HasVariables(function.Result) && Raises(arguments[i], gave.Type, function.Result, gave.Lookup) is { } raised)
                 Report(
                     $"{name}: {parameters[i].Name} must give {Unify.Show(asked)}, but {Said(arguments[i])} gives {Unify.Show(gave.Type)}",
                     PositionOf(arguments[i], call), $"this gives {Unify.Show(gave.Type)}", gave,
                     asked.Equals(new NamedType("Boolean"))
                         ? "To ask whether there is a value, use some?."
-                        : $"Give {name} a function that gives {Unify.Show(asked)}.");
+                        : $"Give {name} a function that gives {Unify.Show(asked)}.", raised);
             else bindings.Match(function.Result, gave.Type, gave);
         }
 
@@ -632,11 +642,11 @@ internal sealed partial class Inference(ITypeSource source)
     // False where what is given does not fit.
     private bool ReportGiven(string caller, string called, SExprBase site, TypeExpr type, TypeExpr given, Inferred? origin, SourcePosition at)
     {
-        if (Unify.HasVariables(type) || !Refuses(site, given, type)) return true;
+        if (Unify.HasVariables(type) || Raises(site, given, type) is not { } raised) return true;
         Report(
             $"{caller}: {called} takes {Article(Unify.Show(type))}, but is given {Article(Unify.Show(given))}",
             at, "this is called with each item", new Inferred(given, origin?.Why, origin?.At ?? default),
-            $"Give {caller} items of {Unify.Show(type)}, or a function that takes {Article(Unify.Show(given))}.");
+            $"Give {caller} items of {Unify.Show(type)}, or a function that takes {Article(Unify.Show(given))}.", raised);
         return false;
     }
 
@@ -674,9 +684,12 @@ internal sealed partial class Inference(ITypeSource source)
     private Inferred? Field(KeywordValue key, Inferred target, SExprBase written, SourcePosition at)
     {
         var type = TypeSubstitution.WithoutNil(target.Type);
+        // A key of nil is nil, and the nil that a lookup gave is not asked about yet.
+        var absent = !target.Lookup && target.Type is UnionType whole && whole.Choices.Contains(TypeExpr.Nil);
+        TypeExpr Read(TypeExpr held) => absent ? TypeSubstitution.Union(held, TypeExpr.Nil) : held;
         if (Intersection.ShapeIn(type) is { } shape)
             return shape.Entries.FirstOrDefault(e => e.Key == key.Name) is { } entry
-                ? new(entry.Type, target.Why, target.At)
+                ? new(Read(entry.Type), target.Why, target.At)
                 : null;
         var cases = Members(type).Select(CaseOf).ToList();
         if (cases.Count == 0 || cases.Any(c => c is null)) return null;
@@ -714,9 +727,9 @@ internal sealed partial class Inference(ITypeSource source)
         if (held.Any(f => f.Type.Equals(TypeExpr.Any))) return null;
         var joined = held.Select(f => f.Type).Aggregate(Unify.Join);
         if (joined.Equals(TypeExpr.Any)) return null;
-        return cases is [{ } single]
-            ? new(joined, $"{single.Name}'s {key.Name} is declared {joined}", held[0].At)
-            : new(joined, $"{key.ToSyntax()} of {Said(written)} is {Unify.Show(joined)}");
+        if (cases is [{ } single] && !absent) return new(joined, $"{single.Name}'s {key.Name} is declared {joined}", held[0].At);
+        var read = Read(joined);
+        return new(read, $"{key.ToSyntax()} of {Said(written)} is {Unify.Show(read)}");
     }
 
     private sealed record Case(string Name, IReadOnlyList<(string Name, TypeExpr Type, SourcePosition At)> Fields);
