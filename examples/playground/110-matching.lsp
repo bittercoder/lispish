@@ -5,7 +5,6 @@
 
 (defunion shape (circle radius) (rect width height)
   (:members (method Kind [this] string "a shape")))
-
 (defn describe [s]
   (match s
     (circle r) :when (> r 5) "a big circle"
