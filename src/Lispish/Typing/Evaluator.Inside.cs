@@ -25,7 +25,7 @@ public sealed partial class Evaluator
                     ActualIntro = "But it was given:",
                     Actual = shown,
                     Hint = declared.BuiltIn
-                        ? $"Pass a value of type {leaf.Written} in its place."
+                        ? BuiltInAdvice(leaf)
                         : wrong.Value is NilValue
                         ? $"To let it be nil, declare it as (or {leaf.Written} nil)."
                         : "Give a value that fits, or change the declared type."
@@ -101,7 +101,8 @@ public sealed partial class Evaluator
             _ => ("Missing values",
                 $"{name}: column {column} of {subject} must have no missing values, but row {wrong.Path[^1].Index + 1} has none",
                 $"column {column} has a missing value",
-                $"Fill them with f/fill-missing or leave the rows out with f/drop-missing, or declare it as (or {wrong.Type} nil).")
+                "Fill them with f/fill-missing or leave the rows out with f/drop-missing"
+                    + (declared.BuiltIn ? "." : $", or declare it as (or {wrong.Type} nil)."))
         };
         return new EvalException(message, at)
         {
@@ -148,7 +149,7 @@ public sealed partial class Evaluator
         LastRefusals.TryGetValue(value, out var by) && by.TryGetTarget(out var refusing) && ReferenceEquals(refusing, test);
 
     // The items of a .NET collection are made again on each walk, so what the check under way has just refused is also
-    // found by an equal value. It is held only until that refusal is explained, or the next check starts.
+    // found by an equal value. The thread holds it until that refusal is explained, or its next parameter check starts.
     [ThreadStatic] private static (SExprBase Test, SExprBase Value)? _justRefused;
 
     private static bool ComparesByValue(SExprBase value) => value is not (List or VectorValue or SetValue or MapValue or LazySeq);

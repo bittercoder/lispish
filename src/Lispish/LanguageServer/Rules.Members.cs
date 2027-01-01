@@ -39,6 +39,7 @@ internal sealed partial class Server
                     continue;
                 var from = member.Clause ?? based;
                 var written = member.Parameters.Skip(1).ToList();
+                if (written.All(p => p.Type is null)) continue;
                 if (Context.Server.InheritedParameters(File, Lists, from, member.Name, written.Count, Resolve)
                     is not { Count: > 0 } inherited)
                     continue;

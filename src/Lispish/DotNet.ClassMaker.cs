@@ -82,7 +82,7 @@ internal static partial class DotNet
         return type.GetGenericTypeDefinition().GetInterfaces().Select(i => Substitute(i, arguments, [])).Prepend(type);
     }
 
-    private static bool IsOverridable(MethodInfo method) => method is { IsVirtual: true, IsFinal: false }
+    internal static bool IsOverridable(MethodInfo method) => method is { IsVirtual: true, IsFinal: false }
         && (method.IsPublic || method.IsFamily || method.IsFamilyOrAssembly) && method.Name != "Finalize";
 
     private static System.Collections.Generic.List<Slot> AllSlots(Type baseType, IEnumerable<Type> interfaces)
