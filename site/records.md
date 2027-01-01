@@ -130,7 +130,30 @@ json
 ;=> #<car :paint :green :name "Bo">
 ```
 
-Give each field a type that JSON can be read as. A field with no type is read back as a `JsonElement`.
+A field is read back by the type it is declared with, including lists, vectors, sets, maps and unions. A record's name
+can be a type argument.
+
+```lisp
+(defunion shape (circle (radius :type Double)) (dot))
+(defrecord drawing [(shapes :type (List shape)) note])
+
+(def text (System.Text.Json.JsonSerializer:Serialize (cast object (drawing (list (circle 2.0) (dot)) [1 2]))))
+text
+;=> "{\"Shapes\":[{\"$type\":\"circle\",\"Radius\":2},{\"$type\":\"dot\"}],\"Note\":[1,2]}"
+(System.Text.Json.JsonSerializer:Deserialize<drawing> text)
+;=> #<drawing :shapes (#<circle :radius 2.0> #<dot>) :note [1 2]>
+```
+
+`$type` says which case of a union was written. `(Serialize (circle 1.0))` writes the case as a `circle`, without it,
+so write `Serialize<shape>` to read it back as a `shape`.
+
+JSON says less than Lispish does, so some values come back differently:
+
+- A field with no type, or with a type variable or `(or ...)` of two types, gets JSON's own kinds: an array is a vector,
+  an object is a map with string keys and a keyword is a string.
+- A field with such a choice of record types, such as `(or car point)`, cannot be read back. Use `defunion`.
+- Functions, atoms, pids and other running things cannot be read.
+- In the browser, as in the Playground, fields with no type, collection fields and union fields cannot be read back.
 
 Write `:struct` after the name for a record struct.
 

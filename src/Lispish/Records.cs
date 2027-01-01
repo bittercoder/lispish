@@ -161,14 +161,20 @@ public sealed record RecordValue(RecordType Type, ImmutableArray<SExprBase> Valu
 
     internal override bool MayBeSequence => IsSequence;
 
+    // Whether a BigInteger is in a field of type Integer, whose .NET type cannot hold it. In the browser, where fields
+    // have no converters, any BigInteger would be written as an object of its properties.
+    private bool Overflows() => Values.Where((value, i) => value is BigIntValue && (OperatingSystem.IsBrowser()
+        || Type.Types[i] is { Type: var type } && TypeRules.Carry(type).Carrier is var carrier
+        && (Nullable.GetUnderlyingType(carrier) ?? carrier) == typeof(long))).Any();
+
     internal override bool TryWriteJson(Utf8JsonWriter writer, JsonSerializerOptions options)
     {
         if (IsSequence) return false;
         // As .NET writes the record's object, so that what is written in a list can be read as what is written alone.
-        // Not a BigInteger, which System.Text.Json writes as an object of its properties.
-        if (HasObject && !Values.Any(value => value is BigIntValue) && TryMakeObject() is { } made)
+        // What has no .NET object is written field by field.
+        if (HasObject && !Overflows() && TryMakeObject() is { } made)
         {
-            JsonSerializer.Serialize(writer, made, made.GetType(), options);
+            JsonSerializer.Serialize(writer, made, DotNet.WrittenAs(made), options);
             return true;
         }
 

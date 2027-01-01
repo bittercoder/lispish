@@ -1,0 +1,7 @@
+error: Wrong record
+  ┌─ record-json-item.lsp:2:1
+  │
+2 │ (System.Text.Json.JsonSerializer:Deserialize<r> "{\"X\":[1]}")
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ an item in the JSON for x is of another type
+
+Give X JSON that reads as (List String), or change the type of x.

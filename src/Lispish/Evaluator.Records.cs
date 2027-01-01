@@ -206,6 +206,20 @@ public sealed partial class Evaluator
         : FindUnion(name, env) is { } union && env.TryLookup(name + "?", out _) ? ClassOf(union)
         : null;
 
+    private readonly ConcurrentDictionary<Type, string> _recordClassNames = new();
+
+    // The name that the class of a record or union of records is found by, where a .NET type's name is written.
+    internal string? RecordClassName(string name, Environment env)
+    {
+        if (BuiltInType.All.ContainsKey(name)) return null;
+        // What is being made has no class to name yet, and asking would make it again.
+        if (env.TryLookupType(name, out var record) ? DotNet.IsMaking(record)
+            : FindUnion(name, env)?.Cases.Any(DotNet.IsMaking) == true) return null;
+        return RecordClass(name, env) is { } type
+            ? _recordClassNames.GetOrAdd(type, made => Made(DotNet.PublishRecord(name, made)))
+            : null;
+    }
+
     private static Type ClassOf(RecordUnion union)
     {
         union.Cases[0].ClrType();

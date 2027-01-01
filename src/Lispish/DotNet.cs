@@ -290,7 +290,8 @@ internal static partial class DotNet
 
     private static BuiltinFunction MethodFunction(Symbol symbol, MemberInfo[] members, Type[]? typeArguments)
     {
-        var name = symbol.ToSyntax();
+        // A type that a program made is found by its name and a number, which the program did not write.
+        var name = Numbering().Replace(symbol.ToSyntax(), "");
         MethodBase[] methods = members.OfType<MethodInfo>().Where(m => !m.IsSpecialName).ToArray<MethodBase>();
         var function = new BuiltinFunction(name, (args, _) => Invoke(methods, null, args, name, typeArguments))
         {
@@ -447,6 +448,9 @@ internal static partial class DotNet
         var tick = name.IndexOf('`');
         return tick < 0 ? name : $"{name[..tick]}<{new string(',', type.GetGenericArguments().Length - 1)}>";
     }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"#\d+")]
+    private static partial System.Text.RegularExpressions.Regex Numbering();
 
     /// <summary>A type's full name as it would be written in C#.</summary>
     public static string NameOf(Type type)

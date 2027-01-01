@@ -3,6 +3,7 @@ using System.Reflection.Emit;
 using System.Runtime.CompilerServices;
 using System.Runtime.Loader;
 using System.Text;
+using System.Text.Json.Serialization;
 
 namespace Lispish;
 
@@ -136,6 +137,15 @@ internal static partial class DotNet
 
         if (union is not null && records[0].Sum is { } sum)
             @base!.SetCustomAttribute(TypeSchema.Declare(sum, records[0].ClassOf));
+
+        // Neither this nor the fields' converters are added in the browser, whose runtime stops on them.
+        // So that System.Text.Json says which case it wrote, and can read the union back.
+        if (@base is not null && !OperatingSystem.IsBrowser())
+            for (var i = 0; i < records.Count; i++)
+                if (!records[i].IsStruct)
+                    @base.SetCustomAttribute(new CustomAttributeBuilder(
+                        typeof(JsonDerivedTypeAttribute).GetConstructor([typeof(Type), typeof(string)])!,
+                        [builders[i], records[i].Name]));
 
         var made = assembly.Load();
         if (union is not null) union.Base = made;
@@ -284,6 +294,9 @@ internal static partial class DotNet
             property.SetSetMethod(set);
             Annotate(property.SetCustomAttribute, i);
             if (said[i] is { } held) property.SetCustomAttribute(held);
+            if (NeedsFieldConverter(types[i]) && !OperatingSystem.IsBrowser())
+                property.SetCustomAttribute(new CustomAttributeBuilder(
+                    typeof(RecordFieldJsonAttribute).GetConstructor([typeof(Type), typeof(int)])!, [builder, i]));
         }
 
         var equals = DefineEquality(builder, isStruct, fields, types);
