@@ -24,8 +24,7 @@ internal static class LanguageClause
     public static EvalException? Wrong(List clause, bool inProject = false)
     {
         var form = inProject ? "project: :language" : "language";
-        var shape = inProject ? "(:language :types :strict)" : InFile;
-        var names = Settings.Keys.Select(k => ":" + k).Order(StringComparer.Ordinal).ToArray();
+        var shape = inProject ? Project.RetiredStrictReplacement : InFile;
         var items = clause.ToArray()[1..];
         if (items.Length == 0)
             return Refuse(clause, $"{form} needs a setting, as in {shape}", "Missing setting",
@@ -42,7 +41,8 @@ internal static class LanguageClause
                 string[] near = [.. Suggest.Similar(word.Name, Settings.Keys).Select(n => ":" + n)];
                 return Refuse(word, $"{form} has no setting :{word.Name}", "Unknown setting",
                     $"there is no :{word.Name} setting",
-                    Suggest.DidYouMean(near) ?? $"The settings are {Suggest.Join(names)}.",
+                    Suggest.DidYouMean(near)
+                    ?? $"The settings are {Suggest.Join(Settings.Keys.Select(k => ":" + k).Order(StringComparer.Ordinal).ToArray())}.",
                     at => FixEdits.Renames(at, ":" + word.Name, near));
             }
 
@@ -102,8 +102,11 @@ internal static class LanguageClause
     /// Whether a file's own clause asks for strict types; null if it has none that says. Only the first form counts,
     /// or the one straight after (module ...).
     /// </summary>
-    public static bool? StrictIn(IReadOnlyList<SExprBase> forms)
+    public static bool? StrictIn(IReadOnlyList<SExprBase> forms, string text)
     {
+        // A script's #! line reads as names, and is no form.
+        if (text.StartsWith("#!", StringComparison.Ordinal))
+            forms = [.. forms.SkipWhile(f => f.Position.Line == 1)];
         var at = forms is [List { IsEmpty: false } first, ..] && Evaluator.Is(first.First, "module") ? 1 : 0;
         return forms.Count > at && IsClause(forms[at]) ? Strict((List)forms[at]) : null;
     }
@@ -123,7 +126,8 @@ internal static class LanguageClause
     /// <param name="offset">Where in the text the clause starts.</param>
     public static EvalException? Misplaced(List form, string text, int offset)
     {
-        var top = Syntax.Of(text).Top;
+        var shebang = text.StartsWith("#!", StringComparison.Ordinal) ? text.IndexOf('\n') : -1;
+        var top = Syntax.Of(text).Top.FindAll(n => n.Start > shebang);
         string Head(Node node) => node.Head is { } head ? Evaluator.Unprefixed(head.TextIn(text)) : "";
         var first = top.Count > 0 && Head(top[0]) == "module" ? 1 : 0;
         var index = top.FindIndex(n => n.Start == offset);

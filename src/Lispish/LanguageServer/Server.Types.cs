@@ -37,7 +37,7 @@ internal sealed partial class Server
         var typeSource = new TypeSource();
         var called = new Dictionary<string, RecordStaticType?>(StringComparer.Ordinal);
         // A question is of the types alone, whatever mode its file is in.
-        var strict = question is null && SeverityOf("strict", Error) > 0 && IsStrict(file, lists);
+        var strict = question is null && SeverityOf("strict", Error) > 0 && IsStrict(file, text, lists);
         var inference = new Inference(typeSource) { Reassigned = reassigned, Strict = strict };
 
         void Emit(Diagnostic diagnostic, SourcePosition position, string detail, string code)

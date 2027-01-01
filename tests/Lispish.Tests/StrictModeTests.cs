@@ -214,4 +214,10 @@ public sealed class StrictModeTests
         var found = new Completer(evaluator).Complete(source.Remove(cursor, 1), cursor);
         Assert.Contains(offered, found.Items);
     }
+
+    [Fact]
+    public void A_scripts_first_line_is_no_form() =>
+        Assert.Equal("Result of unknown type", Assert.Single(Server.ForCheck(() => new Evaluator())
+            .CheckText("file:///check.lsp", "#!/usr/bin/env lispish\n(language :types :strict)\n(defn id [x] x)"),
+            f => f.Code is "strict" or "bad-form").Whole!.Title);
 }

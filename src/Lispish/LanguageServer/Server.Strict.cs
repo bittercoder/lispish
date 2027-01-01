@@ -16,13 +16,13 @@ internal sealed partial class Server
     private readonly Dictionary<string, (DateTime Written, bool? Strict)> _strictProjects = [];
 
     // The file's own (language ...) comes before its project's (:language ...), which comes before the default.
-    private bool IsStrict(FileInfo file, SourceLists lists)
+    private bool IsStrict(FileInfo file, string text, SourceLists lists)
     {
         if (_allStrict) return true;
         bool? own;
         try
         {
-            own = LanguageClause.StrictIn(lists.Forms);
+            own = LanguageClause.StrictIn(lists.Forms, text);
         }
         catch (ParseException)
         {

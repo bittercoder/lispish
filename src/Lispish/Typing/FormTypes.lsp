@@ -59,7 +59,7 @@
 (check [form Any])
 (infer [expression Any])
 (unknowns [module Symbol])
-(language [":types" Keyword mode Keyword])
+(language [types Keyword])
 (strict-check [module Symbol])
 (values-of [type (or Symbol List)])
 (doc [name (or Symbol String)])

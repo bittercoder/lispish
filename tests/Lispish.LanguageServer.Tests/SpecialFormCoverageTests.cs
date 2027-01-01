@@ -12,7 +12,7 @@ public class SpecialFormCoverageTests
     private const string Uri = "file:///a.lsp";
 
     // The forms from before 0.6.0 are not offered.
-    private static IEnumerable<string> Offered => Evaluator.SpecialForms.Except(["define", "lambda", "async-lambda"]);
+    private static IEnumerable<string> Offered => Evaluator.SpecialForms.Except(["define", "lambda", "async-lambda", "strict"]);
 
     private static JsonNode? Request(TestClient client, string method, string text)
     {
