@@ -282,6 +282,8 @@ both 2:64-2:68 error may-be-nil: this is declared (or Boolean nil) | To ask whet
 both 2:64-2:77 error nil-lookup: this may be nil, as it is (or String nil) | Give a value for nil, as in (?? (first names) fallback), or declare :returns (or String nil).
 == tests/Lispish.Tests/ErrorCases/cli-check-strict-nil-result/main.lsp
 both 2:64-2:69 error may-be-nil: this may be nil, as it is (or String nil) | Give a value for nil, as in (?? label fallback), or declare :returns (or String nil).
+== tests/Lispish.Tests/ErrorCases/cli-check-strict-other-case/main.lsp
+both 2:64-2:66 error other-case: this may be another type, as it is (or String Symbol) | Test which it is first, with match or matches?, or declare :returns (or String Symbol).
 == tests/Lispish.Tests/ErrorCases/cli-check-strict-protocol/main.lsp
 both 4:21-4:24 error strict: nothing here gives string the methods of Show | Give it them with (extend string Show ...).
 == tests/Lispish.Tests/ErrorCases/cli-check-strict-reduce.lsp
