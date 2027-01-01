@@ -185,9 +185,9 @@ public sealed partial class Evaluator
         TypeExpr Unmade(string name, DeclaredType type) =>
             _genericUnions.TryGetValue((space, name), out var variables) ? new GenericType(name, variables, type) : type;
         var type = TypeSyntax.Read(written, symbol => symbol.Name == record.Name
-            ? Unmade(symbol.Name, new DeclaredType(symbol.Name, record, null))
+            ? Unmade(symbol.Name, new RunRecord(symbol.Name, record))
             : _pendingUnions.ContainsKey((space, symbol.Name))
-                ? Unmade(symbol.Name, new DeclaredType(symbol.Name, null, CaseTest(space, symbol.Name)))
+                ? Unmade(symbol.Name, new DeclaredUnion(symbol.Name, CaseTest(space, symbol.Name)))
                 : OfItself(record, symbol, env) ?? TypeNamedBy(symbol, env), constraint => ConstraintNamedBy(constraint, env));
         return Declare(field, written, type, form);
     }
@@ -207,7 +207,7 @@ public sealed partial class Evaluator
         if (self is null) return null;
         var own = self == record.Name;
         // Another union of the file may not be declared yet when a value is made.
-        return new DeclaredType(name, null, new BuiltinFunction(name, (args, _) => Boolean(
+        return new DeclaredUnion(name, new BuiltinFunction(name, (args, _) => Boolean(
             (own ? record.ClrType() : record.UnionClass!(self)) is { } made
             && DotNet.GenericOf(name, self, made) is { } wanted
             && DotNet.TryConvert(args[0], wanted, out DotNet.Converted _))));
@@ -476,7 +476,7 @@ public sealed partial class Evaluator
                     {
                         Fault = (TitleFor(said.Type, given), inside is null ? $"this is {kind}" : $"{where} is {kind}"),
                         Wanted = ($"{type.Name} expects {where} to be:", expected, shown),
-                        Hint = inside is null || said.Type is DeclaredType { Protocol: not null } ? Advice(said, given)
+                        Hint = inside is null || said.Type is DeclaredProtocol ? Advice(said, given)
                             : given is NilValue ? $"To let it be nil, declare it as (or {said.Written} nil)."
                             : "Give a value that fits, or change the declared type."
                     });
