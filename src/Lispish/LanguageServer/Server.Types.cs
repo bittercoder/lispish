@@ -552,6 +552,8 @@ internal sealed partial class Server
                 ? TypeSyntax.Split(annotated)
                 : (parameters[rest + 1], null);
             if (written is not Symbol name || DeclarationOf(name) is not { } at) return;
+            // That it is a list is plain from the &, so no hint says so.
+            obvious.Add(at);
             inference.Bind(at, () =>
             {
                 var item = type is not null && typeSource.ReadType(type, []) is { } read ? read : TypeExpr.Any;
