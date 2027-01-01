@@ -22,12 +22,17 @@ internal static partial class DotNet
         _ => false
     };
 
-    private static object SaysNotNull(Func<NullabilityInfoContext, NullabilityInfo> read)
+    // Whether a method's signature says that what it returns is not nil.
+    private static bool GivesValue(MethodInfo method) => (bool)Nullability.GetValue(method.ReturnParameter,
+        static p => SaysNotNull(c => c.Create((ParameterInfo)p), read: true));
+
+    private static object SaysNotNull(Func<NullabilityInfoContext, NullabilityInfo> inspect, bool read = false)
     {
         try
         {
             // A context is not safe to share between threads.
-            return read(new NullabilityInfoContext()).WriteState == NullabilityState.NotNull;
+            var said = inspect(new NullabilityInfoContext());
+            return (read ? said.ReadState : said.WriteState) == NullabilityState.NotNull;
         }
         catch (InvalidOperationException)
         {

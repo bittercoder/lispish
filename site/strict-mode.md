@@ -46,6 +46,12 @@ A value of unknown type can't be given to a parameter that has a type, including
 Declare the parameter, as in `(n :type Integer)`. For a value from outside, check it with
 [`expect`](checking-values.md), or ask with `matches?` before the call. .NET calls aren't held to this.
 
+Lispish works out the types of `loop` names, names taken apart by a pattern, rest parameters, and what `nth`, `apply`
+and static .NET methods return. It does the same for `deref` of an atom that the file only reads and writes by name.
+
+A [union](unions.md) can't be given where one of its cases is wanted, such as a `shape` to a parameter declared
+`circle`. Take it apart with `match` first.
+
 ## Every case
 
 A `match` over an [enum or a set of values](value-sets.md), or over a [union](unions.md) of records, has to cover every

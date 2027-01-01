@@ -111,6 +111,41 @@ internal static partial class DotNet
         _ => Admit.Accepts(value, type)
     };
 
+    // What every static method of the name that takes so many arguments is said by .NET to give, where that is a value
+    // that Lispish has a type for.
+    internal static TypeExpr? StaticResult(Type type, string member, int count)
+    {
+        var fitting = StaticMembers(type, member).OfType<MethodInfo>()
+            .Where(m => !m.IsGenericMethod
+                && DotNetDeclarations.Takes([.. m.GetParameters().Where(p => !IsOutOnly(p))], count))
+            .ToArray();
+        // What is passed by reference is given back beside the result.
+        if (fitting.Any(m => m.GetParameters().Any(p => p.ParameterType.IsByRef && !p.IsIn))) return null;
+        var results = fitting.Select(ResultType).Distinct().ToArray();
+        return results is [var one] ? one : null;
+
+        static TypeExpr? ResultType(MethodInfo method)
+        {
+            var returned = method.ReturnType;
+            var valued = Nullable.GetUnderlyingType(returned);
+            var name = Type.GetTypeCode(valued ?? returned) switch
+            {
+                _ when (valued ?? returned).IsEnum => null,
+                TypeCode.Boolean => "Boolean",
+                TypeCode.Int16 or TypeCode.Int32 or TypeCode.Int64 => "Integer",
+                TypeCode.Double => "Double",
+                TypeCode.Decimal => "Decimal",
+                TypeCode.Char => "Char",
+                TypeCode.String => "String",
+                _ => returned == typeof(System.Numerics.BigInteger) ? "Integer" : null
+            };
+            if (name is null) return null;
+            TypeExpr result = new NamedType(name);
+            var nullable = valued is not null || returned == typeof(string) && !GivesValue(method);
+            return nullable ? TypeSubstitution.Union(result, TypeExpr.Nil) : result;
+        }
+    }
+
     /// <summary>
     /// The signature that the attributes of the public members of a name declare for a call of a number of arguments, or
     /// null where they declare nothing. A type is given where every overload that may be picked declares the same.
