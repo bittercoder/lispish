@@ -25,9 +25,12 @@ internal sealed partial class Server
             if (require.IsLoad || _workspace.Resolve(file, require) is not { IsBuiltIn: false, ModuleName: { } module } required)
                 continue;
             var name = written.StartsWith($"{module}/", StringComparison.Ordinal) ? written[(module.Length + 1)..] : written;
-            if (!TypesOf(required, Parsed(required)).ContainsKey(name) || Evaluator.IsPrivateShape(name)) continue;
+            var declared = TypesOf(required, Parsed(required), null, null, isRoot: false, [], null).Own;
+            if (!declared.Contains(name) || Evaluator.IsPrivateShape(name)) continue;
             if (!required.Exports.Any(e => e.TrimEnd('?') == name))
                 return $"The module {module} does not export {name}. Add it to the module's export list.";
+            if (require.Refer.FirstOrDefault(r => r.Name == name) is { } renamed)
+                return $"The require of {module} renames {name}. Write {renamed.Local}.";
             var target = require.ByName ? module : $"\"{require.Target}\"";
             return require.Alias is { } alias
                 ? $"Write {alias}/{name}, as the module {module} is required as {alias}."
@@ -82,7 +85,7 @@ internal sealed partial class Server
             foreach (var exported in required.Exports)
             {
                 var name = exported.TrimEnd('?');
-                if (!theirs.All.TryGetValue(name, out var type) || TypeDefs.Of(type) is null && type is not DeclaredProtocol) continue;
+                if (!theirs.All.TryGetValue(name, out var type)) continue;
                 foreach (var referred in require.Refer)
                     if (referred.Name == exported) types.TryAdd(referred.Local.TrimEnd('?'), type);
                 if (require.Alias is { } alias) types.TryAdd($"{alias}/{name}", type);

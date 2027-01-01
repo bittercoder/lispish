@@ -84,6 +84,7 @@ public sealed class CheckTests : IDisposable
     [InlineData("(require geo :as g)\n(defn f [(p :type Point)] p)", "Write g/Point")]
     [InlineData("(require geo)\n(defn f [(p :type geo/Point)] p)", "(require geo :refer (Point))")]
     [InlineData("(require geo)\n(defn f [(p :type Hidden)] p)", "geo does not export Hidden")]
+    [InlineData("(require geo :refer (Point) :rename ((Point Spot)))\n(defn f [(p :type Point)] p)", "Write Spot.")]
     public void A_type_that_a_require_does_not_name_is_reported(string main, string hint)
     {
         Geometry(main);
@@ -98,6 +99,8 @@ public sealed class CheckTests : IDisposable
     [Theory]
     [InlineData("(require geo :refer (Point))\n(defn f [(p :type Point)] p)")]
     [InlineData("(require geo :as g)\n(defn f [(p :type g/Point)] p)")]
+    [InlineData("(require geo :refer (Id))\n(defn f [(i :type Id)] i)")]
+    [InlineData("(require geo :as g)\n(defn f [(i :type g/Id)] i)")]
     [InlineData("(require geo :refer (Point) :rename ((Point Spot)))\n(defn f [(p :type Spot)] p)")]
     public void A_type_that_can_be_named_is_not_reported(string main)
     {

@@ -67,6 +67,8 @@ public sealed class MatchCoverageTests
         var strict = "(language :types :strict)\n" + Types + source;
         var found = Assert.Single(Found(strict), f => f.Severity == 1);
         Assert.Equal($"match: not exhaustive, missing {missing}", found.Whole!.Text);
+        if (missing == "String") Assert.Empty(found.Fixes);
+        else Assert.DoesNotContain(Found(Fixed(strict, found)), f => f.Severity == 1 && f.Code != "strict");
     }
 
     [Theory]

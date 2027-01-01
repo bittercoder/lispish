@@ -75,10 +75,10 @@ internal sealed partial class Server
                     && Evaluator.ValueWithoutRunning(written.Name) is TypeAliasValue shared)
                     return shared.Type;
                 var name = written.Name;
-                // A full name may be of an assembly that is not loaded here.
                 if (unknown && written.Position.IsKnown && server.HowToName(from, name) is { } how)
                     Emit(Evaluator.UnknownTypeDiagnostic(written) with { Hint = how, Fixes = [] }, written.Position,
                         $"unknown type {name}", "unknown-type");
+                // A full name may be of an assembly that is not loaded here.
                 else if (unknown && written.Position.IsKnown
                     && (name.StartsWith("lispish/", StringComparison.Ordinal)
                         || name.IndexOfAny(['.', '/']) < 0 && names.Complete && !names.Known.Contains(name)
