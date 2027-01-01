@@ -5,6 +5,9 @@ needless allocations are gone and the release workflow builds ReadyToRun, scopes
 member again was made cheaper. `Lispish.Benchmarks/evaluator-baseline.md` has the older
 figures for single forms.
 
+The programs have declared their types since 2027-01-01, which are checked as they run. Don't compare their times with
+the figures below.
+
 ## Conditions
 
 - 2026-12-27, Apple M1 Pro (10 cores, 32 GB), macOS 15.7.3, .NET 11.0.1 Arm64, Release. S1 measured `956d9915`, and the "after" figures are from the first part of S2.
