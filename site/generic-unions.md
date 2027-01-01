@@ -3,6 +3,24 @@
 A generic union is a [union](unions.md) that's named with type variables, such as `Tree<A>`. A declaration then says
 which type it wants, as in `(Tree Int32)`.
 
+## A record with type variables
+
+`defrecord` takes no type variables. For a record with them, write a union with one case and give the case the union's
+name:
+
+```lisp
+(defunion Cell<A>
+  (Cell (value :type A)))
+
+(defn doubled [(c :type (Cell Integer))] :returns Integer
+  (* 2 (:value c)))
+
+(doubled (Cell 4))
+;=> 8
+```
+
+`(Cell 4)` makes the value, and `:value` reads its field. `lispish check` reports `(doubled (Cell "four"))`.
+
 ## Checking the whole value
 
 When the program runs, the whole value is checked, down to its last field.
