@@ -100,27 +100,78 @@ internal static class Types
         {
             ["textDocument"] = new JsonObject { ["uri"] = uri, ["languageId"] = "lispish", ["version"] = 1, ["text"] = source }
         });
+        JsonNode Published()
+        {
+            while (client.Read() is { } message)
+                if ((string?)message["method"] == "textDocument/publishDiagnostics")
+                    return message;
+            throw new InvalidOperationException("The server stopped");
+        }
+
+        Published();
         var version = 1;
         var line = source.Count(c => c == '\n');
-        Report($"completion after edit, {functions} functions", () =>
+
+        // Each is timed from an edit of a server that has nothing left to do.
+        void AfterEdit(string name, Func<int, (string Typed, string Closing)> edit)
         {
-            version++;
-            var typed = $"(defn last{version} [(p :type point)] (:x p) (f";
-            Send("textDocument/didChange", new JsonObject
+            var answered = new List<double>();
+            var checkedAt = new List<double>();
+            var warm = Stopwatch.StartNew();
+            while (warm.Elapsed.TotalSeconds < 1) Once();
+            answered.Clear();
+            checkedAt.Clear();
+            var bytes = GC.GetTotalAllocatedBytes(precise: true);
+            for (var i = 0; i < Runs; i++) Once();
+            var allocated = (GC.GetTotalAllocatedBytes(precise: true) - bytes) / (double)Runs;
+            Row($"{name} completion, {functions} functions", answered, allocated);
+            Row($"{name} diagnostics, {functions} functions", checkedAt, null);
+
+            void Once()
             {
-                ["textDocument"] = new JsonObject { ["uri"] = uri, ["version"] = version },
-                ["contentChanges"] = new JsonArray(new JsonObject { ["text"] = source + typed + "))" })
-            });
-            var answer = Ask("textDocument/completion", new JsonObject
-            {
-                ["textDocument"] = new JsonObject { ["uri"] = uri },
-                ["position"] = new JsonObject { ["line"] = line, ["character"] = typed.Length }
-            });
-            if (answer["result"]?["items"] is not JsonArray { Count: > 0 })
-                throw new InvalidOperationException("Nothing was completed: " + answer.ToJsonString());
-        });
+                var (typed, closing) = edit(++version);
+                var watch = Stopwatch.StartNew();
+                Send("textDocument/didChange", new JsonObject
+                {
+                    ["textDocument"] = new JsonObject { ["uri"] = uri, ["version"] = version },
+                    ["contentChanges"] = new JsonArray(new JsonObject { ["text"] = source + typed + closing })
+                });
+                Send("textDocument/completion", new JsonObject
+                {
+                    ["textDocument"] = new JsonObject { ["uri"] = uri },
+                    ["position"] = new JsonObject { ["line"] = line, ["character"] = typed.Length }
+                }, ++id);
+                var pending = 2;
+                while (pending > 0 && client.Read() is { } message)
+                {
+                    if (message["method"] is null && (int?)message["id"] == id)
+                    {
+                        answered.Add(watch.Elapsed.TotalMilliseconds);
+                        if (message["result"]?["items"] is not JsonArray { Count: > 0 })
+                            throw new InvalidOperationException("Nothing was completed: " + message.ToJsonString());
+                        pending--;
+                    }
+                    else if ((string?)message["method"] == "textDocument/publishDiagnostics")
+                    {
+                        checkedAt.Add(watch.Elapsed.TotalMilliseconds);
+                        pending--;
+                    }
+                }
+            }
+        }
+
+        AfterEdit("name", v => ($"(defn last{v} [(p :type point)] (:x p) (f", "))"));
+        // The keys are those of the record that the type of q says it is.
+        AfterEdit("key", v => ($"(defn last{v} [(p :type point)] (let [q p] (:", " q)))"));
         toServer.Complete();
         server.Join();
+    }
+
+    private static void Row(string name, List<double> times, double? allocated)
+    {
+        times.Sort();
+        Console.WriteLine($"{name,-44} min {times[0],9:F1}  median {times[times.Count / 2],9:F1} ms       " +
+                          (allocated is { } bytes ? $"{bytes / 1024 / 1024,8:F1} MB" : ""));
     }
 
     private static void Report(string name, Action action, int per = 1, string unit = "ms", double scale = 1)
