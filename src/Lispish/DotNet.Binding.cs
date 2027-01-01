@@ -370,18 +370,16 @@ internal static partial class DotNet
         var receiver = Natural(args[0]);
         if (receiver is SExprBase) receiver = null;
         var type = receiver is null ? null : MemberType(args[0], receiver);
-        var members = type is null ? [] : InstanceMembersOf(type, name);
+        var (value, isEvent, named) = type is null ? default : MemberNamed(type, name);
         if (receiver is Array array && name == "Item" && rest.Length > 0)
             return ReadElement(dotted, array, rest);
 
-        var value = Array.Find(members, IsValueMember);
         if (value is not null && rest.Length == 0) return ReadValue(dotted, value, receiver);
 
-        if (value is null && Array.Exists(members, static m => m is EventInfo))
+        if (isEvent)
             throw new EvalException($"{name} is an event; use add! or remove!", default);
 
-        // Methods, and the getters of indexers, which take arguments as methods do.
-        var methods = value is not null || type is null ? [] : ProfileOf(type).Callable(name);
+        var methods = named ?? [];
         if (TryResolve(methods, rest, typeArguments, dotted, out var own)) return Call(own, receiver, dotted, args, skipped: 1);
 
         // As in C#, an extension method is used only if no member of the object's own can be.
@@ -398,8 +396,20 @@ internal static partial class DotNet
         if (receiver is null && name == "GetType" && rest.Length == 0 && args[0] is not NilValue)
             return ToLispish(args[0].GetType());
         if (receiver is null) throw new EvalException($"Cannot use {dotted} on {args[0].ToSyntax()}", default);
-        if (value is not null) throw new EvalException($"{NameOf(type!)}.{name} is not a method", default);
-        throw UnknownMember(type!, name, false, default, $"{NameOf(type!)} has no public instance member named {name}");
+        if (value is not null) throw NotAMethod(type!, name, dotted, $"{Blamed.TypeName(type!)}.{name} is not a method");
+        throw UnknownMember(type!, name, false, default, $"{Blamed.TypeName(type!)} has no public instance member named {name}");
+    }
+
+    // What .Member of a value of a type can be: a field or property that is read as a value, an event, or else the
+    // methods of the name, and the getters of indexers, which take arguments as methods do. A check before a run asks
+    // this too, so that it refuses what the run does.
+    private static (MemberInfo? Value, bool IsEvent, MethodBase[] Methods) MemberNamed(Type type, string name)
+    {
+        var members = InstanceMembersOf(type, name);
+        var value = Array.Find(members, IsValueMember);
+        return value is not null
+            ? (value, false, [])
+            : (null, Array.Exists(members, static m => m is EventInfo), ProfileOf(type).Callable(name));
     }
 
     // These two pass what they need as state: a lambda that captured it would allocate at every read.
@@ -515,7 +525,7 @@ internal static partial class DotNet
 
         var member = InstanceMembersOf(type, name)
             .FirstOrDefault(m => m is FieldInfo or PropertyInfo)
-            ?? throw UnknownMember(type, name, false, default, $"{NameOf(type)} has no public instance member named {name}");
+            ?? throw UnknownMember(type, name, false, default, $"{Blamed.TypeName(type)} has no public instance member named {name}");
         Write(member, receiver, indices, value, dotted);
     }
 

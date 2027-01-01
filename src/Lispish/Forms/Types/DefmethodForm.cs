@@ -14,5 +14,5 @@ internal sealed class DefmethodForm() : DefinitionForm("defmethod")
     };
 
     protected override SExprBase Define(Evaluator evaluator, List form, Environment env) =>
-        Evaluator.Reading(form, env, Evaluator.EvalDefmethod);
+        Evaluator.Reading(form, env, evaluator.EvalDefmethod);
 }

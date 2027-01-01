@@ -55,8 +55,14 @@ A test in code tells the type too. `matches?`, `number?` and `list?` do it for t
   (* n 2))
 ```
 
-Lispish works out the types of `loop` names, names taken apart by a pattern, rest parameters, and what `nth`, `apply`
-and static .NET methods return. It does the same for `deref` of an atom that the file only reads and writes by name.
+Lispish works out the types of `loop` names, names taken apart by a pattern, rest parameters, and what `nth`, `get`,
+`apply` and static .NET methods return. In a [`receive`](processes.md), a pattern that names a case of a
+[union](unions.md) gives its names the types of that case's fields.
+
+It also works out what `deref` returns for an atom or [agent](atoms.md#agents) that the file only uses by name. An
+agent that's made with anything but its value, such as `:error-handler`, isn't followed.
+
+`await` of a call to a `defn-async` function has the type that the function declares with `:returns`.
 
 A [union](unions.md) can't be given where one of its cases is wanted, such as a `shape` to a parameter declared
 `circle`. Take it apart with `match` first.
@@ -132,12 +138,11 @@ value.
 
 - A function's result or a `let` name that may be of another type.
 - A misspelled key of a map shape, such as `(:nam o)`.
-- `set!` giving a `let` or `loop` name, or a method's parameter, a value of another type.
-- An `fn` with the wrong parameter type, written where `(fn [Integer] String)` is declared. A named function is reported.
+- `set!` giving a `defmethod` parameter or a setter's value another type. It fails when it runs for a `defmethod`.
 - A misspelled member of a .NET value whose type may have subclasses, such as a `System.IO.Stream`. See
   [.NET members](editor-warnings.md#net-members).
-- A function declared to return a type variable, such as `A`, that returns a call's result or a `let` name of another
-  type, or does so inside `if`, `do` or `let`. A literal or a parameter of another type written as the last form is reported.
+- A function declared to return a type variable, such as `A`, that returns the result of a call which is given an `A`,
+  or returns another type from a form such as `cond` or `match`.
 
 `Int32` is a range that's checked, and arithmetic doesn't stay inside it: `(+ x 1)` is an `Integer`, so it may not fit
 a result declared `Int32`. Dividing two integers can give a ratio. Use `Integer` and `Number` for your own values, and

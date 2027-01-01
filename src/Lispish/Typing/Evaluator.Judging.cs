@@ -379,6 +379,22 @@ public sealed partial class Evaluator
         };
     }
 
+    internal static EvalException TypeChanged(Symbol name, TypeExpr began, TypeExpr given, SExprBase value)
+    {
+        var (was, now) = (Inference.Article(Unify.Show(began)), Inference.Article(Unify.Show(given)));
+        var message = $"set!: {name.Name} starts as {was}, but is given {now}";
+        return new EvalException(message, value.Position)
+        {
+            Explain = _ => new Diagnostic("Changed type")
+            {
+                Primary = new Label(default, $"this is {now}"),
+                Secondary = [new Label(name.Position, $"{name.Name} starts here as {was}")],
+                Text = message,
+                Hint = $"Give the new value another name, or start {name.Name} with a value of that type."
+            }
+        };
+    }
+
     private static EvalException WrongKnown(string function, DeclaredParameter declared, SExprBase given, DeclaredParameter known)
     {
         // Two records of one name are told apart by their modules.

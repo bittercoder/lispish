@@ -14,7 +14,7 @@ public sealed class GoldenFindingsTests
     private const string ErrorCases = "tests/Lispish.Tests/ErrorCases";
     private const string DuckErrorCases = "tests/Lispish.Duck.Tests/ErrorCases";
 
-    internal static readonly string Root = FindRoot();
+    private static readonly string Root = FindRoot();
 
     private static bool Recording => System.Environment.GetEnvironmentVariable("LISPISH_GOLDENS") == "record";
 

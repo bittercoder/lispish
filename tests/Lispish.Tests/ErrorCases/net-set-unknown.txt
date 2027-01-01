@@ -1,0 +1,9 @@
+error: Unknown member
+  ┌─ net-set-unknown.lsp:2:1
+  │
+2 │ (set! (.Capacty b) 1)
+  │ ^^^^^^^^^^^^^^^^^^^^^ System.Text.StringBuilder has no Capacty
+
+System.Text.StringBuilder has no public instance member named Capacty.
+
+Did you mean Capacity?

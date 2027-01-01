@@ -453,7 +453,7 @@ public sealed class HintTests : IDisposable
         Assert.Equal(hint, Explains(source).Hint);
 
     [Theory]
-    [InlineData("(.Lenght \"abc\")", "System.String has no public instance member named Lenght.", "Did you mean Length?")]
+    [InlineData("(.Lenght \"abc\")", "String has no public instance member named Lenght.", "Did you mean Length?")]
     [InlineData("System.Int32:MaxVal", "System.Int32 has no public static member named MaxVal.", "Did you mean MaxValue?")]
     [InlineData("(System.Math:Sqr 4)", "System.Math has no public static member named Sqr.", "Did you mean Sqrt?")]
     [InlineData("(set! (.Capactiy (new System.Text.StringBuilder)) 1)",

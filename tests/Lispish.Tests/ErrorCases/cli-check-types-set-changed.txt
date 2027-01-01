@@ -1,0 +1,12 @@
+error: Changed type
+  ┌─ cli-check-types-set-changed.lsp:5:15
+  │
+4 │   (let [sum 0]
+  │         --- sum starts here as an Integer
+5 │     (set! sum "none")
+  │               ^^^^^^ this is a String
+
+set!: sum starts as an Integer, but is given a String
+
+Give the new value another name, or start sum with a value of that type.
+Checked 1 file: 1 error.

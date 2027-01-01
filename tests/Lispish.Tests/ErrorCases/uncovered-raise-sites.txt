@@ -39,10 +39,8 @@ src/Lispish/Core.cs | throw new InvalidOperationException($"Core files need each
 src/Lispish/Core.cs | throw new InvalidOperationException($"{name}: needs expects names of files")
 src/Lispish/DotNet.Binding.cs | throw Failed(name, e)
 src/Lispish/DotNet.Binding.cs | throw Failed(name, inner)
-src/Lispish/DotNet.Binding.cs | throw UnknownMember(type, name, false, default, $"{NameOf(type)} has no public instance member named {name}")
 src/Lispish/DotNet.Binding.cs | throw UnknownMember(type, symbol.Name, true, default, $"{symbol.Package} has no public static member named {symbol.Name}")
 src/Lispish/DotNet.Binding.cs | throw new EvalException($"Cannot use {dotted} on {args[0].ToSyntax()}", default) #2
-src/Lispish/DotNet.Binding.cs | throw new EvalException($"{NameOf(type!)}.{name} is not a method", default)
 src/Lispish/DotNet.Binding.cs | throw new EvalException($"{NameOf(type)} cannot be constructed", default)
 src/Lispish/DotNet.Binding.cs | throw new EvalException($"{NameOfDefinition(type)} needs type arguments", default)
 src/Lispish/DotNet.Binding.cs | throw new EvalException($"{dotted} cannot be set to {value.ToSyntax()}", default)
