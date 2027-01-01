@@ -107,6 +107,11 @@ internal sealed partial class Server
                 var library = LibraryOnce(use.Name);
                 return library is null || !server.LibraryClaims ? null : new Callable.Library(library);
             };
+            _typeSource.TestOf = head =>
+                head.Position.IsKnown && byStart.TryGetValue(_index.Offset(head.Position), out var use)
+                && !use.IsLocal && !_reassigned.Contains(use.Name)
+                    ? TestOnce(use.Name)
+                    : null;
             _typeSource.DotNetCall = call =>
             {
                 if (call.First is not Symbol head || _reassigned.Contains(head.Name)) return null;

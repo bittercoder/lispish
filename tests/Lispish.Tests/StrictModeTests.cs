@@ -42,6 +42,41 @@ public sealed class StrictModeTests
     public void A_check_says_nothing_of_what_comes_before_or_around_it(string source) =>
         Assert.Single(Errors(source));
 
+    private const string Takes = "(defn takes [(xs :type (Seq Any))] :returns Integer (count xs))\n";
+
+    private const string Graph = "(deftype Graph {:nodes (Seq Keyword)})\n";
+
+    private const string IsGraph = "(defn graph? [x] :returns Boolean (and (hash-map? x) (has? x :nodes)))\n";
+
+    [Theory]
+    [InlineData("(defn f [] :returns Integer (let [a '()] (takes a)))")]
+    [InlineData("(defn f [(b :type Boolean)] :returns Integer (takes (if b '() '(a \"b\" (c)))))")]
+    [InlineData("(defn f [] :returns (List Integer) '(1 2))")]
+    public void A_quoted_list_has_a_type(string source) => Assert.Empty(Errors(Takes + source));
+
+    [Theory]
+    [InlineData("(defn f [x] :returns Integer (check-arg x (graph? x) \"a graph\") (takes (keys x)))")]
+    [InlineData("(defn f [x] :returns Integer (if (graph? x) (takes (keys x)) 0))")]
+    public void A_predicate_of_the_program_narrows_as_its_test_would(string source) =>
+        Assert.Empty(Errors(Takes + IsGraph + source));
+
+    [Theory]
+    [InlineData("(defn ok? [x] :returns Boolean (has? x :nodes))\n(defn f [x] :returns Integer (check-arg x (ok? x) \"ok\") (takes (keys x)))")]
+    [InlineData("(defn f [x] :returns Integer (if (graph? x) 0 (takes (keys x))))")]
+    [InlineData("(defn g? [x y] :returns Boolean (hash-map? y))\n(defn f [x] :returns Integer (if (g? x x) (takes (keys x)) 0))")]
+    public void A_predicate_says_no_more_than_its_test(string source) =>
+        Assert.Single(Errors(Takes + IsGraph + source));
+
+    [Theory]
+    [InlineData("(defn f [(g :type Graph)] :returns (Seq Keyword) (get g :nodes))")]
+    [InlineData("(defn f [(g :type Graph)] :returns (Seq Keyword) (get g :nodes '()))")]
+    public void Get_of_a_keyword_is_typed_from_a_shape(string source) => Assert.Empty(Errors(Graph + source));
+
+    [Fact]
+    public void Get_of_a_keyword_can_be_refused_as_the_keyword_can() =>
+        Assert.Single(Server.ForCheck(() => new Evaluator()).CheckText("file:///check.lsp",
+            Graph + "(defn f [(g :type Graph)] :returns Integer (get g :nodes))"), f => f.Severity == 1);
+
     [Fact]
     public void The_rest_parameter_of_a_macro_is_a_list() => Assert.Empty(Errors("(defmacro f [& xs] (first xs))"));
 

@@ -63,6 +63,9 @@ internal interface ITypeSource
 
     void Report(string message, SourcePosition at, string label, Inferred origin, string hint);
 
+    // The parameter and the body of a function of one parameter whose body is a single expression.
+    (string Parameter, List Test)? TestOf(Symbol head);
+
     // Whether a type given where another is taken is to be reported.
     bool Refuses(SExprBase site, TypeExpr given, TypeExpr wanted);
 
@@ -169,6 +172,29 @@ internal sealed partial class Inference(ITypeSource source)
         }
 
         return new(new NamedType(container, joined ?? TypeExpr.Any), first?.Why, first?.At ?? default);
+    }
+
+    // A quoted value is the data as written: a name in it is a symbol and a list is not a call.
+    private Inferred? Quoted(SExprBase data)
+    {
+        if (LiteralName(data) is { } name) return new(new NamedType(name));
+        var (container, items) = data switch
+        {
+            List list => ("List", (IEnumerable<SExprBase>)list),
+            VectorValue vector => ("Vector", vector.Items),
+            _ => (null, [])
+        };
+        if (container is null)
+            return data switch { NilValue => new(TypeExpr.Nil), Symbol => new(new NamedType("Symbol")), _ => null };
+
+        TypeExpr? joined = null;
+        foreach (var item in items)
+        {
+            if (Quoted(item) is not { } found) return new(new NamedType(container, TypeExpr.Any));
+            joined = joined is null ? found.Type : Unify.Join(joined, found.Type);
+        }
+
+        return new(new NamedType(container, joined ?? TypeExpr.Any));
     }
 
     private Inferred Map(MapValue map)
@@ -338,6 +364,9 @@ internal sealed partial class Inference(ITypeSource source)
                 return Nth(arguments);
             case "get" when arguments.Length >= 2:
                 if (TypeOf(arguments[0]) is not { } target) return null;
+                if (arguments is [_, KeywordValue key, ..] && arguments.Length <= 3
+                    && Intersection.ShapeIn(TypeSubstitution.WithoutNil(target.Type)) is not null)
+                    return Got(key, target, arguments);
                 if (target.Type is NamedType { Name: "Map", Arguments: [_, var value] })
                     return arguments.Length == 2 && !value.Equals(TypeExpr.Any)
                         ? target with { Type = TypeSubstitution.Union(value, TypeExpr.Nil) }
@@ -346,6 +375,14 @@ internal sealed partial class Inference(ITypeSource source)
             default:
                 return null;
         }
+    }
+
+    // (get m :k) of a shape is (:k m), or with a default one or the other.
+    private Inferred? Got(KeywordValue key, Inferred target, SExprBase[] arguments)
+    {
+        if (Field(key, target, arguments[0], key.Position) is not { } held) return null;
+        if (arguments.Length == 2) return held;
+        return TypeOf(arguments[2]) is { } fallback ? held with { Type = Unify.Join(held.Type, fallback.Type) } : null;
     }
 
     private static bool HasFunction(TypeExpr type) =>

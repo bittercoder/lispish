@@ -50,7 +50,10 @@ internal sealed partial class Server
 
         Inferred? ITypeSource.MemberResult(List call) => MemberResult(call);
 
+        public Func<Symbol, (string, List)?> TestOf { get; set; } = static _ => null;
+
         Callable? ITypeSource.CalleeOf(Symbol head) => CalleeOf(head);
+        (string, List)? ITypeSource.TestOf(Symbol head) => TestOf(head);
         (CallSignature, List)? ITypeSource.DotNetCall(List call) => DotNetCall(call);
 
         bool ITypeSource.IsLanguage(Symbol head) => IsLanguage(head);

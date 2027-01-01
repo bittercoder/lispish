@@ -96,6 +96,40 @@ internal sealed partial class Server
             };
         }
 
+        private (string, List)? TestOnce(string name) =>
+            _tests.TryGetValue(name, out var known) ? known : _tests[name] = Test(name);
+
+        private (string, List)? Test(string name)
+        {
+            var origin = server._crossFile.OriginOf(file, name);
+            var (defining, own) = origin is { } found ? (found.File, found.Name) : (file, name);
+            var definitions = defining.Named(own).Where(d => d.SymbolKind != 6).Take(2).ToList();
+            // What ships with Lispish, and what only the session has, is read from its value.
+            if (origin?.File.IsBuiltIn == true || definitions.Count == 0)
+                return Evaluator.ValueWithoutRunning(name, server.Session) is ClosureValue
+                    {
+                        Parameters: [var taken], Body: [List body], IsAsync: false, IsVariadic: false,
+                        OptionalCount: 0, KeyCount: 0
+                    }
+                    ? (taken.TrimEnd(), body)
+                    : null;
+
+            if (definitions is not [{ Broken: false } definition]) return null;
+            var source = defining.Uri == file.Uri ? lists : new SourceLists(defining.Text);
+            if (FormAt(source, definition.Start) is not { Count: > 3, First: Symbol head } form
+                || Evaluator.Unprefixed(head.Name) is var word && (!DefinitionHeads.IsDefn(word) || DefinitionHeads.IsAsync(word)))
+                return null;
+            var at = DefnLayout.ParametersAt(form);
+            var start = DefnLayout.AfterReturns(form, at + 1);
+            if (form.Count > start + 1 && form[start] is StringValue) start++;
+            return form.Count == start + 1 && form[start] is List test
+                && BindingList.Items(form[at]) is [var only]
+                && (only as Symbol ?? (only is List { Count: 3, First: Symbol typed } ? typed : null)) is { } parameter
+                && !parameter.Name.StartsWith('&')
+                ? (parameter.Name, test)
+                : null;
+        }
+
         private static List? FormAt(SourceLists source, int offset)
         {
             try
