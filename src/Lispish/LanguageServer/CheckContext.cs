@@ -10,6 +10,9 @@ internal sealed partial class Server
         // The names whose types say more than the value written beside them.
         private readonly HashSet<int> _obvious = [];
         private readonly TextIndex _index = new(text);
+        // The functions that have not been read, and the calls of each by where it starts.
+        private readonly Spans _functions = new();
+        private readonly Dictionary<int, System.Collections.Generic.List<SymbolResolver.Call>> _unread = [];
         private IReadOnlyDictionary<string, Constraint> _constraints = new Dictionary<string, Constraint>();
         private readonly Dictionary<string, Dictionary<string, TypeExpr>> _programs = [];
         private readonly Dictionary<int, DeclaredParameter> _declaredAt = [];
@@ -63,7 +66,7 @@ internal sealed partial class Server
         public Spans Skipped { get; private set; } = null!;
 
         // What the file declares and binds, which is all that a question about a type needs.
-        public void Read()
+        public void Read(bool asking = false)
         {
             _constraints = server.JudgingConstraints(file, text, lists);
             Inference = new Inference(_typeSource)
@@ -71,9 +74,46 @@ internal sealed partial class Server
                 Reassigned = _reassigned,
                 TakesExpectedAny = Policy.Asks(Question.UnknownValue)
             };
-            ReadDefinitions();
+            var calls = asking ? SetFunctionsAside() : resolver.Calls;
+            ReadDefinitions(calls);
             SetUpTypeSource();
-            Bind();
+            Bind(calls);
+        }
+
+        // A question is of one place, so a function is read only once something in it is asked about. Gives the calls to
+        // read now.
+        private IReadOnlyList<SymbolResolver.Call> SetFunctionsAside()
+        {
+            foreach (var node in syntax.Top)
+                if (node is { Head: { } head } && DefinitionHeads.IsDefn(Evaluator.Unprefixed(text[head.Start..head.End])))
+                    _functions.Add(new TextRange(node.Start, node.End));
+
+            var now = new System.Collections.Generic.List<SymbolResolver.Call>();
+            foreach (var call in resolver.Calls)
+            {
+                // A cell is typed by every write to it, wherever that is.
+                if (!call.Form.Position.IsKnown || FunctionAround(_index.Offset(call.Form.Position)) is not { } start
+                    || call.Form is { Count: >= 2, First: Symbol { Name: var name } } && CellUses.Contains(name))
+                    now.Add(call);
+                else if (_unread.TryGetValue(start, out var calls)) calls.Add(call);
+                else _unread[start] = [call];
+            }
+
+            return now;
+        }
+
+        private int? FunctionAround(int offset) => _functions.Around(new TextRange(offset, offset))?.Start;
+
+        private void Need(int offset)
+        {
+            if (_unread.Count == 0 || FunctionAround(offset) is not { } start || !_unread.Remove(start, out var calls)) return;
+            ReadDefinitions(calls);
+            Bind(calls);
+        }
+
+        public void Need(SExprBase code)
+        {
+            if (code.Position.IsKnown) Need(_index.Offset(code.Position));
         }
 
         public void Prepare()

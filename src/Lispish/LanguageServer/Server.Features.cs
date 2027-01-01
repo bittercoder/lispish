@@ -78,7 +78,7 @@ internal sealed partial class Server
                 : (-1, -1);
         var uri = UriOf(parameters);
         if (from < 0)
-            return OriginAt(uri, offset) is { File.IsBuiltIn: false } origin && origin.File.Definitions.FirstOrDefault(d => d.Name == origin.Name && d.SymbolKind != 6) is { } there
+            return OriginAt(uri, offset) is { File.IsBuiltIn: false } origin && origin.File.Named(origin.Name).FirstOrDefault(d => d.SymbolKind != 6) is { } there
                 ? new JsonObject { ["uri"] = DisplayUri(origin.File.Uri), ["range"] = new TextIndex(origin.File.Text).Range(there.NameStart, there.NameEnd) }
                 : null;
         return new JsonObject { ["uri"] = uri, ["range"] = index.Range(from, to) };
@@ -234,7 +234,7 @@ internal sealed partial class Server
             return (signature, $"```lispish\n{signature}\n```\n{definition.WrittenForm}" + (note is null ? "" : $"\n\n{note}"));
         }
 
-        if (origin is not null && origin.File.Definitions.FirstOrDefault(d => d.Name == origin.Name && d.SymbolKind != 6) is { } imported)
+        if (origin is not null && origin.File.Named(origin.Name).FirstOrDefault(d => d.SymbolKind != 6) is { } imported)
         {
             if (origin.File.IsBuiltIn) return DescribeBuiltIn(origin.File, imported, name);
 

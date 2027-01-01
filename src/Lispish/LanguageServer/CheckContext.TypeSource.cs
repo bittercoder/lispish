@@ -5,6 +5,12 @@ internal sealed partial class Server
 {
     private sealed partial class CheckContext
     {
+        public Inferred? TypeOf(SExprBase code)
+        {
+            Need(code);
+            return Inference.TypeOf(code);
+        }
+
         private void SetUpTypeSource()
         {
             SetUpNames();
@@ -26,7 +32,7 @@ internal sealed partial class Server
                 && CalleeOnce(use.Name) is { Macro: true };
             _typeSource.BindingOf = DeclarationOf;
             // Asked of every call, so remembered by name.
-            var languages = Remembered(name => file.Definitions.All(d => d.Name != name) && server._crossFile.OriginOf(file, name) is null);
+            var languages = Remembered(name => !file.Named(name).Any() && server._crossFile.OriginOf(file, name) is null);
             _typeSource.IsLanguage = head =>
                 !(head.Position.IsKnown && byStart.TryGetValue(_index.Offset(head.Position), out var use) && use.IsLocal)
                 && languages(head.Name);
@@ -46,7 +52,7 @@ internal sealed partial class Server
                 if (origin?.File.IsBuiltIn == true) return null;
                 var gives = origin is null && !byName[own].Any() ? server.ResultInSession(own)
                     : defining.Uri != file.Uri ? server.ResultElsewhere(defining, own)
-                    : Body(byName[own], lists) is { } body ? Inference.TypeOf(body)
+                    : Body(byName[own], lists) is { } body ? TypeOf(body)
                     : null;
                 return results[use.Name] = gives is null || gives.Type.Equals(TypeExpr.Any) || gives.Type is NamedType { Name: "Nothing" }
                     ? null
@@ -54,7 +60,7 @@ internal sealed partial class Server
             };
             _typeSource.FrameVerb = head =>
                 head.Position.IsKnown && byStart.TryGetValue(_index.Offset(head.Position), out var use) && use.IsLocal
-                || file.Definitions.Any(d => d.Name == head.Name)
+                || file.Named(head.Name).Any()
                     ? null
                     // What a session has required, the text of a line need not.
                     : FrameVerbNames.Named(head.Name, file.Requires,

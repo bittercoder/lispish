@@ -65,6 +65,7 @@ internal sealed partial class Server
         {
             var uri = UriOf(parameters);
             _documents.Remove(uri);
+            _stale.Remove(uri);
             _definedNames.Remove(uri);
             _dependencyShape.Remove(uri);
             _workspace.Close(uri);
@@ -98,8 +99,34 @@ internal sealed partial class Server
         _workspace.SetOpen(uri, text);
         _clientUris[Workspace.Canonical(uri)] = uri;
         _definedNames[uri] = [.. Definitions.Find(text, FormsFor(uri)).Select(d => d.Name).Distinct()];
-        PublishDiagnostics(uri, Diagnose(uri, text));
+        Stale(uri);
         RepublishDependents(uri);
+    }
+
+    // The documents whose diagnostics are out of date, those that have waited longest first.
+    private readonly List<string> _stale = [];
+
+    private void Stale(string uri)
+    {
+        _findings.Remove(uri);
+        _worked.Remove(uri);
+        if (!_stale.Contains(uri)) _stale.Add(uri);
+    }
+
+    // One document at a time, so that what has arrived meanwhile is answered between them.
+    private void PublishStale()
+    {
+        var uri = _stale[0];
+        _stale.RemoveAt(0);
+        BeginMessage();
+        try
+        {
+            PublishDiagnostics(uri, Json(uri, _documents[uri], FindingsOf(uri, _documents[uri])));
+        }
+        catch (Exception e)
+        {
+            Log($"diagnostics of {uri} failed: {e}");
+        }
     }
 
     // What an open file exports may have changed, and with it the diagnostics of the open files that import it.
@@ -111,8 +138,8 @@ internal sealed partial class Server
         if (_dependencyShape.TryGetValue(uri, out var before) && before == seen) return;
         _dependencyShape[uri] = seen;
         foreach (var dependent in _workspace.Importers(file).Select(i => i.File).Where(f => f.IsOpen).DistinctBy(f => f.Uri))
-            if (DisplayUri(dependent.Uri) is var shown && _documents.TryGetValue(shown, out var text))
-                PublishDiagnostics(shown, Diagnose(shown, text));
+            if (DisplayUri(dependent.Uri) is var shown && _documents.ContainsKey(shown))
+                Stale(shown);
     }
 
     // How a definition is declared: its head, such as the name and parameters. A macro is its whole text, as its body is what callers see.
