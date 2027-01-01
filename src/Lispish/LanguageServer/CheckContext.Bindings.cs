@@ -260,19 +260,11 @@ internal sealed partial class Server
                     // A message's type is not known, but a pattern that names a case says what its fields hold.
                     foreach (var clause in Inference.MatchClauses(form, 1))
                         BindPattern(clause.Pattern, () => null);
-                else if (!headIsLocal)
-                    for (var argument = 0; argument < form.Count - 1; argument++)
-                    {
-                        if (form[argument + 1] is not List { Count: >= 3, First: Symbol { Name: "fn" or "lambda" } } lambda
-                            || BindingList.Items(lambda[1]) is not { } parameters)
-                            continue;
-                        for (var parameter = 0; parameter < parameters.Count; parameter++)
-                            if (parameters[parameter] is Symbol bound && DeclarationOf(bound) is { } at)
-                            {
-                                var (call, which, place) = (form, argument, parameter);
-                                Inference.Bind(at, () => Inference.ParameterOf(call, which, place));
-                            }
-                    }
+                else if (language && head.Name is "->" or "->>" && form.Count > 2)
+                    BindThreaded(Inference.Threaded([.. form], last: head.Name == "->>"));
+                // A step is bound with the thread that it is in, which has the value that it is given first.
+                else if (!headIsLocal && !isStep)
+                    BindGiven(form);
             }
         }
 
@@ -285,6 +277,38 @@ internal sealed partial class Server
                     Inference.Narrow(form);
                     Inference.NarrowShaped(form);
                 }
+        }
+
+        // The parameters of each fn that is written as an argument of a call.
+        private void BindGiven(List form)
+        {
+            for (var argument = 0; argument < form.Count - 1; argument++)
+            {
+                if (form[argument + 1] is not List { Count: >= 3, First: Symbol { Name: "fn" or "lambda" } } lambda
+                    || BindingList.Items(lambda[1]) is not { } parameters)
+                    continue;
+                for (var parameter = 0; parameter < parameters.Count; parameter++)
+                    if (parameters[parameter] is Symbol bound && DeclarationOf(bound) is { } at)
+                    {
+                        var (call, which, place) = (form, argument, parameter);
+                        Inference.Bind(at, () => Inference.ParameterOf(call, which, place));
+                    }
+            }
+        }
+
+        // Each call of a thread, from the last step inwards.
+        private void BindThreaded(SExprBase? threaded)
+        {
+            while (threaded is List { IsEmpty: false } call)
+            {
+                if (call.First is List { Count: >= 3, First: Symbol { Name: "fn" or "lambda" } } called)
+                    BindCalled(called, call);
+                else BindGiven(call);
+                // The threaded value is the first argument or the last, and is itself a step where it is a call.
+                var arguments = call.Rest.ToArray();
+                threaded = arguments.Select(a => a as List)
+                    .LastOrDefault(a => a is { IsEmpty: false, First: Symbol { Name: not ("fn" or "lambda") } });
+            }
         }
 
         // A function that is called where it is written takes the arguments of that call.
@@ -338,6 +362,8 @@ internal sealed partial class Server
                     ? BindingList.Items(form[DefnLayout.ParametersAt(form)])
                     : null;
             if (parameters is null) return;
+            foreach (var pattern in parameters.OfType<VectorValue>())
+                BindPattern(pattern, () => null);
             var rest = Array.FindIndex(parameters.ToArray(), Evaluator.IsRestMarker);
             if (rest < 0 || rest + 1 >= parameters.Count) return;
             var (written, type) = parameters[rest + 1] is List annotated && TypeSyntax.IsAnnotated(annotated)
