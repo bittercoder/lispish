@@ -324,12 +324,20 @@ public sealed partial class Evaluator
             known = known with { Type = its, Written = its.ToString() };
         }
 
-        if (TypeSubstitution.WithoutNil(known.Type) is NamedType { Name: "LazySeq" }
-            && TypeSubstitution.WithoutNil(declared.Type) is NamedType { Name: "List" } list)
+        var wants = TypeSubstitution.WithoutNil(declared.Type);
+        if (IsLazy(TypeSubstitution.WithoutNil(known.Type))
+            && (wants is BoundedType bounded ? bounded.Type : wants) is NamedType { Name: "List" } list)
             return LazyForList(function, declared, list, given, known);
 
         return known.Why is null ? WrongName(function, declared, given, known) : WrongInferred(function, declared, given, known);
     }
+
+    private static bool IsLazy(TypeExpr type) => type switch
+    {
+        NamedType { Name: "LazySeq" } => true,
+        UnionType union => union.Choices.All(IsLazy),
+        _ => false
+    };
 
     private static EvalException LazyForList(string function, DeclaredParameter declared, NamedType list,
         SExprBase given, DeclaredParameter known)

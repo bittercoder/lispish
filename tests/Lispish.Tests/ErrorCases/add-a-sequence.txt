@@ -1,0 +1,13 @@
+error: Type mismatch
+  ┌─ add-a-sequence.lsp:1:6
+  │
+1 │ (+ 1 (rest [1 2]))
+  │      ^^^^^^^^^^^^ this is a List
+
+The + function expects arguments of this type:
+
+    Number
+
+But this argument has this value:
+
+    (2)

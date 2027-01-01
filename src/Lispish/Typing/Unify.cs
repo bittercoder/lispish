@@ -39,6 +39,9 @@ internal static class Unify
             return new NamedType(WholeNames.Contains(x.Name) && WholeNames.Contains(y.Name) ? "Integer" : "Number");
         if (a is NamedType { Arguments: [var one] } list && b is NamedType { Arguments: [var other] } more && list.Name == more.Name)
             return new NamedType(list.Name, Join(one, other));
+        if (a is NamedType { Name: "Seq" or "LazySeq", Arguments: [var lazy] }
+            && b is NamedType { Name: "Seq" or "LazySeq", Arguments: [var walked] })
+            return new NamedType("Seq", Join(lazy, walked));
         if (SumTypes.Join(a, b) is { } joined) return joined;
         var both = TypeSubstitution.Union(a, b);
         return both is UnionType { Choices.Count: > 3 } ? TypeExpr.Any : both;
