@@ -52,7 +52,8 @@ export function docCardOf(name, { signature, kind, doc, example, line, retired, 
         ...retired ? [prose(`lispish-doc-card-advice lispish-retired-badge-${retired.status}`, retired.advice)] : [],
         // With no example to label, the line is said of the definition.
         ...line && !example ? [element('div', 'lispish-doc-card-example-label', `Defined on line ${line}`)] : [],
-        ...signature && !said ? [code('pre', 'lispish-doc-card-signature', signature)] : [],
+        // One that is written in several ways may have more to say than the panel does.
+        ...signature && (!said || signature.includes(') or (')) ? [code('pre', 'lispish-doc-card-signature', signature)] : [],
         ...rest.map(paragraph => prose('lispish-doc-card-details', paragraph)),
         ...types ? [prose('lispish-doc-card-details', types)] : [],
         ...example ? [element('div', 'lispish-doc-card-example-label', line ? `Declared on line ${line}` : 'Example'), code('pre', 'lispish-doc-card-example', example)] : [],

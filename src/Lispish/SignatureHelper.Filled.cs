@@ -30,8 +30,11 @@ public sealed partial class SignatureHelper
     private static TypeExpr Variables(TypeExpr type, IReadOnlyList<string> names) => type switch
     {
         NamedType { Arguments.Count: 0 } named when names.Contains(named.Name) => new TypeVariable(named.Name),
-        NamedType { Arguments.Count: > 0 } named => new NamedType(named.Name, [.. named.Arguments.Select(a => Variables(a, names))]),
-        UnionType union => TypeSubstitution.Union([.. union.Choices.Select(c => Variables(c, names))]),
+        // What a generic union is applied to is held beside its name, and left as it is.
+        NamedType { Declared: null, Arguments.Count: > 0 } named =>
+            new NamedType(named.Name, [.. named.Arguments.Select(a => Variables(a, names))]),
+        UnionType { Declared: null } union when union.Choices.Any(c => !ReferenceEquals(c, Variables(c, names))) =>
+            TypeSubstitution.Union([.. union.Choices.Select(c => Variables(c, names))]),
         FunctionType f => new FunctionType([.. f.Parameters.Select(p => Variables(p, names))], Variables(f.Result, names),
             f.Rest is null ? null : Variables(f.Rest, names), f.Keys),
         _ => type
@@ -58,18 +61,31 @@ public sealed partial class SignatureHelper
             }
         }
 
-        var rest = way.Parameters.FirstOrDefault(p => p.Kind == ParameterKind.Rest);
-        for (var i = 0; i < arguments.Count; i++)
+        var keys = way.Parameters.Where(p => p.Kind == ParameterKind.Key).ToDictionary(p => ":" + p.Name);
+        var placed = way.Parameters.Where(p => p.Kind != ParameterKind.Key).Select(p => p.Type).ToList();
+        // With no start, the second argument of reduce is the items.
+        if (way.Name == "reduce" && arguments.Count == 2 && placed is [_, _, var items, ..]) placed[1] = items;
+        var rest = way.Parameters.FirstOrDefault(p => p.Kind == ParameterKind.Rest)?.Type;
+        var completer = Completer;
+        for (int i = 0, place = 0; i < arguments.Count; i++)
         {
-            var parameter = i < way.Parameters.Count && way.Parameters[i].Kind != ParameterKind.Rest ? way.Parameters[i] : rest;
-            if (arguments[i] is { } argument && parameter?.Type is { } wanted
-                && Completer.TypeInPlaceOf(text, form, argument) is { } given && !given.Equals(TypeExpr.Any))
+            TypeExpr? wanted;
+            if (arguments[i] is { } word && keys.TryGetValue(word, out var key))
+                (wanted, i) = (key.Type, i + 1);
+            else
+            {
+                wanted = place < placed.Count ? placed[place] : rest;
+                place++;
+            }
+
+            if (wanted is not null && Unify.HasVariables(wanted) && i < arguments.Count && arguments[i] is { } argument
+                && completer.TypeInPlaceOf(text, form, argument) is { } given && !given.Equals(TypeExpr.Any))
                 yield return (wanted, given);
         }
     }
 
     // Where the call is a step of a threading form: that form, what the step is given, and whether it is given first.
-    private static (Node Form, string Value, bool First)? Threaded(string text, Node list)
+    internal static (Node Form, string Value, bool First)? Threaded(string text, Node list)
     {
         if (list.Parent is not { Head: { } head } form) return null;
         var word = Evaluator.Unprefixed(head.TextIn(text));

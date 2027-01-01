@@ -336,8 +336,8 @@ public sealed partial class Completer
     }
 
     /// <summary>
-    /// The overloads of the .NET method that the head of a call names, each as its parameters written name:Type, fewest
-    /// first, and how many of the call's arguments are the object rather than parameters. Null if the head names no method.
+    /// The overloads of the .NET method that the head of a call names, each as its parameters written name:Type, those that can take
+    /// the arguments written first, and how many of the call's arguments are the object rather than parameters. Null if the head names no method.
     /// </summary>
     internal (string Name, List<List<string>> Overloads, int Skip)? MethodsNamed(string word, string text, int cursor, Node call)
     {
@@ -373,9 +373,17 @@ public sealed partial class Completer
                 found = Methods(named, member, isStatic: true);
         }
 
-        var written = call.Children.Skip(1 + skip).Where(c => c.End < cursor)
-            .Select(c => ClrType(TypeInPlaceOf(text, call, text[c.Start..c.End]) ?? TypeExpr.Any))
-            .ToList();
+        if (!found.Any()) return null;
+
+        var form = call;
+        var arguments = call.Children.Skip(1).Where(c => c.End < cursor).Select(c => text[c.Start..c.End]).ToList();
+        if (SignatureHelper.Threaded(text, call) is var (thread, piped, first))
+        {
+            form = thread;
+            arguments.Insert(first ? 0 : arguments.Count, piped);
+        }
+
+        var written = arguments.Skip(skip).Select(a => ClrType(TypeInPlaceOf(text, form, a) ?? TypeExpr.Any)).ToList();
         var overloads = found
             .Select(m => (Fits: CanTake(m.GetParameters(), written), Written: m.GetParameters()
                 .Select(p => (p.GetCustomAttribute<ParamArrayAttribute>() is null ? "" : "& ") + $"{p.Name}:{Short(p.ParameterType)}")

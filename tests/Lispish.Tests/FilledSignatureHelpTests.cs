@@ -31,6 +31,27 @@ public class FilledSignatureHelpTests
         Assert.Equal("(pick (xs :type (List Integer)) (x :type Integer))", line.Label);
     }
 
+    [Fact]
+    public void TheCollectionOfATwoArgumentReduceIsNotItsStart()
+    {
+        var line = At(Orders + "(reduce (fn [acc o] acc) xs|")!;
+
+        Assert.DoesNotContain("(fn [(List Order)", line.Result);
+    }
+
+    [Fact]
+    public void AKeywordArgumentSettlesTheTypeOfItsOwnParameter()
+    {
+        var line = At("(defn g<A> [&key (a :type A) (b :type A)] a)\n(g :a 1 |")!;
+
+        Assert.Contains("Integer", line.Label);
+        Assert.DoesNotContain("Keyword", line.Label);
+    }
+
+    [Fact]
+    public void AThreadedValueCountsWhenOverloadsAreOrdered() =>
+        Assert.Contains(":double", At("(-> 1.5 (System.Math:Max |")!.Label, StringComparison.OrdinalIgnoreCase);
+
     [Theory]
     [InlineData("(f |")]
     [InlineData("(f |))")]
