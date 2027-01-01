@@ -5,7 +5,7 @@ NuGet packages it uses and which file to run.
 
 ```lisp no-run
 (project todo
-  (:lispish "0.6")
+  (:lispish "0.8")
   (:packages ("Newtonsoft.Json" "13.0.3"))
   (:main "src/app.lsp"))
 ```
@@ -100,8 +100,8 @@ The folder is for one version of .NET. Restore with the same release that runs t
 
 ### Versions
 
-`(:lispish "0.6")` means version 0.6.0 or later, up to the next version that may break your program. While the major
-number is 0, a new minor version may. From 1.0, only a new major version may.
+`(:lispish "0.6")`, for example, means version 0.6.0 or later, up to the next version that may break your program.
+While the major number is 0, a new minor version may. From 1.0, only a new major version may.
 
 | The project asks for | It runs on |
 | --- | --- |
@@ -122,7 +122,9 @@ error: This Lispish is too old for the project
 2 │   (:lispish "99.0")
   │             ^^^^^^ the project needs Lispish 99.0
 
-The project needs Lispish 99.0 or later (below 100.0), and this is Lispish 0.6.0.
+The project needs Lispish 99.0 or later (below 100.0), and this is Lispish 0.8.0.
+
+Install Lispish 99.0 or later, below 100.0. dotnet tool update --global lispish gets the latest release, and lispish-web is updated the same way.
 ```
 
 ## In a container
@@ -130,7 +132,7 @@ The project needs Lispish 99.0 or later (below 100.0), and this is Lispish 0.6.0
 The [`lispish` image](installing.md#container-images) starts in `/app`. Mount a project there and it runs:
 
 ```sh
-docker run --rm -v "$PWD:/app" ghcr.io/bittercoder/lispish:0.6
+docker run --rm -v "$PWD:/app" ghcr.io/bittercoder/lispish:0.8
 ```
 
 The `lispish-web` image has no .NET SDK. A project that lists `:packages` has to be

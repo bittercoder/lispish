@@ -15,20 +15,23 @@ The page draws the frame that the example returns. A frame never changes, so you
 [send it to a process](process-sharing.md). For a worked example that ends in a live chart, follow the
 [tutorial](frames-tutorial.md).
 
-| To | Read |
-|---|---|
-| make a frame from values, records or objects | [Making a frame](frames-creating.md) |
-| use CSV, JSON, Markdown or HTML | [Reading and writing](frames-files.md) |
-| filter, add columns and sort | [Selecting and changing](frames-selecting.md) |
-| total and summarise | [Grouping](frames-grouping.md) |
-| combine frames | [Joining and reshaping](frames-joining.md) |
-| control the table that's drawn | [Showing a frame](frames-showing.md) |
-| plot a frame | [Charts](frames-charts.md) |
-| collect rows from a channel, process or flow | [Rows as they arrive](frames-channels.md) |
-| read only what you use of a file | [Lazy plans](frames-lazy.md) |
-| handle a file too big for memory | [Large files](frames-streaming.md) |
-| query with SQL, or use Parquet and Arrow | [SQL, Parquet and Arrow](frames-duckdb.md) |
-| know why something is fast or slow | [How a frame is stored](frames-storage.md) and [benchmarks](frames-benchmarks.md) |
+Read these first, in order:
+
+1. [Making a frame](frames-creating.md) from values, records or objects.
+2. [Selecting and changing](frames-selecting.md): filter rows, add columns and sort.
+3. [Grouping](frames-grouping.md) to total and summarise.
+
+Then read what your task needs:
+
+- To read or write CSV, JSON, Markdown or HTML, see [Reading and writing](frames-files.md).
+- To combine two frames, see [Joining and reshaping](frames-joining.md).
+- To change how a table is drawn, see [Showing a frame](frames-showing.md). To plot one, see [Charts](frames-charts.md).
+- To collect rows as a program produces them, see [Rows as they arrive](frames-channels.md).
+- To read only the parts of a file that you use, see [Lazy plans](frames-lazy.md). For a file too big for memory, see
+  [Large files](frames-streaming.md).
+- To query with SQL, or use Parquet and Arrow, see [SQL, Parquet and Arrow](frames-duckdb.md).
+
+If something is slow, [How a frame is stored](frames-storage.md) and [benchmarks](frames-benchmarks.md) explain why.
 
 ## Rows
 
