@@ -13,9 +13,17 @@ internal sealed partial class Server
     {
         bool Hidden(TextRange range) => opaque.Holds(range);
 
-        foreach (var use in uses.Where(u => !u.IsLocal && !u.IsDeclaration && u.Kind == UseKind.Code && IsSystemType(u.Name)))
+        foreach (var use in uses.Where(u => !u.IsLocal && !u.IsDeclaration && u.Kind == UseKind.Code
+                                           && (IsSystemType(u.Name) || IsConstructorDot(u.Name))))
         {
             if (Hidden(use.Range) || DefinedHere(file, use.Name) || FrameworkType(use.Name, out _)) continue;
+            if (IsConstructorDot(use.Name))
+            {
+                add(use.Range, $"nothing is named {use.Name}", Warning, "unknown-type",
+                    advice: AdviseConstructorDot(use.Name));
+                continue;
+            }
+
             // Type.Member is read as a static member, and what follows it is checked with the other chains.
             if (Evaluator.DotParts(use.Name) is { } parts && StaticStart(parts) is var (owner, member)
                 && !WrittenAsType(file.Text, use.Range.Start))
@@ -27,6 +35,32 @@ internal sealed partial class Server
             }
             else
                 add(use.Range, $"'{use.Name}' is not a .NET type", Warning, "unknown-type", advice: AdviseType(use.Name));
+        }
+
+        // (Type.) is how Clojure makes an object.
+        bool IsConstructorDot(string name) =>
+            name is [.., not '.', '.'] && !DefinedHere(file, name)
+            && DotNet.TryFindType(name[..^1], out _);
+
+        // A short name with a dot after it is not a use of anything, so the calls are looked at for those of imports.
+        if (file.Text.Contains(".", StringComparison.Ordinal))
+        {
+            var nodes = Syntax.Of(file.Text).Top;
+            var imported = ImportedNames(file.Text, nodes).ToHashSet(StringComparer.Ordinal);
+            if (imported.Count > 0) ImportedConstructors(nodes);
+
+            void ImportedConstructors(List<Node> within)
+            {
+                foreach (var node in within)
+                {
+                    if (node is { Kind: NodeKind.List, Children: [{ Kind: NodeKind.Atom } head, ..] }
+                        && Word(file.Text, head) is [.., not '.', '.'] name && imported.Contains(name[..^1])
+                        && !Hidden(new TextRange(head.Start, head.End)))
+                        add(new TextRange(head.Start, head.End), $"nothing is named {name}", Warning, "unknown-type",
+                            advice: AdviseConstructorDot(name));
+                    ImportedConstructors(node.Children);
+                }
+            }
         }
 
         foreach (var qualified in resolver.QualifiedNames)
@@ -79,6 +113,22 @@ internal sealed partial class Server
     // Whether a document defines something of that name, which would stand in the way of a framework type of it.
     private bool DefinedHere(FileInfo file, string name) =>
         file.Named(name).Any() || _crossFile.OriginOf(file, name) is not null;
+
+    private static Advice AdviseConstructorDot(string name) =>
+        new(Evaluator.ConstructorDotHint(name), (text, range) =>
+            range.Start > 0 && text[range.Start - 1] == '('
+                ? [new DocumentFix($"Write new {name[..^1]}", Confidence.Likely,
+                    [(range.Start, range.End, $"new {name[..^1]}")])]
+                : []);
+
+    // A class of another file by the name that this one has for it; null if there is none, or it extends another.
+    private (FileInfo File, SourceLists Source, Members Members)? ClassIn(FileInfo file, string name)
+    {
+        if (_crossFile.OriginOf(file, name) is not { } origin || origin.File.Uri == file.Uri
+            || ClassForm(file, name, new()) is not var (text, node) || Extends(text, node)) return null;
+        var source = new SourceLists(text);
+        return source.At(node.Start) is { } form ? (origin.File, source, MembersOf(form)) : null;
+    }
 
     // The static members of a class that a name means, if it is one defclass without a base class that could add more.
     private HashSet<string>? ClassOf(FileInfo file, string name)

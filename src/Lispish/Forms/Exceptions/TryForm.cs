@@ -284,7 +284,8 @@ internal sealed class TryForm() : WaitingForm("try")
     {
         try
         {
-            return DotNet.FindType(Evaluator.ExpandTypeName(symbol, env), symbol.Position);
+            var written = Evaluator.ExpandTypeName(symbol, env);
+            return DotNet.TryFindWritten(written, out var type) ? type : DotNet.FindType(written, symbol.Position);
         }
         catch (EvalException e)
         {
@@ -310,7 +311,14 @@ internal sealed class TryForm() : WaitingForm("try")
 
         if (find(symbol) is not { } type) return;
         if (!typeof(Exception).IsAssignableFrom(type))
-            throw new EvalException($"{DotNet.NameOf(type)} is not a type of exception", symbol.Position);
+            throw new EvalException($"{symbol.Name} is not a type of exception", symbol.Position)
+            {
+                Explain = _ => new Diagnostic("Not an exception")
+                {
+                    Primary = new Label(default, $"{symbol.Name} is not a type of exception"),
+                    Hint = "catch takes a type of exception, such as System.Exception, which catches them all."
+                }
+            };
 
         for (; properties && !values.IsEmpty; values = values.Rest.Rest)
         {
