@@ -4,4 +4,12 @@ error: Wrong type
 2 │ (with (book "Dune" 412) :pages "many")
   │                                ^^^^^^ this is a String
 
+book expects pages to be:
+
+    Integer
+
+But it was given:
+
+    "many"
+
 Give pages a value that fits, or change its declared type.

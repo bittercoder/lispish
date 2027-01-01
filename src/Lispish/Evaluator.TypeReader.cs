@@ -497,6 +497,15 @@ public sealed partial class Evaluator
             if (written is not Symbol { Package: null } symbol)
                 throw Fail($"expected a type, got {written.ToSyntax()}", written);
 
+            // A reference takes nil already.
+            if (TypeSyntax.NullableOf(symbol) is { } held)
+            {
+                var inner = TypeNamed(held);
+                return inner.IsValueType && System.Nullable.GetUnderlyingType(inner) is null
+                    ? typeof(System.Nullable<>).MakeGenericType(inner)
+                    : inner;
+            }
+
             var expanded = ExpandTypeName(symbol, env, Names.Keys);
             return Names.GetValueOrDefault(symbol.Name)
                 // The names that parameters are typed with, unless the program imports another type by one of them.

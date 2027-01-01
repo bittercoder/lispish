@@ -216,8 +216,10 @@ public static partial class ErrorCaseRunner
                 : null;
             if (Concurrent().IsMatch(source))
             {
+                // Recording waits for what was shown last time too, as a busy machine may be slow to show it, and
+                // then for a while more, as there may now be more to show.
+                if (expected is not null) SpinWait.SpinUntil(() => Output() == expected, TimeSpan.FromSeconds(3));
                 if (Recording || expected is null) Thread.Sleep(500);
-                else SpinWait.SpinUntil(() => Output() == expected, TimeSpan.FromSeconds(3));
             }
 
             AppDomain.CurrentDomain.FirstChanceException -= FirstChance;

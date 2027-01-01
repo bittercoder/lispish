@@ -1,0 +1,15 @@
+error: Wrong type
+  ┌─ record-shape-key.lsp:3:8
+  │
+3 │ (Order {:city town})
+  │        ^^^^^^^^^^^^ key :city of ship-to is an Integer
+
+Order expects key :city of ship-to to be:
+
+    String
+
+But it was given:
+
+    42
+
+Give a value that fits, or change the declared type.

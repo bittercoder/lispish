@@ -91,6 +91,12 @@ internal sealed record Mismatch(Trouble Trouble, IReadOnlyList<PathStep> Path, S
                     if (key is not KeywordValue keyword || shape.Entries.All(e => e.Key != keyword.Name))
                         return new(Trouble.UnknownKey, [], value, type) { Key = key };
                 return Each(map, shape, FindUnknownKey);
+            case (MapValue map, IntersectionType all):
+                // A key is known where any of the types has it, so nothing is said unless the keys of each can be told.
+                var parts = all.All.Select(Held).ToList();
+                var shapes = parts.OfType<ShapeType>().ToList();
+                if (shapes.Count == 0 || parts.Any(p => p is not (ShapeType or NamedType { Name: "Map" }))) return null;
+                return FindUnknownKey(map, Intersection.ShapeIn(new IntersectionType([.. shapes]))!);
             case (MapValue map, NamedType { Name: "Map", Arguments: [_, var of] }):
                 return map.Items.Select(e => FindUnknownKey(e.Value, of)?.Within(new(0, e.Key))).FirstOrDefault(m => m is not null);
             case (VectorValue vector, TupleType tuple):
