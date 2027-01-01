@@ -2,7 +2,7 @@ error: No method takes these arguments
   ┌─ dotnet-member-argument-count.lsp:2:3
   │
 2 │   (.PadLeft name))
-  │   ^^^^^^^^^^^^^^^
+  │   ^^^^^^^^^^^^^^^ .PadLeft does not take these arguments
 
 .PadLeft can be given:
 

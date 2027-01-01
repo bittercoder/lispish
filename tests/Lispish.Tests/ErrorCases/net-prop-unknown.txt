@@ -2,7 +2,7 @@ error: Unknown member
   ┌─ net-prop-unknown.lsp:2:1
   │
 2 │ s.Lenght
-  │ ^^^^^^^^
+  │ ^^^^^^^^ System.String has no Lenght
 
 System.String has no public instance member named Lenght.
 
