@@ -307,7 +307,7 @@ internal sealed partial class Inference
                     var field = type.Fields[i];
                     BindPattern(parts[i], () =>
                     {
-                        var held = DeclaredIn(type, field, given() is { } subject ? ArgumentsOf(subject.Type, type) : []);
+                        var held = DeclaredIn(type, field, given() is { } subject ? ArgumentsIn(subject.Type, type) : []);
                         return held.Equals(TypeExpr.Any)
                             ? null
                             : new(held, $"{type.Name}'s {field.Name} is declared {held}", field.At);
