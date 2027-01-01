@@ -80,11 +80,12 @@ public sealed partial class Evaluator
         function is ClosureValue closure && taken.Any(p => p?.Written is not null)
             ? closure with
             {
-                Assigned = at => at < taken.Length && taken[at] is { Written: { } written, Type: var type, Name: var name }
+                Assigned = ClosureValue.Remembered(closure.Parameters.Length, at =>
+                    at < taken.Length && taken[at] is { Written: { } written, Type: var type, Name: var name }
                     && ReadAssigned(name, written, env) is { } declared
                         // .NET takes nil for a reference.
                         ? (type is { IsValueType: false } ? Nullable(declared) : declared, env)
-                        : null
+                        : null)
             }
             : function;
 

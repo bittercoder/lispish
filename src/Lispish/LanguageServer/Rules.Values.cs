@@ -93,9 +93,9 @@ internal sealed partial class Server
                     continue;
                 var at = declaration.Range.Start;
                 if (Context.DeclaredAt.GetValueOrDefault(at) is { } assigned)
-                    JudgeDeclared(assigned, form);
+                    JudgeDeclared(assigned, form, takesNil: false);
                 else if (Context.AssignedAt.GetValueOrDefault(at) is { } member)
-                    JudgeDeclared(member, form);
+                    JudgeDeclared(member, form, Context.TakesNil.Contains(at));
                 else if (starts.TryGetValue(at, out var start))
                     JudgeStarted(target, start, form);
             }
@@ -108,12 +108,14 @@ internal sealed partial class Server
                     Report(wrong);
         }
 
-        private void JudgeDeclared(DeclaredParameter declared, List form)
+        private void JudgeDeclared(DeclaredParameter declared, List form, bool takesNil)
         {
-            // .NET takes nil for a reference, so what a member may be given is left to the run.
-            if (Context.AssignedAt.ContainsValue(declared) && KnownAs(form[2])?.Type.Equals(TypeExpr.Nil) == true) return;
+            if (takesNil && KnownAs(form[2])?.Type.Equals(TypeExpr.Nil) == true) return;
             if (Evaluator.Unfit("set!", declared, form[2], form, KnownAs, TypeSource.IsLanguage) is { } refused) Report(refused);
         }
+
+        private static bool HoldsNil(TypeExpr type) =>
+            type.Equals(TypeExpr.Nil) || type is NamedType named && named.Arguments.Any(HoldsNil);
 
         // What each name of a let or a loop is first bound to.
         private Dictionary<int, (Symbol Name, SExprBase Value)> Starts()
@@ -133,7 +135,8 @@ internal sealed partial class Server
         {
             if (Inference.TypeOf(start.Value) is not { } began || KnownAs(form[2]) is not { } given) return;
             var type = SumTypes.Widened(began.Type);
-            if (type.Equals(TypeExpr.Any) || type.Equals(TypeExpr.Nil) || given.Type.Equals(TypeExpr.Nil)
+            // What holds nil may be filled in later.
+            if (type.Equals(TypeExpr.Any) || HoldsNil(type) || given.Type.Equals(TypeExpr.Nil)
                 || Unify.HasVariables(type) || !Relations.Refuses(given.Type, type))
                 return;
             Report(Evaluator.TypeChanged(start.Name, type, given.Type, form[2]));
@@ -193,7 +196,7 @@ internal sealed partial class Server
                     {
                         var held = Mentions(bindings[i + 1], inner);
                         foreach (var name in Destructuring.Names(bindings[i]))
-                            if (held) inner.Add(name.Name);
+                            if (held || Reassigned.Contains(name.Name)) inner.Add(name.Name);
                             else inner.Remove(name.Name);
                     }
 
@@ -214,6 +217,8 @@ internal sealed partial class Server
         // The type of what is not written out, where it is one that a value of a type variable cannot have.
         private TypeExpr? Given(SExprBase code, HashSet<string> theirs)
         {
+            // A name that set! writes to may hold another value by the time it is returned.
+            if (code is Symbol named && Reassigned.Contains(named.Name)) return null;
             if (code is Symbol && Context.DeclaredAs(code) is { } declared) return declared.Type;
             // A call that is given such a value may give it back, whatever is worked out of it.
             if (Mentions(code, theirs)

@@ -18,6 +18,7 @@ public class MemberAssignmentCheckTests
     [InlineData("(defprotocol P (take [this (n :type Integer)])) (defrecord R []) (extend R P (take [this m] (set! m \"x\") m))")]
     [InlineData("(defn twice [(f :type (fn [Int32] Int32))] (f (f 1)))\n(twice (fn [(s :type String)] (.ToUpper s)))")]
     [InlineData("(map (fn [(s :type String)] s) (list 1 2))")]
+    [InlineData("(defclass C (method Take [this (n int)] int (set! n nil) n))")]
     public void The_wrong_type_is_reported(string source) => Assert.Single(Found(source));
 
     [Theory]
@@ -35,6 +36,8 @@ public class MemberAssignmentCheckTests
     [InlineData("(defn f [] :returns Object (let [a nil] (set! a 5) a))")]
     [InlineData("(defn f [] :returns Object (let [b 1] (set! b (+ b 1)) b))")]
     [InlineData("(defn f [] :returns Object (let [c \"s\"] (set! c nil) c))")]
+    [InlineData("(defn f [] :returns Object (let [s {:found nil}] (set! s {:found 3}) s))")]
+    [InlineData("(defn f [] :returns Object (let [s (list nil)] (set! s (list 1)) s))")]
     public void Strict_mode_allows_a_name_that_keeps_its_type_or_holds_nil(string source) =>
         Assert.Empty(Found(Strict + source));
 
@@ -57,5 +60,6 @@ public class MemberAssignmentCheckTests
     [InlineData("(defn f<A> [(x :type A) y] :returns A (let [x y] x))")]
     [InlineData("(defn f<A> [(xs :type (List A))] :returns A (first xs))")]
     [InlineData("(defn f<A> [(x :type A)] :returns A (if true x (f x)))")]
+    [InlineData("(defn f<A> [(xs :type (List A))] :returns A (let [best \"\"] (doseq [x xs] (set! best x)) best))")]
     public void What_may_be_of_the_type_variable_is_not_reported(string source) => Assert.Empty(Found(Words + source));
 }

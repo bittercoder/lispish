@@ -52,6 +52,8 @@ internal sealed partial class Server
         public TypeSource TypeSource => _typeSource;
         public Dictionary<int, DeclaredParameter> DeclaredAt => _declaredAt;
         public Dictionary<int, DeclaredParameter> AssignedAt => _assignedAt;
+        // Those of them that .NET may give nil, as a member's parameter of a reference type.
+        public HashSet<int> TakesNil { get; } = [];
         public Inference Inference { get; private set; } = null!;
 
         // What is written to raise, which is not judged.

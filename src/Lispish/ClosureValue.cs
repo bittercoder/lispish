@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Collections.Immutable;
 
 namespace Lispish;
@@ -8,6 +9,14 @@ public sealed record ClosureValue(
     string? Name, ImmutableArray<string> Parameters, ImmutableArray<SExprBase> Body, Environment Environment) : AtomBase
 {
     internal override string KindName => "Function";
+
+    // Reads each place once, as set! may run in a loop and a type that cannot be read is found by an exception.
+    internal static Func<int, (DeclaredParameter, Environment)?> Remembered(
+        int count, Func<int, (DeclaredParameter, Environment)?> read)
+    {
+        StrongBox<(DeclaredParameter, Environment)?>?[]? known = null;
+        return at => ((known ??= new StrongBox<(DeclaredParameter, Environment)?>?[count])[at] ??= new(read(at))).Value;
+    }
 
     // What set! holds a parameter to, by its place, where a call of the function does not check it.
     internal Func<int, (DeclaredParameter Declared, Environment Scope)?>? Assigned { get; init; }

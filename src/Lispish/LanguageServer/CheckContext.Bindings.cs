@@ -82,7 +82,7 @@ internal sealed partial class Server
                     // A method of extend takes what the protocol says.
                     if ((type ?? (signature is not null && i < signature.Length ? signature[i] : null)) is { } written
                         && name.Position.IsKnown)
-                        Assignable(_index.Offset(name.Position), name, written, quiet);
+                        Assignable(_index.Offset(name.Position), name, written, quiet, ofDotNet: type is not null);
                     if (DeclarationOf(name) is not { } at) continue;
                     var isSelf = i == 0 && member.HasSelf;
                     if (isSelf && properties.Count > 0 && member.Written.Position.IsKnown)
@@ -99,11 +99,18 @@ internal sealed partial class Server
             }
         }
 
-        private void Assignable(int at, Symbol name, SExprBase type, Func<Symbol, TypeExpr> named)
+        private static readonly HashSet<string> ValueTypeNames =
+        [
+            "Boolean", "Byte", "Char", "DateTime", "Decimal", "Double", "Guid", "Int16", "Int32", "Int64", "Integer", "SByte",
+            "Single", "TimeSpan", "UInt16", "UInt32", "UInt64"
+        ];
+
+        private void Assignable(int at, Symbol name, SExprBase type, Func<Symbol, TypeExpr> named, bool ofDotNet)
         {
             var (meant, position) = Read(type, named);
-            if (!meant.Equals(TypeExpr.Any))
-                _assignedAt[at] = new DeclaredParameter(name.Name, meant, Unify.Show(meant), position);
+            if (meant.Equals(TypeExpr.Any)) return;
+            _assignedAt[at] = new DeclaredParameter(name.Name, meant, Unify.Show(meant), position);
+            if (ofDotNet && !(meant is NamedType plain && ValueTypeNames.Contains(plain.Name))) TakesNil.Add(at);
         }
 
         public (TypeExpr Type, SourcePosition At) Read(SExprBase written, Func<Symbol, TypeExpr> named)

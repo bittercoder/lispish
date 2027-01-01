@@ -72,9 +72,13 @@ public sealed partial class Evaluator
         var bound = names.MoveToImmutable();
         var body = new ClosureValue(generic.Name, bound, [..form.Rest.Rest.Rest], env)
         {
-            Assigned = at => written[at] is { } type && ReadAssigned(bound[at], type, env) is { } declared
-                ? (declared, env)
-                : null
+            // A method is chosen for int by any whole number of 64 bits, which is more than the type int takes.
+            Assigned = ClosureValue.Remembered(bound.Length, at =>
+                written[at] is { } type
+                && ReadAssigned(bound[at], type.Name == "int" ? new Symbol("Int64") { Position = type.Position } : type, env)
+                    is { } declared
+                    ? (declared, env)
+                    : null)
         };
         IEnumerable<ImmutableArray<LispType?>> ways = [[]];
         foreach (var each in types) ways = [.. ways.SelectMany(way => each.Select(type => way.Add(type)))];
