@@ -35,6 +35,9 @@ internal sealed class TypeDef : IEquatable<TypeDef>
 
     public TypeDefKind Kind { get; }
 
+    /// <summary>The <c>name?</c> that defunion made with a union of records, or null.</summary>
+    public object? OwnTest { get; set; }
+
     /// <summary>The module that declares it, or "" outside any.</summary>
     public string Module { get; }
 

@@ -3324,68 +3324,9 @@ strict 207:103-207:108 error strict: the type of cases is unknown until it runs 
 strict 208:22-208:29 error strict: the type of members is unknown until it runs | Declare what members takes, or check it with expect or matches? before the call.
 strict 210:72-210:73 error strict: the type of c is unknown until it runs | Declare what c takes, or check it with expect or matches? before the call.
 strict 210:82-210:87 error strict: the type of cases is unknown until it runs | Declare what cases takes, or check it with expect or matches? before the call.
-== src/Lispish/lib/duck.lsp
-strict 7:7-7:10 error strict: what sql returns is unknown | Write :returns and a type after its parameters.
-strict 12:7-12:19 error strict: what read-parquet returns is unknown | Write :returns and a type after its parameters.
-strict 17:7-17:19 error strict: what scan-parquet returns is unknown | Write :returns and a type after its parameters.
-strict 22:7-22:20 error strict: what write-parquet returns is unknown | Write :returns and a type after its parameters.
-strict 27:7-27:17 error strict: what read-arrow returns is unknown | Write :returns and a type after its parameters.
-strict 32:7-32:17 error strict: what scan-arrow returns is unknown | Write :returns and a type after its parameters.
-strict 37:7-37:18 error strict: what write-arrow returns is unknown | Write :returns and a type after its parameters.
 == src/Lispish/lib/frames.lsp
-strict 12:7-12:13 error strict: what frame? returns is unknown | Write :returns and a type after its parameters.
-strict 17:7-17:14 error strict: what columns returns is unknown | Write :returns and a type after its parameters.
-strict 22:7-22:11 error strict: what rows returns is unknown | Write :returns and a type after its parameters.
-strict 27:7-27:11 error strict: what from returns is unknown | Write :returns and a type after its parameters.
-strict 32:7-32:13 error strict: what column returns is unknown | Write :returns and a type after its parameters.
-strict 37:7-37:10 error strict: what row returns is unknown | Write :returns and a type after its parameters.
 strict 42:7-42:11 error strict: what cell returns is unknown | Write :returns and a type after its parameters.
-strict 47:7-47:19 error strict: what column-names returns is unknown | Write :returns and a type after its parameters.
-strict 52:7-52:12 error strict: what shape returns is unknown | Write :returns and a type after its parameters.
-strict 57:7-57:13 error strict: what schema returns is unknown | Write :returns and a type after its parameters.
-strict 62:7-62:16 error strict: what parse-csv returns is unknown | Write :returns and a type after its parameters.
-strict 75:7-75:13 error strict: what to-csv returns is unknown | Write :returns and a type after its parameters.
-strict 81:7-81:21 error strict: what parse-markdown returns is unknown | Write :returns and a type after its parameters.
-strict 89:7-89:18 error strict: what to-markdown returns is unknown | Write :returns and a type after its parameters.
-strict 94:7-94:17 error strict: what parse-html returns is unknown | Write :returns and a type after its parameters.
-strict 102:7-102:14 error strict: what to-html returns is unknown | Write :returns and a type after its parameters.
-strict 107:7-107:17 error strict: what parse-json returns is unknown | Write :returns and a type after its parameters.
-strict 113:7-113:14 error strict: what to-json returns is unknown | Write :returns and a type after its parameters.
-strict 122:7-122:11 error strict: what read returns is unknown | Write :returns and a type after its parameters.
-strict 137:7-137:12 error strict: what write returns is unknown | Write :returns and a type after its parameters.
-strict 160:7-160:15 error strict: what grouped? returns is unknown | Write :returns and a type after its parameters.
-strict 173:7-173:13 error strict: what select returns is unknown | Write :returns and a type after its parameters.
-strict 178:7-178:11 error strict: what drop returns is unknown | Write :returns and a type after its parameters.
-strict 183:7-183:13 error strict: what rename returns is unknown | Write :returns and a type after its parameters.
-strict 188:7-188:11 error strict: what head returns is unknown | Write :returns and a type after its parameters.
-strict 193:7-193:11 error strict: what tail returns is unknown | Write :returns and a type after its parameters.
-strict 198:7-198:15 error strict: what distinct returns is unknown | Write :returns and a type after its parameters.
-strict 203:7-203:19 error strict: what drop-missing returns is unknown | Write :returns and a type after its parameters.
-strict 208:7-208:19 error strict: what fill-missing returns is unknown | Write :returns and a type after its parameters.
-strict 213:7-213:15 error strict: what describe returns is unknown | Write :returns and a type after its parameters.
-strict 218:7-218:13 error strict: what append returns is unknown | Write :returns and a type after its parameters.
-strict 223:7-223:11 error strict: what join returns is unknown | Write :returns and a type after its parameters.
-strict 233:7-233:19 error strict: what pivot-longer returns is unknown | Write :returns and a type after its parameters.
-strict 240:7-240:18 error strict: what pivot-wider returns is unknown | Write :returns and a type after its parameters.
-strict 251:7-251:10 error strict: what bar returns is unknown | Write :returns and a type after its parameters.
-strict 263:7-263:11 error strict: what line returns is unknown | Write :returns and a type after its parameters.
-strict 275:7-275:14 error strict: what scatter returns is unknown | Write :returns and a type after its parameters.
-strict 287:7-287:16 error strict: what histogram returns is unknown | Write :returns and a type after its parameters.
-strict 299:7-299:11 error strict: what sink returns is unknown | Write :returns and a type after its parameters.
-strict 307:7-307:11 error strict: what scan returns is unknown | Write :returns and a type after its parameters.
-strict 322:7-322:11 error strict: what lazy returns is unknown | Write :returns and a type after its parameters.
-strict 327:7-327:14 error strict: what collect returns is unknown | Write :returns and a type after its parameters.
 both 332:7-332:14 warning shadowed-form: 'explain' hides the built-in form 'explain' here; lisp/explain is still the built-in one
-strict 332:7-332:14 error strict: what explain returns is unknown | Write :returns and a type after its parameters.
-strict 341:7-341:12 hint strict: batch returns Chan, as worked out | Write it, so that it is checked and stays so.
-strict 350:27-352:65 error strict: the type of (if (%frame? source) (%frame-slices size source) (%frame-pla… is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 356:42-356:46 error strict: the type of size is unknown until it runs | Declare what size takes, or check it with expect or matches? before the call.
-strict 356:77-356:81 error strict: the type of size is unknown until it runs | Declare what size takes, or check it with expect or matches? before the call.
-strict 359:13-359:20 error strict: what %gather returns is unknown | Write :returns and a type after its parameters.
-strict 360:33-360:40 error strict: the type of channel is unknown until it runs | Declare what channel takes, or check it with expect or matches? before the call.
-strict 362:33-362:38 error strict: the type of taken is unknown until it runs | Declare what taken takes, or check it with expect or matches? before the call.
-strict 363:68-363:73 error strict: the type of taken is unknown until it runs | Declare what taken takes, or check it with expect or matches? before the call.
-strict 365:7-365:16 error strict: what from-chan returns is unknown | Write :returns and a type after its parameters.
 == src/Lispish/lib/stm.lsp
 strict 40:7-40:12 error strict: what take! returns is unknown | Write :returns and a type after its parameters.
 both 110:13-110:25 hint unused: '%with-permit' is defined but never used

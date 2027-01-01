@@ -163,8 +163,14 @@ internal static class Remembered
         _ => false
     };
 
-    private static bool AllSame(IReadOnlyList<TypeExpr> a, IReadOnlyList<TypeExpr> b) =>
-        a.Count == b.Count && a.Zip(b).All(p => Same(p.First, p.Second));
+    private static bool AllSame(IReadOnlyList<TypeExpr> a, IReadOnlyList<TypeExpr> b)
+    {
+        if (a.Count != b.Count) return false;
+        for (var i = 0; i < a.Count; i++)
+            if (!Same(a[i], b[i]))
+                return false;
+        return true;
+    }
 
     // Whether the answer for an immutable value can never change. A where test is asked each time, as is anything of what
     // may be a mutable collection.
