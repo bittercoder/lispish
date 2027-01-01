@@ -67,103 +67,6 @@ strict 189:7-189:16 error strict: what not-found returns is unknown | Write :ret
 strict 190:7-190:18 error strict: what bad-request returns is unknown | Write :returns and a type after its parameters.
 strict 191:7-191:13 error strict: what status returns is unknown | Write :returns and a type after its parameters.
 strict 192:7-192:11 error strict: what text returns is unknown | Write :returns and a type after its parameters.
-== src/Lispish/Typing/Effects.lsp
-both 7:2-7:6 warning undefined-symbol: 'pure' is not defined
-both 27:2-27:7 warning undefined-symbol: 'given' is not defined
-both 30:2-30:7 warning undefined-symbol: 'reads' is not defined
-both 33:2-33:9 warning undefined-symbol: 'effects' is not defined
-both 38:2-38:9 warning undefined-symbol: 'repeats' is not defined
-== src/Lispish/Typing/TypeOperators.lsp
-both 4:2-4:18 warning undefined-symbol: 'deftype-operator' is not defined
-both 6:5-6:9 warning undefined-symbol: 'type' is not defined | Did you mean types?
-both 8:2-8:18 warning undefined-symbol: 'deftype-operator' is not defined
-both 10:5-10:9 warning undefined-symbol: 'type' is not defined | Did you mean types?
-both 12:2-12:18 warning undefined-symbol: 'deftype-operator' is not defined
-both 12:19-12:24 warning undefined-symbol: 'where' is not defined | The module lispish.frames exports where: (require lispish.frames :refer (where))
-both 14:5-14:9 warning undefined-symbol: 'type' is not defined | Did you mean types?
-both 14:10-14:14 warning undefined-symbol: 'test' is not defined | Did you mean rest?
-both 14:15-14:26 warning undefined-symbol: 'description' is not defined
-both 16:2-16:18 warning undefined-symbol: 'deftype-operator' is not defined
-both 16:19-16:25 warning undefined-symbol: 'one-of' is not defined
-both 20:2-20:18 warning undefined-symbol: 'deftype-operator' is not defined
-both 20:19-20:26 warning undefined-symbol: 'suggest' is not defined
-both 24:2-24:18 warning undefined-symbol: 'deftype-operator' is not defined
-both 26:11-26:12 warning undefined-symbol: 'n' is not defined
-both 26:20-26:21 warning undefined-symbol: 'n' is not defined
-both 28:2-28:18 warning undefined-symbol: 'deftype-operator' is not defined
-both 30:11-30:12 warning undefined-symbol: 'n' is not defined
-both 30:20-30:21 warning undefined-symbol: 'n' is not defined
-both 32:2-32:18 warning undefined-symbol: 'deftype-operator' is not defined
-both 34:18-34:19 warning undefined-symbol: 'n' is not defined
-both 34:34-34:35 warning undefined-symbol: 'n' is not defined
-both 34:47-34:54 warning undefined-symbol: 'pattern' is not defined
-both 36:2-36:18 warning undefined-symbol: 'deftype-operator' is not defined
-both 38:5-38:9 warning undefined-symbol: 'type' is not defined | Did you mean types?
-both 38:23-38:24 warning undefined-symbol: 'n' is not defined
-both 38:39-38:40 warning undefined-symbol: 'n' is not defined
-both 40:2-40:18 warning undefined-symbol: 'deftype-operator' is not defined
-both 42:5-42:9 warning undefined-symbol: 'type' is not defined | Did you mean types?
-both 42:23-42:24 warning undefined-symbol: 'n' is not defined
-both 42:39-42:40 warning undefined-symbol: 'n' is not defined
-both 44:2-44:18 warning undefined-symbol: 'deftype-operator' is not defined
-both 46:5-46:9 warning undefined-symbol: 'type' is not defined | Did you mean types?
-both 46:23-46:24 warning undefined-symbol: 'n' is not defined
-both 46:39-46:40 warning undefined-symbol: 'n' is not defined
-both 48:2-48:18 warning undefined-symbol: 'deftype-operator' is not defined
-both 50:5-50:9 warning undefined-symbol: 'type' is not defined | Did you mean types?
-both 52:2-52:18 warning undefined-symbol: 'deftype-operator' is not defined
-both 54:5-54:9 warning undefined-symbol: 'type' is not defined | Did you mean types?
-both 54:23-54:24 warning undefined-symbol: 'n' is not defined
-both 54:39-54:40 warning undefined-symbol: 'n' is not defined
-both 56:2-56:18 warning undefined-symbol: 'deftype-operator' is not defined
-both 58:5-58:9 warning undefined-symbol: 'type' is not defined | Did you mean types?
-both 58:23-58:24 warning undefined-symbol: 'n' is not defined
-both 58:39-58:40 warning undefined-symbol: 'n' is not defined
-both 60:2-60:18 warning undefined-symbol: 'deftype-operator' is not defined
-both 62:5-62:9 warning undefined-symbol: 'type' is not defined | Did you mean types?
-both 64:2-64:18 warning undefined-symbol: 'deftype-operator' is not defined
-both 66:5-66:9 warning undefined-symbol: 'type' is not defined | Did you mean types?
-both 68:2-68:18 warning undefined-symbol: 'deftype-operator' is not defined
-both 70:5-70:9 warning undefined-symbol: 'type' is not defined | Did you mean types?
-both 72:2-72:18 warning undefined-symbol: 'deftype-operator' is not defined
-both 74:5-74:8 warning undefined-symbol: 'key' is not defined | Did you mean keys?
-both 74:9-74:14 warning undefined-symbol: 'value' is not defined
-both 74:28-74:29 warning undefined-symbol: 'n' is not defined
-both 74:44-74:45 warning undefined-symbol: 'n' is not defined
-both 76:2-76:18 warning undefined-symbol: 'deftype-operator' is not defined
-both 80:2-80:18 warning undefined-symbol: 'deftype-operator' is not defined
-both 82:15-82:21 warning undefined-symbol: 'result' is not defined | Did you mean rest?
-both 84:2-84:18 warning undefined-symbol: 'deftype-operator' is not defined
-both 86:5-86:9 warning undefined-symbol: 'type' is not defined | Did you mean types?
-both 88:2-88:18 warning undefined-symbol: 'deftype-operator' is not defined
-both 90:5-90:12 warning undefined-symbol: 'columns' is not defined | The module lispish.frames exports columns: (require lispish.frames :refer (columns))
-both 92:2-92:18 warning undefined-symbol: 'deftype-operator' is not defined
-both 94:5-94:12 warning undefined-symbol: 'columns' is not defined | The module lispish.frames exports columns: (require lispish.frames :refer (columns))
-both 96:2-96:18 warning undefined-symbol: 'deftype-operator' is not defined
-both 98:5-98:10 warning undefined-symbol: 'shape' is not defined | The module lispish.frames exports shape: (require lispish.frames :refer (shape))
-both 100:2-100:18 warning undefined-symbol: 'deftype-operator' is not defined
-both 102:5-102:10 warning undefined-symbol: 'shape' is not defined | The module lispish.frames exports shape: (require lispish.frames :refer (shape))
-both 104:2-104:18 warning undefined-symbol: 'deftype-operator' is not defined
-both 106:5-106:10 warning undefined-symbol: 'shape' is not defined | The module lispish.frames exports shape: (require lispish.frames :refer (shape))
-both 108:2-108:18 warning undefined-symbol: 'deftype-operator' is not defined
-both 110:5-110:10 warning undefined-symbol: 'shape' is not defined | The module lispish.frames exports shape: (require lispish.frames :refer (shape))
-both 112:2-112:18 warning undefined-symbol: 'deftype-operator' is not defined
-both 114:5-114:10 warning undefined-symbol: 'shape' is not defined | The module lispish.frames exports shape: (require lispish.frames :refer (shape))
-both 116:2-116:18 warning undefined-symbol: 'deftype-operator' is not defined
-both 118:5-118:10 warning undefined-symbol: 'shape' is not defined | The module lispish.frames exports shape: (require lispish.frames :refer (shape))
-both 120:2-120:18 warning undefined-symbol: 'deftype-operator' is not defined
-both 120:19-120:28 warning undefined-symbol: 'match-arg' is not defined
-both 122:5-122:14 warning undefined-symbol: 'parameter' is not defined
-both 122:15-122:20 warning undefined-symbol: 'value' is not defined
-both 122:21-122:25 warning undefined-symbol: 'type' is not defined | Did you mean types?
-both 122:26-122:31 warning undefined-symbol: 'value' is not defined
-both 124:2-124:18 warning undefined-symbol: 'deftype-operator' is not defined
-both 124:19-124:29 warning undefined-symbol: 'match-type' is not defined
-both 126:4-126:8 warning undefined-symbol: 'type' is not defined | Did you mean types?
-both 126:23-126:30 warning undefined-symbol: 'pattern' is not defined
-both 126:31-126:37 warning undefined-symbol: 'result' is not defined | Did you mean rest?
-both 126:38-126:39 warning undefined-symbol: '_' is not defined
-both 126:40-126:46 warning undefined-symbol: 'result' is not defined | Did you mean rest?
 == src/Lispish/lib/core/binding.lsp
 strict 38:31-38:40 error strict: the type of remaining is unknown until it runs | Declare what remaining takes, or check it with expect or matches? before the call.
 strict 42:37-42:46 error strict: the type of remaining is unknown until it runs | Declare what remaining takes, or check it with expect or matches? before the call.
@@ -417,10 +320,6 @@ both 46:67-46:68 hint unused: 'e' is never used
 == src/Lispish/lib/core/channels.lsp
 strict 49:7-49:14 hint strict: to-chan returns Chan, as worked out | Write it, so that it is checked and stays so.
 both 84:9-84:14 hint unused: 'names' is never used
-== src/Lispish/lib/core/collections.lsp
-strict 36:7-36:20 hint strict: %mutable-kind returns (or String nil), as worked out | Write it, so that it is checked and stays so.
-strict 47:7-47:10 error strict: what get returns is unknown | Write :returns and a type after its parameters.
-strict 63:7-63:11 error strict: what put! returns is unknown | Write :returns and a type after its parameters.
 == src/Lispish/lib/core/control.lsp
 both 74:9-74:15 hint unused: 'limit#' is never used
 == src/Lispish/lib/core/display.lsp
@@ -1226,13 +1125,8 @@ strict 207:103-207:108 error strict: the type of cases is unknown until it runs 
 strict 208:22-208:29 error strict: the type of members is unknown until it runs | Declare what members takes, or check it with expect or matches? before the call.
 strict 210:72-210:73 error strict: the type of c is unknown until it runs | Declare what c takes, or check it with expect or matches? before the call.
 strict 210:82-210:87 error strict: the type of cases is unknown until it runs | Declare what cases takes, or check it with expect or matches? before the call.
-== src/Lispish/lib/frames.lsp
-strict 42:7-42:11 error strict: what cell returns is unknown | Write :returns and a type after its parameters.
-both 332:7-332:14 warning shadowed-form: 'explain' hides the built-in form 'explain' here; lisp/explain is still the built-in one
 == src/Lispish/lib/stm.lsp
-strict 40:7-40:12 error strict: what take! returns is unknown | Write :returns and a type after its parameters.
 both 110:13-110:25 hint unused: '%with-permit' is defined but never used
-strict 110:13-110:25 error strict: what %with-permit returns is unknown | Write :returns and a type after its parameters.
 == src/Lispish/lib/testing.lsp
 both 8:7-8:16 hint unused: '%register' is defined but never used
 both 32:7-32:17 hint unused: '%not-equal' is defined but never used

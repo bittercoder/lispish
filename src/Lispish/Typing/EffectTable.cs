@@ -13,7 +13,7 @@ internal static class EffectTable
         using var stream = typeof(EffectTable).Assembly.GetManifestResourceStream("Lispish.Effects.lsp")!;
         using var reader = new StreamReader(stream);
         var marks = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var form in Parser.ParseAll(reader.ReadToEnd()).Cast<List>())
+        foreach (var form in Parser.ParseAll(reader.ReadToEnd()).Cast<List>().Select(quoted => (List)quoted.ToArray()[1]))
             foreach (var name in form.Rest)
                 marks.Add(name.ToSyntax(), form.First.ToSyntax());
         return marks;
