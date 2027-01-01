@@ -120,7 +120,7 @@
 
 ; ---- the workers
 
-(defn %ch-some [(items :type Seq)] :returns Seq (filter (fn [v] (not (nil? v))) items))
+(defn %ch-some [items] :returns Any (filter (fn [v] (not (nil? v))) (%assume Seq items)))
 
 ; Starts n workers that each take an item, work on it and put what it gives, in completion order. The output is closed
 ; when the workers have finished, or with the error of the first one that failed.
@@ -217,7 +217,7 @@
   "(ch/mapcat f option... in) gives the output channel of the items of each sequence (f item), in order. It takes the options of ch/map."
   [f & args] :returns Chan
   (check-arg f (%function? f) "a function")
-  (%ch-stage "mapcat" :mapcat (fn [x r] (%ch-some (%assume Seq (?? r '())))) f args))
+  (%ch-stage "mapcat" :mapcat (fn [x r] (%ch-some (%mapcat-part "ch/mapcat" "ch/map" r))) f args))
 
 (defn ch/distinct
   "(ch/distinct option... in) gives the output channel of the items of in, each the first time it is seen. :by key-fn compares (key-fn item). It remembers every key it has seen. It takes :buffer and :overflow."
