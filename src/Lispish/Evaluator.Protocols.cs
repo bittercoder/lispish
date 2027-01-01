@@ -182,6 +182,15 @@ public sealed partial class Evaluator
             throw Misshapen("extend expects (extend type protocol (function [parameter...] body...)...)", form);
     }
 
+    // Without running, what records there are is not known, so only a name that no record is likely to have is refused.
+    internal static void RequireExtendType(List form)
+    {
+        RequireExtendParts(form);
+        if (form[1] is Symbol { Package: null, Name: "String" or "Integer" or "Boolean" or "System.String" or "System.Int32"
+                or "System.Int64" or "System.Double" or "System.Boolean" } type)
+            throw UnknownExtendedType(type, "extend");
+    }
+
     // (extend type protocol (function [parameter...] body...)...) adds a method to every function of the protocol,
     // specialised on the first parameter. Nothing is added unless all of them are right.
     internal SExprBase EvalExtend(List form, Environment env)

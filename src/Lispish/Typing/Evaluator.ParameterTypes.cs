@@ -535,6 +535,9 @@ public sealed partial class Evaluator
 
         var (shown, kind, expected, must) = Said(declared, given);
         var because = declared.Type.Because is { } why ? $". {why}" : "";
+        // Only what is read and not run has a result judged as a value that was given.
+        if (declared.Name == TheResult)
+            return WrongWrittenResult(name, declared, (shown, kind, expected, must), written.IsKnown ? written : at);
         return new EvalException($"{name}: {declared.Name} {must}, but was given {shown}, {kind}{because}",
             written.IsKnown ? written : at)
         {
@@ -552,6 +555,24 @@ public sealed partial class Evaluator
         };
     }
 
+    private static EvalException WrongWrittenResult(string name, DeclaredParameter returns,
+        (string Shown, string Kind, string Expected, string Must) said, SourcePosition at) =>
+        new($"{name}: the result {said.Must}, but is {said.Shown}, {said.Kind}"
+            + (returns.Type.Because is { } because ? $". {because}" : ""), at)
+        {
+            Explain = _ => new Diagnostic("Wrong result")
+            {
+                Primary = new Label(default, $"this is {said.Kind}"),
+                Text = returns.Type.Because is { } reason ? $"{reason}, so the result is {returns.Type}." : null,
+                Secondary = returns.At.IsKnown ? [new Label(returns.At, "the result is declared here")] : [],
+                ExpectedIntro = $"{name} declares that it returns:",
+                Expected = said.Expected,
+                ActualIntro = "But this gives:",
+                Actual = said.Shown,
+                Hint = $"Make {name} give a value that fits, or change its :returns."
+            }
+        };
+
     // What was given, what it is, and what was asked for, with names in full where the short ones read alike.
     private static (string Shown, string Kind, string Expected, string Must) Said(DeclaredParameter declared, SExprBase given)
     {
@@ -559,7 +580,24 @@ public sealed partial class Evaluator
         var kind = Blame.Describe(given);
         var expected = Description(declared.Type) ?? declared.Written;
         var actual = Blame.TypeName(given);
-        if (actual == expected.Split('.')[^1])
+        if (given is RecordValue made && TypeSubstitution.WithoutNil(declared.Type) is DeclaredType { Record: { } own }
+            && own != made.Type && own.Name == made.Type.Name)
+        {
+            static string Qualified(RecordType type) => type.Space is { } space ? $"{space}/{type.Name}" : type.Name;
+            (kind, expected) = own.Space == made.Type.Space
+                ? ($"{Inference.Article(actual)} of an earlier defrecord", expected)
+                : (Inference.Article(Qualified(made.Type)), Qualified(own));
+        }
+        else if (given is LazySeq && AsksForList(declared.Type))
+        {
+            kind = "a lazy sequence";
+            if (shown == "(...)") shown = "a lazy sequence, with no items made yet";
+        }
+        else if (given is VectorTail or ConsSequence && AsksForList(declared.Type))
+        {
+            kind = "a sequence, but not a List";
+        }
+        else if (actual == expected.Split('.')[^1])
         {
             var full = given switch
             {
@@ -575,6 +613,15 @@ public sealed partial class Evaluator
             ? (shown, kind, $"{expected}, which {complaint}", complaint)
             : (shown, kind, expected, $"must be {expected}");
     }
+
+    private static string SeqInPlaceOf(TypeExpr declared, NamedType list)
+    {
+        var seq = list.Arguments is [var item] ? $"(Seq {item})" : "Seq";
+        return TypeRules.Accepts(NilValue.Instance, declared) ? $"(or {seq} nil)" : seq;
+    }
+
+    private static bool AsksForList(TypeExpr type) =>
+        TypeSubstitution.WithoutNil(type) is NamedType { Name: "List" };
 
     // What the :error of a program's own constraint says, where that is what refuses the value.
     private static string? Complaint(TypeExpr type, SExprBase given)
@@ -603,7 +650,10 @@ public sealed partial class Evaluator
     };
 
     private static string Advice(DeclaredParameter declared, SExprBase given) =>
-        declared.Type is DeclaredType { Protocol: { } protocol } && given is not NilValue
+        given is LazySeq or VectorTail or ConsSequence
+        && TypeSubstitution.WithoutNil(declared.Type) is NamedType { Name: "List" } list
+        ? $"Declare {declared.Name} as {SeqInPlaceOf(declared.Type, list)}, which takes any sequence."
+        : declared.Type is DeclaredType { Protocol: { } protocol } && given is not NilValue
         ? ExtendedName(given) is { } type && (protocol != "seq" || given is RecordValue)
             ? $"Pass a value that satisfies {protocol}, or give its type the methods with (extend {type} {protocol} ...)."
             : $"Pass a value that satisfies {protocol}."
@@ -629,7 +679,7 @@ public sealed partial class Evaluator
         };
     }
 
-    private const string TheResult = "the result";
+    internal const string TheResult = "the result";
 
     // What a function or macro gave, as it is to be passed on; a result that its :returns refuses is an error.
     private SExprBase CheckResult(string name, DeclaredParameter returns, SExprBase value, Environment scope, SourcePosition at) =>

@@ -1,0 +1,19 @@
+error: Wrong type
+  ┌─ main.lsp:3:9
+  │
+3 │ (a/ship (b/Order "x"))
+  │         ^^^^^^^^^^^^^ this is a b/Order
+  ┌─ a.lsp:3:22
+  │
+3 │ (defn ship [(o :type Order)] o)
+  │                      ----- o is declared here
+
+a/ship expects o to be:
+
+    a/Order
+
+But it was given:
+
+    #<Order :name "x">
+
+Give o a value that fits, or change its declared type.

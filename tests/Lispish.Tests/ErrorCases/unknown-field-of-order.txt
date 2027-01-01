@@ -1,0 +1,7 @@
+error: Unknown field
+  ┌─ unknown-field-of-order.lsp:2:7
+  │
+2 │ (:idd (Order 1))
+  │       ^^^^^^^^^ an Order has no :idd
+
+Did you mean :id?
