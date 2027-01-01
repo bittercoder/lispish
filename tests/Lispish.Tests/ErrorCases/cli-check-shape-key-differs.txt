@@ -1,0 +1,12 @@
+error: Wrong type
+  ┌─ cli-check-shape-key-differs.lsp:4:37
+  │
+3 │ (defn greet [(person :type Person)] person)
+  │                            ------ person is declared here
+4 │ (defn load [(row :type Row)] (greet row))
+  │                                     ^^^ this is declared Row
+
+greet: person must be Person, but was given row, which is declared Row. The key :age is String in the value given, but must be Integer
+
+Give person a value that fits, or change one of the declared types.
+Checked 1 file: 1 error.

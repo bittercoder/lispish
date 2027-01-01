@@ -475,7 +475,10 @@ public sealed partial class Evaluator
                     new Blame(argumentOf?.Invoke(i) ?? i, type.Name, expected, values[i])
                     {
                         Fault = ("Wrong type", inside is null ? $"this is {kind}" : $"{where} is {kind}"),
-                        Hint = Advice(said, given)
+                        Wanted = ($"{type.Name} expects {where} to be:", expected, shown),
+                        Hint = inside is null || said.Type is DeclaredType { Protocol: not null } ? Advice(said, given)
+                            : given is NilValue ? $"To let it be nil, declare it as (or {said.Written} nil)."
+                            : "Give a value that fits, or change the declared type."
                     });
             }
 

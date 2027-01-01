@@ -265,9 +265,23 @@ public class TerminalGraphicsTests
     {
         var dir = Directory.CreateTempSubdirectory().FullName;
         var path = Path.Combine(dir, name);
-        File.WriteAllText(path, "#!/bin/sh\n" + body);
-        if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        if (OperatingSystem.IsWindows()) File.WriteAllText(path, "#!/bin/sh\n" + body);
+        else WriteInAnotherProcess(path, "#!/bin/sh\n" + body);
         return dir;
+    }
+
+    // A process that another test starts while this one has the script open for writing holds it open too, and Linux
+    // will not run a file that is open for writing. So the script is written by a process that starts no other.
+    private static void WriteInAnotherProcess(string path, string text)
+    {
+        var start = new System.Diagnostics.ProcessStartInfo("/bin/sh") { RedirectStandardInput = true };
+        foreach (var argument in new[] { "-c", "cat > \"$0\" && chmod 700 \"$0\"", path })
+            start.ArgumentList.Add(argument);
+        using var shell = System.Diagnostics.Process.Start(start)!;
+        shell.StandardInput.Write(text);
+        shell.StandardInput.Close();
+        shell.WaitForExit();
+        Assert.Equal(0, shell.ExitCode);
     }
 
     [Fact]

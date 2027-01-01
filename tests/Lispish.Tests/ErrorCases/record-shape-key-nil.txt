@@ -1,0 +1,15 @@
+error: Wrong type
+  ┌─ record-shape-key-nil.lsp:3:8
+  │
+3 │ (Tally {:n nothing})
+  │        ^^^^^^^^^^^^ key :n of count is nil
+
+Tally expects key :n of count to be:
+
+    a number above zero
+
+But it was given:
+
+    nil
+
+To let it be nil, declare it as (or (where Integer (fn [n] (> n 0)) "a number above zero") nil).
