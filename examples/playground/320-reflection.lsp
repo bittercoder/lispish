@@ -5,7 +5,7 @@
 
 (reflect System.Math :match "Sqrt")
 ; signature lists what a function takes
-(signature map)
+(map :name (:parameters (expect {:parameters (Seq {:name Any})} (first (expect (Seq Any) (signature map))))))
 (defclass Person
   (property Name string)
   (property Age int))

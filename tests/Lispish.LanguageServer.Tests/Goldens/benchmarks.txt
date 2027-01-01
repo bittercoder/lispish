@@ -1,54 +1,8 @@
 == benchmarks/programs/channels.lsp
 strict 2:13-2:20 hint strict: produce returns Boolean, as worked out | Write it, so that it is checked and stays so.
-strict 5:11-5:13 error strict: the type of ch is unknown until it runs | Declare what ch takes, or check it with expect or matches? before the call.
-strict 7:13-7:20 error strict: what consume returns is unknown | Write :returns and a type after its parameters.
-strict 14:13-14:16 error strict: what run returns is unknown | Write :returns and a type after its parameters.
-strict 19:7-19:11 error strict: what main returns is unknown | Write :returns and a type after its parameters.
 == benchmarks/programs/collections.lsp
-strict 2:7-2:12 hint strict: order returns (Map Keyword Any), as worked out | Write it, so that it is checked and stays so.
-strict 3:34-3:35 error strict: the type of i is unknown until it runs | Declare what i takes, or check it with expect or matches? before the call.
-strict 3:55-3:56 error strict: the type of i is unknown until it runs | Declare what i takes, or check it with expect or matches? before the call.
-strict 3:79-3:80 error strict: the type of i is unknown until it runs | Declare what i takes, or check it with expect or matches? before the call.
-strict 5:7-5:12 hint strict: total returns Number, as worked out | Write it, so that it is checked and stays so.
-strict 5:20-5:32 error strict: the type of (get o :qty) is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 5:33-5:47 error strict: the type of (get o :price) is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 7:7-7:18 hint strict: by-customer returns (or (Map Any Any) Map Vector), as worked out | Write it, so that it is checked and stays so.
-strict 9:20-9:24 error strict: the type of sums is unknown until it runs | Declare what sums takes, or check it with expect or matches? before the call.
-strict 9:46-9:76 error strict: the type of (get sums (get o :customer) 0) is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 11:11-11:17 error strict: the type of orders is unknown until it runs | Declare what orders takes, or check it with expect or matches? before the call.
-strict 13:7-13:11 hint strict: main returns (List Number), as worked out | Write it, so that it is checked and stays so.
-strict 15:52-15:58 error strict: the type of orders is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 16:34-16:40 error strict: the type of orders is unknown until it runs | Check it with expect, or ask with matches? before the call.
-== benchmarks/programs/domain.lsp
-strict 7:7-7:11 hint strict: area returns Number, as worked out | Write it, so that it is checked and stays so.
-strict 9:21-9:22 error strict: the type of r is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 9:23-9:24 error strict: the type of r is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 10:19-10:20 error strict: the type of w is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 10:21-10:22 error strict: the type of h is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 15:7-15:10 error strict: what run returns is unknown | Write :returns and a type after its parameters.
-strict 22:7-22:11 error strict: what main returns is unknown | Write :returns and a type after its parameters.
-== benchmarks/programs/fib-async.lsp
-strict 2:13-2:16 error strict: what fib returns is unknown | Write :returns and a type after its parameters.
-strict 3:20-3:41 error strict: the type of (await (fib (- n 1))) is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 3:35-3:36 error strict: the type of n is unknown until it runs | Declare what n takes, or check it with expect or matches? before the call.
-strict 3:42-3:63 error strict: the type of (await (fib (- n 2))) is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 3:57-3:58 error strict: the type of n is unknown until it runs | Declare what n takes, or check it with expect or matches? before the call.
-strict 5:7-5:11 error strict: what main returns is unknown | Write :returns and a type after its parameters.
-== benchmarks/programs/fib-await-once.lsp
-strict 2:7-2:10 error strict: what fib returns is unknown | Write :returns and a type after its parameters.
-strict 3:20-3:33 error strict: the type of (fib (- n 1)) is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 3:28-3:29 error strict: the type of n is unknown until it runs | Declare what n takes, or check it with expect or matches? before the call.
-strict 3:34-3:47 error strict: the type of (fib (- n 2)) is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 3:42-3:43 error strict: the type of n is unknown until it runs | Declare what n takes, or check it with expect or matches? before the call.
-strict 5:13-5:16 error strict: what run returns is unknown | Write :returns and a type after its parameters.
-strict 9:7-9:11 error strict: what main returns is unknown | Write :returns and a type after its parameters.
-== benchmarks/programs/fib.lsp
-strict 2:7-2:10 error strict: what fib returns is unknown | Write :returns and a type after its parameters.
-strict 3:20-3:33 error strict: the type of (fib (- n 1)) is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 3:28-3:29 error strict: the type of n is unknown until it runs | Declare what n takes, or check it with expect or matches? before the call.
-strict 3:34-3:47 error strict: the type of (fib (- n 2)) is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 3:42-3:43 error strict: the type of n is unknown until it runs | Declare what n takes, or check it with expect or matches? before the call.
-strict 5:7-5:11 error strict: what main returns is unknown | Write :returns and a type after its parameters.
+strict 9:7-9:18 hint strict: by-customer returns (or (Map Any Any) Map Vector), as worked out | Write it, so that it is checked and stays so.
+strict 15:7-15:11 hint strict: main returns (List Number), as worked out | Write it, so that it is checked and stays so.
 == benchmarks/programs/frames.lsp
 strict 8:7-8:13 hint strict: report returns (Frame {:fruit Any :cost Any}), as worked out | Write it, so that it is checked and stays so.
 strict 12:7-12:11 hint strict: main returns (Vector Integer), as worked out | Write it, so that it is checked and stays so.
@@ -56,43 +10,11 @@ both 14:15-14:16 hint unused: 'i' is never used
 == benchmarks/programs/interop.lsp
 strict 4:7-4:10 hint strict: run returns (List Any), as worked out | Write it, so that it is checked and stays so.
 strict 11:7-11:11 hint strict: main returns (List Any), as worked out | Write it, so that it is checked and stays so.
-== benchmarks/programs/loop-async.lsp
-strict 2:13-2:16 error strict: what run returns is unknown | Write :returns and a type after its parameters.
-strict 11:7-11:11 error strict: what main returns is unknown | Write :returns and a type after its parameters.
-== benchmarks/programs/loop.lsp
-strict 2:7-2:10 error strict: what run returns is unknown | Write :returns and a type after its parameters.
-strict 10:7-10:11 error strict: what main returns is unknown | Write :returns and a type after its parameters.
 == benchmarks/programs/processes.lsp
-strict 2:13-2:20 error strict: what counter returns is unknown | Write :returns and a type after its parameters.
-strict 4:38-4:39 error strict: the type of n is unknown until it runs | Declare what n takes, or check it with expect or matches? before the call.
-strict 4:40-4:41 error strict: the type of k is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 5:29-5:33 error strict: the type of from is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 7:13-7:16 error strict: what run returns is unknown | Write :returns and a type after its parameters.
-strict 8:75-8:84 error strict: the type of processes is unknown until it runs | Declare what processes takes, or check it with expect or matches? before the call.
 both 9:15-9:16 hint unused: 'm' is never used
-strict 10:29-10:30 error strict: the type of p is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 11:27-11:28 error strict: the type of p is unknown until it runs | Check it with expect, or ask with matches? before the call.
 both 12:15-12:16 hint unused: 'i' is never used
-strict 13:24-13:37 error strict: the type of (receive n n) is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 17:7-17:11 error strict: what main returns is unknown | Write :returns and a type after its parameters.
 == benchmarks/programs/transactions.lsp
-strict 5:13-5:19 error strict: what worker returns is unknown | Write :returns and a type after its parameters.
 both 6:13-6:14 hint unused: 'i' is never used
-strict 8:14-8:18 error strict: the type of mine is unknown until it runs | Declare what mine takes, or check it with expect or matches? before the call.
-strict 12:13-12:16 error strict: what run returns is unknown | Write :returns and a type after its parameters.
-both 16:15-16:16 hint unused: 'i' is never used
-strict 19:7-19:11 error strict: what main returns is unknown | Write :returns and a type after its parameters.
+both 17:15-17:16 hint unused: 'i' is never used
 == benchmarks/programs/typed-tree.lsp
-strict 5:7-5:12 hint strict: build returns Tree, as worked out | Write it, so that it is checked and stays so.
-strict 8:27-8:28 error strict: the type of n is unknown until it runs | Declare what n takes, or check it with expect or matches? before the call.
-strict 9:28-9:48 error strict: the type of (build (- n 1 half)) is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 9:38-9:39 error strict: the type of n is unknown until it runs | Declare what n takes, or check it with expect or matches? before the call.
 strict 11:7-11:12 hint strict: total returns Number, as worked out | Write it, so that it is checked and stays so.
-strict 16:7-16:11 error strict: what main returns is unknown | Write :returns and a type after its parameters.
-== benchmarks/programs/yield.lsp
-strict 2:13-2:16 error strict: what run returns is unknown | Write :returns and a type after its parameters.
-strict 9:7-9:11 error strict: what main returns is unknown | Write :returns and a type after its parameters.
-== benchmarks/web-app/app.lsp
-strict 17:7-17:15 hint strict: greeting returns String, as worked out | Write it, so that it is checked and stays so.
-strict 20:7-20:16 error strict: what find-todo returns is unknown | Write :returns and a type after its parameters.
-strict 32:49-32:54 error strict: the type of items is unknown until it runs | Check it with expect, or ask with matches? before the call.

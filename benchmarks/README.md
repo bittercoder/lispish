@@ -5,8 +5,8 @@ needless allocations are gone and the release workflow builds ReadyToRun, scopes
 member again was made cheaper. `Lispish.Benchmarks/evaluator-baseline.md` has the older
 figures for single forms.
 
-The programs have declared their types since 2027-01-01, which are checked as they run. Don't compare their times with
-the figures below.
+The programs have declared their types since 2027-01-01, which are checked as they run. The web app does too. Don't
+compare their times with the figures below.
 
 ## Conditions
 

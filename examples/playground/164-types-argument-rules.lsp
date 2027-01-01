@@ -12,4 +12,4 @@
 (println (fetch :source :file :path "notes.txt"))
 
 ; The same message is given as it runs and by check
-(println (check (fetch :source :file)))
+(println (:message (expect {:message String} (first (expect (Seq Any) (check (fetch :source :file)))))))

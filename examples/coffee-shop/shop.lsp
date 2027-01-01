@@ -4,6 +4,7 @@
            :latte {:price 5 :recipe {:beans 1 :milk 1}}})
 
 (deftype Stock (Map Keyword Integer))
+(deftype Sales (Map Keyword Integer))
 
 (def stock (tref {:beans 3 :milk 1}))
 (def till (tref 0))
@@ -22,7 +23,7 @@
           shelf
           (keys recipe)))
 
-(defn add-one [(counts :type Stock) (drink :type Keyword)] :returns Stock
+(defn add-one [(counts :type Sales) (drink :type Keyword)] :returns Sales
   (assoc counts drink (inc (expect Integer (get counts drink)))))
 
 ; Call it inside dosync. It takes the ingredients and the money together, or waits until the stock room can supply it.
