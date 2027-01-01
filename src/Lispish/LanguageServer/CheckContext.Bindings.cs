@@ -161,7 +161,9 @@ internal sealed partial class Server
                     && next.Named(name).Where(d => d.Form == "defrecord").ToList() is { Count: > 0 } records)
                 {
                     var source = next == file ? lists : new SourceLists(next.Text);
-                    return records.Any(d => source.At(d.Start) is { } record && Evaluator.IsWrittenStruct(record));
+                    // A distinct type is made as a struct record of one value.
+                    return records.Any(d => source.At(d.Start) is { } record
+                        && (DistinctTypes.Is(record) || Evaluator.IsWrittenStruct(record)));
                 }
 
                 foreach (var require in next.Requires)
