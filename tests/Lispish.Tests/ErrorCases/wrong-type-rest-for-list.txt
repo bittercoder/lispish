@@ -4,7 +4,7 @@ error: Wrong type
 1 │ (defn save [(xs :type (List Integer))] xs)
   │                       -------------- xs is declared here
 2 │ (save (rest [1 2 3]))
-  │       ^^^^^^^^^^^^^^ this is a List
+  │       ^^^^^^^^^^^^^^ this is a sequence, but not a List
 
 save expects xs to be:
 

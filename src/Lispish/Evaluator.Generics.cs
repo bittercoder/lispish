@@ -167,8 +167,10 @@ public sealed partial class Evaluator
                 return record;
         }
 
-        throw UnknownExtendedType(expression, form);
+        return RefuseExtendedType(expression, form);
     }
+
+    private static LispType RefuseExtendedType(SExprBase expression, string form) => throw UnknownExtendedType(expression, form);
 
     // The name that extend knows a type by, for one written as .NET or a :type writes it; null if there is none.
     private static string? ExtendNameFor(string written) => written switch

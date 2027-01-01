@@ -1,1 +1,19 @@
-Checked 1 file: no problems.
+error: Wrong result
+  ┌─ cli-check-member-result.lsp:3:29
+  │
+1 │ (defprotocol Sized (size [x] :returns Integer))
+  │                                       ------- the result is declared here
+  ⋮
+3 │ (extend Box Sized (size [x] "big"))
+  │                             ^^^^^ this is a String
+
+size declares that it returns:
+
+    Integer
+
+But this gives:
+
+    "big"
+
+Make size give a value that fits, or change its :returns.
+Checked 1 file: 1 error.

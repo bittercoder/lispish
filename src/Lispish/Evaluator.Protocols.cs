@@ -186,9 +186,9 @@ public sealed partial class Evaluator
     internal static void RequireExtendType(List form)
     {
         RequireExtendParts(form);
-        if (form[1] is Symbol { Package: null, Name: "String" or "Integer" or "Boolean" or "System.String" or "System.Int32"
+        if (form[1] is Symbol { Package: null, Name: "String" or "Boolean" or "System.String" or "System.Int32"
                 or "System.Int64" or "System.Double" or "System.Boolean" } type)
-            throw UnknownExtendedType(type, "extend");
+            RefuseExtendedType(type, "extend");
     }
 
     // (extend type protocol (function [parameter...] body...)...) adds a method to every function of the protocol,
