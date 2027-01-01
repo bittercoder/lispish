@@ -6,7 +6,7 @@ namespace Lispish.Tests;
 /// <summary>What asks about code does so through the checker, so that the language server can change behind it.</summary>
 public partial class CheckerBoundaryTests
 {
-    [GeneratedRegex(@"\bnew\s+(LanguageServer\.)?Server\s*\(|\bServer\s*\.\s*ForCheck\b")]
+    [GeneratedRegex(@"\bnew\s+((Lispish\.)?LanguageServer\.)?Server\s*\(|\bServer\s+\w+\s*=\s*new\s*\(|\bServer\s*\.\s*ForCheck\b")]
     private static partial Regex Construction();
 
     [Fact]
