@@ -1,0 +1,19 @@
+error: Wrong result
+  ┌─ cli-check-inherited-result.lsp:4:18
+  │
+1 │ (definterface Named (Name [this] string))
+  │                                  ------ the result is declared here
+  ⋮
+4 │     (Name [this] 5)))
+  │                  ^ this is an Integer
+
+Named declares that Name gives:
+
+    String
+
+But this gives:
+
+    5
+
+Make Name give a value that Named allows.
+Checked 1 file: 1 error.

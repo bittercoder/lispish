@@ -1,4 +1,4 @@
-(needs sequences)
+(needs sequences assume)
 
 ; (if-let [name value] then else) binds name for then, unless value is nil.
 (defmacro if-let [[name value] then & else]
@@ -34,43 +34,45 @@
                (if (list? constant)
                    `(or ~@(map matches constant))
                    (matches constant)))
-        build (fn [remaining]
-                (cond (empty? remaining)
-                      `(throw (new NoMatchingClause
-                                   (System.String:Concat "case: no clause matches " (pr-str ~value))
-                                   ~value))
-                      (empty? (rest remaining)) (first remaining)
-                      :else `(if ~(test (first remaining))
-                                 ~(second remaining)
-                                 ~(build (rest (rest remaining))))))]
+        build (fn [left]
+                (let [remaining (%assume Seq left)]
+                  (cond (empty? remaining)
+                        `(throw (new NoMatchingClause
+                                     (System.String:Concat "case: no clause matches " (pr-str ~value))
+                                     ~value))
+                        (empty? (rest remaining)) (first remaining)
+                        :else `(if ~(test (first remaining))
+                                   ~(second remaining)
+                                   ~(build (rest (rest remaining)))))))]
     `(let [~value ~x] ~(build clauses))))
 
 ; for and doseq take [pattern coll modifier...], any number of times. Each pattern and coll is a level of its own, and
 ; the :when, :let and :while after it are read for each of its items. Their shape has checked the bindings.
 
 ; The bindings as a list of (pattern coll modifiers) levels.
-(defn %levels [bindings] (%read-levels (%list-items bindings)))
+(defn %levels [bindings] :returns Seq (%read-levels (%assume Seq (%list-items bindings))))
 
-(defn %read-levels [items]
+(defn %read-levels [(items :type Seq)] :returns Seq
   (if (empty? items)
       (list)
       (let [read (%read-modifiers (rest (rest items)))]
         (cons (list (first items) (second items) (first read))
-              (%read-levels (second read))))))
+              (%read-levels (%assume Seq (second read)))))))
 
 ; The modifiers at the front of the items, and what is left.
-(defn %read-modifiers [items]
+(defn %read-modifiers [(items :type Seq)] :returns (List Any)
   (if (or (empty? items) (not (keyword? (first items))))
       (list (list) items)
       (let [more (%read-modifiers (rest (rest items)))]
-        (list (cons (list (first items) (second items)) (first more)) (second more)))))
+        (list (cons (list (first items) (second items)) (%assume Seq (first more))) (second more)))))
 
 ; The code of the modifiers around inner. A :while that fails gives stopped, and a :when that fails gives skipped.
-(defn %modified [modifiers inner skipped stopped]
+(defn %modified [(modifiers :type Seq) inner skipped stopped] :returns Any
   (if (empty? modifiers)
       inner
-      (let [kind (first (first modifiers))
-            code (second (first modifiers))
+      (let [modifier (%assume (List Any) (first modifiers))
+            kind (first modifier)
+            code (second modifier)
             within (%modified (rest modifiers) inner skipped stopped)]
         (cond (equals kind :when) `(if ~code ~within ~skipped)
               (equals kind :while) `(if ~code ~within ~stopped)
@@ -78,18 +80,18 @@
 
 ; Whether anything but the first collection, which is read where the form is, awaits. The names are bound to nil, so that
 ; a macro of the same name is not taken for one.
-(defn %levels-await? [levels body]
-  (awaits? `(let ~(apply vector (apply concat (map (fn [level] (list (first level) nil)) levels)))
+(defn %levels-await? [(levels :type Seq) body] :returns Boolean
+  (awaits? `(let ~(apply vector (apply concat (map (fn [level] (list (first (%assume (List Any) level)) nil)) levels)))
               ~@body
               ~@(map second (rest levels))
-              ~@(apply concat (map (fn [level] (map second (nth level 2))) levels)))))
+              ~@(apply concat (map (fn [level] (map second (%assume Seq (nth (%assume (List Any) level) 2)))) levels)))))
 
 ; Each level is a loop whose next turn is a call in tail position. A level that is over gives true, so that a :while
 ; ends its own level only. The body is evaluated as it is in a do, not in the test of an if, to keep the stack shallow.
-(defn %doseq-level [levels body async?]
+(defn %doseq-level [(levels :type Seq) body async?] :returns List
   (if (empty? levels)
       `(do ~@body)
-      (let [level (first levels)
+      (let [level (%assume (List Any) (first levels))
             step-fn (gensym "loop")
             items (gensym "items")
             again (if async? `(await (~step-fn (rest ~items))) `(~step-fn (rest ~items)))
@@ -97,7 +99,7 @@
             step `(if (empty? ~items)
                       true
                       (let [~(first level) (first ~items)]
-                        ~(%modified (nth level 2) `(do ~inner ~again) again true)))
+                        ~(%modified (%assume Seq (nth level 2)) `(do ~inner ~again) again true)))
             start `(~step-fn (cached-seq (%walkable ~(second level) "doseq")))]
         `(let [~step-fn (~(if async? 'fn-async 'fn) [~items] "%helper" ~step)]
            ~(if async? `(await ~start) start)))))
@@ -110,14 +112,14 @@
   (let [levels (%levels bindings)]
     `(do ~(%doseq-level levels body (%levels-await? levels body)) nil)))
 
-(defn %for-level [levels body]
+(defn %for-level [(levels :type Seq) body] :returns List
   (if (empty? levels)
       `(list ~body)
-      (let [level (first levels)
+      (let [level (%assume (List Any) (first levels))
             item (gensym "item")]
         `(%for-each (fn [~item] "%helper"
                       (let [~(first level) ~item]
-                        ~(%modified (nth level 2) (%for-level (rest levels) body) `(list) :%stop)))
+                        ~(%modified (%assume Seq (nth level 2)) (%for-level (rest levels) body) `(list) :%stop)))
                     (cached-seq (%walkable ~(second level) "for"))))))
 
 (defmacro for [bindings body]
@@ -133,7 +135,7 @@
   "Binds the names to the values, one after another, and evaluates the body. (recur value...) in tail position goes round again with new values."
   (declare (shape (:in-turn name value) & body
                   (:example (loop [i 0] (when (< i 3) (recur (inc i)))))))
-  (let [parts (%loop-parts (%list-items bindings))
+  (let [parts (%loop-parts (%assume Seq (%list-items bindings)))
         temps (first parts)
         params (apply vector (second parts))
         lets (apply vector (nth parts 2))
@@ -143,12 +145,12 @@
         `(let ~lets ((fn ~params ~@body) ~@temps)))))
 
 ; The names that hold the values, the names and patterns that were written, and the bindings that give them both.
-(defn %loop-parts [bindings]
+(defn %loop-parts [(bindings :type Seq)] :returns (List Any)
   (if (empty? bindings)
       (list (list) (list) (list))
       (let [temp (gensym "loop")
             name (first bindings)
             more (%loop-parts (rest (rest bindings)))]
-        (list (cons temp (first more))
-              (cons name (second more))
+        (list (cons temp (%assume Seq (first more)))
+              (cons name (%assume Seq (second more)))
               `(~temp ~(second bindings) ~name ~temp ~@(nth more 2))))))

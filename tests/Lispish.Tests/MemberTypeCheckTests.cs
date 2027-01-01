@@ -65,6 +65,16 @@ public sealed class MemberTypeCheckTests
         "(defn f [(a :type (and {:a {:x Integer}} (where {:a {:y Integer}} (fn [v] true) \"d\")))] a)\n(f {:a {:x 1 :y 2}})"));
 
     [Theory]
+    [InlineData("(defn f [(a :type (and {:a Integer} (or {:b Integer} {:c Integer})))] a)\n(f {:a 1 :b 2})")]
+    [InlineData("(defn f [(a :type (and {:a Integer} (or {:b Integer} {:c String})))] a)\n(f {:a 1 :c \"s\"})")]
+    public void A_key_that_a_union_within_an_and_may_have_is_not_unknown(string source) => Assert.Empty(Found(source));
+
+    [Theory]
+    [InlineData("(definterface Named (Name [this] string))\n(defclass C (:implements Named (ToString [this] 5)))")]
+    [InlineData("(import (System.IO StringWriter))\n(defclass C (:extends StringWriter (ToString [this] 5)))")]
+    public void What_a_base_class_gives_is_asked_of_a_member(string source) => Assert.Single(Found(source));
+
+    [Theory]
     [InlineData("(defclass C ())")]
     [InlineData("(defclass C (:implements System.IDisposable ()))")]
     [InlineData("(reify ())")]

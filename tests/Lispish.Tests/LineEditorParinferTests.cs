@@ -59,6 +59,17 @@ public class LineEditorParinferTests
     public void ACommentTypedWhereBracketsAreWaiting_GoesAfterThem(string before, string typed, string line) =>
         Assert.Equal(line, Read(before, true, [.. Type(typed), Enter]));
 
+    [Theory]
+    [InlineData("", "(+ x 1 #| note", "(+ x 1 #| note)")]
+    [InlineData("", "(a (b #| c", "(a (b #| c))")]
+    [InlineData("", "(+ x 1 #| note |# 2", "(+ x 1 #| note |# 2)")]
+    [InlineData("", "(+ 1 #| ( |# 2", "(+ 1 #| ( |# 2)")]
+    [InlineData("", "(+ 1 #| a #| b |# c", "(+ 1 #| a #| b |# c)")]
+    [InlineData("(defn f [x]", "(* x 2 #| twice |#", "  (* x 2 #| twice |#))")]
+    [InlineData("", "(a \"#|\" b", "(a \"#|\" b)")]
+    public void ABlockCommentTypedWhereBracketsAreWaiting_AddsNoMore(string before, string typed, string line) =>
+        Assert.Equal(line, Read(before, true, [.. Type(typed), Enter]));
+
     [Fact]
     public void ACommentTypedAfterAnOpenerWasDeleted_GoesAfterTheBracketsThatAreLeft() =>
         Assert.Equal("(a) ;", Read("", true, [.. Type("(a ("), Backspace, .. Type(";"), Enter]));
