@@ -16,7 +16,7 @@ public sealed partial class SignatureHelper
         {
             if (parameter.Type is not { } type) return parameter;
             var filled = TypeSubstitution.Of(type, settled);
-            if (ReferenceEquals(filled, type) || filled.ToString() == type.ToString()) return parameter;
+            if (ReferenceEquals(filled, type) || filled.Equals(type)) return parameter;
             // Where the signature writes the type, it is written again.
             return parameter.Written.Contains(":type", StringComparison.Ordinal)
                 ? parameter.Retyped(filled)

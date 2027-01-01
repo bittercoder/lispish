@@ -81,13 +81,13 @@ public sealed partial class Evaluator
         if (declared is null) return null;
         var known = TypeSubstitution.WithoutNil(TypeSubstitution.Of(declared, _ => TypeExpr.Any));
         if (known.Equals(TypeExpr.Any)) return null;
-        if (known.ToString() == asked.ToString()) return 0;
+        if (known.Equals(asked)) return 0;
         // Object takes everything but nil, so it says as little of a function as Any does.
         if (accepting && known is NamedType { Name: "Object" }) return null;
         // What never returns gives no value of any type.
         if (!accepting && known is NamedType { Name: "Nothing" }) return null;
         var (from, to) = accepting ? (asked, known) : (known, asked);
-        if (from is DeclaredType { Record.Union: { } union } && to.ToString() == union.Name) return 1;
+        if (from is DeclaredType { Record.Union: { } union } && to.Equals(new NamedType(union.Name))) return 1;
         return Relations.Fits(from, to) ? 1 : null;
     }
 

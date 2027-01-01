@@ -26,7 +26,8 @@ internal static class Relations
                 var parts = all.All.Select(t => Relate(t, wanted)).ToList();
                 return parts.Any(p => p.Answer == Answer.Yes) ? Verdict.Yes
                     : parts.Any(p => p.Answer == Answer.No) ? No(given, wanted)
-                    : parts[0];
+                    // A refusal is told whichever type of the and gives it.
+                    : parts.OrderByDescending(IsRefusal).First();
             case (BoundedType bounded, _):
                 return Relate(bounded.Type, wanted);
             case (WhereType where, _):
@@ -35,7 +36,7 @@ internal static class Relations
                 var narrowed = wanted is BoundedType b ? b.Type : ((WhereType)wanted).Type;
                 var before = Relate(given, narrowed);
                 return before.Answer == Answer.No ? No(given, wanted)
-                    : Maybe(IsRefusal(before) ? ReasonKind.ItemsNeverFit : ReasonKind.OnlyRunningCanTell, given, wanted);
+                    : Maybe(before.IsRefusal ? ReasonKind.ItemsNeverFit : ReasonKind.OnlyRunningCanTell, given, wanted);
         }
 
         if ((have & ~Every(wanted)) == ValueClasses.None) return Verdict.Yes;
@@ -58,18 +59,14 @@ internal static class Relations
 
     public static bool Never(TypeExpr given, TypeExpr wanted) => Relate(given, wanted).Answer == Answer.No;
 
-    // What is reported before a program runs: no value of the one is of the other, or only one that holds nothing of what
-    // differs, such as the empty list. Nothing is said of a type that is not known.
-    public static bool Refuses(TypeExpr given, TypeExpr wanted) =>
-        !(given.Equals(TypeExpr.Any) || given is TypeVariable or GenericType)
-        && IsRefusal(Relate(given, wanted));
+    // Nothing is said of a type that is not known.
+    public static bool Judges(TypeExpr given) => !(given.Equals(TypeExpr.Any) || given is TypeVariable or GenericType);
+
+    public static bool Refuses(TypeExpr given, TypeExpr wanted) => Judges(given) && Relate(given, wanted).IsRefusal;
 
     // Whether no value is of both, as far as either type can tell.
     public static bool Disjoint(TypeExpr a, TypeExpr b) =>
         Relate(a, b).Answer == Answer.No && Relate(b, a).Answer == Answer.No;
-
-    private static bool IsRefusal(Verdict verdict) =>
-        verdict.Answer == Answer.No || verdict.Why?.Kind == ReasonKind.ItemsNeverFit;
 
     private static Verdict No(TypeExpr given, TypeExpr wanted, Reason? because = null) =>
         new(Answer.No, new(ReasonKind.Mismatch, given, wanted, because));
@@ -88,18 +85,11 @@ internal static class Relations
         ReferenceEquals(a, b) || a.GetType() == b.GetType() && a.Equals(b) && a.WorkedOut == b.WorkedOut && (a, b) switch
         {
             // Two declarations can be written alike, as two modules' Shape are.
-            (NamedType x, NamedType y) => x.Name == y.Name && Equals(x.Declared?.Definition, y.Declared?.Definition)
-                && x.Arguments.Count == y.Arguments.Count && x.Arguments.Zip(y.Arguments).All(p => Same(p.First, p.Second)),
-            (RecordStaticType x, RecordStaticType y) => !OfTwoModules(x.Module, y.Module),
-            (ValuesType x, ValuesType y) => x.IsEnum == y.IsEnum,
-            (TypeVariable x, TypeVariable y) => x.Constraints.SequenceEqual(y.Constraints),
+            (NamedType x, NamedType y) => Equals(x.Declared?.Definition, y.Declared?.Definition)
+                && x.Arguments.Zip(y.Arguments).All(p => Same(p.First, p.Second)),
             (DeclaredType x, DeclaredType y) => ReferenceEquals(x.Record, y.Record),
             _ => true
         };
-
-    // Records of one name in two modules are two types. A module that is not known rules nothing out.
-    private static bool OfTwoModules(string? one, string? other) =>
-        one is { Length: > 0 } && other is { Length: > 0 } && one != other;
 
     // The types of which the run asks nothing.
     private static bool IsUnknown(TypeExpr type) =>
@@ -224,7 +214,7 @@ internal static class Relations
         if (each.All(c => c.Verdict.Answer == Answer.Yes)) return Verdict.Yes;
         var refused = each.First(c => c.Verdict.Answer != Answer.Yes);
         if (each.All(c => c.Verdict.Answer == Answer.No)) return No(union, wanted, refused.Verdict.Why);
-        if (each.All(c => IsRefusal(c.Verdict)))
+        if (each.All(c => c.Verdict.IsRefusal))
             return Maybe(ReasonKind.ItemsNeverFit, union, wanted, refused.Verdict.Why);
         var nil = each.All(c => c.Verdict.Answer == Answer.Yes || c.Choice.Equals(TypeExpr.Nil));
         return Maybe(nil ? ReasonKind.MayBeNil : ReasonKind.SomeChoicesDoNot, union, wanted, refused.Verdict.Why);
@@ -236,7 +226,7 @@ internal static class Relations
         if (each.Any(v => v.Answer == Answer.Yes)) return Verdict.Yes;
         if (each.All(v => v.Answer == Answer.No)) return No(given, union, each[0].Why);
         // A choice that is merely unsure leaves the whole unsure, whatever another is refused for.
-        var why = each.Where(v => v.Answer == Answer.Maybe).OrderBy(IsRefusal).First().Why!;
+        var why = each.Where(v => v.Answer == Answer.Maybe).OrderBy(v => v.IsRefusal).First().Why!;
         return Maybe(why.Kind, given, union, why);
     }
 
@@ -244,7 +234,7 @@ internal static class Relations
     {
         var each = parts.ToList();
         if (each.All(v => v.Answer == Answer.Yes)) return Verdict.Yes;
-        var worst = each.MinBy(v => (v.Answer, !IsRefusal(v)));
+        var worst = each.MinBy(v => (v.Answer, !v.IsRefusal));
         return worst.Answer == Answer.No
             ? No(given, wanted, worst.Why)
             : Maybe(worst.Why!.Kind, given, wanted, worst.Why);
@@ -298,7 +288,7 @@ internal static class Relations
 
     // Of two places that are not sure, the one that is reported says more of the whole.
     private static Verdict Telling(Verdict? first, Verdict next) =>
-        first is { } kept && (IsRefusal(kept) || !IsRefusal(next)) ? kept : next;
+        first is { } kept && (kept.IsRefusal || !next.IsRefusal) ? kept : next;
 
     // Each place, with what is held there and what is wanted of it. An empty collection holds nothing that differs.
     private static Verdict Items(IEnumerable<(PathStep Step, TypeExpr Held, TypeExpr Asked)> places, TypeExpr given,
@@ -371,6 +361,7 @@ internal static class Relations
             DeclaredType { Record: { } record } declared => new(record.Name, record.Sum, declared.Arguments, record),
             DeclaredType { Protocol: null, Declared.Definition: { Kind: TypeDefKind.Sum } sum } declared =>
                 new(null, sum, declared.Arguments),
+            DeclaredType { Protocol: null, Record: null, Declared: null } union => new(union.Name, null, []) { Unsure = true },
             RecordStaticType known => new(known.Name,
                 known.Declared?.Definition is { Kind: TypeDefKind.Sum } sum ? sum : null, known.Declared?.Arguments ?? [])
                 { Module = known.Module },
@@ -382,13 +373,15 @@ internal static class Relations
 
     private static Verdict Records(RecordFacts given, RecordFacts wanted, TypeExpr held, TypeExpr asked)
     {
+        // A union that is given only by its name has the cases that are said to be of it.
+        if (wanted is { Unsure: true, Sum: null } && given.Sum?.Name == wanted.Name) return Verdict.Yes;
         if (given.Unsure || wanted.Unsure)
             return given.Name == wanted.Name && wanted.Sum is null
                 ? Verdict.Yes
                 : Maybe(ReasonKind.Unknown, held, asked);
 
         if (given.Name is { } name && wanted.Name is { } other && name != other
-            || OfTwoModules(given.Module, wanted.Module)
+            || TypeExpr.OfTwoModules(given.Module, wanted.Module)
             || given.Record is not null && wanted.Record is not null && given.Record != wanted.Record
             || given.Sum is { } sum && wanted.Sum is { } of && !SumTypes.SameDefinition(sum, of)
             || wanted.Sum is not null && given.Sum is null && given.Record is not null
@@ -454,7 +447,10 @@ internal static class Relations
             if (!entry.Optional && key is not null)
             {
                 if (Relate(new NamedType("Keyword"), key).Answer == Answer.No) return No(given, wanted);
-                if (Relate(value!, entry.Type) is { Answer: Answer.No } never) return No(given, wanted, At(never.Why, at));
+                var under = Relate(value!, entry.Type);
+                if (under.Answer == Answer.No) return No(given, wanted, At(under.Why, at));
+                if (under.IsRefusal)
+                    unsure = Telling(unsure, Maybe(ReasonKind.ItemsNeverFit, given, wanted, At(under.Why, at)));
             }
 
             if (!entry.Optional || !AdmitsAll(entry.Type)) unsure ??= Missing(at);
@@ -468,14 +464,17 @@ internal static class Relations
 
     private static Verdict ShapeIntoMap(ShapeType given, TypeExpr key, TypeExpr value, TypeExpr wanted)
     {
+        Verdict? unfit = null;
         foreach (var entry in given.Entries.Where(e => !e.Optional))
         {
             var at = new PathStep(0, new KeywordValue(entry.Key));
             if (Relate(new NamedType("Keyword"), key).Answer == Answer.No) return No(given, wanted);
-            if (Relate(entry.Type, value) is { Answer: Answer.No } never) return No(given, wanted, At(never.Why, at));
+            var held = Relate(entry.Type, value);
+            if (held.Answer == Answer.No) return No(given, wanted, At(held.Why, at));
+            if (held.IsRefusal) unfit ??= Maybe(ReasonKind.ItemsNeverFit, given, wanted, At(held.Why, at));
         }
 
-        return Maybe(ReasonKind.NotAll, given, wanted);
+        return unfit ?? Maybe(ReasonKind.NotAll, given, wanted);
     }
 
     // Any function is admitted where one is wanted, so only the types that cannot go wrong in a call are a yes.

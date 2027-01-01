@@ -6,7 +6,8 @@ internal sealed partial class Inference
 {
     private static readonly TypeExpr Never = new NamedType("Nothing");
 
-    public bool Strict { get; init; }
+    // Whether (expect Any x) makes x a value of a known type rather than an unknown one.
+    public bool TakesExpectedAny { get; init; }
 
     // The names that set! writes to, of which a test says nothing for long.
     public IReadOnlySet<string> Reassigned { get; set; } = new HashSet<string>();
@@ -174,7 +175,7 @@ internal sealed partial class Inference
                         : new(Unify.Join(NotNil(result.Type), next.Type));
                 return true;
             case "expect" when parts.Length == 3:
-                result = source.ReadType(parts[1], []) is { } expected && (Strict || !expected.Equals(TypeExpr.Any))
+                result = source.ReadType(parts[1], []) is { } expected && (TakesExpectedAny || !expected.Equals(TypeExpr.Any))
                     ? new(expected, $"it is expected to be {expected}", parts[1].Position)
                     : null;
                 return true;
