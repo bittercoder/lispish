@@ -150,7 +150,7 @@ both 55:34-55:42 warning undefined-symbol: 'argument' is not defined
 both 56:15-56:21 warning undefined-symbol: 'object' is not defined
 both 56:38-56:46 warning undefined-symbol: 'argument' is not defined
 both 61:11-61:26 warning bad-form: this is not the name of a module | For example: (unknowns)
-both 62:9-62:11 warning bad-form: strict takes nothing | For example: (strict)
+both 62:11-62:26 warning bad-form: this is not the name of a setting | A setting is a name and a value, as in (language :types :strict).
 both 63:15-63:30 warning bad-form: this is not the name of a module | For example: (strict-check)
 both 64:13-64:17 warning undefined-symbol: 'type' is not defined | Did you mean types?
 both 67:8-67:12 warning undefined-symbol: 'name' is not defined | (str :id) gives a keyword as text, with its colon.
