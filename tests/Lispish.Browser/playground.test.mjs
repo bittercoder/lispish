@@ -692,4 +692,26 @@ describe('the Playground', { timeout: 300_000 }, () => {
         await shows(page.locator('.lispish-hover-card'), '(defn square [(n :type Integer)]');
         assert.deepEqual(errors, []);
     });
+
+    test('the hover card is opened, used and left from the keyboard', async () => {
+        const card = page.locator('.lispish-hover-card');
+        const program = page.getByLabel('Lispish program');
+        await setProgram('(def total 1)\n(println totl)');
+        await page.locator('.lispish-problem-mark').filter({ hasText: 'totl' }).waitFor();
+
+        await program.press('ControlOrMeta+End');
+        await program.press('ArrowLeft');
+        await program.press('F1');
+        await page.locator('.lispish-hover-card:focus').waitFor();
+        await page.keyboard.press('Escape');
+        await card.waitFor({ state: 'hidden' });
+        await page.locator('textarea:focus').waitFor();
+
+        await program.press('F1');
+        await page.locator('.lispish-hover-card:focus').waitFor();
+        await page.keyboard.press('Tab');
+        await page.keyboard.press('Enter');
+        await page.waitForFunction(() => document.querySelector('.lispish-playground textarea').value.includes('(println total)'));
+        assert.deepEqual(errors, []);
+    });
 });

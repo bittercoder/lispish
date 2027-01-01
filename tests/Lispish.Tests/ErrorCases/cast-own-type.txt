@@ -1,0 +1,7 @@
+error: Unknown .NET type
+  ┌─ cast-own-type.lsp:1:16
+  │
+1 │ (println (cast Keyword "a"))
+  │                ^^^^^^^ no type is named Keyword
+
+Keyword is a type of Lispish's own. To check that a value is one, write (expect Keyword value).

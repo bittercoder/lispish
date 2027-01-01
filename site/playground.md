@@ -27,6 +27,9 @@ If you change `3` to `"three"` on the Try It! page, `"three"` is marked. Point a
 Where there's a fix, press **Apply fix** to change the program. **Ctrl+Z** (**Cmd+Z** on a Mac) undoes it. Point at any
 name to see what it is and how it's written.
 
+From the keyboard, put the cursor on a mark or a name and press **F1**. **Tab** reaches the **Apply fix** buttons, and
+**Esc** goes back to your program.
+
 These are the checks that [your editor](editor-warnings.md) makes, in **Playground** mode's program. The REPL has none.
 
 ## Stepping through a program
