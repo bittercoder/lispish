@@ -1,7 +1,7 @@
 namespace Lispish;
 
-// Whether a value is of a type, asked at run time, by expect and matches?, and of what is written. This file decides, by
-// the shortest way there is; Admit.Deep.cs decides what a generic union holds without the thread's stack, and
+// Whether a value is of a type, asked at run time, by expect and matches?, and of what is written. This file decides by
+// recursion; Admit.Deep.cs decides what a generic union holds without the thread's stack, and
 // Admit.Explain.cs says what does not fit, and where.
 internal static partial class Admit
 {

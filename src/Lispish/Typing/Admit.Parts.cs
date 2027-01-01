@@ -1,6 +1,6 @@
 namespace Lispish;
 
-// Which parts of a collection answer to which types, whichever walk asks.
+// Which type each part of a collection has to be of, for deciding, explaining and judging what is written.
 internal static partial class Admit
 {
     private readonly record struct Part(PathStep Step, SExprBase Value, TypeExpr Type);
@@ -36,7 +36,7 @@ internal static partial class Admit
         }
     }
 
-    // As the others, of code: a collection that is written out, or a call that makes one.
+    // The parts of code that builds a collection: a written literal, or a call to list, vector, set or hash-map.
     private static IEnumerable<Part> WrittenParts(SExprBase code, TypeExpr wanted, Func<Symbol, bool> isLanguage)
     {
         wanted = Mismatch.Held(wanted);
