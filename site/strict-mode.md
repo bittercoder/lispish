@@ -139,11 +139,11 @@ value.
 
 - A function's result or a `let` name that may be of another type.
 - A misspelled key of a map shape, such as `(:nam o)`.
-- `set!` giving a `defmethod` parameter or a setter's value another type. It fails when it runs for a `defmethod`.
+- `set!` giving a property another type, where the object's class isn't known, as with an untyped parameter.
 - A misspelled member of a .NET value whose type may have subclasses, such as a `System.IO.Stream`. See
   [.NET members](editor-warnings.md#net-members).
 - A function declared to return a type variable, such as `A`, that returns the result of a call which is given an `A`,
-  or returns another type from a form such as `cond` or `match`.
+  or returns another type after an `if`, `cond` or `match` that tests such a value.
 
 `Int32` is a range that's checked, and arithmetic doesn't stay inside it: `(+ x 1)` is an `Integer`, so it may not fit
 a result declared `Int32`. Dividing two integers can give a ratio. Use `Integer` and `Number` for your own values, and

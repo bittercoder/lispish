@@ -1,0 +1,80 @@
+using Lispish.LanguageServer;
+
+namespace Lispish.Tests;
+
+public class BodiesAndValuesCheckTests
+{
+    private static List<Finding> Found(string source) =>
+    [
+        .. Server.ForCheck(() => new Evaluator()).CheckText("file:///check.lsp", source)
+            .Where(f => f.Code is "wrong-type" or "wrong-arity")
+    ];
+
+    private const string Takes = "(defn twice [(n :type Integer)] (* 2 n))\n(defgeneric area [shape])\n";
+
+    [Theory]
+    [InlineData("(defmethod area [shape] (+ 1 \"a\"))")]
+    [InlineData("(defmethod area [(s String)] (twice s))")]
+    [InlineData("(defmethod area [(s String)] (set! s 1) s)")]
+    [InlineData("(defmethod area [(s int)] (set! s \"a\") s)")]
+    public void The_body_of_a_method_is_checked(string method) => Assert.Single(Found(Takes + method));
+
+    [Theory]
+    [InlineData("(defmethod area [(n Number)] (twice 1))")]
+    [InlineData("(defmethod area [(n nil)] n)")]
+    [InlineData("(defmethod area [(s int)] (set! s 2) (twice s))")]
+    [InlineData("(defrecord R [(x :type Integer)]) (defmethod area [(r R)] (:x r))")]
+    public void A_method_that_may_run_is_not_reported(string method) => Assert.Empty(Found(Takes + method));
+
+    private const string Classes = """
+        (defclass C
+          (property D double)
+          (property S string)
+          (property Day System.DayOfWeek)
+          (field N int)
+          (method Go [this] void (set! (.N this) "x")))
+
+        """;
+
+    [Theory]
+    [InlineData("(defclass E (property S string) (method Go [this] void (set! (.S this) 5)))")]
+    [InlineData("(defclass E (property S string) (method Go [this] void (set! this.S 5)))")]
+    [InlineData("(defclass E (property S string (get [this] \"\") (set [this value] (set! (.S this) 5))))")]
+    [InlineData("(def c (new C))\n(set! (.D c) \"x\")")]
+    [InlineData("(defn f [] (let [c (new C)] (set! (.D c) nil)))")]
+    public void The_value_given_to_a_property_is_held_to_its_type(string code) =>
+        Assert.Equal(2, Found(Classes + code).Count);
+
+    [Theory]
+    [InlineData("(def c (new C))\n(set! (.D c) 1)")]
+    [InlineData("(def c (new C))\n(set! (.S c) nil)")]
+    [InlineData("(def c (new C))\n(set! (.Day c) :Monday)")]
+    [InlineData("(def c (new C))\n(set! (.Other c) \"x\")")]
+    [InlineData("(defn f [c] (set! (.D c) \"x\"))")]
+    public void A_value_that_the_property_may_take_is_not_reported(string code) => Assert.Single(Found(Classes + code));
+
+    [Theory]
+    [InlineData("(defn once [(f :type (fn [Integer] Integer))] :returns Integer (f 1))\n(once (fn [(s :type String)] 1))", false)]
+    [InlineData("(defn once [(f :type (fn [Integer] Integer))] :returns Integer (f 1))\n(defn g [(s :type String)] 1)\n(once g)", false)]
+    [InlineData("(map (fn [(s :type String)] s) (list 1 2))", true)]
+    public void Items_are_spoken_of_only_where_there_are_items(string code, bool items)
+    {
+        var found = Assert.Single(Found(code));
+        var said = $"{found.Whole!.Primary!.Text} {found.Whole.Hint}";
+        Assert.Equal(items, said.Contains("items") || said.Contains("each item"));
+    }
+
+    [Theory]
+    [InlineData("(defn f<A> [(x :type A) (n :type Integer)] :returns A (cond (> n 1) x :else \"w\"))")]
+    [InlineData("(defn f<A> [(x :type A) (u :type Integer)] :returns A (match u 1 x _ \"w\"))")]
+    [InlineData("(defn f<A> [(x :type A) (u :type Integer)] :returns A (match u 1 x _ (do \"w\")))")]
+    public void A_wrong_branch_of_cond_or_match_is_reported(string code) => Assert.Single(Found(code));
+
+    [Theory]
+    [InlineData("(defn f<A> [(x :type A)] :returns A (cond (string? x) \"w\" :else x))")]
+    [InlineData("(defn f<A> [(x :type A)] :returns A (match x (s :when (string? x)) \"w\" _ x))")]
+    [InlineData("(defn f<A> [(x :type A) y] :returns A (match y z (if true x z)))")]
+    [InlineData("(defn f<A> [(x :type A) y] :returns A (match x _ y))")]
+    [InlineData("(defn f<A> [(x :type A) (n :type Integer)] :returns A (cond (> n 1) x))")]
+    public void A_branch_that_may_give_the_type_variable_is_not_reported(string code) => Assert.Empty(Found(code));
+}

@@ -2140,6 +2140,7 @@ strict 148:7-148:11 hint strict: tell returns Keyword, as worked out | Write it,
 strict 152:9-152:15 error strict: the type of server is unknown until it runs | Declare what server takes, or check it with expect or matches? before the call.
 == src/Lispish/lib/core/sequences.lsp
 strict 5:7-5:23 hint strict: %collection-hint returns (or String nil), as worked out | Write it, so that it is checked and stays so.
+strict 16:51-16:55 error strict: the type of coll is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 18:7-18:11 error strict: what last returns is unknown | Write :returns and a type after its parameters.
 strict 23:19-23:24 error strict: the type of items is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 24:25-24:30 error strict: the type of items is unknown until it runs | Check it with expect, or ask with matches? before the call.
@@ -2186,6 +2187,9 @@ strict 122:27-122:32 error strict: the type of items is unknown until it runs | 
 strict 122:34-122:76 error strict: the type of (%concat (cons (rest items) (rest colls))) is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 122:55-122:60 error strict: the type of items is unknown until it runs | Check it with expect, or ask with matches? before the call.
 strict 122:68-122:73 error strict: the type of colls is unknown until it runs | Declare what colls takes, or check it with expect or matches? before the call.
+strict 143:40-143:45 error strict: the type of items is unknown until it runs | Declare what items takes, or check it with expect or matches? before the call.
+strict 143:61-143:66 error strict: the type of items is unknown until it runs | Declare what items takes, or check it with expect or matches? before the call.
+strict 143:71-143:72 error strict: the type of n is unknown until it runs | Declare what n takes, or check it with expect or matches? before the call.
 strict 159:7-159:14 error strict: what flatten returns is unknown | Write :returns and a type after its parameters.
 strict 165:7-165:15 error strict: what %flatten returns is unknown | Write :returns and a type after its parameters.
 strict 168:18-168:23 error strict: the type of items is unknown until it runs | Check it with expect, or ask with matches? before the call.
