@@ -727,7 +727,9 @@
 
 (defn %frun-flow [who fl] :returns Map
   (unless (and (hash-map? fl) (equals (get fl :kind) :running-flow))
-    (raise-error (str who ": expected a running flow, from flow/start, got " (pr-str fl))))
+    (raise-error (str who ": expected a running flow, from flow/start, got " (pr-str fl))
+                 :title "Not a running flow" :label "this is not given a running flow"
+                 :hint "flow/start gives one, as in (flow/start graph)."))
   (reset! (expect Atom (get fl :seen)) true)
   (expect Map fl))
 

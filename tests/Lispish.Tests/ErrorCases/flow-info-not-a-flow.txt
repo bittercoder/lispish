@@ -1,0 +1,9 @@
+error: Not a running flow
+  ┌─ flow-info-not-a-flow.lsp:1:1
+  │
+1 │ (flow/info 1)
+  │ ^^^^^^^^^^^^^ this is not given a running flow
+
+flow/info: expected a running flow, from flow/start, got 1
+
+flow/start gives one, as in (flow/start graph).

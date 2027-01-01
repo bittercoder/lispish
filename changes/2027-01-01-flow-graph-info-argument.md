@@ -2,4 +2,4 @@
 bump: patch
 type: fixed
 ---
-`flow/graph-info` given something that is not a running flow says that it takes one.
+`watch`, `flow/info` and `flow/graph-info`, given something that is not a running flow, say that they expected one.

@@ -91,7 +91,7 @@
 ; ---- why a flow is stuck
 
 (defn %fi-nodes [(snapshot :type Map)] :returns Map (expect Map (get snapshot :nodes)))
-(defn %fi-edges [(snapshot :type Map)] :returns (Seq Map) (expect (Seq Map) (get snapshot :edges)))
+(defn %fi-edges [(snapshot :type Map)] :returns (Seq Map) (expect (Seq Map) (?? (get snapshot :edges) [])))
 (defn %fi-node [(snapshot :type Map) id] :returns (or Map nil) (expect (or Map nil) (get (%fi-nodes snapshot) id)))
 (defn %fi-state [(snapshot :type Map) id] :returns Any (get (%fi-node snapshot id) :state))
 
@@ -207,7 +207,7 @@
         stop (promise-chan)
         ended (promise-chan)]
     (go (await (flow/wait (expect Map fl))) (close! (expect Chan ended)))
-    (go (let [live (atom true) final (atom false)]
+    (go (let [live (atom true)]
           (while (deref live)
                  (let [snapshot (flow/inspect (expect Map fl))]
                    (unless (deref stopped) (f snapshot))
@@ -225,7 +225,7 @@
   (check-arg every (or (nil? every) (and (integer? every) (pos? every))) "a number of milliseconds above zero"
              :hint "Give the time between snapshots, such as :every 500.")
   (let [ms (?? every 500)
-        id (str "flow-" (get (expect (or Map nil) fl) :id))]
+        id (str "flow-" (get (expect Map (%frun-flow "watch" fl)) :id))]
     (hash-map :kind :flow-watch :id id
               :stop (flow/subscribe fl (fn [snapshot] (display! (update-display id snapshot))) :every ms))))
 

@@ -22,14 +22,14 @@
 (defn flow/info
   "{:id :name :status} of a running flow."
   [fl] :returns Map
-  (let [fl (expect Map (%frun-flow "flow/status" fl))]
+  (let [fl (expect Map (%frun-flow "flow/info" fl))]
     (hash-map :id (get fl :id) :name (get fl :name) :status (flow/status fl))))
 
 (defn flow/graph-info
   "The drawing of a running flow's graph: {:name :mermaid :mermaidIds :nodes [{:id :kind :label :loc}]}. The Mermaid text is of a snapshot, so it carries the state of each node, and has no key to the colours, as the viewer that patches it has its own."
   [fl] :returns Map
-  (check-arg fl (matches? Map fl) "a running flow")
-  (let [snapshot (flow/inspect fl)
+  (let [fl (expect Map (%frun-flow "flow/graph-info" fl))
+        snapshot (flow/inspect fl)
         view (%fr-view snapshot)
         ids (expect Map (%fr-mermaid-ids view))]
     (hash-map :name (get snapshot :name)

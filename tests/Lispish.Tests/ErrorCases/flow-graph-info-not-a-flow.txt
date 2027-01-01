@@ -1,13 +1,9 @@
-error: Bad argument
-  ┌─ flow-graph-info-not-a-flow.lsp:1:18
+error: Not a running flow
+  ┌─ flow-graph-info-not-a-flow.lsp:1:1
   │
 1 │ (flow/graph-info 1)
-  │                  ^ this is an Integer
+  │ ^^^^^^^^^^^^^^^^^^^ this is not given a running flow
 
-The flow/graph-info function expects this argument to be:
+flow/graph-info: expected a running flow, from flow/start, got 1
 
-    a running flow
-
-But this argument has this value:
-
-    1
+flow/start gives one, as in (flow/start graph).
