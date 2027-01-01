@@ -310,6 +310,7 @@ public sealed partial class Evaluator
         VectorValue => new Symbol("Vector"),
         SetValue => new Symbol("Set"),
         LazySeq => new Symbol("LazySeq"),
+        ConsSequence or VectorTail or FrameRows => new Symbol("Seq"),
         List => new Symbol("List"),
         RecordValue record => new Symbol(record.Type.Name),
         DotNetObject { Value: { } held } => new Symbol(DotNet.NameOf(held.GetType())),
@@ -605,7 +606,6 @@ public sealed partial class Evaluator
         }
         else if (given is LazySeq && AsksForList(declared.Type))
         {
-            kind = "a lazy sequence";
             if (shown == "(...)") shown = "a lazy sequence, with no items made yet";
         }
         else if (given is VectorTail or ConsSequence && AsksForList(declared.Type))

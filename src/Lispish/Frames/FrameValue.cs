@@ -105,7 +105,7 @@ internal sealed record FrameValue : SExprBase, ISequence
 [System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 internal sealed record FrameRows(FrameValue Frame, int Start) : SExprBase, ISequence
 {
-    internal override string KindName => KindNames.List;
+    internal override string KindName => "Seq";
 
     public static bool TryUncons(FrameValue frame, int row, out SExprBase first, out ISequence rest)
     {
