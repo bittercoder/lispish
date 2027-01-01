@@ -3,34 +3,35 @@
 (module lispish.stm (export queue queue? put! take! size semaphore semaphore? acquire! release! available with-permit))
 
 ; The items are those to take next, then those put since, the newest first.
-(defrecord blocking-queue [items limit])
-(defrecord counting-semaphore [free limit])
+(defrecord blocking-queue [(items :type TRef) (limit :type (or Integer nil))])
+(defrecord counting-semaphore [(free :type TRef) (limit :type Integer)])
+(deftype QueueState {:front (Seq Any) :back (Seq Any) :n Integer})
 
-(defn %count? [x]
+(defn %count? [x] :returns Boolean
   (and (integer? x) (> x 0)))
 
 (defn queue
   "Makes a first-in, first-out queue. With a limit, put! waits while it holds that many."
-  [&optional limit]
+  [&optional limit] :returns blocking-queue
   (check-arg limit (or (nil? limit) (%count? limit)) "a whole number above 0, or nothing for no limit"
              :hint "Give the most it should hold, as in (queue 10), or leave it out.")
-  (blocking-queue (tref {:front () :back () :n 0}) limit))
+  (blocking-queue (tref {:front () :back () :n 0}) (expect (or Integer nil) limit)))
 
 (defn queue?
   "True if x is a queue."
-  [x]
+  [x] :returns Boolean
   (blocking-queue? x))
 
 (defn put!
   "Adds item to the end of the queue, waiting while the queue is full. Call it inside dosync to make it one with other
   changes."
-  [queue item]
+  [queue item] :returns nil
   (check-arg queue (blocking-queue? queue) "a queue, made by queue"
              :hint "Make one first, as in (def jobs (queue)), and pass that.")
   (dosync
     (let [items (:items queue)
           limit (:limit queue)
-          {:keys [front back n]} @items]
+          {:keys [front back n]} (expect QueueState @items)]
       (when (and (some? limit) (>= n limit))
         (retry))
       (reset! items {:front front :back (cons item back) :n (inc n)})
@@ -44,38 +45,38 @@
              :hint "Make one first, as in (def jobs (queue)), and pass that.")
   (dosync
     (let [items (:items queue)
-          {:keys [front back n]} @items]
+          {:keys [front back n]} (expect QueueState @items)]
       (when (= n 0)
         (retry))
       ; Turned round only when front runs out, so that each item is moved once.
       (let [ready (if (empty? front)
-                      (reduce (fn [turned item] (cons item turned)) () back)
+                      (reduce (fn [(turned :type (Seq Any)) item] (cons item turned)) () back)
                       front)]
         (reset! items {:front (rest ready) :back (if (empty? front) () back) :n (dec n)})
         (first ready)))))
 
 (defn size
   "How many items the queue holds."
-  [queue]
+  [queue] :returns Integer
   (check-arg queue (blocking-queue? queue) "a queue, made by queue"
              :hint "Make one first, as in (def jobs (queue)), and pass that.")
-  (:n @(:items queue)))
+  (:n (expect QueueState @(:items queue))))
 
 (defn semaphore
   "Makes a semaphore with that many permits, to limit how much runs at once."
-  [permits]
+  [permits] :returns counting-semaphore
   (check-arg permits (%count? permits) "a whole number above 0"
              :hint "Give how many may hold a permit at once, as in (semaphore 3).")
-  (counting-semaphore (tref permits) permits))
+  (counting-semaphore (tref permits) (expect Integer permits)))
 
 (defn semaphore?
   "True if x is a semaphore."
-  [x]
+  [x] :returns Boolean
   (counting-semaphore? x))
 
 (defn acquire!
   "Takes a permit, waiting while there are none. Give it back with release!, or use with-permit."
-  [semaphore]
+  [semaphore] :returns nil
   (check-arg semaphore (counting-semaphore? semaphore) "a semaphore, made by semaphore"
              :hint "Make one first, as in (def permits (semaphore 3)), and pass that.")
   (dosync
@@ -87,7 +88,7 @@
 
 (defn release!
   "Gives a permit back."
-  [semaphore]
+  [semaphore] :returns nil
   (check-arg semaphore (counting-semaphore? semaphore) "a semaphore, made by semaphore"
              :hint "Make one first, as in (def permits (semaphore 3)), and pass that.")
   (dosync
@@ -101,10 +102,10 @@
 
 (defn available
   "How many permits of the semaphore are free."
-  [semaphore]
+  [semaphore] :returns Integer
   (check-arg semaphore (counting-semaphore? semaphore) "a semaphore, made by semaphore"
              :hint "Make one first, as in (def permits (semaphore 3)), and pass that.")
-  @(:free semaphore))
+  (expect Integer @(:free semaphore)))
 
 (defn-async %with-permit [semaphore body]
   (when (not (counting-semaphore? semaphore))
