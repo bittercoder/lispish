@@ -8,8 +8,8 @@ public sealed partial class Evaluator
     internal SExprBase CheckForm(SExprBase form, Environment env)
     {
         // Read by what reads a file for an editor, with the names of this scope, so that both find the same.
-        var server = Server.ForCheck(() => this, session: env);
-        var findings = server.CheckText("file:///check.lsp", form.ToSyntax());
+        var checker = new Checker(() => this, session: env);
+        var findings = checker.CheckText(form.ToSyntax());
         // A severity of 1 is an error and of 2 a warning.
         return new List([.. findings.Where(f => f.Severity <= 2).OrderBy(f => f.Range.Start).Select(Data)]);
 
@@ -47,7 +47,7 @@ public sealed partial class Evaluator
                 if (declared is not null && !generic)
                     return Entries(("type", Written(declared.Result!)),
                         ("knowledge", new KeywordValue(declared.Knowledge == Knowledge.Known ? "known" : "checked")));
-                if (Server.ForCheck(() => this, session: env).TypeAt($"(do {code.ToSyntax()})", 0) is { } worked
+                if (new Checker(() => this, session: env).TypeAt($"(do {code.ToSyntax()})", 0) is { } worked
                     && !worked.Type.Equals(TypeExpr.Any))
                     return Known(Written(worked.Type));
                 return Unknown(generic ? $"what {head.Name} gives depends on what it is given, which is not known"

@@ -110,7 +110,7 @@ public sealed partial class Completer
         while (at > 0 && !Highlighter.EndsName(text, at - 1)) at--;
         // In a do, so that a literal is found where it is written as a name or call is.
         var (closed, offset) = Closed(text, at, cursor, $"(do {expression})");
-        return Server.ForCheck(() => evaluator).TypeAt(closed, offset, Foreign) is { } found ? ClrType(found.Type) : null;
+        return new Checker(() => evaluator).TypeAt(closed, offset, Foreign) is { } found ? ClrType(found.Type) : null;
     }
 
     // The text with an expression in place of what is being typed. What follows the cursor is kept if the text then
@@ -165,11 +165,11 @@ public sealed partial class Completer
     {
         var without = text[..form.Start] + (form.Closed ? text[form.End..] : "");
         var (closed, offset) = Closed(without, form.Start, form.Start, $"(do {expression})");
-        var server = Server.ForCheck(() => evaluator);
+        var checker = new Checker(() => evaluator);
         // .NET is asked only where Lispish has no type, as it loses types such as Integer.
-        return server.TypeAt(closed, offset)?.Type is { } own && !own.Equals(TypeExpr.Any)
+        return checker.TypeAt(closed, offset)?.Type is { } own && !own.Equals(TypeExpr.Any)
             ? own
-            : server.TypeAt(closed, offset, Foreign)?.Type;
+            : checker.TypeAt(closed, offset, Foreign)?.Type;
     }
 
     // What only .NET can say of an expression, which checks do not ask, as what it gives is converted as it comes back.
