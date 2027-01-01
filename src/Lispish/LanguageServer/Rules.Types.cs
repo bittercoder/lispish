@@ -294,13 +294,14 @@ internal sealed partial class Server
                     || list.Any(Declares));
 
             // A definition's name says what its variables are, as in (defn pair<A> ...).
-            bool Names(TextRange top) =>
-                Lists.At(top.Start) is { IsEmpty: false, First: Symbol { Name: ['d', 'e', 'f', ..] } } definition
-                && definition.Take(2).OfType<Symbol>().Any(s => GenericName.Split(s.Name).Variables.Contains(name));
+            bool Names(SExprBase code) => code is List { IsEmpty: false } list
+                && (list.First is Symbol { Name: ['d', 'e', 'f', ..] }
+                    && list.Take(2).OfType<Symbol>().Any(s => GenericName.Split(s.Name).Variables.Contains(name))
+                    || list.Any(Names));
 
             return Forms(Text, Syntax.Top, MemberForms.Contains)
                 .Any(m => m.Start <= at.Start && at.End <= m.End && Lists.At(m.Start) is { } form && Declares(form))
-                || Syntax.Top.Any(n => n.Start <= at.Start && at.End <= n.End && Names(new TextRange(n.Start, n.End)));
+                || Syntax.Top.Any(n => n.Start <= at.Start && at.End <= n.End && Lists.At(n.Start) is { } top && Names(top));
         }
     }
 

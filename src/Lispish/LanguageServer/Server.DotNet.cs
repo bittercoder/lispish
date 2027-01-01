@@ -19,13 +19,8 @@ internal sealed partial class Server
             if (Hidden(use.Range) || DefinedHere(file, use.Name) || FrameworkType(use.Name, out _)) continue;
             if (IsConstructorDot(use.Name))
             {
-                var made = use.Name[..^1];
                 add(use.Range, $"nothing is named {use.Name}", Warning, "unknown-type",
-                    advice: new Advice(Evaluator.ConstructorDotHint(use.Name), (text, range) =>
-                        range.Start > 0 && text[range.Start - 1] == '('
-                            ? [new DocumentFix($"Write new {made}", Confidence.Likely,
-                                [(range.Start, range.End, $"new {made}")])]
-                            : []));
+                    advice: AdviseConstructorDot(use.Name));
                 continue;
             }
 
@@ -44,7 +39,29 @@ internal sealed partial class Server
 
         // (Type.) is how Clojure makes an object.
         bool IsConstructorDot(string name) =>
-            name is [.., not '.', '.'] && DotNet.TryFindType(name[..^1], out _) && !DefinedHere(file, name);
+            name is [.., not '.', '.'] && !DefinedHere(file, name)
+            && DotNet.TryFindType(name[..^1], out _);
+
+        // A short name with a dot after it is not a use of anything, so the calls are looked at for those of imports.
+        if (file.Text.Contains(".", StringComparison.Ordinal))
+        {
+            var nodes = Syntax.Of(file.Text).Top;
+            var imported = ImportedNames(file.Text, nodes).ToHashSet(StringComparer.Ordinal);
+            if (imported.Count > 0) ImportedConstructors(nodes);
+
+            void ImportedConstructors(List<Node> within)
+            {
+                foreach (var node in within)
+                {
+                    if (node is { Kind: NodeKind.List, Children: [{ Kind: NodeKind.Atom } head, ..] }
+                        && Word(file.Text, head) is [.., not '.', '.'] name && imported.Contains(name[..^1])
+                        && !Hidden(new TextRange(head.Start, head.End)))
+                        add(new TextRange(head.Start, head.End), $"nothing is named {name}", Warning, "unknown-type",
+                            advice: AdviseConstructorDot(name));
+                    ImportedConstructors(node.Children);
+                }
+            }
+        }
 
         foreach (var qualified in resolver.QualifiedNames)
         {
@@ -97,7 +114,13 @@ internal sealed partial class Server
     private bool DefinedHere(FileInfo file, string name) =>
         file.Named(name).Any() || _crossFile.OriginOf(file, name) is not null;
 
-    // The static members of a class that a name means, if it is one defclass without a base class that could add more.
+    private static Advice AdviseConstructorDot(string name) =>
+        new(Evaluator.ConstructorDotHint(name), (text, range) =>
+            range.Start > 0 && text[range.Start - 1] == '('
+                ? [new DocumentFix($"Write new {name[..^1]}", Confidence.Likely,
+                    [(range.Start, range.End, $"new {name[..^1]}")])]
+                : []);
+
     // A class of another file by the name that this one has for it; null if there is none, or it extends another.
     private (FileInfo File, SourceLists Source, Members Members)? ClassIn(FileInfo file, string name)
     {
@@ -107,6 +130,7 @@ internal sealed partial class Server
         return source.At(node.Start) is { } form ? (origin.File, source, MembersOf(form)) : null;
     }
 
+    // The static members of a class that a name means, if it is one defclass without a base class that could add more.
     private HashSet<string>? ClassOf(FileInfo file, string name)
     {
         var syntaxOf = new Dictionary<string, Syntax>();

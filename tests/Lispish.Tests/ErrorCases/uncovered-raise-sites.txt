@@ -49,7 +49,6 @@ src/Lispish/DotNet.Binding.cs | throw new EvalException($"{dotted} expects whole
 src/Lispish/DotNet.Binding.cs | throw new EvalException($"{dotted} needs an object to be used on", default)
 src/Lispish/DotNet.Binding.cs | throw new EvalException($"{dotted} needs an object to be used on", default) #2
 src/Lispish/DotNet.Binding.cs | throw new EvalException($"{name} cannot be set", default)
-src/Lispish/DotNet.Binding.cs | throw new EvalException($"{name} cannot be set", default) #2
 src/Lispish/DotNet.Binding.cs | throw new EvalException($"{name} failed: {Worded(e)}", default, e)
 src/Lispish/DotNet.Binding.cs | throw new EvalException($"{name} is an event; use add! or remove!", default)
 src/Lispish/DotNet.Casts.cs | throw new OverflowException()

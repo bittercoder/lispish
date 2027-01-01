@@ -129,7 +129,8 @@ internal sealed partial class Server
         }
 
         private (DeclaredParameter Declared, bool TakesNil)? AssignedType(
-            string name, SExprBase type, Func<Symbol, TypeExpr> named, bool ofDotNet)
+            string name, SExprBase type, Func<Symbol, TypeExpr> named, bool ofDotNet,
+            (FileInfo File, SourceLists Lists)? declaredIn = null)
         {
             var (meant, position) = Read(type, named);
             if (!SaysSomething(meant)) return null;
@@ -137,7 +138,7 @@ internal sealed partial class Server
             var value = meant switch
             {
                 ValuesType { IsEnum: true } => true,
-                DeclaredType { IsRecord: true } record => IsStruct(record.Name),
+                DeclaredType { IsRecord: true } record => IsStruct(record.Name, declaredIn ?? (file, lists)),
                 NamedType { Arguments.Count: 0 } plain =>
                     plain.Name == "Integer" || BuiltInType.Named(plain.Name)?.Carrier is { IsValueType: true }
                     || DotNet.TryFindType(plain.Name, out var found) && found.IsValueType,
@@ -149,8 +150,8 @@ internal sealed partial class Server
         // A union without cases of its own reads as Any, and still holds its values to the cases.
         private static bool SaysSomething(TypeExpr type) => !type.Equals(TypeExpr.Any) || type.Declared is not null;
 
-        private bool IsStruct(string name) => file.Named(name).Any(d => d.Form == "defrecord"
-            && lists.At(d.Start) is { } record && Evaluator.IsWrittenStruct(record));
+        private static bool IsStruct(string name, (FileInfo File, SourceLists Lists) from) =>
+            from.File.Named(name).Any(d => d.Form == "defrecord" && from.Lists.At(d.Start) is { } record && Evaluator.IsWrittenStruct(record));
 
         private void DeclareClass(string name, Members members, Func<Symbol, TypeExpr> named)
         {
@@ -197,7 +198,7 @@ internal sealed partial class Server
 
             var named = Named(owner, source, quiet: true);
             foreach (var (property, type) in members.Properties)
-                if (AssignedType(property, type, named, ofDotNet: true) is var (declared, takesNil))
+                if (AssignedType(property, type, named, ofDotNet: true, (owner, source)) is var (declared, takesNil))
                     properties[property] = (declared with { At = default }, takesNil);
             return true;
         }
