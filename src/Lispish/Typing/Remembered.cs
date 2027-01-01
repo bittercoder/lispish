@@ -191,6 +191,8 @@ internal static class Remembered
         // What a value of a variable's type may be turns on the value's own .NET type.
         TypeVariable => true,
         _ when TypeArguments.SumOf(type) is { } use => TypeArguments.Keeps(use.Definition, use.Arguments, passes),
+        // What a cell holds changes.
+        NamedType { Name: "Atom" or "TRef", Arguments.Count: > 0 } => false,
         NamedType named => KeepsName(named.Name) && named.Arguments.All(a => Keeps(a, passes)),
         // Without what runs them, a union's test is taken to pass.
         DeclaredType { IsOnlyWritten: false } declared => declared.Protocol is null && (declared.Record is not null || passes is not null)

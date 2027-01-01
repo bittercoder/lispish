@@ -1992,6 +1992,9 @@ both 1:19-1:31 warning bad-form: this is not a type | and takes two types or mor
 == tests/Lispish.Tests/ErrorCases/types-and-records.lsp
 both 1:1-1:19 error bad-form: no value is both cat and dog | For a value that may be either, write (or cat dog).
 strict 3:7-3:8 error strict: what f returns is unknown | Write :returns and a type after its parameters.
+== tests/Lispish.Tests/ErrorCases/types-atom-wrong-value.lsp
+strict 1:7-1:8 hint strict: f returns Integer, as worked out | Write it, so that it is checked and stays so.
+both 3:10-3:15 error wrong-type: this is a String | Give a value that fits, or change the declared type.
 == tests/Lispish.Tests/ErrorCases/types-bad-bound.lsp
 strict 1:7-1:11 hint strict: wait returns Integer, as worked out | Write it, so that it is checked and stays so.
 both 1:26-1:44 error wrong-type: this is not a type | A bound is one of :min, :max, :min-length, :max-length and :matches and then its value, as in (Integer :min 0), or a constraint that defconstraint declares.
@@ -2102,7 +2105,7 @@ both 1:14-1:27 warning bad-form: this has no :type | Write it as (name :type Str
 strict 1:7-1:12 error strict: what greet returns is unknown | Write :returns and a type after its parameters.
 both 1:26-1:39 error unknown-type: no type has this name | Write a built-in type such as String or Integer, the name of a record, or a .NET type in full.
 == tests/Lispish.Tests/ErrorCases/types-unknown-operator.lsp
-both 1:27-1:29 warning bad-form: this is not a type operator | A type in brackets starts with one of or, and, one-of, suggest, where, Integer, Number, String, List, Vector and 16 more.
+both 1:27-1:29 warning bad-form: this is not a type operator | A type in brackets starts with one of or, and, one-of, suggest, where, Integer, Number, String, List, Vector and 19 more.
 == tests/Lispish.Tests/ErrorCases/types-unknown-type.lsp
 strict 1:7-1:12 error strict: what greet returns is unknown | Write :returns and a type after its parameters.
 both 1:26-1:31 error unknown-type: no type has this name | Did you mean String?

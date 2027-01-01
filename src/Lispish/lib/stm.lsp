@@ -3,9 +3,9 @@
 (module lispish.stm (export queue queue? put! take! size semaphore semaphore? acquire! release! available with-permit))
 
 ; The items are those to take next, then those put since, the newest first.
-(defrecord blocking-queue [(items :type TRef) (limit :type (or Integer nil))])
-(defrecord counting-semaphore [(free :type TRef) (limit :type Integer)])
 (deftype QueueState {:front (Seq Any) :back (Seq Any) :n Integer})
+(defrecord blocking-queue [(items :type (TRef QueueState)) (limit :type (or Integer nil))])
+(defrecord counting-semaphore [(free :type (TRef Integer)) (limit :type Integer)])
 
 (defn %count? [x] :returns Boolean
   (and (integer? x) (> x 0)))

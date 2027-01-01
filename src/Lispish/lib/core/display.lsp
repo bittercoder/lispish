@@ -44,16 +44,16 @@
     (str "\"" (join (map (fn [c] (let [code (System.Convert:ToInt32 c)] (if (< code 32) (str "\\u" (.ToString code "x4")) (str c)))) (.ToCharArray text))) "\"")))
 
 ; A number as JSON writes it, the same in every culture; NaN and the infinities, which JSON has no way to write, are null.
-(defn %json-number [x]
+(defn %json-number [x] :returns String
   (let [text (.ToString x System.Globalization.CultureInfo:InvariantCulture)]
     (if (or (= text "NaN") (= text "Infinity") (= text "-Infinity")) "null" text)))
 
 ; Keys are written in the order of their names, as a map has none of its own, so that the same data is the same text.
-(defn %json-key [k]
+(defn %json-key [k] :returns String
   (let [text (str k)]
     (if (and (keyword? k) (.StartsWith text ":")) (.Substring text 1) text)))
 
-(defn %json [x]
+(defn %json [x] :returns String
   (cond (nil? x) "null"
         (equals x true) "true"
         (equals x false) "false"
@@ -61,7 +61,7 @@
         (number? x) (%json-number x)
         (keyword? x) (%json-string (%json-key x))
         (hash-map? x) (str "{" (join "," (map (fn [k] (str (%json-string (%json-key k)) ":" (%json (get x k)))) (sort (fn [a b] (ordered? (%json-key a) (%json-key b))) (keys x)))) "}")
-        (or (vector? x) (list? x) (instance? (typeof Lispish.ISequence) x)) (str "[" (join "," (map %json x)) "]")
+        (or (vector? x) (list? x) (instance? (typeof Lispish.ISequence) x)) (str "[" (join "," (map %json (expect (or Seq nil) x))) "]")
         :else (%json-string (str x))))
 
 (defn show-json
@@ -90,7 +90,7 @@
 
 (defn %bytes? [x] (instance? (typeof System.Byte[]) x))
 
-(defn %decode-base64 [text]
+(defn %decode-base64 [text] :returns (or System.Byte[] nil)
   (try (System.Convert:FromBase64String text)
     (catch System.FormatException e nil)))
 
@@ -106,7 +106,7 @@
                     (string? data) (%decode-base64 data)
                     :else nil)]
     (let [found (if (some? bytes) (?? mime (image-type bytes)) nil)]
-      (when (and (some? mime) (not (and (string? mime) (.StartsWith mime "image/"))))
+      (when (and (some? mime) (not (and (string? mime) (expect Boolean (.StartsWith mime "image/")))))
         (raise-error "show-image: the media type must be that of an image, such as image/png"))
       (when (= mime "image/svg+xml")
         (raise-error "show-image: an SVG is text, not base64; show it with show-svg"))
@@ -120,16 +120,16 @@
 
 (defn register-display!
   "Makes every value for which (test value) is true displayable, as the bundle that (bundle value) gives; registering the same bundle function again replaces it. The test must not throw. For values that are plain data and so have no type to extend Displayable for."
-  [test bundle]
+  [test bundle] :returns (or Seq nil)
   (swap! %display-hooks
-         (fn [hooks] (append (filter (fn [hook] (not (equals (second hook) bundle))) hooks) (list (list test bundle))))))
+         (fn [(hooks :type (or Seq nil))] (append (filter (fn [(hook :type (or Seq nil))] (not (equals (second hook) bundle))) hooks) (list (list test bundle))))))
 
-(defn %display-hook [value]
-  (first (filter (fn [hook] ((first hook) value)) (deref %display-hooks))))
+(defn %display-hook [value] :returns (or Seq nil)
+  (first (filter (fn [(hook :type (or Seq nil))] ((first hook) value)) (expect (or Seq nil) (deref %display-hooks)))))
 
-(defn %displayable? [value] (or (some? (%display-hook value)) (satisfies? Displayable value)))
+(defn %displayable? [value] :returns Boolean (or (some? (%display-hook value)) (satisfies? Displayable value)))
 
-(defn %bundle-of [value]
+(defn %bundle-of [value] :returns Any
   (let [hook (%display-hook value)]
     (if (some? hook) ((second hook) value) (display-bundle value))))
 
@@ -141,7 +141,7 @@
 ; The forms other than the plain text, by name, but with the images last: an image is a picture of what the others
 ; describe, so a host that can draw the description (a page, which draws Mermaid) takes the first, and one that is
 ; given pictures only (a terminal) takes them.
-(defn %display-order [keys]
+(defn %display-order [(keys :type (or Seq nil))] :returns (or Seq nil)
   (let [images (filter (fn [k] (.StartsWith k "image/")) keys)]
     (concat (sort (filter (fn [k] (not (.StartsWith k "image/"))) keys)) (sort images))))
 
@@ -153,13 +153,13 @@
     (let [bundle (%bundle-of value)]
       (unless (and (hash-map? bundle) (string? (get bundle "text/plain")))
         (raise-error (str "display-bundle must give a map with text/plain as a string, got " (pr-str bundle))))
-      (doseq [k (keys bundle)]
+      (doseq [k (keys (expect Map bundle))]
         (unless (and (string? k) (string? (get bundle k)))
           (raise-error (str "display-bundle: media types and their data must be strings, got " (pr-str k)))))
       (list (if (displayed? value) (:update-id value) nil)
             (apply list
                    (map (fn [k] (list k (get bundle k)))
-                        (cons "text/plain" (%display-order (filter (fn [k] (not (= k "text/plain"))) (keys bundle))))))))))
+                        (cons "text/plain" (%display-order (filter (fn [k] (not (= k "text/plain"))) (keys (expect Map bundle)))))))))))
 
 ; A data frame (see the lispish.frames module) is shown as a table.
 (register-display! (fn [x] (or (%frame? x) (%grouped-frame? x)))
