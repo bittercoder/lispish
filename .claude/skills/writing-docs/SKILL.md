@@ -94,6 +94,21 @@ form runs. Name the one you mean. Say what the reader sees in each, and what hap
 The length limits below are met by cutting topics or splitting pages, never by removing the words that connect one idea
 to the next.
 
+## Section overview pages
+
+The first page of a section, such as `language.md`, is a guide to the section, not a list of links. A newcomer should
+leave it knowing what to read first.
+
+- Say who the section is for and what they'll be able to do.
+- Give a reading order: what they need on day one, and what can wait.
+- For each group, say what problem its pages solve, in everyday words, before or beside the links. "Records group named
+  values" helps more than a row of page names.
+- Cover every group the navigation shows for the section. Compare with `site/nav.txt`.
+- Don't open with an advanced feature. An example is optional: if there is one, it shows what most readers will write
+  first, and it isn't printed twice.
+- A short overview is fine, but not a telegraphic one. "A file with names of its own" needs a sentence on why you'd
+  want that.
+
 ## Length and splitting
 
 Our pages can be longer than a tour lesson, because the site lists each page's `##` headings in a navigation on the
