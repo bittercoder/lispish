@@ -80,6 +80,9 @@ are used, so a `DateTime` can be passed where a `DateTimeOffset` is wanted.
 ;=> nil
 ```
 
+Both take `String`, `Boolean`, `Double` and other names that a [type annotation](types.md) uses for one .NET type.
+`Integer` isn't one, as its values are `long` or `BigInteger`.
+
 Both also choose between overloads, when written directly in the argument. The type is forgotten if you store the
 result in a variable first.
 
