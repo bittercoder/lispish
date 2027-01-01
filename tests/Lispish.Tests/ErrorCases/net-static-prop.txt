@@ -2,7 +2,7 @@ error: Unknown member
   ┌─ net-static-prop.lsp:1:1
   │
 1 │ System.Math:Pii
-  │ ^^^^^^^^^^^^^^^
+  │ ^^^^^^^^^^^^^^^ System.Math has no Pii
 
 System.Math has no public static member named Pii.
 
