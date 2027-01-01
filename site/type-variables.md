@@ -20,7 +20,7 @@ list. If two arguments for `A` have different types, `A` stands for either of th
 To require more of `A`, such as that its values can be compared, write `(where-type A SomeDotNetType)` inside `declare`:
 
 ```lisp
-(defn larger<A> [(a :type A) (b :type A)]
+(defn larger<A> [(a :type A) (b :type A)] :returns A
   (declare (where-type A System.IComparable<A>))
   (if (> a b) a b))
 
@@ -36,7 +36,7 @@ To require more of `A`, such as that its values can be compared, write `(where-t
 ```lisp
 (deftype Pair<A,B> (Tuple A B))
 
-(defn name-of [(pair :type (Pair Integer String))]
+(defn name-of [(pair :type (Pair Integer String))] :returns String
   (second pair))
 
 (name-of [1 "tea"])

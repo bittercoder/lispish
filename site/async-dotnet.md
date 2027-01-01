@@ -26,7 +26,7 @@ type .NET expects. If it can't be converted, the task fails.
 (import (System.Net.Http HttpClient))
 (def client (new HttpClient))
 
-(defn-async page-size [url]
+(defn-async page-size [(url :type String)] :returns Integer
   (.Length (await (.GetStringAsync client url))))
 
 (await (page-size "https://example.com"))
