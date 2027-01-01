@@ -184,7 +184,7 @@ internal sealed partial class Server
 
         private void Unknown(Symbol function, string parameter, TypeExpr wanted, SExprBase argument, SExprBase? threaded)
         {
-            if (wanted is DeclaredType { Protocol: { } protocol }) Satisfies(function, parameter, protocol, argument);
+            if (wanted is DeclaredProtocol { Protocol: var protocol }) Satisfies(function, parameter, protocol, argument);
             if (!Asks(wanted) || argument is not (Symbol or List { IsEmpty: false }) || !argument.Position.IsKnown) return;
             var composed = ReferenceEquals(argument, threaded);
             var held = KnownAs(argument)?.Type;
