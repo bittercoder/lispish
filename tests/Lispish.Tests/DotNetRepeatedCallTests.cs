@@ -97,8 +97,8 @@ public class DotNetRepeatedCallTests
 
     [Fact]
     public void TypeArgumentsForAMethodThatIsNotThereAreAnErrorEachTime() => Assert.Equal(
-        "(\"System.String has no public instance member named Nothing\" "
-        + "\"System.String has no public instance member named Nothing\")", Eval("""
+        "(\"String has no public instance member named Nothing\" "
+        + "\"String has no public instance member named Nothing\")", Eval("""
             (defn f [] (try (.Nothing<System.Int32> "a") (catch System.Exception e (.Detail e))))
             (list (f) (f))
             """));

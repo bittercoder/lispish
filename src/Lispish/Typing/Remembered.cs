@@ -51,13 +51,12 @@ internal static class Remembered
         return true;
     }
 
-    // A dictionary or set, which is marked as a whole with its own type.
-    public static bool Whole(object items, int count, TypeExpr type, Func<SExprBase, SExprBase, bool>? passes, Func<bool> check)
+    // A dictionary or set is marked as a whole with its own type.
+    public static bool IsMarked(object items, TypeExpr type) => Wholes.TryGetValue(items, out var mark) && Covers(mark, type);
+
+    public static void Mark(object items, int count, TypeExpr type, Func<SExprBase, SExprBase, bool>? passes)
     {
-        if (Wholes.TryGetValue(items, out var mark) && Covers(mark, type)) return true;
-        if (!check()) return false;
         if (count > 0 && Keeps(type, passes)) Wholes.AddOrUpdate(items, type);
-        return true;
     }
 
     /// <summary>The type that a dictionary's or set's items were found to fit, or null.</summary>
@@ -137,7 +136,7 @@ internal static class Remembered
         Same(mark, asked)
         || asked switch
         {
-            UnionType union => union.Choices.Any(c => Covers(mark, c)),
+            UnionType union => CoversAny(mark, union.Choices),
             NamedType { Name: "Any", Arguments.Count: 0 } => true,
             NamedType { Arguments.Count: 0 } wide => mark is NamedType { Arguments.Count: 0 } narrow
                 && BuiltInType.All.ContainsKey(narrow.Name) && BuiltInType.All.ContainsKey(wide.Name)
@@ -145,6 +144,15 @@ internal static class Remembered
                     static (_, pair) => Relations.Fits(pair.narrow, pair.wide), (narrow, wide)),
             _ => false
         };
+
+    // By index, as a lambda that reads the mark would be allocated on every call of Covers.
+    private static bool CoversAny(TypeExpr mark, IReadOnlyList<TypeExpr> choices)
+    {
+        for (var i = 0; i < choices.Count; i++)
+            if (Covers(mark, choices[i]))
+                return true;
+        return false;
+    }
 
     // By what is checked, not by how it is written: a record that is defined again is another type.
     private static bool Same(TypeExpr a, TypeExpr b) => ReferenceEquals(a, b)
