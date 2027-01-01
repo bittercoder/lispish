@@ -444,7 +444,6 @@ src/Lispish/lib/core/flow-run.lsp | (raise-error "flow/%step!: stepping needs a 
 src/Lispish/lib/core/flow-run.lsp | (raise-error (str "flow " (get fl :name) " is " (flow/status fl) ": only a paused flow can be stepped, so pause it first"))
 src/Lispish/lib/core/flow-run.lsp | (raise-error (str "flow/%step!: the mode is :node or :item, got " (pr-str mode)))
 src/Lispish/lib/core/flow-run.lsp | (raise-error (str "flow/start: node " id " is a " kind ", which cannot be run"))
-src/Lispish/lib/core/flow-run.lsp | (raise-error (str who ": expected a running flow, from flow/start, got " (pr-str fl)))
 src/Lispish/lib/core/flow-run.lsp | (throw (deref (get fl :error)))
 src/Lispish/lib/core/flow-run.lsp | (throw (deref failure))
 src/Lispish/lib/core/flow-run.lsp | (throw (get fl :cancelled-error))

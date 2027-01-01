@@ -674,6 +674,9 @@ public abstract record SExprBase
     internal virtual bool TryWriteJson(System.Text.Json.Utf8JsonWriter writer, System.Text.Json.JsonSerializerOptions options) =>
         false;
 
+    // The text of a key that JSON writes as a string, where that is not what the value prints as.
+    internal virtual string? JsonKey(System.Text.Json.JsonSerializerOptions options) => null;
+
     /// <summary>
     /// Where this node starts in the source. Lists start at their <c>(</c>, quote forms at their prefix character
     /// (and the synthesized <c>quote</c> symbol shares that position), and everything else at its first character.

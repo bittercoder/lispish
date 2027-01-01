@@ -1,6 +1,7 @@
 ; The types of lispish.frames and lispish.duck, written as LibraryTypes.lsp is, with each name after its module. A frame
 ; verb takes a lazy plan as well as a frame. Macros are not typed, as their arguments are code.
 
+'(
 (show-frame [frame (or Frame GroupedFrame) limit (or Integer nil)])
 
 ; making and reading frames
@@ -75,3 +76,4 @@
 (lispish.duck/read-arrow [path String] Frame)
 (lispish.duck/scan-arrow [path String] Plan)
 (lispish.duck/write-arrow [data (or Frame Plan) path String] Integer)
+)

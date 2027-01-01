@@ -27,6 +27,7 @@ public sealed class StrictModeTests
     [InlineData("(defn f [x] (check-arg x (matches? Number x) \"a number\") (let [] (inc x)))")]
     [InlineData("(defn f [x] (check-on-error x (number? x) \"a number\" (+ x 1)))")]
     [InlineData("(defn f [x] :returns Any (if (list? x) (first x) x))")]
+    [InlineData("(defn f [] (close! (promise-chan)))")]
     [InlineData("(defmacro f [x] (if (and (list? x) (not (empty? x))) (first x) x))")]
     public void A_checked_argument_has_the_type_that_was_asked_of_it(string source) =>
         Assert.Empty(Errors(source));
@@ -34,6 +35,10 @@ public sealed class StrictModeTests
     [Theory]
     [InlineData("(defn f [x] :returns Number (inc x) (check-arg x (number? x) \"a number\") 1)")]
     [InlineData("(defn f [x] :returns Number (check-on-error x (number? x) \"a number\" 1) (inc x))")]
+    [InlineData("(defn f [x (c :type Boolean)] :returns Number (if c (check-arg x (number? x) \"a number\") (inc x)) 1)")]
+    [InlineData("(defn f [x (c :type Boolean)] :returns Number (cond c (check-arg x (number? x) \"a number\") :else (inc x)) 1)")]
+    [InlineData("(defn f [x (c :type Integer)] :returns Number (case c 1 (check-arg x (number? x) \"a number\") (inc x)) 1)")]
+    [InlineData("(defn f [x] :returns Number (try (check-arg x (number? x) \"a number\") (catch Exception e (inc x))) 1)")]
     public void A_check_says_nothing_of_what_comes_before_or_around_it(string source) =>
         Assert.Single(Errors(source));
 

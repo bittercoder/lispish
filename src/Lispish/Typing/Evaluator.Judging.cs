@@ -230,7 +230,7 @@ public sealed partial class Evaluator
     /// <summary>The signature of a function of the core library that has types to judge by, or null.</summary>
     internal CallSignature? LibrarySignature(string name) =>
         ValueWithoutRunning(name) is BuiltinFunction or ClosureValue or GenericFunction
-        && SignaturesOf(name) is [var signature] && signature.Parameters.Any(p => p.Type is not null)
+        && SignaturesOf(name) is [var signature] && (signature.Result is not null || signature.Parameters.Any(p => p.Type is not null))
             ? signature
             : null;
 
