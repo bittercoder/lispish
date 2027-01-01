@@ -542,6 +542,12 @@ both 1:11-1:12 error wrong-type: this is an Integer | Give collection a value th
 both 1:10-1:11 warning bad-form: this is not a vector, as [i n [result...]] is | For example: (dotimes [i 10] (println i))
 == tests/Lispish.Tests/ErrorCases/dotimes-no-count.lsp
 both 1:10-1:13 warning bad-form: n is missing from [i n [result...]] | For example: (dotimes [i 10] (println i))
+== tests/Lispish.Tests/ErrorCases/dotnet-member-argument-count.lsp
+strict 1:7-1:10 error strict: what pad returns is unknown | Write :returns and a type after its parameters.
+both 2:4-2:12 warning wrong-arity: String.PadLeft does not take 0 arguments
+== tests/Lispish.Tests/ErrorCases/dotnet-misspelled-member.lsp
+strict 1:7-1:12 error strict: what shout returns is unknown | Write :returns and a type after its parameters.
+both 2:4-2:11 warning unknown-member: String has no public instance member named ToUper | Did you mean ToUpper?
 == tests/Lispish.Tests/ErrorCases/duck-path-after-data.lsp
 both 5:27-5:33 error wrong-type: this is a Keyword | Give path a value that fits, or change its declared type.
 == tests/Lispish.Tests/ErrorCases/duck-path-not-a-string.lsp
@@ -1388,6 +1394,8 @@ both 1:1-1:16 warning unknown-member: 'System.Math' has no public static member 
 == tests/Lispish.Tests/ErrorCases/net-throws-nested.lsp
 strict 1:7-1:16 hint strict: parse-all returns (LazySeq Integer), as worked out | Write it, so that it is checked and stays so.
 strict 1:59-1:61 error strict: the type of xs is unknown until it runs | Declare what xs takes, or check it with expect or matches? before the call.
+== tests/Lispish.Tests/ErrorCases/net-unknown-instance.lsp
+both 1:2-1:9 warning unknown-member: String has no public instance member named ToUper | Did you mean ToUpper?
 == tests/Lispish.Tests/ErrorCases/net-unknown-static.lsp
 both 1:2-1:18 warning unknown-member: 'System.Math' has no public static member 'Maxx' | Did you mean Max?
 == tests/Lispish.Tests/ErrorCases/net-unknown-type.lsp

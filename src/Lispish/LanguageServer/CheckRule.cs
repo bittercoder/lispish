@@ -52,8 +52,8 @@ internal sealed partial class Server
 
         protected void Report(EvalException error) => context.Report(error);
 
-        protected void Emit(Diagnostic diagnostic, SourcePosition position, string detail, string code) =>
-            context.Emit(diagnostic, position, detail, code);
+        protected void Emit(Diagnostic diagnostic, SourcePosition position, string detail, string code,
+            int normal = Error) => context.Emit(diagnostic, position, detail, code, normal);
 
         protected DeclaredParameter? KnownAs(SExprBase given) => context.KnownAs(given);
     }
