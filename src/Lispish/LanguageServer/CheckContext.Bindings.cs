@@ -73,9 +73,16 @@ internal sealed partial class Server
                     Bodies.Add(member with { Returns = returns, ReturnsElsewhere = !own });
                 }
                 else Bodies.Add(member);
+                var signature = word == "extend" && form is { Count: > 2 } && form[2] is Symbol extends
+                    ? server.ProtocolParameters(file, lists, extends.Name.Split('/')[^1], member.Name)
+                    : null;
                 for (var i = 0; i < member.Parameters.Count; i++)
                 {
                     var (name, type) = member.Parameters[i];
+                    // A method of extend takes what the protocol says.
+                    if ((type ?? (signature is not null && i < signature.Length ? signature[i] : null)) is { } written
+                        && name.Position.IsKnown)
+                        Assignable(_index.Offset(name.Position), name, written, quiet);
                     if (DeclarationOf(name) is not { } at) continue;
                     var isSelf = i == 0 && member.HasSelf;
                     if (isSelf && properties.Count > 0 && member.Written.Position.IsKnown)
@@ -90,6 +97,13 @@ internal sealed partial class Server
                         _declaredAt[at] = new DeclaredParameter(name.Name, meant, Unify.Show(meant), position);
                 }
             }
+        }
+
+        private void Assignable(int at, Symbol name, SExprBase type, Func<Symbol, TypeExpr> named)
+        {
+            var (meant, position) = Read(type, named);
+            if (!meant.Equals(TypeExpr.Any))
+                _assignedAt[at] = new DeclaredParameter(name.Name, meant, Unify.Show(meant), position);
         }
 
         public (TypeExpr Type, SourcePosition At) Read(SExprBase written, Func<Symbol, TypeExpr> named)

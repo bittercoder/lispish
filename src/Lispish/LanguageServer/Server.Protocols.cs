@@ -58,6 +58,27 @@ internal sealed partial class Server
         return (null, false);
     }
 
+    // The types that a function of a protocol is declared to take, as written, where it declares any.
+    private SExprBase?[]? ProtocolParameters(FileInfo file, SourceLists source, string protocol, string function)
+    {
+        foreach (var (form, _) in ListsWithin(file, source))
+        {
+            if (!Declares(form, protocol)) continue;
+            foreach (var signature in form.Skip(2).OfType<List>())
+                if (signature is { Count: > 1, First: Symbol name } && name.Name == function)
+                    try
+                    {
+                        return Evaluator.ReadSignature(signature).Types;
+                    }
+                    catch (EvalException)
+                    {
+                        return null;
+                    }
+        }
+
+        return null;
+    }
+
     // The types, by the names that extend writes for them, that are given a protocol, or null where the program does not
     // declare it, as one of the language's is given to types that no text shows.
     private HashSet<string>? Extended(FileInfo file, SourceLists source, string protocol)

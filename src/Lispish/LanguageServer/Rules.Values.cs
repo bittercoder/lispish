@@ -82,15 +82,23 @@ internal sealed partial class Server
     {
         public override void Run()
         {
+            var starts = Strict ? Starts() : [];
             foreach (var (form, headIsLocal, _, span) in Judged)
-                if (!headIsLocal && !Skipped.Holds(span) && !Thrown.Holds(span)
-                    && form is { Count: 3, First: Symbol { Name: "set!" } setter } && TypeSource.IsLanguage(setter)
-                    && form[1] is Symbol { Position.IsKnown: true } target
-                    && Resolver.Resolve(Index.Offset(target.Position)) is { Declaration: { } declaration } resolution
-                    && resolution.Occurrences.Count(o => o.IsDeclaration) == 1
-                    && Context.DeclaredAt.GetValueOrDefault(declaration.Range.Start) is { } assigned
-                    && Evaluator.Unfit("set!", assigned, form[2], form, KnownAs, TypeSource.IsLanguage) is { } refused)
-                    Report(refused);
+            {
+                if (headIsLocal || Skipped.Holds(span) || Thrown.Holds(span)
+                    || form is not { Count: 3, First: Symbol { Name: "set!" } setter } || !TypeSource.IsLanguage(setter)
+                    || form[1] is not Symbol { Position.IsKnown: true } target
+                    || Resolver.Resolve(Index.Offset(target.Position)) is not { Declaration: { } declaration } resolution
+                    || resolution.Occurrences.Count(o => o.IsDeclaration) != 1)
+                    continue;
+                var at = declaration.Range.Start;
+                if (Context.DeclaredAt.GetValueOrDefault(at) is { } assigned)
+                    JudgeDeclared(assigned, form);
+                else if (Context.AssignedAt.GetValueOrDefault(at) is { } member)
+                    JudgeDeclared(member, form);
+                else if (starts.TryGetValue(at, out var start))
+                    JudgeStarted(target, start, form);
+            }
 
             foreach (var (name, form) in Context.ValueDefinitions)
                 if (form[2].Position.IsKnown && !Thrown.Holds(new TextRange(Index.Offset(form[2].Position), Index.Offset(form[2].Position)))
@@ -98,6 +106,37 @@ internal sealed partial class Server
                     && Context.DeclaredAt.GetValueOrDefault(Index.Offset(name.Position)) is { } defined
                     && Evaluator.Unfit("def", defined, form[2], form, KnownAs, TypeSource.IsLanguage) is { } wrong)
                     Report(wrong);
+        }
+
+        private void JudgeDeclared(DeclaredParameter declared, List form)
+        {
+            // .NET takes nil for a reference, so what a member may be given is left to the run.
+            if (Context.AssignedAt.ContainsValue(declared) && KnownAs(form[2])?.Type.Equals(TypeExpr.Nil) == true) return;
+            if (Evaluator.Unfit("set!", declared, form[2], form, KnownAs, TypeSource.IsLanguage) is { } refused) Report(refused);
+        }
+
+        // What each name of a let or a loop is first bound to.
+        private Dictionary<int, (Symbol Name, SExprBase Value)> Starts()
+        {
+            var starts = new Dictionary<int, (Symbol, SExprBase)>();
+            foreach (var (form, headIsLocal, _, _) in Judged)
+                if (!headIsLocal && form is { Count: > 2, First: Symbol { Name: "let" or "loop" } head }
+                    && TypeSource.IsLanguage(head) && BindingList.Items(form[1]) is { } bindings)
+                    for (var i = 0; i + 1 < bindings.Count; i += 2)
+                        if (bindings[i] is Symbol { Position.IsKnown: true } name)
+                            starts[Index.Offset(name.Position)] = (name, bindings[i + 1]);
+            return starts;
+        }
+
+        // A program that changes the type of a name runs, so only strict mode says so.
+        private void JudgeStarted(Symbol target, (Symbol Name, SExprBase Value) start, List form)
+        {
+            if (Inference.TypeOf(start.Value) is not { } began || KnownAs(form[2]) is not { } given) return;
+            var type = SumTypes.Widened(began.Type);
+            if (type.Equals(TypeExpr.Any) || type.Equals(TypeExpr.Nil) || given.Type.Equals(TypeExpr.Nil)
+                || Unify.HasVariables(type) || !Relations.Refuses(given.Type, type))
+                return;
+            Report(Evaluator.TypeChanged(start.Name, type, given.Type, form[2]));
         }
     }
 
@@ -115,16 +154,73 @@ internal sealed partial class Server
         private void CheckVariables()
         {
             foreach (var (closure, last) in Context.GenericResults)
+                foreach (var (code, theirs) in Ends(last, NotConcrete(closure)))
+                {
+                    if (!code.Position.IsKnown || Thrown.Holds(new TextRange(Index.Offset(code.Position), Index.Offset(code.Position))))
+                        continue;
+                    var literal = TypeSyntax.IsLiteral(code) || code is VectorValue or MapValue or SetValue;
+                    var given = literal ? null : Given(code, theirs);
+                    if (!literal && (given is null || given.Equals(TypeExpr.Any) || given.Equals(closure.Returns!.Type)
+                                     || given is not TypeVariable && Unify.HasVariables(given)))
+                        continue;
+                    Report(Evaluator.NotOfVariable(closure.Name ?? "the function", closure.Returns!, code, given));
+                }
+        }
+
+        // The parameters that may hold a value of a type variable: those not declared to be of one type.
+        private static HashSet<string> NotConcrete(ClosureValue closure) =>
+        [
+            .. closure.Parameters.Where((_, i) => closure.Types?.Each[i] is not { Type: var type }
+                                                  || type.Equals(TypeExpr.Any) || Unify.HasVariables(type))
+        ];
+
+        // The expressions that a body's last one may give, through if, do and let, each with the names that may hold a
+        // value of a type variable there.
+        private IEnumerable<(SExprBase Code, HashSet<string> Theirs)> Ends(SExprBase code, HashSet<string> theirs)
+        {
+            if (code is not List { Count: > 1, First: Symbol head } form || !TypeSource.IsLanguage(head))
+                return [(code, theirs)];
+            switch (head.Name)
             {
-                if (!last.Position.IsKnown || Thrown.Holds(new TextRange(Index.Offset(last.Position), Index.Offset(last.Position))))
-                    continue;
-                var literal = TypeSyntax.IsLiteral(last) || last is VectorValue or MapValue or SetValue;
-                var given = last is Symbol && !literal ? Context.DeclaredAs(last)?.Type : null;
-                if (!literal && (given is null || given.Equals(TypeExpr.Any) || given.Equals(closure.Returns!.Type)
-                                 || given is not TypeVariable && Unify.HasVariables(given)))
-                    continue;
-                Report(Evaluator.NotOfVariable(closure.Name ?? "the function", closure.Returns!, last, given));
+                // A test of such a value may find out what it is, so its branches are left alone.
+                case "if" when form.Count is 3 or 4:
+                    return Mentions(form[1], theirs) ? [] : form.Skip(2).SelectMany(branch => Ends(branch, theirs));
+                case "do":
+                    return Ends(form[form.Count - 1], theirs);
+                case "let" when form.Count > 2 && BindingList.Items(form[1]) is { } bindings:
+                    var inner = new HashSet<string>(theirs);
+                    for (var i = 0; i + 1 < bindings.Count; i += 2)
+                    {
+                        var held = Mentions(bindings[i + 1], inner);
+                        foreach (var name in Destructuring.Names(bindings[i]))
+                            if (held) inner.Add(name.Name);
+                            else inner.Remove(name.Name);
+                    }
+
+                    return Ends(form[form.Count - 1], inner);
+                default:
+                    return [(code, theirs)];
             }
+        }
+
+        private static bool Mentions(SExprBase code, HashSet<string> names) => code switch
+        {
+            Symbol symbol => names.Contains(symbol.Name),
+            List list => list.Any(part => Mentions(part, names)),
+            _ => BindingList.Items(code) is { } items ? items.Any(part => Mentions(part, names))
+                : code is MapValue or SetValue
+        };
+
+        // The type of what is not written out, where it is one that a value of a type variable cannot have.
+        private TypeExpr? Given(SExprBase code, HashSet<string> theirs)
+        {
+            if (code is Symbol && Context.DeclaredAs(code) is { } declared) return declared.Type;
+            // A call that is given such a value may give it back, whatever is worked out of it.
+            if (Mentions(code, theirs)
+                && !(code is List { First: Symbol { Name: "str" or "format" or "count" } maker } && TypeSource.IsLanguage(maker)))
+                return null;
+            var type = KnownAs(code)?.Type;
+            return type is null || type.Equals(TypeExpr.Nil) || type is NamedType { Name: "Nothing" } ? null : type;
         }
 
         private void CheckWritten()
