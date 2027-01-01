@@ -10,6 +10,7 @@ internal sealed partial class Server
         _requests["textDocument/documentSymbol"] = parameters => WithFlowSymbols(
             TextOf(parameters), FormsFor(UriOf(parameters)));
         _requests["textDocument/definition"] = Definition;
+        _requests["textDocument/typeDefinition"] = TypeDefinition;
         _requests["textDocument/references"] = References;
         _requests["textDocument/documentHighlight"] = DocumentHighlight;
         _requests["textDocument/prepareRename"] = PrepareRename;

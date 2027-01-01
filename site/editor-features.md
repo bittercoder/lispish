@@ -41,6 +41,8 @@ depends on which of these features your editor supports.
   and for a [protocol](protocols.md)'s function its parameters and which protocol it's in.
 - **Go to definition**, **find references** and highlighting respect scope, so a local and a global with the same name
   are told apart. Quoted text isn't searched, and .NET members aren't followed.
+- **Go to type definition** goes from a value to where its type is declared. In `(defn area [(s :type Shape)] s)`,
+  it goes from `s` to the `defunion` of `Shape`. The type can be declared or inferred.
 - **Outline** lists a file's definitions. **Symbol search** covers the workspace and finds names that contain your
   letters in order.
 - **Reference counts** appear above definitions. In VS Code, click one to list the references.
