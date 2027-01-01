@@ -87,12 +87,12 @@
                (let [left (%assume Seq items)
                      out (%assume Map found)]
                  (cond (empty? left) out
-                     (not (any? (fn [o] (equals o (first left))) allowed))
-                     (%unknown-option who (first left) allowed
-                                      (new System.ArgumentException (str who ": unknown option " (pr-str (first left)))))
-                     (equals (first left) :keep-open) (self self (rest left) (assoc out :keep-open true))
-                     (empty? (rest left)) (throw (new System.ArgumentException (str who ": " (first left) " needs a value")))
-                     true (self self (drop 2 left) (assoc out (first left) (second left))))))]
+                       (not (any? (fn [o] (equals o (first left))) allowed))
+                       (%unknown-option who (first left) allowed
+                                        (new System.ArgumentException (str who ": unknown option " (pr-str (first left)))))
+                       (equals (first left) :keep-open) (self self (rest left) (assoc out :keep-open true))
+                       (empty? (rest left)) (throw (new System.ArgumentException (str who ": " (first left) " needs a value")))
+                       true (self self (drop 2 left) (assoc out (first left) (second left))))))]
     (step step options {})))
 
 ; The arguments of a tap after the mult or pub: an optional channel to use, then options. Gives {:ch ch :keep-open bool :gone ...}.

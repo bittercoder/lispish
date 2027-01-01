@@ -37,11 +37,11 @@
         build (fn [left]
                 (let [remaining (%assume Seq left)]
                   (cond (empty? remaining)
-                      `(throw (new NoMatchingClause
-                                   (System.String:Concat "case: no clause matches " (pr-str ~value))
-                                   ~value))
-                      (empty? (rest remaining)) (first remaining)
-                      :else `(if ~(test (first remaining))
+                        `(throw (new NoMatchingClause
+                                     (System.String:Concat "case: no clause matches " (pr-str ~value))
+                                     ~value))
+                        (empty? (rest remaining)) (first remaining)
+                        :else `(if ~(test (first remaining))
                                    ~(second remaining)
                                    ~(build (rest (rest remaining)))))))]
     `(let [~value ~x] ~(build clauses))))
