@@ -58,10 +58,12 @@ internal static partial class DotNet
             Explain = where =>
             {
                 var (hint, near) = MemberHint(type, name, isStatic);
+                // A static member is written after its type's .NET name.
+                var shown = isStatic ? NameOf(type) : Blamed.TypeName(type);
                 return new Diagnostic("Unknown member")
                 {
-                    Primary = new Label(default, $"{Blamed.TypeName(type)} has no {name}"),
-                    Text = $"{Blamed.TypeName(type)} has no public {(isStatic ? "static" : "instance")} member named {name}.",
+                    Primary = new Label(default, $"{shown} has no {name}"),
+                    Text = $"{shown} has no public {(isStatic ? "static" : "instance")} member named {name}.",
                     Hint = hint,
                     Fixes = FixEdits.Renames(where, name, near)
                 };

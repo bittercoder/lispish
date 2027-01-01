@@ -74,7 +74,9 @@ public abstract partial class TypeExpr
         if (Atom is not { } atom || Module is not { Length: > 0 } module) return written;
         var name = Unnumbered(atom.Name);
         if (!names.Modules.TryAdd(name, module) && names.Modules[name] != module) names.Shared.Add(name);
-        if (!names.Qualify || !names.Shared.Contains(name)) return written;
+        // A name that deftype gave is not the module's to qualify.
+        if (!names.Qualify || !names.Shared.Contains(name)
+            || Spelling.Alias is { } alias && alias != name && !alias.StartsWith('(')) return written;
         return written.StartsWith('(') ? $"({module}/{written[1..]}" : $"{module}/{written}";
     }
 

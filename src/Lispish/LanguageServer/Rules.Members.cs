@@ -29,6 +29,16 @@ internal sealed partial class Server
                 case Symbol symbol:
                     JudgeChain(symbol, 0);
                     break;
+                case List { IsEmpty: false, First: Symbol { Name: "quote" or "quasiquote" } }:
+                    break;
+                // What is threaded through a step is not written in it, so how many it is given isn't known here.
+                case List { IsEmpty: false, First: Symbol { Name: var threading } } list
+                    when threading == "doto" || threading.Contains("->", StringComparison.Ordinal):
+                    for (var i = 1; i < list.Count; i++)
+                        if (i == 1 || list[i] is not (Symbol or List)) JudgeChains(list[i], steps);
+                        else if (list[i] is List step)
+                            foreach (var item in step.Skip(1)) JudgeChains(item, steps);
+                    break;
                 case List { IsEmpty: false } list:
                     // A step of -> is given one more argument than is written in it.
                     if (list.First is Symbol head && !steps.Contains(list)) JudgeChain(head, list.Count - 1);

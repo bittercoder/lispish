@@ -81,6 +81,9 @@ public class KnownMemberTests
     [InlineData("(defn f [s] s.Nope)")]
     [InlineData("(def s 1)\n(defn f [] 's.Nope)")]
     [InlineData("(defrecord r [(name :type String)])\n(defn f [(x :type r)] x.name x.name.Length)")]
+    [InlineData("(def s \"abc\")\n(-> \"a\" (s.Contains))\n(-> \"a\" s.Contains)")]
+    [InlineData("(def s \"x\")\n(def s.size 3)\n(println s.size)")]
+    [InlineData("(def config \"c\")\n(println 'config.name)")]
     public void WhatMayRunIsLeft(string code)
     {
         Assert.DoesNotContain(Check(code), m => m.Contains("member") || m.Contains("argument") || m.Contains("method"));

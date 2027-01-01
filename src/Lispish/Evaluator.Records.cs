@@ -218,7 +218,7 @@ public sealed partial class Evaluator
     private Type? RecordClass(string name, Environment env) =>
         env.TryLookupType(name, out var record) ? record.ClrType()
         : FindUnion(name, env) is { } union
-          && (env.LookupDeclaration(name) is not null || env.TryLookup(name + "?", out _)) ? ClassOf(union)
+          && (env.LookupDeclaration(name) is { Kind: TypeDefKind.Sum } || env.TryLookup(name + "?", out _)) ? ClassOf(union)
         : null;
 
     private readonly ConcurrentDictionary<Type, string> _recordClassNames = new();
@@ -228,7 +228,10 @@ public sealed partial class Evaluator
     {
         if (!TypeNames.TrySplitGeneric(written, out _, out var arguments)) return null;
         var name = WithoutTypeArguments(written);
-        var key = FindUnion(name, env) is { } union ? (union.Space ?? "", union.Name) : (env.ModuleName ?? "", name);
+        var key = (env.ModuleName ?? "", name);
+        // The module's own union of the name comes first, which has no class yet while it is being declared.
+        if (!_genericUnions.ContainsKey(key) && !_pendingUnions.ContainsKey(key) && FindUnion(name, env) is { } union)
+            key = (union.Space ?? "", union.Name);
         return _genericUnions.TryGetValue(key, out var variables)
                && variables.Count == arguments.Count
                && arguments.All(a => NamesAType(a, env))

@@ -180,7 +180,10 @@ internal sealed partial class Server
         {
             if (Imports is not { } imports || symbol.Package is not null || !Evaluator.MayBeChain(symbol)
                 || Evaluator.DotParts(symbol.Name.TrimStart('?')) is not { Count: > 1 } parts
-                || _reassigned.Contains(parts[0].Text))
+                || _reassigned.Contains(parts[0].Text)
+                // A name that is itself defined is that, as it is to the run.
+                || file.Named(symbol.Name).Any()
+                || symbol.Position.IsKnown && resolver.Resolve(_index.Offset(symbol.Position)) is { Declaration: not null })
                 return null;
             var type = KnownAs(new Symbol(parts[0].Text) { Position = symbol.Position })?.Type;
             var mayBeNil = false;
