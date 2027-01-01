@@ -2,30 +2,30 @@
 
 (defn identity
   "Gives x."
-  [x]
+  [x] :returns Any
   x)
 
 ; A function that gives x whatever it is called with.
 (defn constantly
   "Makes a function that gives x whatever it is called with."
-  [x]
+  [x] :returns Function
   (fn [& ignored] x))
 
 ; The opposite of a predicate.
 (defn complement
   "Makes a function that gives the opposite of what f gives."
-  [f]
+  [f] :returns Function
   (check-arg f (%function? f) "a function")
-  (fn [& args] (not (apply f args))))
+  (fn [& args] (if (apply f args) false true)))
 
 ; ((comp f g) x) is (f (g x)).
 (defn comp
   "Makes a function from functions: ((comp f g) x) is (f (g x))."
-  [& fs]
+  [& fs] :returns Function
   (%check-each fs f (%function? f) "a function")
   (%comp fs))
 
-(defn %comp [fs]
+(defn %comp [(fs :type (Seq Function))] :returns Function
   (cond (empty? fs) identity
         (empty? (rest fs)) (first fs)
         :else (let [f (first fs)
@@ -35,6 +35,6 @@
 ; f with its first arguments already given.
 (defn partial
   "Makes f with its first arguments already given."
-  [f & given]
+  [f & given] :returns Function
   (check-arg f (%function? f) "a function")
   (fn [& args] (apply f `(~@given ~@args))))

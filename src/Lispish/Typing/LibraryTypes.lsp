@@ -117,7 +117,7 @@
 (nth [coll Any index Any not-found Any])
 (sort [x Any more (or Seq nil)] (or Seq nil))
 (sort-by [key Function x Any more (or Seq nil)] (or Seq nil))
-(cached-seq [coll Any])
+(cached-seq [coll Any] (or (Seq Any) nil))
 
 ; functions
 (apply [f Function args Any])

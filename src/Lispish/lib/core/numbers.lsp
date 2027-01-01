@@ -33,7 +33,7 @@
 ; Division that drops the fraction, towards zero.
 (defn quot
   "Division that drops the fraction, towards zero."
-  [a b]
+  [a b] :returns Number
   (check-on-error b (number? b) "a number"
                   (check-on-error a (number? a) "a number"
                                   (if (and (integer? a) (integer? b))

@@ -1,6 +1,6 @@
 ; What goes with dosync, which is a special form of its own.
 
-(defn %after-clause? [form]
+(defn %after-clause? [(form :type Any)] :returns Boolean
   (and (list? form) (not (empty? form)) (symbol? (first form)) (equals (str (first form)) "after")))
 
 (defmacro or-else [branch other & more]
@@ -17,7 +17,7 @@ as the last branch runs if it is still waiting after that long."
                        "branches after this would never be tried"
                        "Move it to the end, as in (or-else (take-one a) (after 1000 :none)).")))
     (if timed?
-        (let [clause (last all)]
+        (let [clause (expect (Seq Any) (last all))]
           (when (< (count clause) 2)
             (%syntax-error clause "Missing timeout" "or-else: after expects (after milliseconds body...)"
                            "this after says nothing of how long to wait"
@@ -35,7 +35,7 @@ async functions wait on trefs. It takes :isolation :snapshot or :serializable fi
      (%watch "dosync-async"
              (%dosync-until (fn [] "%helper" nil (dosync ~@body)) ~(%dosync-snapshot? "dosync-async" body)))))
 
-(defn-async %dosync-until [body snapshot]
+(defn-async %dosync-until [body snapshot] :returns Any
   (loop [deadlines nil]
     (let [[changed result later] (%attempt-dosync body deadlines snapshot)]
       (if (some? changed)
