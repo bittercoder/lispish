@@ -8,7 +8,7 @@ a rule is an error. Here `require` says that `path` is needed when `source` is `
 and `url`:
 
 ```lisp
-(defn fetch [&key (source :net) path url]
+(defn fetch [&key (source :net) (path :type (or String nil)) (url :type (or String nil))]
   "Reads from the network or a file."
   (declare (require path :when source :file)
            (at-most-one path url))

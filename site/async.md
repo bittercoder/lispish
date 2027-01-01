@@ -4,7 +4,7 @@
 `fn-async` creates one without a name.
 
 ```lisp
-(defn-async later [ms value]
+(defn-async later [(ms :type Integer) (value :type String)] :returns String
   (await (System.Threading.Tasks.Task:Delay ms))
   value)
 
@@ -16,7 +16,7 @@ A call runs the function up to the first task it has to wait for, then returns a
 things at once, call them all and then await them.
 
 ```lisp
-(defn-async later [ms value]
+(defn-async later [(ms :type Integer) (value :type Integer)] :returns Integer
   (await (System.Threading.Tasks.Task:Delay ms))
   value)
 
@@ -41,7 +41,7 @@ A task that failed or was cancelled throws at the `await`. Catch it with `try`, 
   (await (System.Threading.Tasks.Task:Delay 10))
   (throw (new System.InvalidOperationException "no")))
 
-(defn-async safe []
+(defn-async safe [] :returns Integer
   (try (await (fail))
        (catch System.InvalidOperationException e -1)))
 
@@ -103,7 +103,7 @@ To run them all at once, start the tasks first. `map` is lazy, so use `(apply li
 the first `await`.
 
 ```lisp
-(defn-async later [ms value]
+(defn-async later [(ms :type Integer) (value :type Integer)] :returns Integer
   (await (System.Threading.Tasks.Task:Delay ms))
   value)
 
@@ -124,7 +124,7 @@ A `catch` pattern can't use `await`. Neither can forms that don't evaluate their
 async function uses no stack and builds no chain of tasks. Such recursion can go on forever.
 
 ```lisp
-(defn-async count-down [n]
+(defn-async count-down [(n :type Integer)] :returns Keyword
   (if (= n 0)
       :done
       (await (count-down (- n 1)))))
@@ -154,7 +154,7 @@ The macro can then write a `fn-async` instead.
          (f#)
          (f#))))
 
-(defn-async greet []
+(defn-async greet [] :returns Any
   (twice
     (await (System.Threading.Tasks.Task:Delay 10))
     (System.Console:WriteLine "hello")))

@@ -22,7 +22,7 @@ Write `(Type name)` to match a case type and name the value.
 ```lisp
 (defunion IntOrText long string)
 
-(defn size [u]
+(defn size [(u :type IntOrText)] :returns Integer
   (match u
     (long n) n
     (string s) (count s)))

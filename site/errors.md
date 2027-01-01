@@ -13,7 +13,7 @@ Lispish errors are .NET exceptions, as in C#. You can throw any .NET exception o
 example, `when` runs the `throw` only if `amount` is more than `balance`.
 
 ```lisp
-(defn withdraw [balance amount]
+(defn withdraw [(balance :type Number) (amount :type Number)]
   (when (> amount balance)
     (throw (new System.InvalidOperationException "Not enough money")))
   (- balance amount))
@@ -49,7 +49,7 @@ You can write several `catch` clauses. The first that matches wins, so put speci
 matches any of several types.
 
 ```lisp
-(defn attempt [text]
+(defn attempt [(text :type String)] :returns Any
   (try (/ 100 (System.Int32:Parse text))
     (catch System.DivideByZeroException e "zero")
     (catch (or System.FormatException System.OverflowException) e "not a number")

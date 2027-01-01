@@ -68,11 +68,11 @@ you show replaces the last. This redraws the totals as [batches of rows](frames-
 (require lispish.frames :as f)
 (def orders (to-chan (list {:fruit "apple" :units 3} {:fruit "pear" :units 1}
                            {:fruit "apple" :units 2} {:fruit "fig" :units 5})))
-(defn totals [frame] (f/agg (f/group-by frame :fruit) :units (sum :units)))
+(defn totals [(frame :type Frame)] (f/agg (f/group-by frame :fruit) :units (sum :units)))
 
 (def seen (atom (f/columns)))
 (doseq-chan [batch (f/batch 2 orders)]
-  (let [now (swap! seen (fn [so-far] (totals (f/append so-far batch))))]
+  (let [now (swap! seen (fn [so-far] (totals (f/append so-far (expect Frame batch)))))]
     (display! (update-display "totals" (f/bar now :x :fruit :y :units :height 260)))))
 ```
 

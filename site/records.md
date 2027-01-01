@@ -126,7 +126,7 @@ The class is what C# calls a sealed record. It has value equality, `==`, `Decons
 json
 ;=> "[{\"Paint\":1,\"Name\":\"Bo\"}]"
 (def type (.MakeArrayType (.GetType (cast object (car :red "")))))
-(first (System.Text.Json.JsonSerializer:Deserialize json type))
+(first (expect System.Array (System.Text.Json.JsonSerializer:Deserialize json type)))
 ;=> #<car :paint :green :name "Bo">
 ```
 

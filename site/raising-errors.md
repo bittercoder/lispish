@@ -4,7 +4,7 @@
 underlines what the caller wrote for it, even in another file.
 
 ```lisp
-(defn withdraw [balance amount]
+(defn withdraw [(balance :type Number) (amount :type Number)]
   (check-arg amount (> amount 0) "a positive number")
   (- balance amount))
 
@@ -36,7 +36,7 @@ If `withdraw` were in a module, the underline would still be in the caller's fil
 ;; bank.lsp
 (module bank (export withdraw))
 
-(defn withdraw [balance amount]
+(defn withdraw [(balance :type Number) (amount :type Number)]
   (check-arg amount (> amount 0) "a positive number")
   (- balance amount))
 ```
@@ -85,7 +85,7 @@ over it and takes the same options. The message can be `nil`, to have one made f
 | `:confidence level` | `:certain`, `:likely` (the default) or `:suggestion`, for a single fix |
 
 ```lisp
-(defn area [shape]
+(defn area [(shape :type Keyword)] :returns Integer
   (case shape
     :square 1
     (raise-error "Unknown shape" :blame shape :hint "Try :square.")))
@@ -98,7 +98,7 @@ over it and takes the same options. The message can be `nil`, to have one made f
 ```lisp
 (defexception OutOfRange [Limit])
 
-(defn roll [sides]
+(defn roll [(sides :type Integer)]
   (check-arg sides (< sides 100) "less than 100"
     :exception (new OutOfRange "Too many sides" 100))
   sides)
@@ -111,7 +111,7 @@ over it and takes the same options. The message can be `nil`, to have one made f
 A **fix** is shown as your line with the new code in place of the argument. Give the code as a string.
 
 ```lisp
-(defn set-volume [level]
+(defn set-volume [(level :type Integer)]
   (check-arg level (<= level 10) "a number from 0 to 10" :fix "10")
   level)
 
@@ -167,6 +167,7 @@ A `raise-error` or `throw` in a macro that blames nothing is shown at the call o
 expression fails. Use it where the test costs too much to run every time, as `get`, `has?` and `put!` do.
 
 ```lisp
+(language :types :loose)   ; the check is on a value that could be anything
 (defn double-it [n]
   (check-on-error n (instance? (typeof System.Int64) n) "a whole number"
     (* 2 n)))

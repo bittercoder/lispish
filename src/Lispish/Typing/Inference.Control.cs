@@ -188,6 +188,9 @@ internal sealed partial class Inference
             case "quote" when parts.Length == 2:
                 result = Quoted(parts[1]);
                 return true;
+            case "flow" or "pipeline" when parts.Length > 1:
+                result = new(new NamedType("Map"), "a flow is a map");
+                return true;
             case "do":
                 result = Last(parts[1..]);
                 return true;
@@ -245,8 +248,12 @@ internal sealed partial class Inference
                 result = awaited;
                 return true;
             // Each gives a list of maps that describe what was asked about.
-            case "check" or "unknowns" or "strict-check" or "signature":
+            case "check" or "unknowns" or "strict-check" or "signature" or "explain":
                 result = new(new NamedType("List", new NamedType("Map")));
+                return true;
+            // Its items are records of .NET's and of the program's types, which are not maps.
+            case "types":
+                result = new(new NamedType("List", TypeExpr.Any));
                 return true;
             case "deref" when parts is [_, Symbol cell] && CellOf(cell) is { } held:
                 result = held;
@@ -324,10 +331,22 @@ internal sealed partial class Inference
 
                 var rest = Array.FindIndex(vector.Items.ToArray(), item => item is Symbol { Name: "&" });
                 if (rest >= 0 && rest + 1 < vector.Items.Length && vector.Items[rest + 1] is not MapValue)
-                    BindPattern(vector.Items[rest + 1], () => given() is not { } whole ? null : RestOf(whole), bind);
+                    BindPattern(vector.Items[rest + 1], Rest(given), bind);
                 break;
             case MapValue map:
                 BindMapPattern(map, given, bind);
+                break;
+            case List { IsEmpty: false, First: Symbol { Name: "list" } } listed:
+                var taken = listed.Rest.ToArray();
+                var from = Array.FindIndex(taken, item => item is Symbol { Name: "&" });
+                for (var i = 0; i < (from < 0 ? taken.Length : from); i++)
+                {
+                    var at = i;
+                    BindPattern(taken[i], () => given() is not { } whole ? null : ItemOf(whole, at), bind);
+                }
+
+                if (from >= 0 && from + 1 < taken.Length)
+                    BindPattern(taken[from + 1], Rest(given), bind);
                 break;
             case List { IsEmpty: false, First: Symbol } record when RecordOf(record) is { } type:
                 var parts = record.Rest.ToArray();
@@ -344,7 +363,22 @@ internal sealed partial class Inference
                 }
 
                 break;
+            // A type pattern binds a value of the type that it names.
+            case List { Count: 2, First: Symbol named } typed when PatternTypeName(named.Name) is { } of:
+                BindPattern(typed[1], () => new(new NamedType(of), $"the pattern takes a {of}"), bind);
+                break;
         }
+    }
+
+    // What & takes is a sequence, whatever is not known of its items.
+    private static Func<Inferred?> Rest(Func<Inferred?> given) =>
+        () => (given() is { } whole ? RestOf(whole) : null) ?? new(new NamedType("List", TypeExpr.Any));
+
+    // Read by name, as reading it as a written type would advise on how it is spelled.
+    private static string? PatternTypeName(string head)
+    {
+        var name = head == "double" ? "Double" : TypeSyntax.Canonical(head);
+        return name != head || BuiltInType.All.ContainsKey(head) ? name : null;
     }
 
     // The type of each item that walking a value gives, or of the item at a place.

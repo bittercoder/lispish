@@ -77,7 +77,7 @@ A form with a body, such as `defn`, `let`, `when`, `fn` or `defclass`, indents t
 such as the bindings of a `let`, lines up under its first item.
 
 ```lisp
-(defn sum-to [n]
+(defn sum-to [(n :type Integer)] :returns Integer
   (let [previous (- n 1)
         rest (if (= n 0) 0 (sum-to previous))]
     (+ n rest)))

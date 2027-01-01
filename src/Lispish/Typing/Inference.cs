@@ -101,7 +101,7 @@ internal sealed partial class Inference(ITypeSource source)
     public void Bind(int declaration, Func<Inferred?> type) => _bindings[declaration] = type;
 
     public void BindValue(int declaration, Symbol name, SExprBase value) => Bind(declaration, () =>
-        TypeOf(value) is not { } found
+        (KeptTask(value) ?? TypeOf(value)) is not { } found
             ? null
             // What a test has found a name to be is not widened again.
             : found with
@@ -109,6 +109,13 @@ internal sealed partial class Inference(ITypeSource source)
                 Type = value is Symbol tested && Narrows(tested) ? found.Type : SumTypes.Widened(found.Type),
                 Why = found.Why ?? $"{name.Name} is {Said(value)}"
             });
+
+    // A call that is kept is a task of what the function says it returns. Where the call is a result instead, an async
+    // function gives what the task holds, so TypeOf says nothing of it.
+    private Inferred? KeptTask(SExprBase value) =>
+        value is List { First: Symbol head } && Awaited(head) is { } held
+            ? held with { Type = new NamedType(TypeNames.Task, held.Type), Why = $"{head.Name} returns a task" }
+            : null;
 
     // The names that were worked out, with where each is declared.
     public IEnumerable<(int Declaration, TypeExpr Type)> Bound()
@@ -587,7 +594,10 @@ internal sealed partial class Inference(ITypeSource source)
     public Inferred? ParameterOf(List call, int argument, int parameter)
     {
         var arguments = call.Rest.ToArray();
-        if (call.First is not Symbol head || source.CalleeOf(head) is not { } callee) return null;
+        if (call.First is not Symbol head) return null;
+        if (argument == 1 && head.Name is "swap!" or "commute!" or "send" or "send-off" && source.IsLanguage(head))
+            return GivenByCell(arguments, parameter);
+        if (source.CalleeOf(head) is not { } callee) return null;
         var parameters = callee switch
         {
             Callable.Program { Closure: var closure } => ParametersOf(closure),
@@ -609,6 +619,19 @@ internal sealed partial class Inference(ITypeSource source)
         if (parameter >= types.Count || types[parameter].Equals(TypeExpr.Any)) return null;
         var items = arguments.Length > argument + 1 ? $", an item of {Said(arguments[^1])}" : "";
         return new(types[parameter], $"this is {Article(Unify.Show(types[parameter]))}{items}", origin?.At ?? default);
+    }
+
+    // The function that swap! or send is given takes what the cell holds, then the further arguments.
+    private Inferred? GivenByCell(SExprBase[] arguments, int parameter)
+    {
+        if (parameter > 0)
+            return parameter + 1 < arguments.Length && TypeOf(arguments[parameter + 1]) is { } further
+                ? further with { Type = SumTypes.Widened(further.Type) }
+                : null;
+        var target = arguments[0];
+        if (DeclaredHeld(target) is { } held)
+            return held with { Why = $"{Said(target)} holds {Unify.Show(held.Type)}" };
+        return target is Symbol name ? CellOf(name) : null;
     }
 
     private Inferred? ResultOf(string caller, SExprBase written, List<TypeExpr> given, Inferred? origin, List call,

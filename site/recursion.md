@@ -66,7 +66,7 @@ A call is in **tail position** when it's the last thing a function does. A tail 
 any number of times.
 
 ```lisp
-(defn sum-to [n total]
+(defn sum-to [(n :type Integer) (total :type Integer)] :returns Integer
   (if (= n 0)
       total
       (sum-to (- n 1) (+ total n))))
@@ -88,7 +88,7 @@ In this version of `sum-to`, the addition happens after the recursive call retur
 one, so it isn't a tail call.
 
 ```lisp
-(defn sum-to [n]
+(defn sum-to [(n :type Integer)] :returns Integer
   (if (= n 0)
       0
       (+ n (sum-to (- n 1)))))
@@ -112,12 +112,12 @@ You can catch both errors, but it's usually better to avoid them. Carry a runnin
 sequence function such as `apply` or [`reduce`](sequences.md#folding-ranges-and-joining).
 
 ```lisp
-(defn length-of [items so-far]
+(defn length-of [(items :type (Seq Integer)) (so-far :type Integer)] :returns Integer
   (if (empty? items)
       so-far
       (length-of (rest items) (+ so-far 1))))
 
-(length-of (apply list (System.Linq.Enumerable:Range 1 5000)) 0)
+(length-of (range 1 5001) 0)
 ;=> 5000
 ```
 
