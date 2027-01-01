@@ -60,8 +60,11 @@ internal interface ITypeSource
 
     void Report(string message, SourcePosition at, string label, Inferred origin, string hint);
 
-    // What only strict mode asks.
-    void ReportStrict(string message, SourcePosition at, string label, Inferred origin, string hint);
+    // Whether a type given where another is taken is to be reported.
+    bool Refuses(SExprBase site, TypeExpr given, TypeExpr wanted);
+
+    // A key that some cases of a union do not have.
+    void MayLackKey(string message, SourcePosition at, string label, Inferred origin, string hint);
 }
 
 // The types of code that declares none, worked out on demand: from literals, what is declared, what functions return and
@@ -476,7 +479,7 @@ internal sealed partial class Inference(ITypeSource source)
             }
 
             var asked = bindings.Apply(function.Result);
-            if (!Unify.HasVariables(function.Result) && Relations.Refuses(gave.Type, function.Result))
+            if (!Unify.HasVariables(function.Result) && Refuses(arguments[i], gave.Type, function.Result))
                 Report(
                     $"{name}: {parameters[i].Name} must give {Unify.Show(asked)}, but {Said(arguments[i])} gives {Unify.Show(gave.Type)}",
                     PositionOf(arguments[i], call), $"this gives {Unify.Show(gave.Type)}", gave,
@@ -575,13 +578,13 @@ internal sealed partial class Inference(ITypeSource source)
             if (parameters[i] is not List annotated || !TypeSyntax.IsAnnotated(annotated)
                 || source.ReadType(TypeSyntax.Split(annotated).Type, []) is not { } type)
                 continue;
-            ReportGiven(caller, "the fn", type, given[i], origin, annotated.Position);
+            ReportGiven(caller, "the fn", annotated, type, given[i], origin, annotated.Position);
         }
     }
 
-    private void ReportGiven(string caller, string called, TypeExpr type, TypeExpr given, Inferred? origin, SourcePosition at)
+    private void ReportGiven(string caller, string called, SExprBase site, TypeExpr type, TypeExpr given, Inferred? origin, SourcePosition at)
     {
-        if (Unify.HasVariables(type) || !Relations.Refuses(given, type)) return;
+        if (Unify.HasVariables(type) || !Refuses(site, given, type)) return;
         Report(
             $"{caller}: {called} takes {Article(Unify.Show(type))}, but is given {Article(Unify.Show(given))}",
             at, "this is called with each item", new Inferred(given, origin?.Why, origin?.At ?? default),
@@ -610,7 +613,7 @@ internal sealed partial class Inference(ITypeSource source)
             if (parameter?.Type is not { } type) continue;
             var from = new Inferred(given[i], origin?.Why, origin?.At ?? default);
             if (callee is Callable.Program)
-                ReportGiven(caller, name.Name, type, given[i], origin, PositionOf(name, call));
+                ReportGiven(caller, name.Name, name, type, given[i], origin, PositionOf(name, call));
             bindings.Match(type, given[i], from);
         }
 
@@ -651,7 +654,7 @@ internal sealed partial class Inference(ITypeSource source)
                             ? "None of its cases has keys."
                             : $"Its cases have {Suggest.Join([.. all.Select(f => ":" + f)], "and")}."));
                 else
-                    ReportStrict(message, at, $"{said} may be {Article(lacking[0].Name)}, which has no :{key.Name}",
+                    MayLackKey(message, at, $"{said} may be {Article(lacking[0].Name)}, which has no :{key.Name}",
                         target, hint ?? $"Take {said} apart with match, or ask with {lacking[0].Name}? first.");
             }
 

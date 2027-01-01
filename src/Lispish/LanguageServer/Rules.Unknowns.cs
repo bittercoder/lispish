@@ -11,7 +11,7 @@ internal sealed partial class Server
 
         public override void Run()
         {
-            if (!Strict) return;
+            if (!Policy.Asks(Question.UnknownValue)) return;
             var forms = Context.Judged.Where(j => !j.HeadIsLocal && !Context.Skipped.Holds(j.Span))
                 .Select(j => (j.Form, j.IsStep)).ToList();
             CollectBare(forms);

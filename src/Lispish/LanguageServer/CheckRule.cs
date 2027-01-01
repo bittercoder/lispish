@@ -26,7 +26,11 @@ internal sealed partial class Server
 
         protected Spans Opaque => context.Opaque;
 
-        protected bool Strict => context.Strict;
+        protected Policy Policy => context.Policy;
+
+        // The error of what is given for a parameter or result that is declared, or null.
+        protected EvalException? Unfit(string function, DeclaredParameter declared, SExprBase given, List call) =>
+            Evaluator.Unfit(function, declared, given, call, KnownAs, TypeSource.IsLanguage, context.Judgements);
 
         protected TypeSource TypeSource => context.TypeSource;
 

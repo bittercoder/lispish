@@ -53,7 +53,7 @@ internal sealed partial class Server
                     else if (TypeSyntax.IsLiteral(test) && test is not BooleanValue)
                         Report(Evaluator.NotCondition(test, test, form));
                     else if (test is Symbol or List { IsEmpty: false, First: KeywordValue } && KnownAs(test) is { } tested
-                             && Relations.Refuses(tested.Type, new NamedType("Boolean")))
+                             && Context.Judgements.Reports(test, tested.Type, new NamedType("Boolean")))
                         Report(Evaluator.NotConditionType(test, form, tested));
             }
         }
@@ -83,6 +83,7 @@ internal sealed partial class Server
         public override void Run()
         {
             var starts = new Lazy<Dictionary<int, (Symbol Name, SExprBase Value)>>(Starts);
+            var changes = Policy.Asks(Question.ChangedType);
             foreach (var (form, headIsLocal, _, span) in Judged)
             {
                 if (headIsLocal || Skipped.Holds(span) || Thrown.Holds(span)
@@ -96,7 +97,7 @@ internal sealed partial class Server
                     JudgeDeclared(assigned, form, takesNil: false);
                 else if (Context.AssignedAt.TryGetValue(at, out var member))
                     JudgeDeclared(member.Declared, form, member.TakesNil);
-                else if (Strict && starts.Value.TryGetValue(at, out var start))
+                else if (changes && starts.Value.TryGetValue(at, out var start))
                     JudgeStarted(target, start, form);
             }
 
@@ -104,14 +105,14 @@ internal sealed partial class Server
                 if (form[2].Position.IsKnown && !Thrown.Holds(new TextRange(Index.Offset(form[2].Position), Index.Offset(form[2].Position)))
                     // A name that is defined twice may be declared another type each time.
                     && Context.DeclaredAt.GetValueOrDefault(Index.Offset(name.Position)) is { } defined
-                    && Evaluator.Unfit("def", defined, form[2], form, KnownAs, TypeSource.IsLanguage) is { } wrong)
+                    && Unfit("def", defined, form[2], form) is { } wrong)
                     Report(wrong);
         }
 
         private void JudgeDeclared(DeclaredParameter declared, List form, bool takesNil)
         {
             if (takesNil && KnownAs(form[2])?.Type.Equals(TypeExpr.Nil) == true) return;
-            if (Evaluator.Unfit("set!", declared, form[2], form, KnownAs, TypeSource.IsLanguage) is { } refused) Report(refused);
+            if (Unfit("set!", declared, form[2], form) is { } refused) Report(refused);
         }
 
         private static bool HoldsNil(TypeExpr type) =>
@@ -232,20 +233,19 @@ internal sealed partial class Server
         {
             foreach (var (closure, form, last) in Context.WrittenResults)
                 if (last.Position.IsKnown && !Thrown.Holds(new TextRange(Index.Offset(last.Position), Index.Offset(last.Position)))
-                    && Evaluator.Unfit(closure.Name ?? "the function", closure.Returns!, last, form, KnownAs, TypeSource.IsLanguage) is { } wrong)
+                    && Unfit(closure.Name ?? "the function", closure.Returns!, last, form) is { } wrong)
                     Report(wrong);
         }
 
         private void CheckBranches()
         {
             // In a match on a declared (Expr T), each case that says what it makes says what T is in its branch.
-            if (Strict)
+            if (Policy.Asks(Question.ResultOfBranch))
                 foreach (var (closure, form, last) in Context.VariableResults)
                     foreach (var (code, said) in BranchResults(closure, last))
                         if (code.Position.IsKnown && !Thrown.Holds(new TextRange(Index.Offset(code.Position), Index.Offset(code.Position)))
-                            && Evaluator.Unfit(closure.Name ?? "the function",
-                                new DeclaredParameter("the result", said, Unify.Show(said), closure.Returns!.At), code, form,
-                                KnownAs, TypeSource.IsLanguage) is { } wrong)
+                            && Unfit(closure.Name ?? "the function",
+                                new DeclaredParameter("the result", said, Unify.Show(said), closure.Returns!.At), code, form) is { } wrong)
                             Report(wrong);
         }
 
@@ -280,10 +280,9 @@ internal sealed partial class Server
                     // What a void member's body gives is dropped.
                     || meant is NamedType { Name: "void" }
                     // .NET takes nil for a reference.
-                    || KnownAs(last) is { } given && (given.Type.Equals(TypeExpr.Nil) || !Relations.Refuses(given.Type, meant)))
+                    || KnownAs(last) is { } given && (given.Type.Equals(TypeExpr.Nil) || !Context.Judgements.Reports(last, given.Type, meant)))
                     continue;
-                if (Evaluator.Unfit(member.Name, new DeclaredParameter(Evaluator.TheResult, meant, Unify.Show(meant), member.ReturnsElsewhere ? default : at), last, member.Written,
-                        KnownAs, TypeSource.IsLanguage) is { } wrong)
+                if (Unfit(member.Name, new DeclaredParameter(Evaluator.TheResult, meant, Unify.Show(meant), member.ReturnsElsewhere ? default : at), last, member.Written) is { } wrong)
                     Report(wrong);
             }
         }
@@ -300,8 +299,7 @@ internal sealed partial class Server
                 if (headIsLocal || Skipped.Holds(span) || Thrown.Holds(span) || form.First is not Symbol head) continue;
                 var tests = TypeSource.IsLanguage(head) && ReadsAValue.Contains(head.Name);
                 foreach (var (code, part, type) in Inference.Expected(form))
-                    if (!(tests && type is NamedType { Name: "Boolean" }) && Evaluator.Unfit(head.Name, new DeclaredParameter(part, type, Unify.Show(type), default), code, form,
-                            KnownAs, TypeSource.IsLanguage) is { } wrong)
+                    if (!(tests && type is NamedType { Name: "Boolean" }) && Unfit(head.Name, new DeclaredParameter(part, type, Unify.Show(type), default), code, form) is { } wrong)
                         Report(wrong);
             }
         }
