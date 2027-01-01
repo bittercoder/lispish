@@ -493,6 +493,9 @@ both 1:25-1:33 warning bad-form: metadata cannot go on this | A target is one of
 both 1:32-1:45 warning bad-form: this has no :type | Write it as (name :type String).
 == tests/Lispish.Tests/ErrorCases/defprotocol-same-name.lsp
 both 1:20-1:24 warning bad-form: this is the protocol's name too | Name the function for what it does, as in (defprotocol Shown (show [x])).
+== tests/Lispish.Tests/ErrorCases/deftype-hyphen-name.lsp
+strict 1:7-1:8 hint strict: g returns Integer, as worked out | Write it, so that it is checked and stays so.
+both 2:12-2:19 warning bad-form: deftype cannot take this name | Call it NodeId.
 == tests/Lispish.Tests/ErrorCases/defunion-as-no-parameters.lsp
 both 1:27-1:30 warning bad-form: this union has no type parameters | Name the parameters, as in (defunion Shape<A> (circle ... :as (Shape Integer)) ...), or remove the :as.
 == tests/Lispish.Tests/ErrorCases/defunion-as-not-last.lsp

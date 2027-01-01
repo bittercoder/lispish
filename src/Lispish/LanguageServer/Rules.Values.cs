@@ -276,11 +276,12 @@ internal sealed partial class Server
                     continue;
                 var (meant, at) = Context.Read(written, Context.Named(File, Lists, quiet: true));
                 if (meant.Equals(TypeExpr.Any)
-                    || Thrown.Holds(new TextRange(Index.Offset(member.Written.Position), Index.Offset(member.Written.Position)))
-                    // What a void member's body gives is dropped.
-                    || meant is NamedType { Name: "void" }
-                    // .NET takes nil for a reference.
-                    || KnownAs(last) is { } given && (given.Type.Equals(TypeExpr.Nil) || !Context.Judgements.Reports(last, given.Type, meant)))
+                    || Thrown.Holds(new TextRange(Index.Offset(member.Written.Position), Index.Offset(member.Written.Position))))
+                    continue;
+                var returns = TypeRules.Carry(meant).Carrier;
+                if (DotNet.DropsResult(returns)
+                    || KnownAs(last) is { } given && (given.Type.Equals(TypeExpr.Nil) && DotNet.TakesNilResult(returns)
+                        || !Context.Judgements.Reports(last, given.Type, meant)))
                     continue;
                 if (Unfit(member.Name, new DeclaredParameter(Evaluator.TheResult, meant, Unify.Show(meant), member.ReturnsElsewhere ? default : at), last, member.Written) is { } wrong)
                     Report(wrong);

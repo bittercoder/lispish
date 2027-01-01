@@ -178,6 +178,11 @@ public sealed class ShapeType(params ShapeEntry[] entries) : TypeExpr
     /// <summary>The keys, in the order written.</summary>
     public IReadOnlyList<ShapeEntry> Entries { get; } = entries;
 
+    private KeywordValue[]? _keys;
+
+    // Each entry's key as a map holds it, made once, as every check of a value looks them up.
+    internal KeywordValue[] Keys => _keys ??= [.. Entries.Select(e => new KeywordValue(e.Key))];
+
     /// <summary>Whether there may be more than these, as the <c>(open {...})</c> columns of a frame say.</summary>
     public bool Open { get; init; }
 
