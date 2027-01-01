@@ -661,6 +661,31 @@ describe('the Playground', { timeout: 300_000 }, () => {
         assert.deepEqual(errors, []);
     });
 
+    test('a comment typed where brackets are waiting goes after them', async () => {
+        const program = page.getByLabel('Lispish program');
+        const becomes = wanted => page.waitForFunction(
+            text => document.querySelector('.lispish-playground textarea').value === text, wanted);
+        const start = async () => {
+            await setProgram('(f "a")');
+            await page.locator('.lispish-painted span').first().waitFor();
+            await setProgram('');
+            await program.pressSequentially('(g x ');
+            await becomes('(g x )');
+        };
+
+        // Typed without waiting, so that answers are overtaken.
+        await start();
+        await program.pressSequentially(';; note');
+        await becomes('(g x) ;; note');
+
+        await start();
+        await program.press('Backspace');
+        await becomes('(g x)');
+        await program.pressSequentially(';');
+        await becomes('(g x);');
+        assert.deepEqual(errors, []);
+    });
+
     test('a name is described where the pointer is on it', async () => {
         await setProgram('(defn square [(n :type Integer)] (* n n))\n(square 2');
         await pointAt('square 2');

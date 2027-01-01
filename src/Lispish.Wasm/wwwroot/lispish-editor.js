@@ -383,7 +383,7 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
     // from is dropped, as the next edit asks again for all of it.
     let pending = Promise.resolve(); // the inference that is under way
     const infer = event => void (pending = inferring(event));
-    let held = ''; // the closing brackets that inference put after the cursor, while typing carries on in front of them
+    let held = ''; // the closing brackets that inference put after the cursor, while editing carries on in front of them
     const closersAt = (value, at) => /^[)\]}]*/.exec(value.slice(at))[0];
 
     async function inferring(event) {
@@ -391,14 +391,16 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
         const before = seen;
         seen = { value, cursor: selectionStart };
         if (editing) return;
-        const typed = selectionStart >= before.cursor && value.startsWith(held, selectionStart)
-            && value.slice(0, before.cursor) === before.value.slice(0, before.cursor)
+        const from = Math.min(selectionStart, before.cursor);
+        const atCursor = value.startsWith(held, selectionStart)
+            && value.slice(0, from) === before.value.slice(0, from)
             && value.slice(selectionStart) === before.value.slice(before.cursor);
-        if (!typed) held = '';
+        if (!atCursor) held = '';
         if (event.isComposing || !warm || event.inputType?.startsWith('history')
             || selectionStart !== selectionEnd) return;
         // A comment would take in the brackets that are waiting after the cursor, so they are inferred afresh, before it.
-        const dropped = value[selectionStart - 1] === ';' ? held : '';
+        // A ';' in a string is taken for one too, which does no harm.
+        const dropped = /;[^\n]*$/.test(value.slice(0, selectionStart)) ? held : '';
         const without = (text, at) => text.slice(0, at) + text.slice(at + dropped.length);
         let result;
         try {
