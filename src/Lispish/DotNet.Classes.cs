@@ -11,6 +11,9 @@ internal static partial class DotNet
     // The namespace of a type that is not defined in a module, and the start of the names of the assemblies of all.
     private const string ClassNamespace = "LispishDefined";
 
+    // Enums and exceptions are found by the names they were given, and no program writes the namespace of the others.
+    private static bool IsListed(Type type) => !IsDefinedByName(type) && type.Namespace != ClassNamespace;
+
     /// <summary>Whether a program made the type.</summary>
     public static bool IsProgramMade(Type type) =>
         type.Assembly.FullName?.StartsWith(ClassAssemblyPrefix, StringComparison.Ordinal) == true;
@@ -198,6 +201,15 @@ internal static partial class DotNet
             }
         };
     }
+
+    // Whether what a method's body gives is dropped, as that of one that returns void is.
+    internal static bool DropsResult(Type returns) => (TaskValue(returns) ?? returns) == typeof(void);
+
+    // Whether a method's body may give nil, as Returned converts it. A task takes what its value does.
+    internal static bool TakesNilResult(Type returns) =>
+        DropsResult(returns)
+        || (TaskValue(returns) ?? returns) is var value
+        && (!value.IsValueType || Nullable.GetUnderlyingType(value) is not null);
 
     // What a method gives back, and writes to its out and ref parameters, from what its function gave.
     private static object? Returned(

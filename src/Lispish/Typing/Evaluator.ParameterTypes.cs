@@ -335,31 +335,90 @@ public sealed partial class Evaluator
             ? set.Values
             : ChoicesOf(type);
 
-    private TypeExpr ReadType(SExprBase written, Environment env) =>
-        written is Symbol symbol && PlainType(symbol, env) is { } plain ? plain : ReadWritten(written, env);
+    private TypeExpr ReadType(SExprBase written, Environment env) => written is Symbol symbol
+        ? PlainType(symbol, env) ?? ReadWritten(written, env)
+        : ReadOnce(written, env).Type;
 
     private TypeExpr ReadWritten(SExprBase written, Environment env) =>
         TypeSyntax.Read(written, symbol => TypeNamedBy(symbol, env), name => ConstraintNamedBy(name, env));
+
+    // The last reading of a compound type, and the names that the reading looked up.
+    private sealed record CachedType(TypeExpr Type, (Symbol Name, TypeExpr Meant)[]? Names)
+    {
+        public DeclaredParameter? Declared { get; set; }
+    }
+
+    private readonly ConditionalWeakTable<SExprBase, CachedType> _typesRead = new();
+
+    // expect reads its type each time that it is run. What was read is kept where each name in it is a built-in type's,
+    // and answers again for as long as nothing gives one of them another meaning. A constraint of the program's own, or
+    // any other name, is looked up each time.
+    private CachedType ReadOnce(SExprBase written, Environment env)
+    {
+        if (!_typesRead.TryGetValue(written, out var kept)) return ReadAndKeep(written, env);
+        // Without names, the type is one that has to be read each time.
+        if (kept.Names is null) return new CachedType(ReadWritten(written, env), null);
+        return StillMean(kept.Names, env) ? kept : ReadAndKeep(written, env);
+    }
+
+    // Separate from ReadOnce, so that a type that is kept allocates no closure.
+    private CachedType ReadAndKeep(SExprBase written, Environment env)
+    {
+        var names = new System.Collections.Generic.List<(Symbol, TypeExpr)>();
+        var keeps = true;
+        var type = TypeSyntax.Read(written, symbol =>
+        {
+            if (PlainType(symbol, env) is { } plain)
+            {
+                names.Add((symbol, plain));
+                return plain;
+            }
+
+            keeps = false;
+            return TypeNamedBy(symbol, env);
+        }, name =>
+        {
+            keeps = false;
+            return ConstraintNamedBy(name, env);
+        });
+        var read = new CachedType(type, keeps ? [.. names] : null);
+        _typesRead.AddOrUpdate(written, read);
+        return read;
+    }
+
+    private static bool StillMean((Symbol Name, TypeExpr Meant)[] names, Environment env)
+    {
+        foreach (var (name, meant) in names)
+            if (!ReferenceEquals(PlainType(name, env), meant))
+                return false;
+        return true;
+    }
 
     // Each built-in type, made once, with the name of the test that would give its name another meaning.
     private static readonly FrozenDictionary<string, (TypeExpr Type, string Test)> PlainTypes = BuiltInType.All.Keys
         .ToFrozenDictionary(name => name, name => ((TypeExpr)new NamedType(name), name + "?"), StringComparer.Ordinal);
 
-    // A built-in type's name that nothing in scope gives another meaning, as TypeInScope would find it, found without allocating, as expect reads its
-    // type each time that it is run.
-    private static TypeExpr? PlainType(Symbol written, Environment env)
+    // What the program may have a type's name mean, each of which comes before a built-in type or one of .NET's.
+    private readonly record struct ProgramMeanings(SExprBase? Value, SExprBase? Test, TypeDef? Declaration, string Expanded);
+
+    private static ProgramMeanings MeaningsOf(Symbol written, Environment env, string testName)
     {
         var name = written.Name;
-        if (!PlainTypes.TryGetValue(name, out var plain)) return null;
         var (first, then) = ScopesOf(written, env);
-        if (first.TryLookup(name, out var value) || then?.TryLookup(name, out value) == true)
-            if (value is TypeAliasValue or ProtocolValue)
-                return null;
-        return first.TryLookup(plain.Test, out _) || then?.TryLookup(plain.Test, out _) == true
-            || (first.LookupDeclaration(name) ?? then?.LookupDeclaration(name)) is not null
-            || ExpandTypeName(written, env) != name
-                ? null
-                : plain.Type;
+        if (!first.TryLookup(name, out var value)) then?.TryLookup(name, out value);
+        if (!first.TryLookup(testName, out var test)) then?.TryLookup(testName, out test);
+        return new(value, test, first.LookupDeclaration(name) ?? then?.LookupDeclaration(name), ExpandTypeName(written, env));
+    }
+
+    // A built-in type's name that nothing in scope gives another meaning, found without allocating.
+    private static TypeExpr? PlainType(Symbol written, Environment env)
+    {
+        if (!PlainTypes.TryGetValue(written.Name, out var plain)) return null;
+        var meant = MeaningsOf(written, env, plain.Test);
+        return meant.Value is TypeAliasValue or ProtocolValue || meant.Test is not null || meant.Declaration is not null
+               || meant.Expanded != written.Name
+            ? null
+            : plain.Type;
     }
 
     // What a name means as a type where it is written. The program's own declarations and imports come first, then the
@@ -376,14 +435,11 @@ public sealed partial class Evaluator
             return BuiltInType.All.ContainsKey(own) ? new NamedType(own) : throw UnknownType(written);
         }
 
-        var (first, then) = ScopesOf(written, env);
-        SExprBase? Lookup(string bound) =>
-            first.TryLookup(bound, out var value) || then?.TryLookup(bound, out value) == true ? value : null;
+        var meant = MeaningsOf(written, env, name + "?");
+        if (meant.Value is TypeAliasValue alias) return alias.Type;
+        if (meant.Value is ProtocolValue protocol) return ProtocolType(name, protocol.Name, () => protocol);
 
-        if (Lookup(name) is TypeAliasValue alias) return alias.Type;
-        if (Lookup(name) is ProtocolValue protocol) return ProtocolType(name, protocol.Name, () => protocol);
-
-        if (Lookup(name + "?") is { } test)
+        if (meant.Test is { } test)
         {
             var bare = name[(name.LastIndexOf('/') + 1)..];
             var space = test switch
@@ -403,7 +459,7 @@ public sealed partial class Evaluator
         }
 
         // A union's name that require has given, without the test that goes with it.
-        var declaration = first.LookupDeclaration(name) ?? then?.LookupDeclaration(name);
+        var declaration = meant.Declaration;
         if (declaration is { Kind: TypeDefKind.Sum })
         {
             var union = new DeclaredType(name, null, CaseTest(declaration.Module, declaration.Name))
@@ -411,7 +467,8 @@ public sealed partial class Evaluator
             return declaration.Parameters.Count == 0 ? union : new GenericType(name, declaration.Parameters, union);
         }
 
-        var expanded = ExpandTypeName(written, env);
+        var expanded = meant.Expanded;
+        var (first, then) = ScopesOf(written, env);
         // A record's name that require has given, without its test.
         if (expanded == name && (first.TryLookupType(name, out var linked) || then?.TryLookupType(name, out linked) == true)
             && linked.Scope is not null && !BuiltInType.All.ContainsKey(name))
@@ -519,10 +576,42 @@ public sealed partial class Evaluator
         DeclaredType { Record: not null } declared => declared.Arguments.Count == 0,
         DeclaredType { IsOnlyWritten: false } declared => Admit.IsOfOwnUnion(value, declared) && IsMarked(value, declared.Arguments),
         _ when TypeArguments.SumOf(type) is { } use => TypeArguments.IsOf(value, use) && IsMarked(value, use.Arguments),
-        NamedType named => named.Arguments.Count == 0,
+        // The columns of a frame may be given by a record, whose fields have tests that it does not show here.
+        NamedType { Name: "Frame" } named => named.Arguments.Count == 0,
+        NamedType named => NoneHasTest(named.Arguments),
         UnionType union => NoneRunsTest(value, union.Choices),
+        IntersectionType all => NoneRunsTest(value, all.All),
+        BoundedType bounded => AllBuiltIn(bounded.Bounds) && RunsNoTest(value, bounded.Type),
+        ShapeType shape => NoneHasTest(shape),
+        TupleType tuple => NoneHasTest(tuple.Items),
+        ValuesType => true,
         _ => false
     };
+
+    // Of what a value holds, whatever that is: no value is known here, so a union's own test counts as one.
+    private static bool NoneHasTest(IReadOnlyList<TypeExpr> types)
+    {
+        for (var i = 0; i < types.Count; i++)
+            if (!RunsNoTest(NilValue.Instance, types[i]))
+                return false;
+        return true;
+    }
+
+    private static bool NoneHasTest(ShapeType shape)
+    {
+        for (var i = 0; i < shape.Entries.Count; i++)
+            if (!RunsNoTest(NilValue.Instance, shape.Entries[i].Type))
+                return false;
+        return true;
+    }
+
+    private static bool AllBuiltIn(IReadOnlyList<Bound> bounds)
+    {
+        for (var i = 0; i < bounds.Count; i++)
+            if (bounds[i].Test is not null)
+                return false;
+        return true;
+    }
 
     private static bool NoneRunsTest(SExprBase value, IReadOnlyList<TypeExpr> choices)
     {
@@ -589,7 +678,7 @@ public sealed partial class Evaluator
 
     // The argument as it was written, if the call has the arguments as they were written, as one through apply need not.
     private static SExprBase? ExpressionAt(List? call, int count, int index) =>
-        call is not null && call.Rest.Count() == count ? call.Rest.Skip(index).First() : null;
+        call is not null && call.Count == count + 1 ? call[index + 1] : null;
 
     private static SourcePosition WrittenAt(List? call, int count, int index) =>
         ExpressionAt(call, count, index)?.Position ?? default;
