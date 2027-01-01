@@ -16,6 +16,9 @@ public class MemberAssignmentTests
     [InlineData("(definterface I (Take [this (n int)] Object)) (def r (reify (:implements I (Take [this (n int)] (set! n \"x\") n)))) (.Take r 1)")]
     [InlineData("(defprotocol P (take [this (n :type Integer)])) (defrecord R []) (extend R P (take [this m] (set! m \"x\") m)) (take (R) 1)")]
     [InlineData("(defgeneric take [x]) (defmethod take [(n int)] (set! n \"x\") n) (take 1)")]
+    [InlineData("(defgeneric take [x]) (defmethod take [(k keyword)] (set! k 5) k) (take :a)")]
+    [InlineData("(defgeneric take [x]) (defmethod take [(b boolean)] (set! b \"x\") b) (take true)")]
+    [InlineData("(defgeneric take [x]) (defmethod take [(l list)] (set! l [1]) l) (take (list 1))")]
     public void Set_holds_a_method_parameter_to_its_type(string program)
     {
         var error = Assert.Throws<EvalException>(() => Run(program));

@@ -65,6 +65,17 @@ internal sealed partial class Server
                     if (TextDefinition.Of(text, node) is { Parameters: var parameters })
                         yield return new TextRange(parameters.Start, parameters.End);
                 }
+                // Only the name and what each clause binds are no call.
+                else if (word == "defserver")
+                {
+                    if (node.Children.Count > 1) yield return new TextRange(node.Children[1].Start, node.Children[1].End);
+                    foreach (var clause in node.Children.Skip(2).Where(c => c is { Head: not null, Children.Count: > 1 }))
+                    {
+                        var bound = Word(text, clause.Head!) == "init" ? 1 : 2;
+                        yield return new TextRange(clause.Children[1].Start,
+                            clause.Children[Math.Min(bound, clause.Children.Count - 1)].End);
+                    }
+                }
                 else
                 {
                     yield return new TextRange(node.Start, node.End);

@@ -30,6 +30,11 @@ strict 9:7-9:16 hint strict: print-all returns (LazySeq Any), as worked out | Wr
 strict 9:7-9:12 hint strict: label returns String, as worked out | Write it, so that it is checked and stays so.
 == examples/playground/201-column-types.lsp
 strict 11:7-11:12 hint strict: total returns (Frame {:units Int64}), as worked out | Write it, so that it is checked and stays so.
+== examples/playground/400-actors.lsp
+strict 11:44-11:45 error strict: the type of n is unknown until it runs | Check it with expect, or ask with matches? before the call.
+strict 11:46-11:47 error strict: the type of x is unknown until it runs | Check it with expect, or ask with matches? before the call.
+strict 12:41-12:42 error strict: the type of n is unknown until it runs | Check it with expect, or ask with matches? before the call.
+strict 12:43-12:44 error strict: the type of x is unknown until it runs | Check it with expect, or ask with matches? before the call.
 == examples/playground/420-channels.lsp
 both 17:11-17:12 hint unused: 'i' is never used
 == examples/playground/430-transactions.lsp

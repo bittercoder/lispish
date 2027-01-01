@@ -91,10 +91,14 @@ public sealed partial class Evaluator
         return name;
     }
 
-    // The type that a method's parameter holds. A method is chosen for int by any whole number of 64 bits, which is more
-    // than the type int takes.
+    // The type that a method's parameter holds, which for a kind of value is the type that has only it. So int is Int64,
+    // as a method is chosen for int by any whole number of 64 bits.
     internal static Symbol Specialised(Symbol type) =>
-        type.Name == "int" ? new Symbol("Int64") { Position = type.Position } : type;
+        KindTypes.TryGetValue(type.Name, out var held) ? new Symbol(held) { Position = type.Position } : type;
+
+    private static readonly Dictionary<string, string> KindTypes = BuiltInType.All.Values
+        .Where(t => t.Kinds is [not null])
+        .ToDictionary(t => t.Kinds![0]!.Name, t => t.Name, StringComparer.Ordinal);
 
     // The names in a parameter list that takes no specialisers.
     private static ImmutableArray<string> RequireParameterNames(List parameters, string form, Environment env)

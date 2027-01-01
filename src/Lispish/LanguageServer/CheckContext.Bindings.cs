@@ -104,7 +104,7 @@ internal sealed partial class Server
                     }
                     var (meant, position) = type is not null ? Read(type, quiet)
                         : isSelf ? (self, default) : (TypeExpr.Any, default);
-                    if (!meant.Equals(TypeExpr.Any))
+                    if (SaysSomething(meant))
                         _declaredAt[at] = new DeclaredParameter(name.Name, meant, Unify.Show(meant), position);
                 }
             }
@@ -119,13 +119,25 @@ internal sealed partial class Server
             string name, SExprBase type, Func<Symbol, TypeExpr> named, bool ofDotNet)
         {
             var (meant, position) = Read(type, named);
-            if (meant.Equals(TypeExpr.Any)) return null;
+            if (!SaysSomething(meant)) return null;
             // .NET takes nil for a reference. A C# name such as double is not one of Lispish's own.
-            var value = meant is NamedType { Arguments.Count: 0 } plain
-                        && (plain.Name == "Integer" || BuiltInType.Named(plain.Name)?.Carrier is { IsValueType: true }
-                            || DotNet.TryFindType(plain.Name, out var found) && found.IsValueType);
+            var value = meant switch
+            {
+                ValuesType { IsEnum: true } => true,
+                DeclaredType { IsRecord: true } record => IsStruct(record.Name),
+                NamedType { Arguments.Count: 0 } plain =>
+                    plain.Name == "Integer" || BuiltInType.Named(plain.Name)?.Carrier is { IsValueType: true }
+                    || DotNet.TryFindType(plain.Name, out var found) && found.IsValueType,
+                _ => false
+            };
             return (new DeclaredParameter(name, meant, Unify.Show(meant), position), ofDotNet && !value);
         }
+
+        // A union without cases of its own reads as Any, and still holds its values to the cases.
+        private static bool SaysSomething(TypeExpr type) => !type.Equals(TypeExpr.Any) || type.Declared is not null;
+
+        private bool IsStruct(string name) => file.Named(name).Any(d => d.Form == "defrecord"
+            && lists.At(d.Start) is { } record && record.Any(part => part is KeywordValue { Name: "struct" }));
 
         private void DeclareClass(string name, Members members, Func<Symbol, TypeExpr> named)
         {
