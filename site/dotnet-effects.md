@@ -24,7 +24,13 @@ name:
 ```
 
 If a method has overloads, `[path]` chooses the one with those parameters. If a method calls a function that you pass
-to it, write `(of action)` as the effect. `action` is the name of that parameter.
+to it, its effect is whatever that function's effect is. Write `(of action)`, where `action` is the name of the
+parameter that takes the function. `List<T>.ForEach` calls the function passed as `action`.
+
+```lisp no-run
+(declare-dotnet System.Collections.Generic.List<T>
+  (member ForEach [action] :effect (of action)))
+```
 
 For an instance member such as `.Trim`, Lispish has to know the type of the object. It knows the type of a string written directly in the code, and of a parameter with a declared type.
 

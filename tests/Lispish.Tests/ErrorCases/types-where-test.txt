@@ -1,4 +1,4 @@
-error: Wrong type
+error: Value not allowed
   ┌─ types-where-test.lsp:2:7
   │
 1 │ (defn half [(n :type (where Integer (fn [x] (= 0 (mod x 2))) "an even number"))] (/ n 2))

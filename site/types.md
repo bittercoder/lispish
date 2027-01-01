@@ -15,7 +15,7 @@ Every value in Lispish has a type, whether or not you write one in your code. Ad
 (type-of "42")
 ;=> String
 (+ 1 "42")
-;error> The + function expects arguments of this type
+;error> +: expected a Number
 ```
 
 ## Writing types down

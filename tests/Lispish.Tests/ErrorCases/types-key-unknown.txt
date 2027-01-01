@@ -4,7 +4,7 @@ error: Unknown key
 2 │ (defn ship [(to :type Address)] to)
   │                       ------- to is declared here
 3 │ (ship {:stret "1 High Street" :city "Leeds"})
-  │        ^^^^^^ there is no :stret key
+  │        ^^^^^^ the type of to does not allow a :stret key
 
 Did you mean :street?
 

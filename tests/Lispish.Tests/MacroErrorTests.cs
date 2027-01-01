@@ -22,7 +22,7 @@ public class MacroErrorTests
               `(+ ~x "one"))
               (bad 1)
             """);
-        Assert.Equal("+: not a number: \"one\" (in expansion of bad)", error.Detail);
+        Assert.Equal("+: expected a Number, but was given \"one\", a String (in expansion of bad)", error.Detail);
         Assert.Equal((3, 3), (error.Position.Line, error.Position.Column));
     }
 

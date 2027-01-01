@@ -4,6 +4,6 @@ error: Unknown key
 1 │ (defn ship [(to :type {:city String})] to)
   │                       -------------- to is declared here
 2 │ (ship {:city "Leeds" :citty "York"})
-  │                      ^^^^^^ there is no :citty key
+  │                      ^^^^^^ the type of to does not allow a :citty key
 
 Its keys are :city.

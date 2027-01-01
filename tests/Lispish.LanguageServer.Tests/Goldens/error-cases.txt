@@ -159,7 +159,7 @@ both 1:15-1:46 warning bad-form: defclass has no :implments member here | Did yo
 both 1:29-1:43 warning bad-form: defclass has no gte member here | Did you mean get?
 == tests/Lispish.Tests/ErrorCases/cli-check-and-unknown-key.lsp
 strict 2:7-2:12 hint strict: greet returns String, as worked out | Write it, so that it is checked and stays so.
-both 3:21-3:26 error wrong-type: there is no :nmae key | Its keys are :name.
+both 3:21-3:26 error wrong-type: the type of person does not allow a :nmae key | Its keys are :name.
 == tests/Lispish.Tests/ErrorCases/cli-check-defunion-name/main.lsp
 both 1:1-1:32 warning bad-form: the macro defunion refused this
 == tests/Lispish.Tests/ErrorCases/cli-check-extend-type-capital.lsp
@@ -363,6 +363,8 @@ both 1:7-1:8 error wrong-type: this is an Integer | Give coll a value that fits,
 == tests/Lispish.Tests/ErrorCases/constraint-broken.lsp
 strict 4:7-4:8 hint strict: f returns (Integer :multiple-of 6), as worked out | Write it, so that it is checked and stays so.
 both 5:4-5:5 error wrong-type: this is an Integer | Give x a value that fits, or change its declared type.
+== tests/Lispish.Tests/ErrorCases/constraint-check-runs-once.lsp
+strict 2:7-2:12 hint strict: halve returns Number, as worked out | Write it, so that it is checked and stays so.
 == tests/Lispish.Tests/ErrorCases/constraint-missing-value.lsp
 strict 4:7-4:8 hint strict: f returns Integer, as worked out | Write it, so that it is checked and stays so.
 both 4:19-4:41 error wrong-type: a value is missing | Write n after :multiple-of.
@@ -1773,7 +1775,7 @@ both 2:15-2:18 error wrong-type: this is nil | To let count be nil, declare it a
 == tests/Lispish.Tests/ErrorCases/set-undefined.lsp
 both 1:7-1:13 warning undefined-symbol: 'countr' is not defined | Did you mean count?
 == tests/Lispish.Tests/ErrorCases/set-unknown-key.lsp
-both 2:37-2:43 error wrong-type: there is no :titel key | Its keys are :width and :title.
+both 2:37-2:43 error wrong-type: the type of window does not allow a :titel key | Its keys are :width and :title.
 == tests/Lispish.Tests/ErrorCases/set-wrong-type.lsp
 both 2:13-2:19 error wrong-type: this is a String | Give total a value that fits, or change its declared type.
 == tests/Lispish.Tests/ErrorCases/shape-add-handler-arity.lsp
@@ -2062,19 +2064,19 @@ both 1:26-1:49 warning bad-form: this is not a type | Write the parameter types 
 strict 1:7-1:12 hint strict: total returns (List Int32), as worked out | Write it, so that it is checked and stays so.
 both 2:16-2:21 error wrong-type: this is a String | Give a value that fits, or change the declared type.
 == tests/Lispish.Tests/ErrorCases/types-key-extra-def.lsp
-both 1:49-1:53 error wrong-type: there is no :zip key | Its keys are :city.
+both 1:49-1:53 error wrong-type: the type of home does not allow a :zip key | Its keys are :city.
 == tests/Lispish.Tests/ErrorCases/types-key-extra-named.lsp
 strict 1:7-1:11 hint strict: ship returns {:city String}, as worked out | Write it, so that it is checked and stays so.
-both 2:26-2:30 error wrong-type: there is no :zip key | Its keys are :city.
+both 2:26-2:30 error wrong-type: the type of to does not allow a :zip key | Its keys are :city.
 == tests/Lispish.Tests/ErrorCases/types-key-extra.lsp
 strict 1:7-1:11 hint strict: ship returns {:city String}, as worked out | Write it, so that it is checked and stays so.
-both 2:22-2:28 error wrong-type: there is no :citty key | Its keys are :city.
+both 2:22-2:28 error wrong-type: the type of to does not allow a :citty key | Its keys are :city.
 == tests/Lispish.Tests/ErrorCases/types-key-missing.lsp
 strict 1:7-1:11 hint strict: ship returns {:street String :city String}, as worked out | Write it, so that it is checked and stays so.
 both 2:7-2:32 error wrong-type: this has no :city key | Add :city with a value of type String.
 == tests/Lispish.Tests/ErrorCases/types-key-unknown.lsp
 strict 2:7-2:11 hint strict: ship returns Address, as worked out | Write it, so that it is checked and stays so.
-both 3:8-3:14 error wrong-type: there is no :stret key | Did you mean :street?
+both 3:8-3:14 error wrong-type: the type of to does not allow a :stret key | Did you mean :street?
 == tests/Lispish.Tests/ErrorCases/types-key-wrong-variable.lsp
 strict 1:7-1:11 hint strict: ship returns {:city String}, as worked out | Write it, so that it is checked and stays so.
 both 3:7-3:11 error wrong-type: this is (Map Keyword Integer) | Give to a value that fits, or change the declared type.

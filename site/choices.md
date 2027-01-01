@@ -28,6 +28,8 @@ This matters when a value can be missing in two ways, such as "not looked up" an
 has only one `nil`, so it can't tell them apart. A union can, because `(some (none))` and `(none)` are different
 values:
 
+`Option<A>` is a [generic union](generic-unions.md): `A` stands for the type of the value that `some` holds.
+
 ```lisp
 (defunion Option<A> (none) (some (v :type A)))
 
