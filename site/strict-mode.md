@@ -88,7 +88,6 @@ program with one of them can fail a type check when it runs, or give a wrong val
 - `set!` giving a name or a parameter a value of another type than it declares.
 - A function of the wrong parameters or result passed where `(fn [Integer] String)` is declared.
 - A misspelled or missing .NET member, such as `(.ToUper s)`, or a .NET result of the wrong type.
-- A lazy sequence, such as the result of `map`, passed where a `(List T)` is declared. Declare `(Seq T)` to take it.
 - A function whose result is a type variable, such as `A`, that returns something else.
 
 `Int32` is a range that's checked, and arithmetic doesn't stay inside it: `(+ x 1)` is an `Integer`, so it may not fit

@@ -133,7 +133,7 @@ internal static class Unify
         {
             NamedType { Name: "List" or "Vector" or "Set" or "Seq" or "LazySeq" } list
                 when list.Arguments.All(a => a.Equals(TypeExpr.Any)) =>
-                $"a {(list.Name is "Seq" or "LazySeq" ? "sequence" : list.Name.ToLowerInvariant())}",
+                list.Name switch { "Seq" => "a sequence", "LazySeq" => "a lazy sequence", _ => $"a {list.Name.ToLowerInvariant()}" },
             NamedType { Name: "Map", Arguments: [var key, var value] } when key.Equals(TypeExpr.Any) && value.Equals(TypeExpr.Any) =>
                 "a map",
             // A type said in words is joined in words.
