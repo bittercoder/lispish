@@ -26,6 +26,10 @@ public sealed partial class Evaluator
     internal SExprBase? ValueWithoutRunning(string name, Environment? env = null) =>
         (env ?? _core).TryLookup(name, out var value) ? value : null;
 
+    /// <summary>Whether a name is an alias of a .NET type in a scope, or in the core library without one.</summary>
+    internal bool IsAliasWithoutRunning(string name, Environment? env = null) =>
+        (env ?? _core).TryLookupAlias(name, out _);
+
     internal static Diagnostic UnknownTypeDiagnostic(Symbol written) => UnknownType(written).Diagnostic;
 
     /// <summary>

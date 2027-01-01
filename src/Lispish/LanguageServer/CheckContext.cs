@@ -45,6 +45,7 @@ internal sealed partial class Server
         public Spans Opaque => opaque;
         public Judgements Judgements => judgements;
         public Policy Policy => judgements.Policy;
+        public ProgramNames Names => names;
         public TextIndex Index => _index;
         public HashSet<string> Reassigned => _reassigned;
         public TypeSource TypeSource => _typeSource;
