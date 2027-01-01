@@ -31,7 +31,7 @@ internal sealed partial class Inference
         ["symbol?"] = (new NamedType("Symbol"), false),
         ["list?"] = (new NamedType("List"), false),
         ["vector?"] = (new NamedType("Vector"), false),
-        ["hash-map?"] = (new NamedType("Map"), false),
+        ["hash-map?"] = (new NamedType("Map"), true),
         ["set?"] = (new NamedType("Set"), false)
     };
 
