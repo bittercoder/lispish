@@ -26,7 +26,7 @@ public sealed class BlameTests
     {
         var source = "(defrecord Order [id total])\n(def value (Order 1 2))\n(def x value)\n(+ 100 x)";
         var error = Fails(source);
-        Assert.Equal("+: not a number: #<Order :id 1 :total 2> (line 4, column 8)", error.Message);
+        Assert.Equal("+: expected a Number, but was given #<Order :id 1 :total 2>, an Order (line 4, column 8)", error.Message);
         Assert.Equal(
             """
             error: Type mismatch

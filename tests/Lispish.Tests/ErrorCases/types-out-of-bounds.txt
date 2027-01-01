@@ -1,4 +1,4 @@
-error: Wrong type
+error: Value not allowed
   ┌─ types-out-of-bounds.lsp:2:7
   │
 1 │ (defn wait [(times :type (Integer :min 1))] times)

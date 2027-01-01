@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace Lispish;
 
 // The errors that name the item or key that does not fit, within a value given where a type is declared.
@@ -14,7 +16,7 @@ public sealed partial class Evaluator
             var (shown, kind, expected, must) = Said(leaf, wrong.Value);
             return new EvalException($"{name}: {where} {must}, but is {shown}, {kind}", at)
             {
-                Explain = _ => new Diagnostic("Wrong type")
+                Explain = _ => new Diagnostic(TitleFor(wrong.Type, wrong.Value))
                 {
                     Primary = new Label(default, pointsAtIt ? $"this is {kind}" : $"{where} is {kind}"),
                     Secondary = declared.At.IsKnown ? [new Label(declared.At, $"{declared.Name} is declared here")] : [],
@@ -36,8 +38,9 @@ public sealed partial class Evaluator
         {
             Trouble.MissingKey => ("Missing key", $"{name}: {where} {Lacks(wrong)}", $"this has no {wrong.Key!.ToSyntax()} key",
                 Remedy(wrong)),
-            Trouble.UnknownKey => ("Unknown key", $"{name}: {where} has no key {wrong.Key!.ToSyntax()}",
-                $"there is no {wrong.Key!.ToSyntax()} key", ""),
+            Trouble.UnknownKey => ("Unknown key",
+                $"{name}: the type of {where} does not allow the key {wrong.Key!.ToSyntax()}",
+                $"the type of {where} does not allow a {wrong.Key!.ToSyntax()} key", ""),
             _ => ("Wrong number of items", $"{name}: {where} {Lacks(wrong)}",
                 $"this has {Counted(TypeRules.Items(wrong.Value)!.Count())}", Remedy(wrong)),
         };
@@ -133,9 +136,26 @@ public sealed partial class Evaluator
     private static TypeExpr TypeOfKey(Mismatch wrong) =>
         ShapeOf(wrong.Type).Entries.First(e => e.Key == ((KeywordValue)wrong.Key!).Name).Type;
 
+    // The test that last refused a value, so that finding what is wrong with it does not run that test again. Neither
+    // is kept alive by this.
+    private static readonly ConditionalWeakTable<SExprBase, WeakReference<SExprBase>> LastRefusals = new();
+
+    private static bool Refused(SExprBase test, SExprBase value) =>
+        LastRefusals.TryGetValue(value, out var by) && by.TryGetTarget(out var refusing) && ReferenceEquals(refusing, test);
+
     // Runs a test that was written in a type, as of where.
     private Func<SExprBase, SExprBase, bool> Passes(Environment scope, SourcePosition at) =>
-        (test, given) => Invoke(Eval(test, scope), [given], at).IsTruthy;
+        (test, given) => !Refused(test, given) && Invoke(Eval(test, scope), [given], at).IsTruthy;
+
+    // As Passes, but runs every test, and remembers one that refuses.
+    private Func<SExprBase, SExprBase, bool> Asks(Environment scope, SourcePosition at) =>
+        (test, given) =>
+        {
+            var passed = Invoke(Eval(test, scope), [given], at).IsTruthy;
+            if (!passed) LastRefusals.AddOrUpdate(given, new(test));
+            else if (Refused(test, given)) LastRefusals.Remove(given);
+            return passed;
+        };
 
     // The error of what is inside a value that was refused, or null if the value as a whole is what is wrong.
     private EvalException? WrongInside(string name, string subject, DeclaredParameter declared, SExprBase value,

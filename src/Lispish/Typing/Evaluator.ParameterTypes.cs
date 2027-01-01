@@ -570,7 +570,7 @@ public sealed partial class Evaluator
 
     // Apart, as what runs a test is allocated on entry to the method that makes it, whether or not a test is run.
     private bool FitsWithTests(SExprBase value, TypeExpr type, Environment scope, SourcePosition at) =>
-        Admit.Accepts(value, type, Passes(scope, at));
+        Admit.Accepts(value, type, Asks(scope, at));
 
     // Whether the answer takes no test that the program wrote, nor a walk into the value that might come to one.
     private static bool RunsNoTest(SExprBase value, TypeExpr type) => type switch
@@ -706,7 +706,7 @@ public sealed partial class Evaluator
         return new EvalException($"{name}: {declared.Name} {must}, but was given {shown}, {kind}{because}",
             written.IsKnown ? written : at)
         {
-            Explain = _ => new Diagnostic("Wrong type")
+            Explain = _ => new Diagnostic(TitleFor(declared.Type, given))
             {
                 Primary = new Label(default, written.IsKnown ? $"this is {kind}" : $"{name} is given {shown}, {kind}"),
                 Text = declared.Type.Spelling.Because is { } reason ? $"{reason}." : null,
@@ -787,6 +787,18 @@ public sealed partial class Evaluator
     private static bool AsksForList(TypeExpr type) =>
         TypeSubstitution.WithoutNil(type) is NamedType { Name: "List" };
 
+    // A value of the right type that a constraint or a test refuses is not one of the wrong type.
+    private static string TitleFor(TypeExpr type, SExprBase given) =>
+        RefusedByRule(type, given) ? "Value not allowed" : "Wrong type";
+
+    private static bool RefusedByRule(TypeExpr type, SExprBase given) => type switch
+    {
+        BoundedType bounded => Admit.Accepts(given, bounded.Type),
+        WhereType where => Admit.Accepts(given, where.Type),
+        UnionType union => union.Choices.Any(c => RefusedByRule(c, given)),
+        _ => false
+    };
+
     // What the :error of a program's own constraint says, where that is what refuses the value.
     private static string? Complaint(TypeExpr type, SExprBase given)
     {
@@ -795,7 +807,9 @@ public sealed partial class Evaluator
         // What an editor says of a value runs only what has been proven pure.
         var reading = EditorLimits.IsReading;
         var broken = bounded.Bounds.FirstOrDefault(b => !(b.Constraint is { } held
-            && (held.Native ?? (reading ? held.Proven : held.Run)) is { } holds ? holds(given, b.Values) : true));
+            && (held.Native ?? (reading ? held.Proven : held.Run)) is { } holds
+                ? !(b.Test is { } test && Refused(test, given)) && holds(given, b.Values)
+                : true));
         if (broken?.Constraint is not { } refused) return null;
         var said = reading && !refused.IsBuiltIn
             ? refused.ProvenSays?.Invoke(given, broken.Values)
@@ -973,7 +987,7 @@ public sealed partial class Evaluator
         return new EvalException($"def: {name.Name} {must}, but was given {shown}, {kind}",
             written.Position.IsKnown ? written.Position : name.Position)
         {
-            Explain = _ => new Diagnostic("Wrong type")
+            Explain = _ => new Diagnostic(TitleFor(declared.Type, value))
             {
                 Primary = new Label(default, $"this is {kind}"),
                 Secondary = declared.At.IsKnown ? [new Label(declared.At, $"{name.Name} is declared here")] : [],

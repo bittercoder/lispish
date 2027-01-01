@@ -74,6 +74,25 @@ public class BodiesAndValuesCheckTests
     public void A_value_that_the_property_may_take_is_not_reported(string code) => Assert.Single(Found(Classes + code));
 
     [Theory]
+    [InlineData("(defn f [(c :type C)] (set! (.D c) \"x\"))")]
+    [InlineData("(defn f [(c :type C)] (set! c.D \"x\"))")]
+    [InlineData("(def f (fn [(c :type C)] (set! (.D c) \"x\")))")]
+    [InlineData("(defclass E (method Go [this (c C)] void (set! (.D c) \"x\")))")]
+    [InlineData("(defserver s (init [(c :type C)] (set! (.D c) \"x\") 1))")]
+    public void A_property_of_a_parameter_of_a_class_is_held_to_its_type(string code) =>
+        Assert.Equal(2, Found(Classes + code).Count);
+
+    [Theory]
+    [InlineData("(defn f [(c :type C)] (set! (.D c) 1))")]
+    [InlineData("(defn f [(c :type C)] (set! (.S c) nil))")]
+    [InlineData("(defn f [(c :type C) x] (set! c x) (set! (.D c) \"x\"))")]
+    [InlineData("(defn f [& (cs :type C)] (set! (.D cs) \"x\"))")]
+    [InlineData("(defclass E (:extends C) (property D string)) (defn f [(c :type C)] (set! (.D c) \"x\"))")]
+    [InlineData("(defserver s (init [&key (kind :type)] (set! (.D kind) \"x\") 1))")]
+    public void A_parameter_of_a_class_given_a_value_that_may_fit_is_not_reported(string code) =>
+        Assert.Single(Found(Classes + code));
+
+    [Theory]
     [InlineData("(defn once [(f :type (fn [Integer] Integer))] :returns Integer (f 1))\n(once (fn [(s :type String)] 1))", false)]
     [InlineData("(defn once [(f :type (fn [Integer] Integer))] :returns Integer (f 1))\n(defn g [(s :type String)] 1)\n(once g)", false)]
     [InlineData("(map (fn [(s :type String)] s) (list 1 2))", true)]

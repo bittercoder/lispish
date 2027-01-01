@@ -31,7 +31,7 @@ For a definition loaded from a file, it shows where the definition is.
 ```
 
 `:implementing` keeps the types that implement an interface or derive from a class. You can also give `types` a .NET
-namespace, such as `System.IO`, to search it.
+namespace, such as `System.IO`, to search it. `:limit` is the largest number of items to return.
 
 ```lisp
 (types System.IO :class :implementing System.IDisposable :limit 3)

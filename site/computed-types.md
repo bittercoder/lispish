@@ -13,7 +13,7 @@ type you already have. Here `Omit` removes `:id`, and `Partial` makes every othe
 (update-order {:note "gift"})
 ;=> 1
 (update-order {:id 7})
-;error> changes has no key :id
+;error> the type of changes does not allow the key :id
 ```
 
 The type of `changes` is `{:total (Optional Decimal) :note (Optional String)}`. Your editor and `(signature f)` show

@@ -1,4 +1,4 @@
-error: Wrong type
+error: Value not allowed
   ┌─ constraint-broken.lsp:5:4
   │
 4 │ (defn f [(x :type (Integer :multiple-of 6))] x)
