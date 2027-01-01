@@ -22,12 +22,29 @@ public sealed class StrictModeTests
         return text["(language :types :strict)\n".Length..];
     }
 
+    public static TheoryData<string> CleanLibraries => new(
+        "numbers", "logic", "control", "output", "transactions", "fstr", "strings", "functions", "deprecation", "async",
+        "errors", "types", "channel-interop", "channels", "channel-processes", "processes", "display", "format-dotnet",
+        "format-clojure", "ordering");
+
+    [Theory]
+    [MemberData(nameof(CleanLibraries))]
+    public void A_built_in_library_is_strict_clean(string name)
+    {
+        var root = AppContext.BaseDirectory;
+        while (!File.Exists(System.IO.Path.Combine(root!, "Lispish.slnx"))) root = System.IO.Path.GetDirectoryName(root);
+        Assert.Empty(Errors(File.ReadAllText(System.IO.Path.Combine(root!, "src/Lispish/lib/core", name + ".lsp"))));
+    }
+
     [Theory]
     [InlineData("(defn f [x] (check-arg x (number? x) \"a number\") (inc x))")]
     [InlineData("(defn f [x] (check-arg x (matches? Number x) \"a number\") (let [] (inc x)))")]
     [InlineData("(defn f [x] (check-on-error x (number? x) \"a number\" (+ x 1)))")]
     [InlineData("(defn f [x] :returns Any (if (list? x) (first x) x))")]
     [InlineData("(defmacro f [x] (if (and (list? x) (not (empty? x))) (first x) x))")]
+    [InlineData("(defn f [x] :returns Boolean (if (hash-map? x) (empty? (keys x)) false))")]
+    [InlineData("(defn f [x] :returns Boolean (not (and (number? x) (neg? x))))")]
+    [InlineData("(defn f [x] :returns Boolean (not (or (nil? x) (pid? x))))")]
     public void A_checked_argument_has_the_type_that_was_asked_of_it(string source) =>
         Assert.Empty(Errors(source));
 
