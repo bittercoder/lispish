@@ -93,12 +93,32 @@ A key of a union has to be in every case that the value can be. Take the value a
   (:amount p))   ; error: refused has no key :amount
 ```
 
+## Values that may be nil
+
+A value that may be `nil` can't be used where `nil` isn't taken:
+
+```lisp no-run
+(defn greet [(name :type (or String nil))] :returns String
+  name)   ; error: name may be nil
+```
+
+Give a value for `nil` with `??`, test with `some?` or `if-let`, or declare `(or String nil)`:
+
+```lisp
+(defn greet [(name :type (or String nil))] :returns String
+  (?? name "friend"))
+```
+
+These errors have the code `may-be-nil`. You can change how your editor shows them with
+`lispish.diagnostics.severity`. A `nil` that comes from `first`, `second`, `last`, `nth` or `get` isn't reported.
+
 ## What it doesn't find
 
-Strict mode asks whether a type is known. A known type that only might fit passes, and so do the mistakes below. A
-program with one of them can fail a type check when it runs, or give a wrong value.
+Strict mode asks whether a type is known, and whether a value may be `nil`. Any other known type that only might fit
+passes, and so do the mistakes below. A program with one of them can fail a type check when it runs, or give a wrong
+value.
 
-- A value that may be `nil`, or another type, such as an `(or String nil)` passed to a `String` parameter.
+- A value that may be of another type, such as an `(or String Integer)` passed to a `String` parameter.
 - `(first xs)` of an empty list, which is `nil` even where the result is declared `Integer`.
 - A misspelled key of a map shape, such as `(:nam o)`.
 - `set!` giving a `defmethod` parameter or a setter's value another type. It fails when it runs for a `defmethod`.

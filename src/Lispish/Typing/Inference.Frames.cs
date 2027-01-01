@@ -264,7 +264,7 @@ internal sealed partial class Inference
     {
         var type = ExpressionType(verb, test, columns, from);
         if (type is null || !(ReadsRow(test) || TypeSyntax.IsLiteral(test))) return;
-        if (Refuses(test, NotNil(type), new NamedType("Boolean")))
+        if (Raises(test, NotNil(type), new NamedType("Boolean")) is not null)
             Report($"{verb}: the test must be Boolean, but {Said(test)} is {Article(Unify.Show(type))}",
                 PositionOf(test, call), $"the test must be Boolean, but this is {Article(Unify.Show(type))}", from,
                 "Compare it with something, as in (> :units 0).");

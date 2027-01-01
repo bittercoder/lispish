@@ -245,9 +245,9 @@ internal sealed partial class Server
                     Hint = hint
                 }, at, message, code);
 
-            _typeSource.Refuses = judgements.Reports;
-            _typeSource.Report = (message, at, label, origin, hint) =>
-                JudgedWith("Wrong type", "wrong-type", message, at, label, origin, hint);
+            _typeSource.Raises = judgements.Raised;
+            _typeSource.Report = (message, at, label, origin, hint, raised) =>
+                JudgedWith(Evaluator.TitleOf(raised), CodeOf(raised), message, at, label, origin, hint);
             _typeSource.MayLackKey = (message, at, label, origin, hint) =>
             {
                 if (Policy.Asks(Question.SomeCasesLackKey)) JudgedWith("Unknown field", "strict", message, at, label, origin, hint);

@@ -133,7 +133,7 @@
 (defn %fi-putting? [(edge :type Map)] :returns Boolean (> (expect Number (get edge :pending-puts)) 0))
 
 (defn %fi-longest [(chains :type (Seq Seq))] :returns Seq
-  (reduce (fn [(best :type Seq) (c :type Seq)] (if (> (count c) (count best)) c best)) (first chains) (rest chains)))
+  (reduce (fn [(best :type Seq) (c :type Seq)] (if (> (count c) (count best)) c best)) '() chains))
 
 (defn %fi-edge-text [(snapshot :type Map) from to] :returns String
   (let [e (first (filter (fn [(e :type Map)] (and (equals (get e :from) from) (equals (get e :to) to) (%fi-putting? e))) (%fi-edges snapshot)))]

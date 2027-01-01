@@ -272,6 +272,14 @@ both 4:4-4:9 error strict: nothing here fits :green | Add a clause for :green, o
 == tests/Lispish.Tests/ErrorCases/cli-check-strict-match-union/main.lsp
 both 4:4-4:9 error incomplete-match: nothing here fits Square | Add a clause for (Square s), or :else with a result for the rest.
 both 4:24-4:25 hint unused: 'r' is never used
+== tests/Lispish.Tests/ErrorCases/cli-check-strict-may-be-nil/main.lsp
+both 3:70-3:75 error may-be-nil: this may be nil, as it is (or String nil) | Give a value for nil, as in (?? label fallback), test it with some? or if-let, or declare text as (or String nil).
+== tests/Lispish.Tests/ErrorCases/cli-check-strict-may-hold-nil/main.lsp
+both 3:78-3:84 error may-be-nil: this may hold nil, as it is (List (or String nil)) | Give a value for each nil with ?? where labels is made, or declare words to take nil.
+== tests/Lispish.Tests/ErrorCases/cli-check-strict-nil-condition/main.lsp
+both 2:64-2:68 error may-be-nil: this is declared (or Boolean nil) | To ask whether there is a value, write (some? done).
+== tests/Lispish.Tests/ErrorCases/cli-check-strict-nil-result/main.lsp
+both 2:64-2:69 error may-be-nil: this may be nil, as it is (or String nil) | Give a value for nil, as in (?? label fallback), or declare :returns (or String nil).
 == tests/Lispish.Tests/ErrorCases/cli-check-strict-protocol/main.lsp
 both 4:21-4:24 error strict: nothing here gives string the methods of Show | Give it them with (extend string Show ...).
 == tests/Lispish.Tests/ErrorCases/cli-check-strict-reduce.lsp
