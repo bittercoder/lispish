@@ -76,7 +76,10 @@ internal sealed partial class Server
                     return shared.Type;
                 var name = written.Name;
                 // A full name may be of an assembly that is not loaded here.
-                if (unknown && written.Position.IsKnown
+                if (unknown && written.Position.IsKnown && server.HowToName(from, name) is { } how)
+                    Emit(Evaluator.UnknownTypeDiagnostic(written) with { Hint = how, Fixes = [] }, written.Position,
+                        $"unknown type {name}", "unknown-type");
+                else if (unknown && written.Position.IsKnown
                     && (name.StartsWith("lispish/", StringComparison.Ordinal)
                         || name.IndexOfAny(['.', '/']) < 0 && names.Complete && !names.Known.Contains(name)
                         && !server._workspace.Files.Any(f => f.Named(name).Any())))

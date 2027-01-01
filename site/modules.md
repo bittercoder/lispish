@@ -44,6 +44,9 @@ g/mark
 ;error> g/mark: demo.greetings does not export mark
 ```
 
+A module's types are named in the same way. Write `s/Point` when the module is required as `s`, or add `Point` to
+`:refer`.
+
 `:refer` brings in names without a prefix, and `:rename` gives them other names.
 
 ```lisp

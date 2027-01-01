@@ -44,7 +44,20 @@ Every case type has to be there unless you write `:else`. A base class or interf
 ```
 
 The check happens each time the `match` runs, against the union it was given. One `match` can't mix union cases such as
-`(circle r)` with types.
+`(circle r)` with types. It can have a `nil` clause beside the cases, for a value that may be `nil`.
+
+```lisp
+(defunion shape (circle r) (dot))
+
+(defn radius [(s :type (or shape nil))]
+  (match s
+    (circle r) r
+    (dot) 0
+    nil -1))
+
+(radius nil)
+;=> -1
+```
 
 A union that holds nothing is matched by `nil`. You can also match a value that isn't a union by its type, like
 `typecase` in Common Lisp.

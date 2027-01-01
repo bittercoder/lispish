@@ -16,6 +16,27 @@ internal sealed partial class Server
     private static IEnumerable<(string Name, TypeDefUse Use)> Declarations(IReadOnlyDictionary<string, TypeExpr> types) =>
         types.Select(t => (t.Key, Use: TypeDefs.Of(t.Value))).Where(t => t.Use is not null).Select(t => (t.Key, t.Use!));
 
+    // How to name a type of a module that the file requires without naming it, or null where no module has one by that
+    // name.
+    private string? HowToName(FileInfo file, string written)
+    {
+        foreach (var require in file.Requires)
+        {
+            if (require.IsLoad || _workspace.Resolve(file, require) is not { IsBuiltIn: false, ModuleName: { } module } required)
+                continue;
+            var name = written.StartsWith($"{module}/", StringComparison.Ordinal) ? written[(module.Length + 1)..] : written;
+            if (!TypesOf(required, Parsed(required)).ContainsKey(name) || Evaluator.IsPrivateShape(name)) continue;
+            if (!required.Exports.Any(e => e.TrimEnd('?') == name))
+                return $"The module {module} does not export {name}. Add it to the module's export list.";
+            var target = require.ByName ? module : $"\"{require.Target}\"";
+            return require.Alias is { } alias
+                ? $"Write {alias}/{name}, as the module {module} is required as {alias}."
+                : $"The module {module} exports {name}. Refer to it in the require: (require {target} :refer ({name}))";
+        }
+
+        return null;
+    }
+
     // What a file can name, and which of those names it declares itself.
     private sealed record FileTypes(Dictionary<string, TypeExpr> All, HashSet<string> Own, HashSet<string> Members);
 
@@ -65,14 +86,13 @@ internal sealed partial class Server
                 foreach (var referred in require.Refer)
                     if (referred.Name == exported) types.TryAdd(referred.Local.TrimEnd('?'), type);
                 if (require.Alias is { } alias) types.TryAdd($"{alias}/{name}", type);
-                else if (require.Refer.Count == 0 && required.ModuleName is { } full) types.TryAdd($"{full}/{name}", type);
+                else if (required.IsBuiltIn && require.Refer.Count == 0 && required.ModuleName is { } full)
+                    types.TryAdd($"{full}/{name}", type);
             }
 
-            // And what a program's own file declares is taken to be meant by its name, however it was required.
-            if (required.IsBuiltIn) return;
-            // A module keeps its private types, where a loaded file that is none shares them.
-            foreach (var name in theirs.Own)
-                if (required.ModuleName is null || !Evaluator.IsPrivateShape(name)) types.TryAdd(name, theirs.All[name]);
+            // What a file that is no module declares is shared with the file that loads it.
+            if (required.IsBuiltIn || required.ModuleName is not null) return;
+            foreach (var name in theirs.Own) types.TryAdd(name, theirs.All[name]);
         }
 
         void Declared(SourceLists lists)
