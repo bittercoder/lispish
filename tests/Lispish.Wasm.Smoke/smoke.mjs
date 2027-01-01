@@ -49,6 +49,14 @@ const tests = {
         assert.equal(kind, 'error');
         assert.deepEqual(JSON.parse(shape).fixes, [{ title: 'Did you mean total?', source: '(def total 1)\n(+ total 1)' }]);
     },
+    async 'a union case in JSON has its fields and says which case it is, also with a large integer'() {
+        const source = `(defunion opt (some-of (n :type Integer)) (none-of)) (defrecord held [(x :type opt)])
+            (println (System.Text.Json.JsonSerializer:Serialize
+              {:a (held (some-of 1)) :b (held (some-of 99999999999999999999))}))`;
+        const [, text] = (await once(source)).find(([kind]) => kind === 'printed');
+        assert.ok(text.includes('"a":{"X":{"$type":"some-of","N":1}}'), text);
+        assert.ok(text.includes('"b":{"X":{"$type":"some-of","N":99999999999999999999}}'), text);
+    },
     async 'code that never ends is stopped at the limit of steps, and what follows is run'() {
         const output = await collect((code, shown) => lispish.RunAsync(code, 100_000, shown),
             '(defn spin [n] (spin (+ n 1))) (spin 0)');

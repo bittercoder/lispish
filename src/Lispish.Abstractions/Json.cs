@@ -27,7 +27,7 @@ internal sealed class LispJson : JsonConverterFactory
             WriteValue(writer, value, options);
 
         public override void WriteAsPropertyName(Utf8JsonWriter writer, T value, JsonSerializerOptions options) =>
-            writer.WritePropertyName(Name(value));
+            writer.WritePropertyName(Key(value, options));
     }
 
     internal static void WriteValue(Utf8JsonWriter writer, SExprBase value, JsonSerializerOptions options)
@@ -48,7 +48,7 @@ internal sealed class LispJson : JsonConverterFactory
                 writer.WriteStartObject();
                 foreach (var (key, item) in map.Items)
                 {
-                    writer.WritePropertyName(Name(key));
+                    writer.WritePropertyName(Key(key, options));
                     WriteValue(writer, item, options);
                 }
 
@@ -67,6 +67,8 @@ internal sealed class LispJson : JsonConverterFactory
         foreach (var item in items) WriteValue(writer, item, options);
         writer.WriteEndArray();
     }
+
+    private static string Key(SExprBase key, JsonSerializerOptions options) => key.JsonKey(options) ?? Name(key);
 
     internal static string Name(SExprBase value) => value switch
     {

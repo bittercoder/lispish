@@ -177,7 +177,7 @@ internal static class MatchCoverage
 
         static bool Together(IReadOnlyList<TypeExpr> one, IReadOnlyList<TypeExpr> other) =>
             one.Zip(other).All(p => Unify.HasVariables(p.First) || Unify.HasVariables(p.Second)
-                || !Unify.Never(p.First, p.Second));
+                || !Relations.Refuses(p.First, p.Second));
     }
 
     private static System.Collections.Generic.List<CoverPattern[]> Expanded(System.Collections.Generic.List<CoverPattern[]> rows) =>
@@ -190,7 +190,7 @@ internal static class MatchCoverage
 
     private static bool Covers(TypeExpr wanted, CoverCtor ctor) =>
         wanted is NamedType { Name: "Object" or "Any" } && ctor.Kind != CoverKind.Nil
-        || ctor.Type is { } given && TypeRules.Between(given, wanted) == Fit.Always;
+        || ctor.Type is { } given && Relations.Fits(given, wanted);
 
     private static IEnumerable<CoverPattern[]> Specialized(CoverPattern[] row, CoverCtor ctor)
     {
@@ -246,10 +246,10 @@ internal static class MatchCoverage
         {
             case CoverPattern.Con con:
                 return ctors.FirstOrDefault(c => Is(con.Ctor, c)) is not { } ctor
-                    ? ctors.All(c => c.Kind != CoverKind.Type || con.Ctor.Type is { } given && TypeRules.Between(given, c.Type!) == Fit.Never)
+                    ? ctors.All(c => c.Kind != CoverKind.Type || con.Ctor.Type is { } given && Relations.Never(given, c.Type!))
                     : con.Args.Select((a, at) => Impossible(a, ctor.Field(at))).Any(impossible => impossible);
             case CoverPattern.OfType of:
-                return ctors.All(c => c.Type is { } given && TypeRules.Between(given, of.Type) == Fit.Never);
+                return ctors.All(c => c.Type is { } given && Relations.Never(given, of.Type));
             default:
                 return false;
         }
@@ -278,7 +278,7 @@ internal static class MatchCoverage
         {
             if (row[0] is CoverPattern.Wild) yield return [CoverPattern.Wild.Instance, .. row[1..]];
             else if (row[0] is CoverPattern.OfType { HasProperties: false } covering
-                     && (covering.Type.Equals(type) || TypeRules.Between(type, covering.Type) == Fit.Always))
+                     && (covering.Type.Equals(type) || Relations.Fits(type, covering.Type)))
                 yield return [covering.Inner, .. row[1..]];
         }
     }

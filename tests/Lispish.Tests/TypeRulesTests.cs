@@ -33,6 +33,10 @@ public class TypeRulesTests
     [InlineData("5000000000", "Int32", false)]
     [InlineData("1.5", "Int32", false)]
     [InlineData("5", "Double", true)]
+    [InlineData("5", "Decimal", true)]
+    [InlineData("\\a", "Decimal", false)]
+    [InlineData("\\a", "System.Int128", false)]
+    [InlineData("\\a", "Char", true)]
     [InlineData("nil", "String", false)]
     [InlineData("nil", "Object", false)]
     [InlineData("nil", "Any", true)]
@@ -54,32 +58,33 @@ public class TypeRulesTests
     }
 
     [Theory]
-    [InlineData("Int32", "Any", "Always")]
-    [InlineData("Int32", "Int64", "Always")]
-    [InlineData("Integer", "Int32", "Checked")]
-    [InlineData("Integer", "Double", "Always")]
-    [InlineData("Double", "Int32", "Never")]
-    [InlineData("nil", "String", "Never")]
-    [InlineData("String", "System.IComparable", "Always")]
-    [InlineData("System.IComparable", "String", "Checked")]
-    [InlineData("String", "Integer", "Never")]
-    [InlineData("Order", "Invoice", "Checked")]
-    [InlineData("String", "nil", "Never")]
-    [InlineData("String", "Number", "Never")]
-    [InlineData("String", "Seq", "Never")]
-    [InlineData("Int32", "Number", "Always")]
-    public void OneTypeFitsAnother(string from, string to, string fit) => Assert.Equal(fit, TypeRules.Between(T(from), T(to)).ToString());
+    [InlineData("Int32", "Any", "Yes")]
+    [InlineData("Int32", "Int64", "Yes")]
+    [InlineData("Integer", "Int32", "Maybe")]
+    [InlineData("Integer", "Double", "Yes")]
+    [InlineData("Double", "Int32", "Maybe")]
+    [InlineData("nil", "String", "No")]
+    [InlineData("String", "System.IComparable", "Yes")]
+    [InlineData("System.IComparable", "String", "Maybe")]
+    [InlineData("String", "Integer", "No")]
+    [InlineData("Order", "Invoice", "Maybe")]
+    [InlineData("String", "nil", "No")]
+    [InlineData("String", "Number", "No")]
+    [InlineData("String", "Seq", "No")]
+    [InlineData("Int32", "Number", "Yes")]
+    [InlineData("Decimal", "Number", "Yes")]
+    public void OneTypeFitsAnother(string from, string to, string answer) => Assert.Equal(answer, Relations.Relate(T(from), T(to)).Answer.ToString());
 
     [Fact]
     public void ChoicesAndContainersFitByWhatIsInThem()
     {
         var maybe = new UnionType(T("String"), TypeExpr.Nil);
-        Assert.Equal(Fit.Always, TypeRules.Between(TypeExpr.Nil, maybe));
-        Assert.Equal(Fit.Checked, TypeRules.Between(maybe, T("String")));
-        Assert.Equal(Fit.Always, TypeRules.Between(T("List", T("Int32")), T("Seq", T("Integer"))));
-        Assert.Equal(Fit.Never, TypeRules.Between(T("List", T("String")), T("List", T("Integer"))));
-        Assert.Equal(Fit.Checked, TypeRules.Between(T("Keyword"), Strategy));
-        Assert.Equal(Fit.Never, TypeRules.Between(T("String"), Strategy));
+        Assert.Equal(Answer.Yes, Relations.Relate(TypeExpr.Nil, maybe).Answer);
+        Assert.Equal(Answer.Maybe, Relations.Relate(maybe, T("String")).Answer);
+        Assert.Equal(Answer.Yes, Relations.Relate(T("List", T("Int32")), T("Seq", T("Integer"))).Answer);
+        Assert.True(Relations.Refuses(T("List", T("String")), T("List", T("Integer"))));
+        Assert.Equal(Answer.Maybe, Relations.Relate(T("Keyword"), Strategy).Answer);
+        Assert.Equal(Answer.No, Relations.Relate(T("String"), Strategy).Answer);
     }
 
     [Fact]
@@ -87,9 +92,9 @@ public class TypeRulesTests
     {
         var order = new ValuesType(false, new TypeValue(new StringValue("asc")), new TypeValue(new StringValue("desc")));
         Assert.Equal(typeof(string), TypeRules.Carry(order).Carrier);
-        Assert.Equal(Fit.Checked, TypeRules.Between(T("String"), order));
+        Assert.Equal(Answer.Maybe, Relations.Relate(T("String"), order).Answer);
         var even = new WhereType(T("Integer"), new Symbol("even?"), "even");
-        Assert.Equal(Fit.Checked, TypeRules.Between(new ValuesType(false, new TypeValue(new IntValue(1))), even));
+        Assert.Equal(Answer.Maybe, Relations.Relate(new ValuesType(false, new TypeValue(new IntValue(1))), even).Answer);
         Assert.Equal(typeof(object), TypeRules.Carry(new UnionType(T("Nothing"), TypeExpr.Nil)).Carrier);
     }
 

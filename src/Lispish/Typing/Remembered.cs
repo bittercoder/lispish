@@ -129,6 +129,9 @@ internal static class Remembered
 
     public static bool IsMade(ISequence sequence) => LazyEnd(sequence) is null;
 
+    // Asked of every call that takes a collection already checked, which is too often to work the relation out again.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(string, string), bool> BuiltInFits = [];
+
     // Whether what was found to fit the one is known to fit the other.
     public static bool Covers(TypeExpr mark, TypeExpr asked) =>
         Same(mark, asked)
@@ -138,7 +141,8 @@ internal static class Remembered
             NamedType { Name: "Any", Arguments.Count: 0 } => true,
             NamedType { Arguments.Count: 0 } wide => mark is NamedType { Arguments.Count: 0 } narrow
                 && BuiltInType.All.ContainsKey(narrow.Name) && BuiltInType.All.ContainsKey(wide.Name)
-                && TypeRules.Between(narrow, wide) == Fit.Always,
+                && BuiltInFits.GetOrAdd((narrow.Name, wide.Name),
+                    static (_, pair) => Relations.Fits(pair.narrow, pair.wide), (narrow, wide)),
             _ => false
         };
 

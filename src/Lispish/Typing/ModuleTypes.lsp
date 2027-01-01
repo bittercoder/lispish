@@ -1,6 +1,7 @@
 ; The types of flows, channels, processes, display and the other parts of the library beside the core, written and read
 ; as LibraryTypes.lsp is, under the same rules.
 
+'(
 ; channels and select
 (->reader [ch Chan])
 (->writer [ch Chan])
@@ -163,3 +164,4 @@
 (cddar [x (or Seq nil)])
 (cadddr [x (or Seq nil)])
 (cddddr [x (or Seq nil)])
+)

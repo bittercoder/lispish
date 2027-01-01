@@ -45,7 +45,8 @@ A type that `types` gives is a value, so `doc` and `values-of` take it.
 ## Finding functions by type
 
 `(names :accepting T)` lists the functions with a parameter that takes a `T`, and `:returning` lists those that give
-one. The closest type comes first. A parameter of `Any` takes everything, so it doesn't count.
+one. The closest type comes first. A parameter of `Any` or `Object` takes everything, so it doesn't
+count.
 
 ```lisp
 (defrecord Order [total])
