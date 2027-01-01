@@ -96,8 +96,10 @@ takes no type variables. .NET sees a record struct with a `Value` property.
 | `(Tuple A B)` | A list or vector of two items, of types `A` and `B` |
 | `(fn [A] B)` | A function |
 
-Every item is checked, each time the value is passed. The items of a lazy sequence, and of a .NET sequence that is made
-as it is read, aren't checked. A function is checked only for being one, not for what it takes or gives.
+Items are checked when the value is passed. Those of a lazy sequence are
+[checked as they're used](checking-values.md#lazy-sequences-and-large-lists), and those of a .NET sequence that is made
+as it's read, such as `File.ReadLines`, aren't checked. A function is checked only for being one, not for what it takes
+or returns.
 
 Lengths are bounded with `:min-length` and `:max-length`, as in `(List Int32 :min-length 1)`.
 
