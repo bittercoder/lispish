@@ -38,7 +38,7 @@ internal sealed partial class Server
 
         public Action<string, SourcePosition, string, Inferred, string> Report { get; set; } = static (_, _, _, _, _) => { };
 
-        public Action<string, SourcePosition, string, Inferred, string> ReportStrict { get; set; } = static (_, _, _, _, _) => { };
+        public Action<string, SourcePosition, string, Inferred, string> MayLackKey { get; set; } = static (_, _, _, _, _) => { };
 
         Inferred? ITypeSource.Declared(Symbol name) => Declared(name);
 
@@ -71,7 +71,12 @@ internal sealed partial class Server
         void ITypeSource.Report(string message, SourcePosition at, string label, Inferred origin, string hint) =>
             Report(message, at, label, origin, hint);
 
-        void ITypeSource.ReportStrict(string message, SourcePosition at, string label, Inferred origin, string hint) =>
-            ReportStrict(message, at, label, origin, hint);
+        void ITypeSource.MayLackKey(string message, SourcePosition at, string label, Inferred origin, string hint) =>
+            MayLackKey(message, at, label, origin, hint);
+
+        public Func<SExprBase, TypeExpr, TypeExpr, bool> Refuses { get; set; } =
+            static (_, given, wanted) => Relations.Refuses(given, wanted);
+
+        bool ITypeSource.Refuses(SExprBase site, TypeExpr given, TypeExpr wanted) => Refuses(site, given, wanted);
     }
 }

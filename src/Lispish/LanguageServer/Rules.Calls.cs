@@ -42,15 +42,15 @@ internal sealed partial class Server
             if (callee is null && Context.RecordCalled(name) is { } record && written.Count - 1 == record.Fields.Count)
             {
                 foreach (var (field, argument) in record.Fields.Zip(written.Rest))
-                    if (Evaluator.Unfit(name, new DeclaredParameter(field.Name, field.Type, field.Type.ToString(), field.At),
-                            argument, written, KnownAs, TypeSource.IsLanguage) is { } wrong)
+                    if (Unfit(name, new DeclaredParameter(field.Name, field.Type, field.Type.ToString(), field.At),
+                            argument, written) is { } wrong)
                         Report(wrong);
             }
             else if (callee is var (closure, macro))
             {
                 // A macro is given a name as it is written, not what it stands for.
                 foreach (var wrong in Evaluator.UnfitArguments(closure, written, macro ? _ => null : KnownAs,
-                         TypeSource.IsLanguage))
+                         TypeSource.IsLanguage, Context.Judgements))
                     Report(wrong);
                 if (!macro) JudgeArities(closure, written);
                 if (closure.Rules is { } rules && Evaluator.BrokenRule(
@@ -61,7 +61,7 @@ internal sealed partial class Server
             {
                 var library = Context.Made(name) ?? Context.LibraryOnce(name);
                 if (library is null) return;
-                foreach (var wrong in Evaluator.UnfitArguments(library, written, KnownAs, TypeSource.IsLanguage))
+                foreach (var wrong in Evaluator.UnfitArguments(library, written, KnownAs, TypeSource.IsLanguage, Context.Judgements))
                     Report(wrong);
                 if (library.Rules.Count > 0 && Evaluator.BrokenRule(library, written) is { } broken)
                     Emit(broken.Diagnostic, broken.Position, broken.Detail, "argument-rule");
@@ -118,9 +118,9 @@ internal sealed partial class Server
                 if (fields.IndexOf(key.Name) is >= 0 and var at)
                 {
                     var field = record.Fields[at];
-                    if (i + 1 < call.Count && Evaluator.Unfit(record.Name,
+                    if (i + 1 < call.Count && Unfit(record.Name,
                             new DeclaredParameter(field.Name, field.Type, field.Type.ToString(), field.At),
-                            call[i + 1], call, KnownAs, TypeSource.IsLanguage) is { } wrong)
+                            call[i + 1], call) is { } wrong)
                         Report(wrong);
                     continue;
                 }
