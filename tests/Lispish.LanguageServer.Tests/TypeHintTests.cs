@@ -33,7 +33,7 @@ public class TypeHintTests
                 ["range"] = new JsonObject { ["start"] = TestClient.Position(0, 0), ["end"] = TestClient.Position(9, 0) }
             })["result"]!.AsArray();
             var types = hints.Where(h => (int?)h!["kind"] == 1).Select(h => (string?)h!["label"]).Order(StringComparer.Ordinal).ToList();
-            Assert.Equal([": (Seq Decimal)", ": (or Order nil)", ": Order"], types);
+            Assert.Equal([": (LazySeq Decimal)", ": (or Order nil)", ": Order"], types);
     }
 
     [Fact]
@@ -45,7 +45,7 @@ public class TypeHintTests
                 ["textDocument"] = TestClient.Uri(Uri),
                 ["position"] = TestClient.Position(5, 15)
             })["result"]!;
-            Assert.Contains("Type: (Seq Decimal)", (string?)hover["contents"]!["value"]);
+            Assert.Contains("Type: (LazySeq Decimal)", (string?)hover["contents"]!["value"]);
     }
 
     [Fact]

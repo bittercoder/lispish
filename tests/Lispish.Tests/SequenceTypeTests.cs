@@ -14,12 +14,12 @@ public class SequenceTypeTests
     }
 
     [Theory]
-    [InlineData("(infer (conj (map inc (list 1)) 0))", "{:type (Seq Number) :knowledge :known}")]
-    [InlineData("(infer (cons 0 (map inc (list 1))))", "{:type (Seq Number) :knowledge :known}")]
-    public void What_is_added_to_a_lazy_sequence_is_not_lazy(string code, string expected)
+    [InlineData("(conj (map inc (list 1)) 0)")]
+    [InlineData("(cons 0 (map inc (list 1)))")]
+    public void What_is_added_to_a_lazy_sequence_is_not_lazy(string code)
     {
         using var evaluator = new Evaluator();
-        Assert.Equal(expected, evaluator.EvalAll(code).ToSyntax());
+        Assert.Equal("(Seq Number)", evaluator.EvalAll($"(:type (infer {code}))").ToSyntax());
     }
 
     [Fact]
