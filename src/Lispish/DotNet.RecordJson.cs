@@ -40,6 +40,7 @@ internal static partial class DotNet
     // so what is or holds one of those is serialized as Lispish's own value. Not where the caller says what to write it as.
     private static IReadOnlyList<SExprBase> AsLispishWrites(IReadOnlyList<SExprBase> args) =>
         args.Any(a => a is DotNetObject { Value: Type or JsonTypeInfo or JsonSerializerContext })
+        || !args.Any(NeedsLispishWriter)
             ? args
             : [.. args.Select(a => NeedsLispishWriter(a) ? new DotNetObject(a) : a)];
 
@@ -101,7 +102,8 @@ internal static partial class DotNet
         {
             try
             {
-                from.Skip();
+                // A value that is not all here yet is left unread, and has nothing wrong with it so far.
+                from.TrySkip();
                 return true;
             }
             catch (JsonException)

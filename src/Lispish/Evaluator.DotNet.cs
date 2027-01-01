@@ -297,14 +297,12 @@ public sealed partial class Evaluator
     {
         if (written.EndsWith("[]", StringComparison.Ordinal))
             return ExpandArgument(written[..^2], env, local, otherwise) + "[]";
-        var name = local?.Contains(written) == true || TryAlias(written, env, otherwise, out _)
-            ? null
-            : Current?.GenericUnionName(written, env) ?? written;
-        return name is not null
-               && (Current?.RecordClassName(name, env)
-                   ?? (otherwise is null ? null : Current?.RecordClassName(name, otherwise))) is { } record
-            ? record
-            : ExpandAliases(written, env, local, otherwise);
+        if (local?.Contains(written) == true || TryAlias(written, env, otherwise, out _))
+            return ExpandAliases(written, env, local, otherwise);
+        var name = Current?.GenericUnionName(written, env) ?? written;
+        return Current?.RecordClassName(name, env)
+               ?? (otherwise is null ? null : Current?.RecordClassName(name, otherwise))
+               ?? ExpandAliases(written, env, local, otherwise);
     }
 
     // What a symbol is looked up in: the scope that a macro's template writes it in, and then the one the code is run

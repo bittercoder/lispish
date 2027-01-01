@@ -50,7 +50,8 @@ public abstract partial class TypeExpr
     // As each is written, with the module before those that would otherwise read alike.
     private protected static IEnumerable<string> Distinguished(IReadOnlyList<TypeExpr> types)
     {
-        var written = types.Select(t => t.ToString()).ToList();
+        var written = types.Select(t => t.ToString()!).ToList();
+        if (written.Distinct().Count() == written.Count) return written;
         return written.Select((one, i) => types[i].Module is { Length: > 0 } module
             && written.Where((other, j) => other == one && !types[j].Equals(types[i])).Any()
                 ? $"{module}/{one}"

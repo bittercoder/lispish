@@ -198,7 +198,7 @@ public sealed record RecordValue(RecordType Type, ImmutableArray<SExprBase> Valu
             LispJson.WriteValue(writer, Values[i], options);
         }
 
-        if (OperatingSystem.IsBrowser() && HasObject) WriteComputed(writer, options);
+        if (OperatingSystem.IsBrowser() && HasObject && Type.Members is not null) WriteComputed(writer, options);
 
         writer.WriteEndObject();
         return true;
@@ -225,11 +225,13 @@ public sealed record RecordValue(RecordType Type, ImmutableArray<SExprBase> Valu
         var fields = Type.Fields.Select(DotNet.MemberName).ToHashSet();
         foreach (var property in made.GetType().GetProperties(BindingFlags.Instance | BindingFlags.Public))
         {
-            if (fields.Contains(property.Name) || property.GetIndexParameters().Length > 0 || !property.CanRead
+            if (fields.Contains(property.Name) || property.GetIndexParameters().Length > 0
+                || property.GetMethod is not { IsPublic: true }
                 || property.IsDefined(typeof(JsonIgnoreAttribute))) continue;
             writer.WritePropertyName(property.GetCustomAttribute<JsonPropertyNameAttribute>()?.Name
                                      ?? PropertyName(property.Name, options));
-            LispJson.WriteValue(writer, DotNet.ToLispish(property.GetValue(made)), options);
+            LispJson.WriteValue(writer, DotNet.ToLispish(
+                property.GetValue(made, BindingFlags.DoNotWrapExceptions, null, null, null)), options);
         }
     }
 
