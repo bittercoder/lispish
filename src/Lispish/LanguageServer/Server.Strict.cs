@@ -22,7 +22,7 @@ internal sealed partial class Server
         bool? own;
         try
         {
-            own = LanguageClause.StrictIn(lists.Forms, text);
+            own = LanguageClause.StrictIn(lists.Forms);
         }
         catch (ParseException)
         {

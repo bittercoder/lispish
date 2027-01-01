@@ -43,7 +43,7 @@ public static class Highlighter
             {
                 i++;
             }
-            else if (c == ';')
+            else if (c == ';' || Scanning.StartsShebang(text, i))
             {
                 while (i < text.Length && text[i] != '\n') i++;
                 Array.Fill(styles, Style.Comment, start, i - start);
