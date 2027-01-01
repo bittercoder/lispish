@@ -22,6 +22,9 @@ public class SequenceFunctionTests
     }
 
     [Theory]
+    [InlineData("(count (rest [1 2]))", "1")]
+    [InlineData("(count (rest (rest [1 2 3])))", "1")]
+    [InlineData("(count (rest []))", "0")]
     [InlineData("(take 5 (numbers-from 0))", "(0 1 2 3 4)")]
     [InlineData("(take 2 '(1 2 3))", "(1 2)")]
     [InlineData("(take 5 '(1 2))", "(1 2)")]

@@ -149,8 +149,26 @@ internal sealed partial class Server
         // A union without cases of its own reads as Any, and still holds its values to the cases.
         private static bool SaysSomething(TypeExpr type) => !type.Equals(TypeExpr.Any) || type.Declared is not null;
 
-        private bool IsStruct(string name) => file.Named(name).Any(d => d.Form == "defrecord"
-            && lists.At(d.Start) is { } record && Evaluator.IsWrittenStruct(record));
+        // The file's own record of the name, or else one of a file that it reaches.
+        private bool IsStruct(string name)
+        {
+            var seen = new HashSet<string>(StringComparer.Ordinal) { file.Uri };
+            var pending = new Queue<FileInfo>([file]);
+            while (pending.TryDequeue(out var next))
+            {
+                if (next.Named(name).Where(d => d.Form == "defrecord").ToList() is { Count: > 0 } records)
+                {
+                    var source = next == file ? lists : new SourceLists(next.Text);
+                    return records.Any(d => source.At(d.Start) is { } record && Evaluator.IsWrittenStruct(record));
+                }
+
+                foreach (var require in next.Requires)
+                    if (server._workspace.Resolve(next, require) is { } required && seen.Add(required.Uri))
+                        pending.Enqueue(required);
+            }
+
+            return false;
+        }
 
         private void DeclareClass(string name, Members members, Func<Symbol, TypeExpr> named)
         {
@@ -354,7 +372,7 @@ internal sealed partial class Server
         // A file with no module shares its globals with the files that are loaded with it, which may write to them.
         private bool SharedWithAnotherFile(string name, int at) =>
             file.Definitions.Any(d => d.NameStart == at)
-            && (_loadedWith ??= [.. LoadedWith()]).Any(other => Mentions(other.Text, Syntax.Of(other.Text).Top, name));
+            && (_loadedWith ??= [.. server.LoadedWith(file)]).Any(other => Mentions(other.Text, Syntax.Of(other.Text).Top, name));
 
         private static bool Mentions(string text, IEnumerable<Node> nodes, string name) =>
             nodes.Any(n => n.Kind == NodeKind.Atom

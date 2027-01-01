@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Immutable;
 
 namespace Lispish;
@@ -42,9 +43,16 @@ public sealed record VectorValue(ImmutableArray<SExprBase> Items) : SExprBase, I
 
 /// <summary>What is left of a vector after some of its first items: a sequence that shares the vector's storage.</summary>
 [System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
-internal sealed record VectorTail(ImmutableArray<SExprBase> Items, int Start) : SExprBase, ISequence
+internal sealed record VectorTail(ImmutableArray<SExprBase> Items, int Start)
+    : SExprBase, ISequence, IReadOnlyCollection<SExprBase>
 {
     internal override string KindName => "Seq";
+
+    public int Count => Math.Max(0, Items.Length - Start);
+
+    public IEnumerator<SExprBase> GetEnumerator() => Items.Skip(Start).GetEnumerator();
+
+    IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 
     public bool TryUncons(out SExprBase first, out ISequence rest)
     {

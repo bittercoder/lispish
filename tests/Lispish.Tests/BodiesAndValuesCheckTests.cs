@@ -116,4 +116,22 @@ public class BodiesAndValuesCheckTests
     [InlineData("(defn f<A> [(x :type A) y] :returns A (match x _ y))")]
     [InlineData("(defn f<A> [(x :type A) (n :type Integer)] :returns A (cond (> n 1) x))")]
     public void A_branch_that_may_give_the_type_variable_is_not_reported(string code) => Assert.Empty(Found(code));
+
+    [Theory]
+    [InlineData(":struct ", "(load \"shapes.lsp\")", 1)]
+    [InlineData(":struct ", "(require \"shapes.lsp\")", 1)]
+    [InlineData("", "(load \"shapes.lsp\")", 0)]
+    public void Nil_is_refused_by_a_property_of_a_struct_record_of_another_file(string kind, string loads, int reports)
+    {
+        var folder = Directory.CreateTempSubdirectory().FullName;
+        File.WriteAllText(Path.Combine(folder, "shapes.lsp"), $"(defrecord R {kind}[(x :type Integer)])\n");
+        File.WriteAllText(Path.Combine(folder, "main.lsp"),
+            $"{loads}\n(defclass E (property P R))\n(def e (new E))\n(set! (.P e) nil)\n");
+
+        var checker = new Checker(() => new Evaluator());
+        checker.Folder(folder);
+
+        var found = checker.Check(Path.Combine(folder, "main.lsp")).Findings;
+        Assert.Equal(reports, found.Count(f => f.Code == "wrong-type"));
+    }
 }
