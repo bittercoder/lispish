@@ -1,0 +1,7 @@
+error: JSON with no case
+  ┌─ record-json-no-case-field.lsp:4:1
+  │
+4 │ (System.Text.Json.JsonSerializer:Deserialize<drawing> "{\"Main\":{\"R\":1}}")
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the JSON for tree-shape does not start with "$type"
+
+Put "$type" first in the object, with the name of the case of tree-shape as its value.
