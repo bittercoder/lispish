@@ -161,10 +161,11 @@ public sealed record RecordValue(RecordType Type, ImmutableArray<SExprBase> Valu
 
     internal override bool MayBeSequence => IsSequence;
 
-    // Whether a BigInteger is in a field of type Integer, whose .NET type cannot hold it.
-    private bool Overflows() => Values.Where((value, i) => value is BigIntValue && Type.Types[i] is { Type: var type }
-        && TypeRules.Carry(type).Carrier is var carrier
-        && (Nullable.GetUnderlyingType(carrier) ?? carrier) == typeof(long)).Any();
+    // Whether a BigInteger is in a field of type Integer, whose .NET type cannot hold it. In the browser, where fields
+    // have no converters, any BigInteger would be written as an object of its properties.
+    private bool Overflows() => Values.Where((value, i) => value is BigIntValue && (OperatingSystem.IsBrowser()
+        || Type.Types[i] is { Type: var type } && TypeRules.Carry(type).Carrier is var carrier
+        && (Nullable.GetUnderlyingType(carrier) ?? carrier) == typeof(long))).Any();
 
     internal override bool TryWriteJson(Utf8JsonWriter writer, JsonSerializerOptions options)
     {

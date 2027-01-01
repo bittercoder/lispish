@@ -153,6 +153,7 @@ JSON says less than Lispish does, so some values come back differently:
   an object is a map with string keys and a keyword is a string.
 - A field with such a choice of record types, such as `(or car point)`, cannot be read back. Use `defunion`.
 - Functions, atoms, pids and other running things cannot be read.
+- In the browser, as in the Playground, fields with no type, collection fields and union fields cannot be read back.
 
 Write `:struct` after the name for a record struct.
 
