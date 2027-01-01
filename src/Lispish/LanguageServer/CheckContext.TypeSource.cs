@@ -26,7 +26,7 @@ internal sealed partial class Server
                 && CalleeOnce(use.Name) is { Macro: true };
             _typeSource.BindingOf = DeclarationOf;
             // Asked of every call, so remembered by name.
-            var languages = Remembered(name => file.Definitions.All(d => d.Name != name) && server._crossFile.OriginOf(file, name) is null);
+            var languages = Remembered(name => !file.Named(name).Any() && server._crossFile.OriginOf(file, name) is null);
             _typeSource.IsLanguage = head =>
                 !(head.Position.IsKnown && byStart.TryGetValue(_index.Offset(head.Position), out var use) && use.IsLocal)
                 && languages(head.Name);
@@ -54,7 +54,7 @@ internal sealed partial class Server
             };
             _typeSource.FrameVerb = head =>
                 head.Position.IsKnown && byStart.TryGetValue(_index.Offset(head.Position), out var use) && use.IsLocal
-                || file.Definitions.Any(d => d.Name == head.Name)
+                || file.Named(head.Name).Any()
                     ? null
                     // What a session has required, the text of a line need not.
                     : FrameVerbNames.Named(head.Name, file.Requires,

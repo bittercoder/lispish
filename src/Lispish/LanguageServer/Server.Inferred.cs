@@ -133,7 +133,7 @@ internal sealed partial class Server
 
     // The last expression of the one function by a name that declares no result, where its body is what it gives.
     private static SExprBase? Body(FileInfo file, SourceLists lists, string name) =>
-        Body(file.Definitions.Where(d => d.Name == name && d.SymbolKind != 6), lists);
+        Body(file.Named(name).Where(d => d.SymbolKind != 6), lists);
 
     private static SExprBase? Body(IEnumerable<Definition> definitions, SourceLists lists)
     {

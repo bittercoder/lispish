@@ -285,7 +285,7 @@ internal sealed partial class Server
             found = _crossFile.OriginOf(file, written) is { } origin
                 ? (origin.File.Deprecations.GetValueOrDefault(origin.Name), origin.File)
                 : (file.Deprecations.GetValueOrDefault(written)
-                   ?? (file.Definitions.Any(d => d.Name == written) ? null : Deprecation.OfCore(written)), null);
+                   ?? (file.Named(written).Any() ? null : Deprecation.OfCore(written)), null);
             return looked[written] = found;
         }
 
@@ -309,8 +309,8 @@ internal sealed partial class Server
     // From is the file that the old name came from, or null if it is this one or the language's.
     private string? Writable(FileInfo file, FileInfo? from, string used, string replacement)
     {
-        bool Global() => GlobalNames.Contains(replacement) && file.Definitions.All(d => d.Name != replacement);
-        bool Defines(FileInfo other) => other.Definitions.Any(d => d.Name == replacement);
+        bool Global() => GlobalNames.Contains(replacement) && !file.Named(replacement).Any();
+        bool Defines(FileInfo other) => other.Named(replacement).Any();
 
         // One written with an alias means something only in the file that gave the alias.
         if (replacement.IndexOf('/') > 0)
@@ -436,7 +436,7 @@ internal sealed partial class Server
 
     private bool IsUserMacro(FileInfo file, string name) =>
         _crossFile.OriginOf(file, name) is { File.IsBuiltIn: false } origin
-        && origin.File.Definitions.Where(d => d.Name == origin.Name && d.SymbolKind != 6).ToList() is { Count: > 0 } defined
+        && origin.File.Named(origin.Name).Where(d => d.SymbolKind != 6).ToList() is { Count: > 0 } defined
         && defined.All(d => d.Form == "defmacro");
 
     private bool RunsItsArguments(FileInfo file, string name) =>
@@ -459,9 +459,9 @@ internal sealed partial class Server
         if (Session?.TryLookup(name, out var held) == true && held is MacroValue && !Evaluator.IsLibrarys(name, held)) return true;
         if (IsQuestion(file, name)) return true;
         if (IsReadByShape(file, name)) return false;
-        if (file.Definitions.Any(d => d.Name == name && d.Form == "defmacro")) return true;
+        if (file.Named(name).Any(d => d.Form == "defmacro")) return true;
         // What is written in a built-in macro, such as an expression of f/where, is checked as any code is.
-        if (_crossFile.OriginOf(file, name) is { File.IsBuiltIn: false } origin && origin.File.Definitions.Any(d => d.Name == origin.Name && d.Form == "defmacro"))
+        if (_crossFile.OriginOf(file, name) is { File.IsBuiltIn: false } origin && origin.File.Named(origin.Name).Any(d => d.Form == "defmacro"))
             return true;
         return Evaluator.Describe(name) is ("macro", _) && !UnderstoodMacros.Contains(name) && MacroShapes.OfLibrary(name) is null;
     }
@@ -648,7 +648,7 @@ internal sealed partial class Server
         foreach (var (call, use) in CallSites(file, text, syntax, byStart, resolver, opaque))
         {
             if (use.IsLocal || skipped.Holds(new TextRange(call.Start, call.End)) || thrown.Holds(new TextRange(call.Start, call.End))
-                || file.Definitions.Any(d => d.Name == use.Name) || _crossFile.OriginOf(file, use.Name) is not null
+                || file.Named(use.Name).Any() || _crossFile.OriginOf(file, use.Name) is not null
                 || Evaluator.CoreArity(use.Name, Session) is not var (required, most)
                 || lists.At(call.Start) is not { } written)
                 continue;
@@ -672,7 +672,7 @@ internal sealed partial class Server
         foreach (var (form, headIsLocal, _, _) in resolver.Calls)
         {
             if (headIsLocal || form is not { Count: > 2, First: Symbol { Name: "->" or "->>", Position.IsKnown: true } thread }
-                || file.Definitions.Any(d => d.Name == thread.Name))
+                || file.Named(thread.Name).Any())
                 continue;
             var at = index.Offset(form.Position);
             var whole = new TextRange(at, Parser.EndOfExpression(text, at) ?? at + 1);
@@ -694,7 +694,7 @@ internal sealed partial class Server
                 }
                 else
                 {
-                    if (file.Definitions.Any(d => d.Name == use.Name) || _crossFile.OriginOf(file, use.Name) is not null
+                    if (file.Named(use.Name).Any() || _crossFile.OriginOf(file, use.Name) is not null
                         || Evaluator.CoreArity(use.Name, Session) is not var (required, most)
                         || given >= required && given <= most)
                         continue;
@@ -842,8 +842,9 @@ internal sealed partial class Server
 
     // The record that a predicate (name?) belongs to, in the same file.
     private static Definition? RecordMember(FileInfo file, string name) =>
-        file.Definitions.FirstOrDefault(d => d.Form == "defrecord" && !file.Definitions.Any(o => o.Name == name)
-            && name == d.Name + "?");
+        name is [.., '?'] && !file.Named(name).Any()
+            ? file.Named(name[..^1]).FirstOrDefault(d => d.Form == "defrecord")
+            : null;
 
     private static bool HasSplice(string text, Node call) =>
         call.Children.Skip(1).Any(c => UnquoteOf(text, c) == Unquote.Splice);
@@ -870,12 +871,12 @@ internal sealed partial class Server
         }
         else if (_crossFile.OriginOf(file, use.Name) is null && RecordMember(file, use.Name) is not null)
             return new Callee([CallSignature.Of(use.Name, ["(record)"])], null, use.Name);
-        else if (_crossFile.OriginOf(file, use.Name) is null && file.Definitions.All(d => d.Name != use.Name)
+        else if (_crossFile.OriginOf(file, use.Name) is null && !file.Named(use.Name).Any()
                  && ProtocolText.All(text, syntaxOf[file.Uri]).TryGetValue(use.Name, out var protocol))
             return new Callee([CallSignature.Of(use.Name, ParameterNames(text, protocol.Parameters, 0))], "defprotocol", use.Name);
         else if (_crossFile.OriginOf(file, use.Name) is { } origin)
         {
-            var named = origin.File.Definitions.Where(d => d.Name == origin.Name && d.SymbolKind != 6).ToList();
+            var named = origin.File.Named(origin.Name).Where(d => d.SymbolKind != 6).ToList();
             if (named.Count == 0 || named.Any(d => d.Broken || !DefinitionHeads.IsDefinition(d.Form)
                     && d.Form is not ("defgeneric" or "defrecord" or "defmacro")
                     || DefinitionHeads.IsDefine(d.Form) && !DefinitionHeads.IsAsync(d.Form) && d.SymbolKind != 12)) return null;
@@ -911,7 +912,7 @@ internal sealed partial class Server
         foreach (var definition in file.Definitions.Where(d => d.Form is "define" or "def" or "defn" or "defn-async" or "defmacro" or "defrecord"
                      && !d.Name.StartsWith('_') && d.Name != "main" && !file.ExportList.Contains(d.Name)))
         {
-            if (file.Definitions.Count(d => d.Name == definition.Name) != 1 || Used(definition.Name)) continue;
+            if (file.Named(definition.Name).Count() != 1 || Used(definition.Name)) continue;
             // A record is also used through its predicate.
             if (definition.Form == "defrecord" && resolver.Uses.Any(u => !u.IsLocal && !u.IsDeclaration
                     && u.Name == definition.Name + "?"))

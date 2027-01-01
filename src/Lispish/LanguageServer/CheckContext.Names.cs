@@ -24,7 +24,7 @@ internal sealed partial class Server
         // What a name of the session holds, where the text binds nothing by it.
         private Inferred? OfSession(Symbol symbol) =>
             server.Session is not null && DeclarationOf(symbol) is null && !_reassigned.Contains(symbol.Name)
-            && file.Definitions.All(d => d.Name != symbol.Name) && Evaluator.TypeOfName(symbol.Name, server.Session) is { } type
+            && !file.Named(symbol.Name).Any() && Evaluator.TypeOfName(symbol.Name, server.Session) is { } type
                 ? new(type)
                 : null;
 
@@ -44,7 +44,7 @@ internal sealed partial class Server
                 if (unknown && written.Position.IsKnown
                     && (name.StartsWith("lispish/", StringComparison.Ordinal)
                         || name.IndexOfAny(['.', '/']) < 0 && names.Complete && !names.Known.Contains(name)
-                        && !server._workspace.Files.Any(f => f.Definitions.Any(d => d.Name == name))))
+                        && !server._workspace.Files.Any(f => f.Named(name).Any())))
                     Emit(Evaluator.UnknownTypeDiagnostic(written), written.Position, $"unknown type {name}", "unknown-type");
 
                 return TypeExpr.Any;

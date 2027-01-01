@@ -37,7 +37,7 @@ internal sealed partial class Server
                 if (Opaque.Holds(span) || Skipped.Holds(span) || Context.Headers.Contains(start) || Context.Metadata.Holds(span)
                     || Lists.At(start) is not { IsEmpty: false, First: Symbol head } form
                     || !ReadsAValue.Contains(head.Name)
-                    || File.Definitions.Any(d => d.Name == head.Name))
+                    || File.Named(head.Name).Any())
                     continue;
 
                 if (head.Name == "def" && form.Count == 3 && IsNothing(form[2])) Report(Evaluator.NoResult(form[2]));
@@ -59,7 +59,7 @@ internal sealed partial class Server
         }
 
         private bool IsNothing(SExprBase code) => Evaluator.GivesNothing(code)
-            && File.Definitions.All(d => d.Name != ((Symbol)((List)code).First).Name);
+            && !File.Named(((Symbol)((List)code).First).Name).Any();
 
         // The expressions that a form tests.
         private static IEnumerable<SExprBase> ConditionsOf(string head, List form)
