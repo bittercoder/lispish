@@ -1,0 +1,11 @@
+error: Lookup may give nil
+  ┌─ main.lsp:2:64
+  │
+2 │ (defn first-name [(names :type (List String))] :returns String (first names))
+  │                                ------------- names is declared (List String)
+  │                                                                ^^^^^^^^^^^^^ this may be nil, as it is (or String nil)
+
+first-name: the result must be String, but (first names) may be nil
+
+Give a value for nil, as in (?? (first names) fallback), or declare :returns (or String nil).
+Checked 1 file: 1 error.
