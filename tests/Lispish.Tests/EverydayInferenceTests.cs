@@ -5,7 +5,7 @@ namespace Lispish.Tests;
 /// <summary>The types of loops, patterns, rest parameters, atoms and other everyday forms, which nothing declares.</summary>
 public sealed class EverydayInferenceTests
 {
-    private const string Needs = "(strict)\n(defn need [(x :type Integer)] :returns Integer x)\n"
+    private const string Needs = "(language :types :strict)\n(defn need [(x :type Integer)] :returns Integer x)\n"
         + "(defn text [(x :type String)] :returns String x)\n";
 
     private static List<Finding> Errors(string source) =>
