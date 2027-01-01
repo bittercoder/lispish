@@ -3,24 +3,14 @@ using System.Text.RegularExpressions;
 namespace Lispish.LanguageServer.Tests;
 
 /// <summary>
-/// Holds the library files that strict mode finds nothing wrong with. It reads the recorded findings, which
+/// Holds that strict mode finds nothing wrong with the library files. It reads the recorded findings, which
 /// <see cref="GoldenFindingsTests"/> holds to what is found, so that re-recording them cannot hide a file that stopped
 /// being clean.
 /// </summary>
 public sealed partial class StrictCleanLibraryTests
 {
-    // The files that are not yet strict-clean. Take a file out once it is; do not add one.
-    private static readonly string[] NotYetClean =
-    [
-        "src/Lispish.Web/web.lsp",
-        "src/Lispish/lib/core/format-cl.lsp",
-        "src/Lispish/lib/core/match.lsp",
-        "src/Lispish/lib/core/patterns.lsp",
-        "src/Lispish/lib/core/unions.lsp",
-    ];
-
     [Fact]
-    public void Only_the_listed_library_files_are_not_strict_clean()
+    public void Every_library_file_is_strict_clean()
     {
         var golden = Path.Combine(GoldenFindingsTests.Root, "tests", "Lispish.LanguageServer.Tests", "Goldens", "library.txt");
         var unclean = new SortedSet<string>(StringComparer.Ordinal);
@@ -29,7 +19,7 @@ public sealed partial class StrictCleanLibraryTests
             if (line.StartsWith("== ", StringComparison.Ordinal)) file = line[3..];
             else if (StrictProblem().IsMatch(line)) unclean.Add(file);
 
-        Assert.Equal(NotYetClean.Order(StringComparer.Ordinal), unclean);
+        Assert.Empty(unclean);
     }
 
     [GeneratedRegex("^(strict|both) [^ ]+ (error|warning) ")]

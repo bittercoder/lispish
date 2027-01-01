@@ -13,14 +13,14 @@
 (import Microsoft.Extensions.DependencyInjection)
 (import Microsoft.AspNetCore.Http.Results :as Results)
 
-(defn append-two [a b] (if (empty? a) b (cons (first a) (append-two (rest a) b))))
-(defn append-all [lists] (if (empty? lists) () (append-two (first lists) (append-all (rest lists)))))
+(defn append-two [a b] :returns Any (if (empty? (%assume (or Seq nil) a)) b (cons (first (%assume (or Seq nil) a)) (%assume (or Seq nil) (append-two (rest (%assume (or Seq nil) a)) b)))))
+(defn append-all [lists] :returns Any (if (empty? (%assume (or Seq nil) lists)) () (append-two (first (%assume (or Seq nil) lists)) (append-all (rest (%assume (or Seq nil) lists))))))
 
 ;---- checks of what was written, each shown at the part that is wrong
 
 (def %lifetimes '(":singleton" ":scoped" ":transient"))
 
-(defn endpoint-verb-attribute [verb]
+(defn endpoint-verb-attribute [verb] :returns Any
   (case verb
     get 'WolverineGet
     post 'WolverinePost
@@ -34,20 +34,20 @@
 (defn %endpoint-title [verb route]
   (System.String:Concat (.ToUpperInvariant (pr-str verb)) " " route))
 
-(defn %check-endpoint [clause]
+(defn %check-endpoint [clause] :returns Any
   (%check-endpoint-words clause)
-  (let [verb (first clause)]
+  (let [verb (first (%assume (or Seq nil) clause))]
     (cond
      (keyword? verb) nil
-     (empty? (rest clause))
+     (empty? (rest (%assume (or Seq nil) clause)))
      (%endpoint-fail clause "an endpoint needs a route, parameters and a body" "this has no route" %endpoint-shape)
-     (not (string? (second clause)))
-     (%endpoint-fail (second clause) "the route is a string" "a route is a string, such as \"/todos\"" %endpoint-shape)
+     (not (string? (second (%assume (or Seq nil) clause))))
+     (%endpoint-fail (second (%assume (or Seq nil) clause)) "the route is a string" "a route is a string, such as \"/todos\"" %endpoint-shape)
      :else
-     (%check-endpoint-rest clause (%endpoint-title verb (second clause))))))
+     (%check-endpoint-rest clause (%endpoint-title verb (second (%assume (or Seq nil) clause)))))))
 
-(defn %check-endpoint-rest [clause title]
-  (let [given (rest (rest clause))]
+(defn %check-endpoint-rest [clause title] :returns Any
+  (let [given (rest (rest (%assume (or Seq nil) clause)))]
     (cond
      (empty? given)
      (%endpoint-fail clause (System.String:Concat title " has no parameter vector or body") "this has no parameter vector"
@@ -58,37 +58,37 @@
      :else
      (%check-endpoint-body clause (rest given) title))))
 
-(defn %check-endpoint-body [clause after title]
-  (let [typed (and (not (empty? after)) (symbol? (first after)) (type-name? (first after)))
-        body (if typed (rest after) after)]
+(defn %check-endpoint-body [clause after title] :returns Any
+  (let [typed (and (not (empty? (%assume (or Seq nil) after))) (symbol? (first (%assume (or Seq nil) after))) (type-name? (first (%assume (or Seq nil) after))))
+        body (if typed (rest (%assume (or Seq nil) after)) after)]
     ; A symbol that is no type, with more after it, can only be a type that was mistyped.
-    (when (and (not typed) (not (empty? body)) (symbol? (first body)) (not (empty? (rest body))))
-      (%endpoint-fail (first body) (System.String:Concat (pr-str (first body)) " is not a type")
+    (when (and (not typed) (not (empty? (%assume (or Seq nil) body))) (symbol? (first (%assume (or Seq nil) body))) (not (empty? (rest (%assume (or Seq nil) body)))))
+      (%endpoint-fail (first (%assume (or Seq nil) body)) (System.String:Concat (pr-str (first (%assume (or Seq nil) body))) " is not a type")
                       "no type has this name"
                       "Write the type the endpoint returns, such as string, or leave it out for IResult."))
-    (when (empty? body)
+    (when (empty? (%assume (or Seq nil) body))
       (%endpoint-fail clause (System.String:Concat title " has no body") "this endpoint has no body"
                       "Add what it answers with after the parameters, as in (ok x)."))
-    (%check-endpoint-await clause (if typed (first after) nil) body title)))
+    (%check-endpoint-await clause (if typed (first (%assume (or Seq nil) after)) nil) body title)))
 
 ; Two endpoints of one verb and route would be one method twice. The second is shown, and the first marked.
-(defn %check-routes [clauses]
-  (unless (empty? clauses)
-    (let [first-one (first clauses)
-          title (%endpoint-title (first first-one) (second first-one))
-          again (filter (fn [c] (equals (%endpoint-title (first c) (second c)) title)) (rest clauses))]
+(defn %check-routes [clauses] :returns Any
+  (unless (empty? (%assume (or Seq nil) clauses))
+    (let [first-one (first (%assume (or Seq nil) clauses))
+          title (%endpoint-title (first (%assume (or Seq nil) first-one)) (second (%assume (or Seq nil) first-one)))
+          again (filter (fn [c] (equals (%endpoint-title (first (%assume (or Seq nil) c)) (second (%assume (or Seq nil) c))) title)) (rest (%assume (or Seq nil) clauses)))]
       (unless (empty? again)
-        (%syntax-error (second (first again)) "Route written twice"
+        (%syntax-error (second (%assume (or Seq nil) (first again))) "Route written twice"
                        (System.String:Concat "defendpoints: " title " is written twice")
                        (System.String:Concat title " is declared again")
                        "Give it another route or verb, or keep one of the two."
-                       (second first-one) "the first one"))
-      (%check-routes (rest clauses)))))
+                       (second (%assume (or Seq nil) first-one)) "the first one"))
+      (%check-routes (rest (%assume (or Seq nil) clauses))))))
 
 ; Only a method that returns a Task can wait. The expression that awaits is shown.
-(defn %check-endpoint-await [clause returns body title]
+(defn %check-endpoint-await [clause returns body title] :returns Any
   (unless (and (some? returns) (.StartsWith (pr-str returns) "System.Threading.Tasks."))
-    (let [waiting (filter (fn [e] (awaits? e)) body)]
+    (let [waiting (filter (fn [e] (awaits? e)) (%assume (or Seq nil) body))]
       (unless (empty? waiting)
         (let [written (if (some? returns) (pr-str returns) "Microsoft.AspNetCore.Http.IResult")]
           (%syntax-error (first waiting) "Await needs a Task"
@@ -97,7 +97,7 @@
                          (System.String:Concat "Write the type it returns as System.Threading.Tasks.Task<" written ">.")))))))
 
 ; Nil is no result, which ASP.NET would only report as a null reference.
-(defn %endpoint-result [value endpoint route]
+(defn %endpoint-result [value endpoint route] :returns Any
   (if (nil? value)
       (%syntax-error route "No result"
                      (System.String:Concat "defendpoints: " endpoint " gave nil where it needs an IResult")
@@ -106,17 +106,17 @@
       value))
 
 ; (verb route [parameter...] [ReturnType] [(:meta ...)] body...) as a static method of the endpoint class.
-(defn endpoint-member [clause]
-  (let [verb (first clause)
-        route (second clause)
-        parameters (second (rest clause))
-        after (rest (rest (rest clause)))
+(defn endpoint-member [clause] :returns Any
+  (let [verb (first (%assume (or Seq nil) clause))
+        route (second (%assume (or Seq nil) clause))
+        parameters (second (rest (%assume (or Seq nil) clause)))
+        after (rest (rest (rest (%assume (or Seq nil) clause))))
         typed (and (not (empty? after)) (symbol? (first after)) (type-name? (first after)))
         returns (if typed (first after) 'Microsoft.AspNetCore.Http.IResult)
         body (if typed (rest after) after)
-        written (and (not (empty? body)) (list? (first body)) (not (empty? (first body)))
-                     (equals (first (first body)) :meta))
-        extra (if written (rest (first body)) ())
+        written (and (not (empty? body)) (list? (first body)) (not (empty? (%assume (or Seq nil) (first body))))
+                     (equals (first (%assume (or Seq nil) (first body))) :meta))
+        extra (if written (rest (%assume (or Seq nil) (first body))) ())
         body (if written (rest body) body)
         named (pr-str returns)
         body (if (or (.EndsWith named "IResult") (.EndsWith named "IResult>"))
@@ -141,19 +141,19 @@
     (%syntax-error name "Bad name" (System.String:Concat "defendpoints: expected a name, got " (pr-str name))
                    "this is not a name" "Name the endpoints, as in (defendpoints Todos (get \"/todos\" [] string \"x\"))."))
   (doseq [clause clauses] (%check-endpoint clause))
-  (let [is-option (fn [clause] (equals (first clause) :prefix))
-        is-attributes (fn [clause] (equals (first clause) :meta))
-        prefixes (map (fn [clause] `(RoutePrefix ~(second clause))) (filter is-option clauses))
+  (let [is-option (fn [clause] (equals (first (%assume (or Seq nil) clause)) :prefix))
+        is-attributes (fn [clause] (equals (first (%assume (or Seq nil) clause)) :meta))
+        prefixes (map (fn [clause] `(RoutePrefix ~(second (%assume (or Seq nil) clause)))) (filter is-option clauses))
         written (append-all (map rest (filter is-attributes clauses)))
-        is-context (fn [clause] (equals (first clause) :assembly-load-context))
+        is-context (fn [clause] (equals (first (%assume (or Seq nil) clause)) :assembly-load-context))
         contexts (filter is-context clauses)
-        endpoints (filter (fn [clause] (not (or (is-option clause) (is-attributes clause) (is-context clause)))) clauses)]
+        endpoints (filter (fn [clause] (not (%assume Boolean (or (is-option clause) (is-attributes clause) (is-context clause))))) clauses)]
     (%check-routes endpoints)
-    (when (not (empty? (filter (fn [clause] (equals (second clause) :collectible)) contexts)))
+    (when (not (empty? (filter (fn [clause] (equals (second (%assume (or Seq nil) clause)) :collectible)) contexts)))
       (raise-error "defendpoints: endpoints need the default assembly load context"))
     `(defclass ~name
        ~@contexts
-       (:meta ~@prefixes ~@written)
+       ~(cons :meta (concat prefixes (%assume (or Seq nil) written)))
        ~@(map endpoint-member endpoints))))
 
 ; ---- services
@@ -183,10 +183,10 @@
 
 ; ---- results, for endpoints that return IResult
 
-(defn ok [& body] (if (empty? body) (Results:Ok) (Results:Ok (first body))))
-(defn created [url body] (Results:Created url body))
-(defn no-content [] (Results:NoContent))
-(defn not-found [& body] (if (empty? body) (Results:NotFound) (Results:NotFound (first body))))
-(defn bad-request [& body] (if (empty? body) (Results:BadRequest) (Results:BadRequest (first body))))
-(defn status [code] (Results:StatusCode code))
-(defn text [value] (Results:Text value))
+(defn ok [& body] :returns Any (if (empty? body) (Results:Ok) (Results:Ok (first body))))
+(defn created [url body] :returns Any (Results:Created url body))
+(defn no-content [] :returns Any (Results:NoContent))
+(defn not-found [& body] :returns Any (if (empty? body) (Results:NotFound) (Results:NotFound (first body))))
+(defn bad-request [& body] :returns Any (if (empty? body) (Results:BadRequest) (Results:BadRequest (first body))))
+(defn status [code] :returns Any (Results:StatusCode code))
+(defn text [value] :returns Any (Results:Text value))
