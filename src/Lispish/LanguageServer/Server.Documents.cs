@@ -22,6 +22,7 @@ internal sealed partial class Server
         ["semanticTokensProvider"] = SemanticTokensCapability(),
         ["documentSymbolProvider"] = true,
         ["definitionProvider"] = true,
+        ["typeDefinitionProvider"] = true,
         ["referencesProvider"] = true,
         ["documentHighlightProvider"] = true,
         ["renameProvider"] = new JsonObject { ["prepareProvider"] = true },
