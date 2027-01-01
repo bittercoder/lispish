@@ -1,8 +1,10 @@
 using System.ComponentModel;
 using System.Globalization;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 
 namespace Lispish;
 
@@ -28,6 +30,29 @@ internal static partial class DotNet
             || type == typeof(System.Collections.IEnumerable) || typeof(SExprBase).IsAssignableFrom(type);
     }
 
+    // System.Text.Json keeps what it has learnt of a type, which holds a collectible one in memory. This is how .NET's
+    // own hot reload has it forget, and there is no public way.
+    internal static void ForgetJsonTypes() => typeof(JsonSerializerOptions).Assembly
+        .GetType("System.Text.Json.JsonSerializerOptionsUpdateHandler")?.GetMethod("ClearCache")
+        ?.Invoke(null, [null]);
+
+    // The .NET object of a union's case is written without saying which it is, and some records have no object at all,
+    // so what is or holds one of those is serialized as Lispish's own value. Not where the caller says what to write it as.
+    private static IReadOnlyList<SExprBase> AsLispishWrites(IReadOnlyList<SExprBase> args) =>
+        args.Any(a => a is DotNetObject { Value: Type or JsonTypeInfo or JsonSerializerContext })
+            ? args
+            : [.. args.Select(a => NeedsLispishWriter(a) ? new DotNetObject(a) : a)];
+
+    private static bool NeedsLispishWriter(SExprBase value) =>
+        RuntimeHelpers.TryEnsureSufficientExecutionStack() && value switch
+        {
+            RecordValue record => record.IsCase || record.WritesByHand(),
+            MapValue map => map.Items.Values.Any(NeedsLispishWriter),
+            SetValue set => set.Items.Any(NeedsLispishWriter),
+            List or VectorValue => Sequences.Items(value).Any(NeedsLispishWriter),
+            _ => false
+        };
+
     // A case of a union is written as the union, which says which case it is.
     internal static Type WrittenAs(object value)
     {
@@ -49,11 +74,13 @@ internal static partial class DotNet
         public override T Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
         {
             SExprBase value;
+            var start = reader;
             try
             {
                 value = ReadAs(ref reader, owner.Types[field]?.Type, owner, options);
             }
-            catch (JsonException)
+            // JSON that is not well formed is left to System.Text.Json, which says where.
+            catch (JsonException) when (IsWellFormed(start))
             {
                 // An item inside a collection is of another type.
                 return Refuse(null);
@@ -68,6 +95,19 @@ internal static partial class DotNet
                 long n when typeof(T) == typeof(BigInteger) || typeof(T) == typeof(BigInteger?) => (T)(object)new BigInteger(n),
                 _ => Refuse(value)
             };
+        }
+
+        private static bool IsWellFormed(Utf8JsonReader from)
+        {
+            try
+            {
+                from.Skip();
+                return true;
+            }
+            catch (JsonException)
+            {
+                return false;
+            }
         }
 
         private T Refuse(SExprBase? value)
@@ -245,6 +285,9 @@ internal static partial class DotNet
         var json = raw ? key : JsonSerializer.Serialize(key);
         var reader = new Utf8JsonReader(System.Text.Encoding.UTF8.GetBytes(json));
         reader.Read();
-        return ReadAs(ref reader, target, owner, options);
+        var read = ReadAs(ref reader, target, owner, options);
+        // Throws where anything follows the value, as the key is then not one.
+        reader.Read();
+        return read;
     }
 }

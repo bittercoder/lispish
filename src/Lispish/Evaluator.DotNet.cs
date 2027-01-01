@@ -293,12 +293,19 @@ public sealed partial class Evaluator
         $"{definition}<{string.Join(",", arguments.Select(a => ExpandArgument(a, env, local, otherwise)))}>";
 
     private static string ExpandArgument(string written, Environment env,
-        IReadOnlyCollection<string>? local, Environment? otherwise) =>
-        local?.Contains(written) != true && !TryAlias(written, env, otherwise, out _)
-        && (Current?.RecordClassName(written, env)
-            ?? (otherwise is null ? null : Current?.RecordClassName(written, otherwise))) is { } record
+        IReadOnlyCollection<string>? local, Environment? otherwise)
+    {
+        if (written.EndsWith("[]", StringComparison.Ordinal))
+            return ExpandArgument(written[..^2], env, local, otherwise) + "[]";
+        var name = local?.Contains(written) == true || TryAlias(written, env, otherwise, out _)
+            ? null
+            : Current?.GenericUnionName(written, env) ?? written;
+        return name is not null
+               && (Current?.RecordClassName(name, env)
+                   ?? (otherwise is null ? null : Current?.RecordClassName(name, otherwise))) is { } record
             ? record
             : ExpandAliases(written, env, local, otherwise);
+    }
 
     // What a symbol is looked up in: the scope that a macro's template writes it in, and then the one the code is run
     // in, as the expansion itself may have defined the name there, with import, defclass or defrecord. Every place that

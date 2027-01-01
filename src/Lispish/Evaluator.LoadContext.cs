@@ -37,6 +37,7 @@ public sealed partial class Evaluator
         {
             DotNet.ForgetTypes(_typeNames);
             _typeNames.Clear();
+            if (_collectible is not null) DotNet.ForgetJsonTypes();
             _collectible?.Unload();
             _collectible = null;
         }
