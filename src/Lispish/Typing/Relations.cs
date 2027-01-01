@@ -87,7 +87,7 @@ internal static class Relations
             // Two declarations can be written alike, as two modules' Shape are.
             (NamedType x, NamedType y) => Equals(x.Declared?.Definition, y.Declared?.Definition)
                 && x.Arguments.Zip(y.Arguments).All(p => Same(p.First, p.Second)),
-            (DeclaredType x, DeclaredType y) => x.IsRecord == y.IsRecord && ReferenceEquals(x.Record, y.Record),
+            (DeclaredType x, DeclaredType y) => x.IsRecord == y.IsRecord && ReferenceEquals((x as RunRecord)?.Record, (y as RunRecord)?.Record),
             _ => true
         };
 
@@ -120,7 +120,7 @@ internal static class Relations
         {
             NamedType named => SomeNamed(named),
             DeclaredType declared => declared.IsRecord || declared.Declared?.Definition.Kind == TypeDefKind.Sum
-                && declared.Protocol is null ? ValueClasses.Record : ValueClasses.Everything,
+                && declared is not DeclaredProtocol ? ValueClasses.Record : ValueClasses.Everything,
             UnionType union => union.Choices.Aggregate(ValueClasses.None, (all, c) => all | Some(c)),
             IntersectionType all => all.All.Aggregate(ValueClasses.Everything, (both, c) => both & Some(c)),
             ValuesType { Open: false } values => values.Values.Aggregate(
@@ -357,13 +357,13 @@ internal static class Relations
         if (TypeArguments.SumOf(type) is { } use) return new(use.CaseName, use.Definition, use.Arguments);
         return type switch
         {
-            DeclaredType { Record: { } record } declared => new(record.Name, record.Sum, declared.Arguments, record),
-            DeclaredType { IsOnlyWritten: true } known => new(known.Name,
-                known.Declared?.Definition is { Kind: TypeDefKind.Sum } of ? of : null, known.Declared?.Arguments ?? [])
+            RunRecord { Record: var record } declared => new(record.Name, record.Sum, declared.Arguments, record),
+            WrittenRecord known => new(known.Name,
+                known.Declared?.Definition is { Kind: TypeDefKind.Sum } of ? of : null, known.Arguments)
                 { Module = known.Module },
-            DeclaredType { Protocol: null, Declared.Definition: { Kind: TypeDefKind.Sum } sum } declared =>
+            DeclaredUnion { Declared.Definition: { Kind: TypeDefKind.Sum } sum } declared =>
                 new(null, sum, declared.Arguments),
-            DeclaredType { Protocol: null, Record: null, Declared: null } union => new(union.Name, null, []) { Unsure = true },
+            DeclaredUnion { Declared: null } union => new(union.Name, null, []) { Unsure = true },
             NamedType named when !BuiltInType.All.ContainsKey(named.Name) && DotNetNamed(named.Name) is null =>
                 new(named.Name, null, []) { Unsure = named.Declared is not { Definition.Kind: TypeDefKind.Record } },
             _ => null

@@ -11,6 +11,9 @@ internal sealed class TypeSamples : IDisposable
         (defrecord Note [(text :type String)])
         (defunion Shape (circle (r :type Integer)) (square (side :type Integer)))
         (defn of-shape [(x :type Shape)] x)
+        (defprotocol Shown (shown [x]))
+        (defmethod shown [(n Int64)] "n")
+        (defn of-shown [(x :type Shown)] x)
         """;
 
     private readonly Evaluator _evaluator = new();
@@ -30,7 +33,10 @@ internal sealed class TypeSamples : IDisposable
         Kinds = new Dictionary<Type, Func<IEnumerable<TypeSample>>>
         {
             [typeof(NamedType)] = () => _atoms.Concat(Many(Container)),
-            [typeof(DeclaredType)] = () => [_order, _note, _shape, Written(_order), Written(_note)],
+            [typeof(RunRecord)] = () => [_order, _note],
+            [typeof(WrittenRecord)] = () => [Written(_order), Written(_note)],
+            [typeof(DeclaredUnion)] = () => [_shape],
+            [typeof(DeclaredProtocol)] = () => [new(((ClosureValue)_evaluator.EvalAll("of-shown")).Types!.Each[0]!.Type, Values("1", "2"))],
             [typeof(TypeVariable)] = Variables,
             [typeof(TupleType)] = () => Many(Tuple),
             [typeof(ShapeType)] = () => Many(Shape),
@@ -213,7 +219,7 @@ internal sealed class TypeSamples : IDisposable
 
     // As the text alone declares it.
     private static TypeSample Written(TypeSample record) =>
-        new(new DeclaredType(((DeclaredType)record.Type).Name, new Lazy<IReadOnlyList<RecordField>>(() => [])),
+        new(new WrittenRecord(((DeclaredType)record.Type).Name, new Lazy<IReadOnlyList<RecordField>>(() => [])),
             record.Members);
 
     private IEnumerable<TypeSample> DotNetTypes() =>

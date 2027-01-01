@@ -14,10 +14,8 @@ internal static partial class Admit
         _ when TypeArguments.SumOf(type) is { } use => TypeArguments.IsOf(value, use)
             && (use.Arguments.Count == 0 || AcceptsArguments((RecordValue)value, use.Arguments, passes)),
         NamedType named => AcceptsNamed(value, named, passes),
-        DeclaredType { IsOnlyWritten: true } known => value is RecordValue made && made.Type.Name == known.Name,
-        DeclaredType declared => (declared.Record is { } own
-            ? value is RecordValue made && made.Type == own
-            : IsOfOwnUnion(value, declared) || (passes?.Invoke(declared.Test!, value) ?? true))
+        WrittenRecord known => value is RecordValue made && made.Type.Name == known.Name,
+        RunType declared => IsOfDeclared(value, declared, passes)
             && (declared.Arguments.Count == 0 || value is not RecordValue { Type.Sum: not null } applied
                 || AcceptsArguments(applied, declared.Arguments, passes)),
         UnionType union => AnyAccepts(value, union.Choices, passes),
@@ -32,9 +30,17 @@ internal static partial class Admit
         _ => true
     };
 
+    // Without what runs a union's test, it is taken to pass.
+    internal static bool IsOfDeclared(SExprBase value, RunType type, Func<SExprBase, SExprBase, bool>? passes) => type switch
+    {
+        RunRecord record => value is RecordValue made && made.Type == record.Record,
+        TestedType tested => IsOfOwnUnion(value, tested) || (passes?.Invoke(tested.Test, value) ?? true),
+        _ => false
+    };
+
     // Whether the value is a case of the union, where that can be told without running the union's test: one that this very
     // declaration made, or, for a test that require made, one of a union of that name. A declaration's test looks up each case's name?, which therefore has to be the one that defrecord made.
-    internal static bool IsOfOwnUnion(SExprBase value, DeclaredType type) =>
+    internal static bool IsOfOwnUnion(SExprBase value, TestedType type) =>
         type.Test is BuiltinFunction { TestsUnion: var (space, union) } && IsCaseOf(value, space, union)
         || type.Declared is { } use && value is RecordValue { Type: { Sum: { } sum, Scope: { } scope } made }
         && ReferenceEquals(sum, use.Definition) && ReferenceEquals(type.Test, sum.OwnTest)
