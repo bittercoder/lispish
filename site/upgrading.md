@@ -30,8 +30,8 @@ See https://lispish.bittercoder.net/upgrading.html#from-05
 Next: lispish check, then lispish test.
 ```
 
-An upgrade that reaches 0.6 or {{next}} from an earlier version prints a note on what that version changed. One from
-0.5 to {{next}} prints both.
+An upgrade from an earlier version to 0.6, 0.8 or {{next}} prints a note on what that version changed. One that
+passes several of them prints each note.
 
 Version 0.1 had no `lispish test`. If no file in `tests/` has a `deftest`, upgrade says so. Put each check in a
 [test](testing.md) before you run `lispish test`.
@@ -43,6 +43,23 @@ In a [library](making-libraries.md)'s folder, upgrade changes what the `.csproj`
 metadata and the version of `lispish.abstractions`. Projects then need that version to use the next package you pack.
 It lists under "Change these too" a version that it can't change, such as one written `$(...)` or one in a
 `Directory.Packages.props` file.
+
+## From 0.8
+
+[Strict mode](strict-mode.md) is on by default in {{next}}. `lispish check` and your editor now report what they can't
+tell, such as a value whose type is unknown. Your program runs the same way.
+
+For a project from an earlier version, `lispish upgrade` adds a setting to `project.lsp` that turns strict mode off:
+
+```text
+(:language :types :loose)
+```
+
+So `check` reports what it did before. Delete the line when you're ready to fix what strict mode finds. Upgrade doesn't
+add it to a project that already has a `:language` setting.
+
+A script on its own and a [library](making-libraries.md) have no `project.lsp`. To keep one as it was, write
+`(language :types :loose)` at the top of each file.
 
 ## From 0.7
 

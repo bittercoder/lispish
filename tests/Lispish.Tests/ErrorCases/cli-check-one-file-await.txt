@@ -1,16 +1,16 @@
 warning: Not in an async function
-  ┌─ main.lsp:2:3
+  ┌─ main.lsp:3:3
   │
-2 │   (await (Task:Delay 10)))
+3 │   (await (Task:Delay 10)))
   │   ^^^^^^^^^^^^^^^^^^^^^^^ this waits, and the function around it cannot
 
 await, <!, >! and what uses them work in the body of defn-async or fn-async, and not in a function or lazy-seq written inside one.
 
 Define the function that waits with defn-async, as in (defn-async f [] ...), and await its result.
 warning: Not in an async function
-  ┌─ main.lsp:5:3
+  ┌─ main.lsp:6:3
   │
-5 │   (<! ch))
+6 │   (<! ch))
   │   ^^^^^^^ this waits, and the function around it cannot
 
 await, <!, >! and what uses them work in the body of defn-async or fn-async, and not in a function or lazy-seq written inside one.

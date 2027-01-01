@@ -3,12 +3,12 @@
 A program that works out the price of an order at a tea stall can go wrong in small ways: a number of cups that arrives
 as text, or a misspelled key. In this tutorial you add types to such a program a step at a time, and see which mistakes
 each step catches. At the end you turn on [strict mode](strict-mode.md), which also reports code whose types Lispish
-can't work out.
+can't work out. Strict mode is on by default, so the first steps turn it off.
 
 ## Start without types
 
-An order is a dictionary, and this first version has no types. The line `(language :types :loose)` says that strict mode
-shouldn't ask for them yet.
+An order is a dictionary, and this first version has no types. The line `(language :types :loose)` turns strict mode
+off, so that it doesn't ask for them yet.
 
 ```lisp
 (language :types :loose)   ; no types yet
@@ -104,15 +104,13 @@ Check such a value once, where it arrives. After that, you can pass it to functi
 
 ## Turn on strict mode
 
-So far, when Lispish can't work out a type, it says nothing. Add `(language :types :strict)` at the top of the
-file, and `lispish check` and your editor report it. The program runs the same way as before.
+So far, when Lispish can't work out a type, it says nothing. Delete the `(language :types :loose)` line, and
+`lispish check` and your editor report it. The program runs the same way as before.
 
 You can also list these reports from inside a program, with `strict-check`. In this version, the parameter of `cost` has
 no type:
 
 ```lisp
-(language :types :strict)
-
 (defn cost [order] :returns Decimal
   (* 2.50M (:cups order)))
 
@@ -123,8 +121,6 @@ no type:
 This is the finished program. Strict mode has nothing to report.
 
 ```lisp
-(language :types :strict)
-
 (defenum Size :small :large)
 
 (deftype Order {:drink String :size Size :cups (Integer :min 1)})

@@ -1,32 +1,44 @@
 # Strict mode
 
-Normally, if Lispish can't work out a type, it says nothing, and a mistake there shows up only when the program runs.
-In *strict mode*, `lispish check` and your editor report every place where a type is unknown. Turn it on for one file with
-`(language :types :strict)` at the top:
+Without types, a mistake such as passing text where a number is needed shows up only when the program runs.
+*Strict mode* makes `lispish check` and your editor report every place where a type is unknown. It's on by default, so
+you don't have to write anything:
 
 ```lisp
-(language :types :strict)
-
 (defn total [(prices :type (List Integer))] :returns Integer
   (reduce + 0 prices))
 
 (total (list 3 4))   ;=> 7
 ```
 
-To turn it on for every file of a [project](projects.md), add `(:language :types :strict)` to `project.lsp`. Strict
-mode doesn't change how your program runs.
+Strict mode doesn't change how your program runs. A program with reports still runs.
+
+## Turning it off
+
+To turn strict mode off for one file, write `(language :types :loose)` at the top. `check` and your editor then report
+only values that can't fit:
+
+```lisp
+(language :types :loose)
+
+(defn double [n] (* n 2))
+
+(double 4)   ;=> 8
+```
+
+To turn it off for every file of a [project](projects.md), add `(:language :types :loose)` to `project.lsp`.
+
+`:types` is the only setting that `language` has so far. It can be `:strict`, the default, or `:loose`. Put
+`(language ...)` first in the file, or straight after `(module ...)`.
+
+A file's setting overrides the project's. A file with `(language :types :strict)` is strict in a loose project.
+
+Problems inside the packages that you use aren't reported. A call from your code is still checked, so you may have to
+check what a package returns with [`expect`](checking-values.md).
+
+While a form is still missing a closing bracket, strict mode says nothing about the file.
 
 ## Settings and results
-
-`:types` is the only setting that `language` has so far. It can be `:strict` or `:loose`, and `:loose` is the
-default.
-
-Put `(language ...)` first in the file, or straight after `(module ...)`. It overrides the project's setting. Each file
-uses its own setting. A strict project doesn't report problems inside the libraries that it uses.
-
-```lisp no-run
-(language :types :loose)   ; this file only, in a strict project
-```
 
 ### Function results
 
@@ -37,10 +49,10 @@ If Lispish can't work it out, that's an error. This happens with a recursive fun
 parameter. If a function can return anything, write `:returns Any`. Callers then have to check the value before passing it
 to a typed parameter.
 
-### Before you turn it on
+### Listing the reports
 
-To preview what strict mode would report, call `(strict-check my.module)` on a loaded module. With no
-argument, it checks your own definitions.
+To get strict mode's reports as data, call `(strict-check my.module)` on a loaded module. With no argument, it checks
+your own definitions. It works in a loose file too, so you can try strict mode before you turn it back on.
 
 ```lisp
 (defn id [x] x)

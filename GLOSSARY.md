@@ -37,8 +37,8 @@ The terms of Lispish's type system. How each feature is used is in the Types cha
   running (a `where` type), or nothing says it.
 - **Narrowing**: a test giving a name a more exact type in the code that only runs when it passed or failed.
 - **Language settings**: what `(language ...)` in a file, or `(:language ...)` in `project.lsp`, says of how the file
-  is judged. A file's own come before its project's, which come before the default.
-- **Strict mode**: the setting under which checking before running also reports what it can't tell. It never changes how
+  is judged. A file's own come before its project's, which come before the default. The default of `:types` is `:strict`.
+- **Strict mode**: the setting under which checking before running also reports what it can't tell. It is on unless turned off. It never changes how
   a program runs.
 - **Strict-clean**: a file that strict mode reports nothing on.
 - **Remembered check**: the note a collection keeps that its items were found to fit a type.

@@ -1,9 +1,9 @@
 error: Wrong type
-  ┌─ main.lsp:4:3
+  ┌─ main.lsp:5:3
   │
-3 │ (defn size [(s :type Shape)]
+4 │ (defn size [(s :type Shape)]
   │                      ----- s is declared Shape
-4 │   (:width s))
+5 │   (:width s))
   │   ^^^^^^^^^^ nothing that s can be has :width
 
 circle and square have no key :width

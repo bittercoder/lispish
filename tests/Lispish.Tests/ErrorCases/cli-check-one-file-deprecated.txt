@@ -1,6 +1,6 @@
 warning: 'area' is deprecated since 1.4: use surface instead
-  ┌─ main.lsp:4:2
+  ┌─ main.lsp:5:2
   │
-4 │ (area 3)
+5 │ (area 3)
   │  ^^^^
 Checked 1 file: 1 use of a deprecated name.

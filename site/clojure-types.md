@@ -39,8 +39,8 @@ A Clojure type hint such as `^String` helps the compiler avoid reflection. A Lis
 `lispish check` and your editor also report wrong values without running the program, as clj-kondo can with the
 configuration that Malli generates. Running a program doesn't check the whole of it first.
 
-[Strict mode](strict-mode.md) also reports values whose type can't be worked out. To turn it on, write
-`(language :types :strict)` at the top of a file.
+[Strict mode](strict-mode.md) is on by default, so these tools also report values whose type can't be worked out. To
+turn it off for a file, write `(language :types :loose)` at the top.
 
 ## Other kinds of type
 
