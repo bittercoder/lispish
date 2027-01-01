@@ -1,0 +1,10 @@
+error: Unknown key
+  ┌─ cli-check-and-unknown-key.lsp:3:21
+  │
+2 │ (defn greet [(person :type (and Map Person))] (:name person))
+  │                            ---------------- person is declared here
+3 │ (greet {:name "Ada" :nmae "Grace"})
+  │                     ^^^^^ there is no :nmae key
+
+Its keys are :name.
+Checked 1 file: 1 error.
