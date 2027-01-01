@@ -5,6 +5,12 @@ internal sealed partial class Server
 {
     private sealed partial class CheckContext
     {
+        public Inferred? TypeOf(SExprBase code)
+        {
+            Need(code);
+            return Inference.TypeOf(code);
+        }
+
         private void SetUpTypeSource()
         {
             SetUpNames();
@@ -46,7 +52,7 @@ internal sealed partial class Server
                 if (origin?.File.IsBuiltIn == true) return null;
                 var gives = origin is null && !byName[own].Any() ? server.ResultInSession(own)
                     : defining.Uri != file.Uri ? server.ResultElsewhere(defining, own)
-                    : Body(byName[own], lists) is { } body ? Inference.TypeOf(body)
+                    : Body(byName[own], lists) is { } body ? TypeOf(body)
                     : null;
                 return results[use.Name] = gives is null || gives.Type.Equals(TypeExpr.Any) || gives.Type is NamedType { Name: "Nothing" }
                     ? null

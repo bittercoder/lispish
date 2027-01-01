@@ -15,33 +15,41 @@ internal sealed partial class Server
         private readonly Dictionary<int, (Symbol Name, SExprBase Start)> _cells = [];
 
 
-        private void Bind()
+        private static readonly HashSet<string> CellUses =
+            new(StringComparer.Ordinal) { "deref", "reset!", "swap!", "compare-and-set!" };
+
+        private void Bind(IReadOnlyList<SymbolResolver.Call> calls)
         {
-            CollectCalls();
-            DeclareAllMembers();
-            BindNames();
+            var found = CollectCalls(calls);
+            DeclareAllMembers(found);
+            Judged.AddRange(found);
+            BindNames(found);
             BindCells();
-            NarrowNames();
+            NarrowNames(found);
         }
 
-        private void CollectCalls()
+        private System.Collections.Generic.List<(List Form, bool HeadIsLocal, bool IsStep, TextRange Span)> CollectCalls(
+            IReadOnlyList<SymbolResolver.Call> calls)
         {
-            foreach (var (written, headIsLocal, isStep, _) in resolver.Calls)
+            var found = new System.Collections.Generic.List<(List Form, bool HeadIsLocal, bool IsStep, TextRange Span)>();
+            foreach (var (written, headIsLocal, isStep, _) in calls)
             {
                 if (!written.Position.IsKnown) continue;
                 var start = _index.Offset(written.Position);
                 var span = new TextRange(start, Parser.EndOfExpression(text, start) ?? start + 1);
-                if (!opaque.Holds(span) && lists.At(start) is { IsEmpty: false } read) Judged.Add((read, headIsLocal, isStep, span));
+                if (!opaque.Holds(span) && lists.At(start) is { IsEmpty: false } read) found.Add((read, headIsLocal, isStep, span));
             }
+
+            return found;
         }
 
-        private void DeclareAllMembers()
+        private void DeclareAllMembers(System.Collections.Generic.List<(List Form, bool HeadIsLocal, bool IsStep, TextRange Span)> calls)
         {
-            foreach (var (form, headIsLocal, _, _) in Judged)
+            foreach (var (form, headIsLocal, _, _) in calls)
                 if (!headIsLocal && form.First is Symbol { Name: var word } definer && MemberForms.Contains(word)
                     && _typeSource.IsLanguage(definer))
                     DeclareMembers(MembersOf(form), word);
-            Judged.RemoveAll(j => Headers.Contains(j.Span.Start) || Metadata.Holds(j.Span));
+            calls.RemoveAll(j => Headers.Contains(j.Span.Start) || Metadata.Holds(j.Span));
         }
 
         private void DeclareMembers(Members members, string word)
@@ -119,10 +127,10 @@ internal sealed partial class Server
                 ? new(type, $"{name} is declared {type}")
                 : null;
 
-        private void BindNames()
+        private void BindNames(System.Collections.Generic.List<(List Form, bool HeadIsLocal, bool IsStep, TextRange Span)> calls)
         {
             // What each name is bound to, for its type to be worked out from where it is asked.
-            foreach (var (form, headIsLocal, _, _) in Judged)
+            foreach (var (form, headIsLocal, _, _) in calls)
             {
                 if (form.First is not Symbol head) continue;
                 var language = !headIsLocal && _typeSource.IsLanguage(head);
@@ -164,10 +172,10 @@ internal sealed partial class Server
             }
         }
 
-        private void NarrowNames()
+        private void NarrowNames(System.Collections.Generic.List<(List Form, bool HeadIsLocal, bool IsStep, TextRange Span)> calls)
         {
             // Only once every name is bound, and before any type is asked for.
-            foreach (var (form, headIsLocal, _, _) in Judged)
+            foreach (var (form, headIsLocal, _, _) in calls)
                 if (!headIsLocal)
                 {
                     Inference.Narrow(form);
@@ -235,9 +243,11 @@ internal sealed partial class Server
         private void BindCells()
         {
             if (_cells.Count == 0) return;
+            // Asking what a name is may read a function, which adds to both of these.
+            var cells = _cells.ToArray();
             var uses = new Dictionary<int, int>();
-            var writes = _cells.Keys.ToDictionary(at => at, _ => new System.Collections.Generic.List<List>());
-            foreach (var (form, headIsLocal, _, _) in Judged)
+            var writes = cells.ToDictionary(c => c.Key, _ => new System.Collections.Generic.List<List>());
+            foreach (var (form, headIsLocal, _, _) in Judged.ToArray())
                 if (!headIsLocal && form is { Count: >= 2, First: Symbol { Name: "deref" or "reset!" or "swap!" or "compare-and-set!" } head }
                     && _typeSource.IsLanguage(head) && form[1] is Symbol target && DeclarationOf(target) is { } at
                     && writes.TryGetValue(at, out var written))
@@ -246,7 +256,7 @@ internal sealed partial class Server
                     if (head.Name != "deref") written.Add(form);
                 }
 
-            foreach (var (at, (name, start)) in _cells)
+            foreach (var (at, (name, start)) in cells)
                 if (resolver.Resolve(at) is { } resolution
                     && resolution.Occurrences.Count(o => !o.IsDeclaration) == uses.GetValueOrDefault(at))
                     Inference.BindCell(at, name, start, writes[at]);

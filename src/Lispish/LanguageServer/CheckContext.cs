@@ -10,6 +10,8 @@ internal sealed partial class Server
         // The names whose types say more than the value written beside them.
         private readonly HashSet<int> _obvious = [];
         private readonly TextIndex _index = new(text);
+        // Where each function that has not been read starts and ends.
+        private readonly SortedList<int, int> _aside = [];
         private IReadOnlyDictionary<string, Constraint> _constraints = new Dictionary<string, Constraint>();
         private readonly Dictionary<string, Dictionary<string, TypeExpr>> _programs = [];
         private readonly Dictionary<int, DeclaredParameter> _declaredAt = [];
@@ -58,13 +60,61 @@ internal sealed partial class Server
         public Spans Skipped { get; private set; } = null!;
 
         // What the file declares and binds, which is all that a question about a type needs.
-        public void Read()
+        public void Read(bool asking = false)
         {
             _constraints = server.JudgingConstraints(file, text, lists);
             Inference = new Inference(_typeSource) { Reassigned = _reassigned, Strict = strict };
-            ReadDefinitions();
+            if (asking) SetFunctionsAside();
+            var calls = resolver.Calls.Where(c => !IsAside(c.Form)).ToList();
+            ReadDefinitions(calls);
             SetUpTypeSource();
-            Bind();
+            Bind(calls);
+        }
+
+        // A question is of one place, so a function is read only once something in it is asked about.
+        private void SetFunctionsAside()
+        {
+            foreach (var node in syntax.Top)
+                if (node is { Head: { } head } && DefinitionHeads.IsDefn(Evaluator.Unprefixed(text[head.Start..head.End])))
+                    _aside.Add(node.Start, node.End);
+        }
+
+        private bool IsAside(List form)
+        {
+            if (_aside.Count == 0 || !form.Position.IsKnown) return false;
+            var at = _index.Offset(form.Position);
+            // A cell is typed by every write to it, wherever that is.
+            return AsideAround(at) is not null && !(form is { Count: >= 2, First: Symbol { Name: var name } } && CellUses.Contains(name));
+        }
+
+        private int? AsideAround(int offset)
+        {
+            var (low, high) = (0, _aside.Count);
+            while (low < high)
+            {
+                var middle = (low + high) / 2;
+                if (_aside.GetKeyAtIndex(middle) <= offset) low = middle + 1;
+                else high = middle;
+            }
+
+            return low > 0 && offset < _aside.GetValueAtIndex(low - 1) ? _aside.GetKeyAtIndex(low - 1) : null;
+        }
+
+        private void Need(int offset)
+        {
+            if (AsideAround(offset) is not { } start) return;
+            var end = _aside[start];
+            _aside.Remove(start);
+            var calls = resolver.Calls.Where(c => c.Form.Position.IsKnown
+                && _index.Offset(c.Form.Position) is var at && at >= start && at < end
+                && !(c.Form is { Count: >= 2, First: Symbol { Name: var name } } && CellUses.Contains(name))).ToList();
+            ReadDefinitions(calls);
+            Bind(calls);
+        }
+
+        public void Need(SExprBase code)
+        {
+            if (code.Position.IsKnown) Need(_index.Offset(code.Position));
         }
 
         public void Prepare()

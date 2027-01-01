@@ -5,12 +5,17 @@ internal sealed partial class Server
 {
     private sealed partial class CheckContext
     {
-        public int? DeclarationOf(Symbol symbol) =>
-            symbol.Position.IsKnown && !_reassigned.Contains(symbol.Name)
-            && resolver.Resolve(_index.Offset(symbol.Position)) is { } resolution
-            && resolution.Occurrences.Count(o => o.IsDeclaration) == 1
-                ? resolution.Declaration!.Range.Start
-                : null;
+        public int? DeclarationOf(Symbol symbol)
+        {
+            if (!symbol.Position.IsKnown || _reassigned.Contains(symbol.Name)) return null;
+            Need(symbol);
+            if (resolver.Resolve(_index.Offset(symbol.Position)) is not { } resolution
+                || resolution.Occurrences.Count(o => o.IsDeclaration) != 1)
+                return null;
+            var declaration = resolution.Declaration!.Range.Start;
+            Need(declaration);
+            return declaration;
+        }
 
         public Dictionary<string, TypeExpr> Records() => TypesIn(file, lists);
 
@@ -67,6 +72,7 @@ internal sealed partial class Server
             }
 
             if (given is not Symbol symbol) return null;
+            Need(symbol);
             if (!symbol.Position.IsKnown || _reassigned.Contains(symbol.Name)
                 || resolver.Resolve(_index.Offset(symbol.Position)) is not { } resolution
                 || resolution.Occurrences.Count(o => o.IsDeclaration) != 1)
