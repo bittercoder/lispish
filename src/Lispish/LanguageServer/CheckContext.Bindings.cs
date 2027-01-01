@@ -71,6 +71,7 @@ internal sealed partial class Server
                 }
 
             BaseCalls.UnionWith(members.BaseCalls);
+            if (word == "defclass" && form.Count > 1 && form[1] is Symbol made) DeclareClass(made.Name, members, quiet);
             var properties = members.Properties.ToDictionary(p => p.Key, p => Read(p.Value, quiet).Type);
             foreach (var member in members.All)
             {
@@ -91,12 +92,13 @@ internal sealed partial class Server
                     // A method of extend takes what the protocol says.
                     if ((type ?? (signature is not null && i < signature.Length ? signature[i] : null)) is { } written
                         && name.Position.IsKnown)
-                        Assignable(_index.Offset(name.Position), name, written, quiet, ofDotNet: type is not null);
+                        Assigned(_index.Offset(name.Position), AssignedType(name.Name, written, quiet, ofDotNet: type is not null));
                     if (DeclarationOf(name) is not { } at) continue;
                     var isSelf = i == 0 && member.HasSelf;
                     if (isSelf && properties.Count > 0 && member.Written.Position.IsKnown)
                     {
                         _selves[at] = properties;
+                        if (word == "defclass" && form[1] is Symbol own) _selfClasses[at] = own.Name;
                         var start = _index.Offset(member.Written.Position);
                         _chains.Add((new TextRange(start, Parser.EndOfExpression(text, start) ?? start + 1), name.Name, at));
                     }
@@ -108,14 +110,49 @@ internal sealed partial class Server
             }
         }
 
-        private void Assignable(int at, Symbol name, SExprBase type, Func<Symbol, TypeExpr> named, bool ofDotNet)
+        private void Assigned(int at, (DeclaredParameter, bool)? held)
+        {
+            if (held is { } known) _assignedAt[at] = known;
+        }
+
+        private (DeclaredParameter Declared, bool TakesNil)? AssignedType(
+            string name, SExprBase type, Func<Symbol, TypeExpr> named, bool ofDotNet)
         {
             var (meant, position) = Read(type, named);
-            if (meant.Equals(TypeExpr.Any)) return;
-            // .NET takes nil for a reference.
-            var value = meant is NamedType plain
-                        && (plain.Name == "Integer" || BuiltInType.Named(plain.Name)?.Carrier is { IsValueType: true });
-            _assignedAt[at] = (new DeclaredParameter(name.Name, meant, Unify.Show(meant), position), ofDotNet && !value);
+            if (meant.Equals(TypeExpr.Any)) return null;
+            // .NET takes nil for a reference. A C# name such as double is not one of Lispish's own.
+            var value = meant is NamedType { Arguments.Count: 0 } plain
+                        && (plain.Name == "Integer" || BuiltInType.Named(plain.Name)?.Carrier is { IsValueType: true }
+                            || DotNet.TryFindType(plain.Name, out var found) && found.IsValueType);
+            return (new DeclaredParameter(name, meant, Unify.Show(meant), position), ofDotNet && !value);
+        }
+
+        private void DeclareClass(string name, Members members, Func<Symbol, TypeExpr> named)
+        {
+            // A class that is defined twice may have another type for a property each time.
+            if (_classes.ContainsKey(name))
+            {
+                _classes[name] = [];
+                return;
+            }
+
+            var properties = _classes[name] = new(StringComparer.Ordinal);
+            foreach (var (property, type) in members.Properties)
+                if (AssignedType(property, type, named, ofDotNet: true) is { } assigned)
+                    properties[property] = assigned;
+        }
+
+        // What set! holds a property of an object to, where the class of the object is certain.
+        public (DeclaredParameter Declared, bool TakesNil)? AssignedProperty(Symbol owner, string property)
+        {
+            if (!owner.Position.IsKnown || (DeclarationOf(owner) ?? SelfBefore(owner)) is not { } at) return null;
+            var made = _selfClasses.GetValueOrDefault(at)
+                       ?? (_reassigned.Contains(owner.Name) ? null
+                           : _instances.GetValueOrDefault(at) ?? (KnownAs(owner)?.Type as NamedType)?.Name);
+            return made is not null && _classes.TryGetValue(made, out var properties)
+                   && properties.TryGetValue(property, out var held)
+                ? held
+                : null;
         }
 
         public (TypeExpr Type, SourcePosition At) Read(SExprBase written, Func<Symbol, TypeExpr> named)
@@ -211,7 +248,9 @@ internal sealed partial class Server
             else
             {
                 BindValue(name, value);
-                if (name is Symbol symbol) Cell(symbol, value);
+                if (name is not Symbol symbol) return;
+                Cell(symbol, value);
+                NoteInstance(symbol, value);
             }
         }
 
@@ -252,6 +291,13 @@ internal sealed partial class Server
                 var item = type is not null && _typeSource.ReadType(type, []) is { } read ? read : TypeExpr.Any;
                 return new(new NamedType("List", item), $"{name.Name} gathers the arguments after &");
             });
+        }
+
+        private void NoteInstance(Symbol name, SExprBase value)
+        {
+            if (value is List { Count: >= 2, First: Symbol { Name: "new" } made } call && call[1] is Symbol type
+                && _typeSource.IsLanguage(made) && DeclarationOf(name) is { } at)
+                _instances[at] = type.Name;
         }
 
         // An atom or agent that the file only reads and writes by name holds what is written to it.

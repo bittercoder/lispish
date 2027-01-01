@@ -34,14 +34,14 @@ A tutorial: get Lispish running and learn the basics by example.
 
 ## [Language](language.md)
 
-Syntax, values, functions, macros, types, errors and modules.
+Syntax, values, functions, types, records, errors, modules and macros.
 
 [S-expressions](s-expressions.md)
 [Types](types.md)
-[Macros](macros.md)
 [Records](records.md)
 [Unions](unions.md)
 [Errors](errors.md)
+[Macros](macros.md)
 
 </div>
 

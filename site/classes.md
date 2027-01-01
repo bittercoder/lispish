@@ -89,6 +89,8 @@ accessors take an index.
 ;=> 100.0
 ```
 
+`lispish check` reports a `set!` that gives a property a value of the wrong type, where it can tell the object's class.
+
 ```lisp
 (defclass Squares
   (property Item string
