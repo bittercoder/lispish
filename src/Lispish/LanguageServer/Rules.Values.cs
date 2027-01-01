@@ -87,8 +87,16 @@ internal sealed partial class Server
             foreach (var (form, headIsLocal, _, span) in Judged)
             {
                 if (headIsLocal || Skipped.Holds(span) || Thrown.Holds(span)
-                    || form is not { Count: 3, First: Symbol { Name: "set!" } setter } || !TypeSource.IsLanguage(setter)
-                    || form[1] is not Symbol { Position.IsKnown: true } target
+                    || form is not { Count: 3, First: Symbol { Name: "set!" } setter } || !TypeSource.IsLanguage(setter))
+                    continue;
+                if (PropertyOf(form[1]) is var (owner, property))
+                {
+                    if (Context.AssignedProperty(owner, property) is { } held)
+                        JudgeDeclared(held.Declared, form, held.TakesNil);
+                    continue;
+                }
+
+                if (form[1] is not Symbol { Position.IsKnown: true } target
                     || Resolver.Resolve(Index.Offset(target.Position)) is not { Declaration: { } declaration } resolution
                     || resolution.Occurrences.Count(o => o.IsDeclaration) != 1)
                     continue;
@@ -108,6 +116,15 @@ internal sealed partial class Server
                     && Unfit("def", defined, form[2], form) is { } wrong)
                     Report(wrong);
         }
+
+        // The object and the property of (.Name object) or object.Name.
+        private static (Symbol Owner, string Property)? PropertyOf(SExprBase place) => place switch
+        {
+            List { Count: 2, First: Symbol { Name: ['.', .. var name] }, Rest.First: Symbol owner } => (owner, name),
+            Symbol symbol when symbol.Name.Split('.') is [{ Length: > 0 } owner, { Length: > 0 } name] =>
+                (new Symbol(owner) { Position = symbol.Position }, name),
+            _ => null
+        };
 
         private void JudgeDeclared(DeclaredParameter declared, List form, bool takesNil)
         {
@@ -189,6 +206,18 @@ internal sealed partial class Server
                 // A test of such a value may find out what it is, so its branches are left alone.
                 case "if" when form.Count is 3 or 4:
                     return Mentions(form[1], theirs) ? [] : form.Skip(2).SelectMany(branch => Ends(branch, theirs));
+                case "cond":
+                    var results = new System.Collections.Generic.List<(SExprBase, HashSet<string>)>();
+                    for (var i = 1; i + 1 < form.Count && !Mentions(form[i], theirs); i += 2)
+                        results.AddRange(Ends(form[i + 1], theirs));
+                    return results;
+                case "match" when form.Count > 3:
+                    var clauses = Inference.MatchClauses(form);
+                    // As with if, a test of such a value may find out what it is.
+                    if (Mentions(form[1], theirs)
+                        || clauses.Any(c => Mentions(c.Pattern, theirs) || c.Guard is { } guard && Mentions(guard, theirs)))
+                        return [];
+                    return clauses.SelectMany(c => Ends(c.Result, theirs));
                 case "do":
                     return Ends(form[form.Count - 1], theirs);
                 case "let" when form.Count > 2 && BindingList.Items(form[1]) is { } bindings:
