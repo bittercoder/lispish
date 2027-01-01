@@ -35,7 +35,7 @@ public sealed class TypeNarrowingTests
     [InlineData("(let [a 1] a)", "an Integer")]
     [InlineData("(try 1 (catch System.Exception e 2) (finally (label \"a\")))", "an Integer")]
     [InlineData("(match deal true 1 :else 2)", "an Integer")]
-    [InlineData("(-> all first :total)", "a Decimal")]
+    [InlineData("(-> all first :total)", "(or Decimal nil)")]
     [InlineData("(->> all (map :total) (reduce + 0))", "a Number")]
     [InlineData("(for [o all :when (:paid o)] (:total o))", "(Seq Decimal)")]
     [InlineData("(if-let [o one] (:total o) 0M)", "a Decimal")]
