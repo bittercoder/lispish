@@ -161,6 +161,21 @@ public class DefconversionTests
         }
     }
 
+    [Fact]
+    public void A_changed_conversion_entered_again_replaces_the_first()
+    {
+        var output = new StringWriter();
+        Repl.Run(new StringReader("""
+            (defrecord C [(d :type Integer)])
+            (defrecord F [(d :type Integer)])
+            (defconversion [(c :type C)] :returns F (F (:d c)))
+            (defconversion [(c :type C)] :returns F (F (+ 40 (:d c))))
+            (:d (cast F (C 2)))
+            """), output);
+        Assert.Contains("42", output.ToString());
+        Assert.DoesNotContain("already", output.ToString());
+    }
+
     private static IEnumerable<Finding> Check(string source) =>
         new Checker(() => new Evaluator()).CheckText("(language :types :strict)\n" + source);
 }

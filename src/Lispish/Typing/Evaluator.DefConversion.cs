@@ -92,7 +92,8 @@ public sealed partial class Evaluator
         if (_conversions.Between(fromKey, toKey) is { } declared)
         {
             if (declared.Written == text) return NilValue.Instance;
-            throw new EvalException($"defconversion: there is a conversion from {pair} already", form.Position)
+            if (!IsLaterReading(form.Position, declared.At))
+                throw new EvalException($"defconversion: there is a conversion from {pair} already", form.Position)
             {
                 Explain = _ => new Diagnostic("Bad conversion")
                 {
@@ -137,6 +138,12 @@ public sealed partial class Evaluator
                 sized ? "Convert from Integer." : abstracted ? "Name the class that the values have." : "Name a record, a union, a class or a built-in type.");
         return key;
     }
+
+    // Whether the one form was read after the other was changed: entered at the REPL, or in a file that has been saved
+    // since. Two in one reading are two conversions.
+    private static bool IsLaterReading(SourcePosition now, SourcePosition before) =>
+        now.Entry != before.Entry && (now.Entry > 0 || before.Entry > 0)
+        || now.SourceId is { } file && file == before.SourceId && !ReferenceEquals(now.FileSource, before.FileSource);
 
     private static string? ModuleOf(TypeExpr type) => type switch
     {
