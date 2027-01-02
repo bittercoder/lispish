@@ -32,7 +32,7 @@ A [library](making-libraries.md) has no `project.lsp`, so its `.csproj` says it.
 names `Lispish`:
 
 ```xml
-<AssemblyMetadata Include="Lispish.Language" Value=":types :loose" />
+<AssemblyMetadata Include="LispishLanguage" Value=":types :loose" />
 ```
 
 The `Value` is what you would write after `language` in a file.

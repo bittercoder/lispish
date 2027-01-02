@@ -1480,8 +1480,6 @@ both 1:6-1:9 warning shadowed-form: 'new' hides the built-in form 'new' here; li
 both 1:15-1:20 error wrong-type: this is a String | To ask whether there is a value, write (some? "yes").
 == tests/Lispish.Tests/ErrorCases/old-arrow.lsp
 both 1:7-1:9 error bad-form: this is written fn | Write it as:\n    (map (fn [x] (* x x)) (list 1 2))
-strict 1:15-1:16 error strict: the type of x is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 1:17-1:18 error strict: the type of x is unknown until it runs | Check it with expect, or ask with matches? before the call.
 == tests/Lispish.Tests/ErrorCases/old-async-lambda.lsp
 strict 1:6-1:7 error strict: what f returns is unknown | Write :returns and a type after its parameters.
 both 1:9-1:21 error bad-form: this is written fn-async | Write it as:\n    (def f (fn-async [x] (await x)))
@@ -1503,12 +1501,9 @@ both 1:7-1:10 error parse: this is written \a | Write it as:\n    (list \a)
 both 1:7-1:9 error parse: this is written \space | Write it as:\n    (list \space)
 == tests/Lispish.Tests/ErrorCases/old-define-async.lsp
 both 1:2-1:14 error bad-form: this is written defn-async | Write it as:\n    (defn-async load [id] (await id))
-strict 1:16-1:20 error strict: what load returns is unknown | Write :returns and a type after its parameters.
 == tests/Lispish.Tests/ErrorCases/old-define-function.lsp
 both 1:2-1:8 error bad-form: this is written defn | Write it as:\n    (defn add [a b] (+ a b))
 strict 1:10-1:13 hint strict: add returns Number, as worked out | Write it, so that it is checked and stays so.
-strict 1:22-1:23 error strict: the type of a is unknown until it runs | Check it with expect, or ask with matches? before the call.
-strict 1:24-1:25 error strict: the type of b is unknown until it runs | Check it with expect, or ask with matches? before the call.
 == tests/Lispish.Tests/ErrorCases/old-define.lsp
 both 1:2-1:8 error bad-form: this is written def | Write it as:\n    (def limit 10)
 == tests/Lispish.Tests/ErrorCases/old-lambda-name-taken.lsp
@@ -1525,8 +1520,6 @@ both 1:17-1:22 error bad-form: names are bound in a vector, in square brackets |
 == tests/Lispish.Tests/ErrorCases/old-parameters.lsp
 strict 1:7-1:10 hint strict: add returns Number, as worked out | Write it, so that it is checked and stays so.
 both 1:11-1:16 error bad-form: names are bound in a vector, in square brackets | Write it as:\n    (defn add [a b] (+ a b))
-strict 1:20-1:21 error strict: the type of a is unknown until it runs | Declare what a takes, or check it with expect or matches? before the call.
-strict 1:22-1:23 error strict: the type of b is unknown until it runs | Declare what b takes, or check it with expect or matches? before the call.
 == tests/Lispish.Tests/ErrorCases/pad-right-width.lsp
 both 1:21-1:24 error wrong-type: this is a String | Pass a value of type Integer in its place.
 == tests/Lispish.Tests/ErrorCases/parse-character-alone.lsp

@@ -31,8 +31,8 @@ internal sealed partial class Server
 
     private readonly Dictionary<string, (DateTime Written, bool? Strict)> _strictProjects = [];
 
-    // The file's own (language ...) comes before its project's or its library's, which comes
-    // before the default.
+    // The file's own (language ...) comes before its project's or its library's setting, which
+    // comes before the default.
     private bool IsStrict(FileInfo file, string text, SourceLists lists)
     {
         if (_asksNothingMore) return false;

@@ -8,3 +8,4 @@ print-one: x takes a value that satisfies Show, and string does not
 
 Give it them with (extend string Show ...).
 Checked 1 file: 1 error.
+To turn strict mode off, write (language :types :loose) at the top of a file.

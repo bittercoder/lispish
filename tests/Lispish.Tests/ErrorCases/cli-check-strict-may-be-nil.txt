@@ -9,3 +9,4 @@ print-label: text must be String, but label may be nil
 
 Give a value for nil, as in (?? label fallback), test it with some? or if-let, or declare text as (or String nil).
 Checked 1 file: 1 error.
+To turn strict mode off, write (language :types :loose) at the top of a file.

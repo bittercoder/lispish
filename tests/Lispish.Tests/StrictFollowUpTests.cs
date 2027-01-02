@@ -18,12 +18,12 @@ public sealed class StrictFollowUpTests : IDisposable
     private void Library(string metadata = "") => _folder.Write("Acme.Words.csproj",
         $"<Project Sdk=\"Microsoft.NET.Sdk\">\n  <ItemGroup>\n    <AssemblyMetadata Include=\"Lispish\" Value=\"0.9\" />\n{metadata}\n  </ItemGroup>\n</Project>\n");
 
-    private static string Language(string value) => $"    <AssemblyMetadata Include=\"Lispish.Language\" Value=\"{value}\" />";
+    private static string Language(string value) => $"    <AssemblyMetadata Include=\"LispishLanguage\" Value=\"{value}\" />";
 
     [Theory]
     [InlineData("app.lsp", "(language :types :loose) at the top of a file.")]
     [InlineData("project.lsp", "(:language :types :loose) in project.lsp.")]
-    [InlineData("Acme.Words.csproj", "<AssemblyMetadata Include=\"Lispish.Language\" Value=\":types :loose\" /> in Acme.Words.csproj.")]
+    [InlineData("Acme.Words.csproj", "<AssemblyMetadata Include=\"LispishLanguage\" Value=\":types :loose\" /> in Acme.Words.csproj.")]
     public void The_summary_says_once_how_to_turn_strict_mode_off(string where, string how)
     {
         _folder.Write("app.lsp", Untyped);

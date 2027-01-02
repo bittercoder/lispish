@@ -62,7 +62,7 @@ internal sealed partial class Library
         }
     }
 
-    private const string LanguageName = "Lispish.Language";
+    private const string LanguageName = "LispishLanguage";
 
     /// <summary>The setting that a library's .csproj has for every file of it to be loose.</summary>
     public const string LooseMetadata = $"<AssemblyMetadata Include=\"{LanguageName}\" Value=\":types :loose\" />";

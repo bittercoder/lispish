@@ -9,3 +9,4 @@ join-all: words must be (List String), but labels may hold nil
 
 Give a value for each nil with ?? where labels is made, or declare words to take nil.
 Checked 1 file: 1 error.
+To turn strict mode off, write (language :types :loose) at the top of a file.

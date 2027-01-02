@@ -10,3 +10,4 @@ err has no key :v
 
 Take r apart with match, or ask with err? first.
 Checked 1 file: 1 error.
+To turn strict mode off, write (language :types :loose) at the top of a file.

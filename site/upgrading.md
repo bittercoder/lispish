@@ -72,7 +72,7 @@ add it to a project that already has a `:language` setting.
 In a [library](making-libraries.md), `lispish upgrade` adds a line to the `.csproj` that does the same:
 
 ```xml
-<AssemblyMetadata Include="Lispish.Language" Value=":types :loose" />
+<AssemblyMetadata Include="LispishLanguage" Value=":types :loose" />
 ```
 
 A script on its own has neither file. To keep it as it was, write `(language :types :loose)` at its top.
@@ -124,5 +124,5 @@ Other changes that can stop a program:
 
 ## From 0.5
 
-Lispish 0.6 changed how code is written, and 0.7 made some mistakes in options errors.
+Lispish 0.6 changed how code is written, and 0.7 turned some ignored mistakes in options into errors.
 [Upgrading from 0.5 or 0.6](upgrading-earlier.md) says what to change.

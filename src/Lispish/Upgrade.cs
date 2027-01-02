@@ -157,9 +157,11 @@ internal static partial class Upgrade
 
             foreach (var (from, length, to) in edits.OrderByDescending(e => e.From))
                 text = text[..from] + to + text[(from + length)..];
-            var loose = file == library.Csproj && moved.Any(m => Crosses(m.From, m.To, 0, 9))
-                ? WithLooseMetadata(text)
-                : null;
+            var wanted = file == library.Csproj && moved.Any(m => Crosses(m.From, m.To, 0, 9))
+                         && Parsed(text) is { } edited && Library.LanguageOf(edited) is null;
+            var loose = wanted ? WithLooseMetadata(text) : null;
+            if (wanted && loose is null)
+                others.Add($"{name}: add {Library.LooseMetadata} to keep strict mode off");
             if (loose is not null)
             {
                 text = loose;
@@ -184,19 +186,34 @@ internal static partial class Upgrade
         return 0;
     }
 
-    // The text with the setting on the line after what marks the library; null where it has one already, or the marker
-    // is not one line.
+    // The text with the setting on the line after the element that marks the library; null where its end is not found.
     private static string? WithLooseMetadata(string text)
     {
-        if (Parsed(text) is not { } project || Library.LanguageOf(project) is not null
-            || Marker().Match(text) is not { Success: true } marker)
-            return null;
+        var marker = Parsed(text)?.Descendants().FirstOrDefault(x =>
+            x.Name.LocalName == "AssemblyMetadata" && (string?)x.Attribute("Include") == "Lispish");
+        if (marker is null) return null;
+        var (line, name) = Place(text, marker);
+        // The < is before the name.
+        var start = name - 1;
+        var tag = Tag().Match(text, start);
+        if (!tag.Success) return null;
+        var end = tag.Index + tag.Length;
+        if (!tag.Value.EndsWith("/>", StringComparison.Ordinal))
+        {
+            const string Closing = "</AssemblyMetadata>";
+            var closed = text.IndexOf(Closing, end, StringComparison.Ordinal);
+            if (closed < 0) return null;
+            end = closed + Closing.Length;
+        }
+
+        var indent = text[line..(line + text[line..start].TakeWhile(c => c is ' ' or '\t').Count())];
         var ending = text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
-        return text.Insert(marker.Index + marker.Length, ending + marker.Groups["indent"].Value + Library.LooseMetadata);
+        return text.Insert(end, ending + indent + Library.LooseMetadata);
     }
 
-    [GeneratedRegex("""(?<=^|\n)(?<indent>[ \t]*)<AssemblyMetadata\s[^<>]*\bInclude\s*=\s*"Lispish"[^<>]*/>""")]
-    private static partial Regex Marker();
+    // A start tag, whose attributes may hold a >.
+    [GeneratedRegex("""\G<(?:[^<>"']|"[^"]*"|'[^']*')*>""")]
+    private static partial Regex Tag();
 
     // What check cannot find is said here, as it would change what a program does without an error, or stop it as it runs.
     private const string SyntaxChange =
@@ -265,13 +282,19 @@ internal static partial class Upgrade
         }
     }
 
-    // Where in the text the value of an attribute or an element is, so that only it is changed.
-    private static (int From, int Length)? Span(string text, XObject written)
+    // Where in the text the line of an attribute or an element starts, and where its name is.
+    private static (int Line, int Name) Place(string text, XObject written)
     {
         var at = (IXmlLineInfo)written;
         var line = 0;
         for (var number = 1; number < at.LineNumber; number++) line = text.IndexOf('\n', line) + 1;
-        var name = line + at.LinePosition - 1;
+        return (line, line + at.LinePosition - 1);
+    }
+
+    // Where in the text the value of an attribute or an element is, so that only it is changed.
+    private static (int From, int Length)? Span(string text, XObject written)
+    {
+        var name = Place(text, written).Name;
         var (opens, closes) = written is XAttribute
             ? (text.IndexOfAny(['"', '\''], name), '\0')
             : (text.IndexOf('>', name), '<');

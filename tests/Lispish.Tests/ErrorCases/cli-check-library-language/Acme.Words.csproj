@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <AssemblyMetadata Include="Lispish" Value="0.9" />
+    <AssemblyMetadata Include="LispishLanguage" Value=":types :lose" />
+  </ItemGroup>
+</Project>

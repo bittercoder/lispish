@@ -1,0 +1,8 @@
+warning: Wrong language setting
+  ┌─ Acme.Words.csproj:4:6
+  │
+4 │     <AssemblyMetadata Include="LispishLanguage" Value=":types :lose" />
+  │      ^^^^^^^^^^^^^^^^ language: :types is :strict or :loose, not :lose
+
+Write :types :loose or :types :strict as its Value, as in <AssemblyMetadata Include="LispishLanguage" Value=":types :loose" />.
+Checked 1 file: 1 warning.
