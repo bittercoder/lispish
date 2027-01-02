@@ -1,9 +1,12 @@
 namespace Lispish;
 
-// A call clause of a server, with the type that it says it replies with, or null where it says nothing.
+// A call or tell clause of a server. A call clause has the type that it says it replies with, or null where it says nothing.
 internal sealed record ReplyClause(SExprBase Pattern, bool Guarded, TypeExpr? Replies, List Written)
 {
-    private static bool SaysType(List clause) => clause is [_, _, _, KeywordValue { Name: "returns" }, _, ..];
+    public string Kind => ((Symbol)Written.First).Name;
+
+    private static bool SaysType(List clause) =>
+        clause is [Symbol { Name: "call" }, _, _, KeywordValue { Name: "returns" }, _, ..];
 
     // The type that is written after :returns, or null where there is none.
     public SExprBase? TypeWritten => SaysType(Written) ? Written[4] : null;
@@ -11,14 +14,14 @@ internal sealed record ReplyClause(SExprBase Pattern, bool Guarded, TypeExpr? Re
     // What follows the state and the type, which is the :when and its test, where there is one, and the body.
     public IEnumerable<SExprBase> Body => Written.Skip(SaysType(Written) ? 5 : 3);
 
-    // The call clauses of a (defserver name clause...) as it is written. A type that cannot be read says nothing here, as
+    // The call and tell clauses of a (defserver name clause...) as it is written. A type that cannot be read says nothing here, as
     // the check of the form says what is wrong with it.
     public static IReadOnlyList<ReplyClause> In(List server, Func<Symbol, TypeExpr> named, Func<string, Constraint?> constraints)
     {
         var found = new System.Collections.Generic.List<ReplyClause>();
         foreach (var clause in server.Skip(2).OfType<List>())
         {
-            if (clause is not { Count: >= 3, First: Symbol { Name: "call" } }) continue;
+            if (clause is not { Count: >= 3, First: Symbol { Name: "call" or "tell" } }) continue;
             var typed = SaysType(clause);
             var after = typed ? 5 : 3;
             TypeExpr? replies = null;
@@ -59,16 +62,16 @@ internal sealed record ReplyClause(SExprBase Pattern, bool Guarded, TypeExpr? Re
 }
 
 // One defserver. One that ran is a value that its function and the pids of its processes share, so that a server that is
-// defined again is another server. One that was only read is told apart by name and module. Read gives the call clauses,
-// which a check of later code needs of either.
+// defined again is another server. One that was only read is told apart by name and module. Read gives the call and tell
+// clauses, which a check of later code needs of either.
 [System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 internal sealed record ServerDefinition(string Name, string Module, Func<IReadOnlyList<ReplyClause>> Read,
     bool Ran = false)
     : AtomBase
 {
-    private readonly Lazy<IReadOnlyList<ReplyClause>> _calls = new(Read);
+    private readonly Lazy<IReadOnlyList<ReplyClause>> _clauses = new(Read);
 
-    public IReadOnlyList<ReplyClause> Calls => _calls.Value;
+    public IReadOnlyList<ReplyClause> Clauses(string kind) => [.. _clauses.Value.Where(c => c.Kind == kind)];
 
     public bool IsSame(ServerDefinition other) => ReferenceEquals(this, other)
         || !(Ran && other.Ran) && Name == other.Name && !TypeExpr.OfTwoModules(Module, other.Module);
