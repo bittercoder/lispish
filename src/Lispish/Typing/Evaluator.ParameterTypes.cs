@@ -715,13 +715,13 @@ public sealed partial class Evaluator
         // Only what is read and not run has a result judged as a value that was given.
         if (declared.Name == TheResult)
             return WrongWrittenResult(name, declared, given, (shown, kind, expected, must), written.IsKnown ? written : at,
-                ConvertingToFloat(declared.Type, given, written));
+                ConvertingNumber(declared.Type, given, written));
         return new EvalException($"{name}: {declared.Name} {must}, but was given {shown}, {kind}{because}",
             written.IsKnown ? written : at)
         {
             Explain = _ => new Diagnostic(TitleFor(declared.Type, given))
             {
-                Fixes = ConvertingToFloat(declared.Type, given, written)?.Fixes ?? [],
+                Fixes = ConvertingNumber(declared.Type, given, written)?.Fixes ?? [],
                 Primary = new Label(default, written.IsKnown ? $"this is {kind}" : $"{name} is given {shown}, {kind}"),
                 Headline = bound is null
                     ? Headlines.MustBe(declared.Name, declared.Type, Description(declared.Type), given)
@@ -733,7 +733,7 @@ public sealed partial class Evaluator
                 Expected = WithDefinition(declared.Type, expected),
                 ActualIntro = "But it was given:",
                 Actual = shown,
-                Hint = ConvertingToFloat(declared.Type, given, written)?.Hint ?? Advice(declared, given)
+                Hint = ConvertingNumber(declared.Type, given, written)?.Hint ?? Advice(declared, given)
             }
         };
     }
@@ -896,7 +896,7 @@ public sealed partial class Evaluator
         ? ExtendedName(given) is { } type && (protocol != "seq" || given is RecordValue)
             ? $"Pass a value that satisfies {protocol}, or give its type the methods with (extend {type} {protocol} ...)."
             : $"Pass a value that satisfies {protocol}."
-        : ConvertingToFloat(declared.Type, given, default) is { } converting
+        : ConvertingNumber(declared.Type, given, default) is { } converting
         ? converting.Hint
         : given is NilValue && !Unify.HasVariables(declared.Type)
         ? $"To let {declared.Name} be nil, declare it as (or {declared.Written} nil)."
@@ -1003,7 +1003,7 @@ public sealed partial class Evaluator
                 Actual = shown,
                 Hint = given is NilValue
                     ? $"To let the result be nil, declare it as (or {returns.Written} nil)."
-                    : ConvertingToFloat(returns.Type, given, default)?.Hint
+                    : ConvertingNumber(returns.Type, given, default)?.Hint
                         ?? $"Make {name} give a value that fits, or change its :returns."
             }
         };

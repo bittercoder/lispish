@@ -61,6 +61,14 @@ public class ProblemCardTests
         Assert.Contains(headline, _checker.Check(program).Select(p => p.Headline));
 
     [Fact]
+    public void A_headline_is_never_only_about_this()
+    {
+        var found = Assert.Single(_checker.Check("(def q (queue-of Integer))\n(queue-put! q \"a\")"));
+
+        Assert.False(found.Headline.StartsWith("this ", StringComparison.Ordinal), found.Headline);
+    }
+
+    [Fact]
     public void Names_in_the_advice_are_code_and_the_declaration_is_linked()
     {
         const string program = "(defn f [(cups :type Integer)] cups)\n(f \"a\")";

@@ -99,9 +99,10 @@ public sealed class PlaygroundChecker
     private static PlaygroundProblem Problem(Finding finding, int start, int length, IReadOnlyList<PlaygroundFix> fixes)
     {
         var whole = finding.Whole;
-        // Beside what was wanted and given, a label such as "this is an Integer" does not say what is wrong.
-        var said = finding.Headline
-            ?? (whole is { Expected: not null, Actual: not null } && finding.Detail is { } detail ? detail : finding.Message);
+        // A label such as "this is an Integer" does not say what is wrong, as the card has no source beside it.
+        var labelled = whole is { Expected: not null, Actual: not null }
+            || finding.Message.StartsWith("this ", StringComparison.Ordinal);
+        var said = finding.Headline ?? (labelled && finding.Detail is { } detail ? detail : finding.Message);
         var lines = said.Split('\n', 2);
         string?[] more = [lines.Length > 1 ? lines[1].Trim() : null, whole?.Text];
         var text = string.Join("\n\n", more.Where(p => !string.IsNullOrEmpty(p)).Distinct());
@@ -123,7 +124,7 @@ public sealed class PlaygroundChecker
     // The names that the headline shows as code are shown so in the advice too.
     private static string AsCode(string hint, string headline) =>
         headline.Split('`').Where((_, i) => i % 2 == 1).Distinct().Aggregate(hint, (said, name) =>
-            Regex.Replace(said, $@"(?<=\b(?:Give|Declare|declare|Make|let|for|type of) ){Regex.Escape(name)}(?![\w?!*/-])",
+            Regex.Replace(said, $@"(?<=\b(?:Give|Declare|declare|Make|let|start|for|type of) ){Regex.Escape(name)}(?![\w?!*/-])",
                 _ => $"`{name}`"));
 
     private static string TitleOf(string? code) => code switch

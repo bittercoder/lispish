@@ -2166,6 +2166,11 @@ both 1:42-1:45 warning bad-form: this pattern cannot be read | Invalid pattern '
 both 1:39-1:47 warning bad-form: this does not suit the type | Write :matches on String, or use where.
 == tests/Lispish.Tests/ErrorCases/types-bound-wrong-type.lsp
 both 1:33-1:37 warning bad-form: this does not suit the type | Bound a length with :min-length or :max-length, or write :max on Integer or Number.
+== tests/Lispish.Tests/ErrorCases/types-decimal-field-integer.lsp
+both 2:8-2:10 error wrong-type: this is an Integer | Convert the number to a Decimal:\n    (Order 25M)
+== tests/Lispish.Tests/ErrorCases/types-decimal-given-integer.lsp
+strict 1:7-1:12 hint strict: share returns Number, as worked out | Write it, so that it is checked and stays so.
+both 2:12-2:13 error wrong-type: this is an Integer | Convert the number to a Decimal:\n    (share 10M 4M)
 == tests/Lispish.Tests/ErrorCases/types-deftype-definition-shown.lsp
 strict 2:7-2:11 hint strict: size returns Small, as worked out | Write it, so that it is checked and stays so.
 both 3:7-3:9 error wrong-type: this is an Integer | Give n a value that fits, or change its declared type.

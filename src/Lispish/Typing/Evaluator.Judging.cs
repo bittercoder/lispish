@@ -585,9 +585,9 @@ public sealed partial class Evaluator
                 Primary = new Label(default, $"this is {Inference.Article(from.Written)}"),
                 Secondary = from.At.IsKnown ? [new Label(from.At, from.Why!)] : [],
                 Text = message,
-                Hint = ConvertingToFloat(declared.Type, from.Type, given.Position)?.Hint
+                Hint = ConvertingNumber(declared.Type, from.Type, given.Position)?.Hint
                     ?? (declared.BuiltIn ? BuiltInAdvice(declared) : $"Give {declared.Name} a value that fits, or change the declared type."),
-                Fixes = ConvertingToFloat(declared.Type, from.Type, given.Position)?.Fixes ?? []
+                Fixes = ConvertingNumber(declared.Type, from.Type, given.Position)?.Fixes ?? []
             }
         };
     }
@@ -612,9 +612,9 @@ public sealed partial class Evaluator
                 Text = message,
                 Hint = from.Matched
                     ? $"Give {declared.Name} a value that fits, or change the test."
-                    : ConvertingToFloat(declared.Type, from.Type, given.Position)?.Hint
+                    : ConvertingNumber(declared.Type, from.Type, given.Position)?.Hint
                         ?? $"Give {declared.Name} a value that fits, or change one of the declared types.",
-                Fixes = ConvertingToFloat(declared.Type, from.Type, given.Position)?.Fixes ?? []
+                Fixes = ConvertingNumber(declared.Type, from.Type, given.Position)?.Fixes ?? []
             }
         };
     }
