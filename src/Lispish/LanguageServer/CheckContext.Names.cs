@@ -50,8 +50,17 @@ internal sealed partial class Server
         private Inferred? OfDefinitions(Symbol symbol)
         {
             if (symbol.Package is not null || !symbol.Position.IsKnown || IsLocal(symbol) || IsAssigned(symbol)) return null;
-            var origin = OriginHere(symbol.Name);
-            var (defining, own) = origin is { } found ? (found.File, found.Name) : (file, symbol.Name);
+            if (!_definedTypes.TryGetValue(symbol.Name, out var known))
+                _definedTypes[symbol.Name] = known = DefinedType(symbol.Name);
+            return known is null ? null : new(known, $"{symbol.Name} is defined as {Unify.Show(known)}");
+        }
+
+        private readonly Dictionary<string, TypeExpr?> _definedTypes = new(StringComparer.Ordinal);
+
+        private TypeExpr? DefinedType(string written)
+        {
+            var origin = OriginHere(written);
+            var (defining, own) = origin is { } found ? (found.File, found.Name) : (file, written);
             if (defining.IsBuiltIn) return null;
             var definitions = defining.Named(own).Where(d => d.SymbolKind != 6).ToList();
             // The one definition of this file is followed from where the name is bound.
@@ -59,13 +68,11 @@ internal sealed partial class Server
                 // Any file may share the name, so a set! of it anywhere means its type is not told.
                 || server._workspace.Files.Any(f => Sets(f.Text, own)))
                 return null;
-            var source = defining.Uri == file.Uri ? lists : new SourceLists(defining.Text);
+            var source = defining.Uri == file.Uri ? lists : server.Parsed(defining);
             var types = definitions
                 .Select(d => FormAt(source, d.Start) is { } form ? WrittenType(defining, source, form) : null)
                 .Distinct().Take(2).ToList();
-            return types is [{ } type]
-                ? new(type, $"{symbol.Name} is defined as {Unify.Show(type)}")
-                : null;
+            return types is [var type] ? type : null;
         }
 
         private static bool Sets(string text, string name) => text.Contains("set!", StringComparison.Ordinal)
@@ -89,16 +96,7 @@ internal sealed partial class Server
                 }
             }
 
-            var name = definition[2] switch
-            {
-                IntValue or BigIntValue => "Integer",
-                DoubleValue => "Double",
-                StringValue => "String",
-                BooleanValue => "Boolean",
-                CharacterValue => "Char",
-                _ => null
-            };
-            return name is null ? null : new NamedType(name);
+            return Inference.LiteralName(definition[2]) is { } name ? new NamedType(name) : null;
         }
 
         // Whether the test of a case is in scope wherever its constructor is. Without it a pattern of the case is a type's.

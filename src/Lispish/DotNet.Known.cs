@@ -110,7 +110,7 @@ internal static partial class DotNet
                 : parameter.ParameterType;
             // A conversion of the type's own may refuse the specimen and take the value that is there when it runs.
             return TryConvert(value, target, out _)
-                || !written && target.GetMethods(BindingFlags.Public | BindingFlags.Static).Any(m => m.Name == "op_Implicit")
+                || !written && ConversionsOf(target).Any(m => m.Name == "op_Implicit")
                 || parameter.IsDefined(typeof(ParamArrayAttribute)) && TryConvert(value, target.GetElementType()!, out _);
         }
     }

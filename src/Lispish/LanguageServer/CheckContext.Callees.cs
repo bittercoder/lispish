@@ -106,6 +106,8 @@ internal sealed partial class Server
             var (origin, defining, definitions) = DefinitionsOf(name);
             // What ships with Lispish has its types in the tables, which its source only adds to for options.
             if (origin?.File.IsBuiltIn == true) return null;
+            if (definitions.Count > 1)
+                definitions = AsOne(defining.Uri == file.Uri ? lists : server.Parsed(defining), definitions);
             if (definitions is [var definition])
             {
                 if (definition.Broken) return null;
@@ -145,10 +147,7 @@ internal sealed partial class Server
                     ? (taken.TrimEnd(), Unplaced(body))
                     : null;
 
-            // Its body is read, which definitions that declare alike need not share.
-            if (definitions is not [{ Broken: false } definition]
-                || defining.Named(definition.Name).Count(d => d.SymbolKind != 6) > 1)
-                return null;
+            if (definitions is not [{ Broken: false } definition]) return null;
             var source = defining.Uri == file.Uri ? lists : new SourceLists(defining.Text);
             if (FormAt(source, definition.Start) is not { Count: > 3, First: Symbol head } form
                 || Evaluator.Unprefixed(head.Name) is var word && (!DefinitionHeads.IsDefn(word) || DefinitionHeads.IsAsync(word)))
@@ -178,10 +177,7 @@ internal sealed partial class Server
             var origin = OriginHere(name);
             var (defining, own) = origin is { } found ? (found.File, found.Name) : (file, name);
             var definitions = defining.Named(own).Where(d => d.SymbolKind != 6).ToList();
-            var source = definitions.Count < 2 ? null
-                : defining.Uri == file.Uri ? lists
-                : new SourceLists(defining.Text);
-            return (origin, defining, source is null ? definitions : AsOne(source, definitions));
+            return (origin, defining, definitions);
         }
 
         // Functions of one name that declare the same parameters and result are one function to a caller, so the last

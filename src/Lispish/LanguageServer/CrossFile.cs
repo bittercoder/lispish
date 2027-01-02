@@ -226,7 +226,8 @@ internal sealed class CrossFile(Workspace workspace)
         {
             foreach (var require in loader.Requires.Where(r => r.IsLoad))
             {
-                if (workspace.Resolve(loader, require) is not { ModuleName: null } loaded || Defines(loaded, name)
+                if (workspace.Resolve(loader, require) is not { ModuleName: null } loaded
+                    || visited.Contains((loaded.Uri, name)) || !loaded.Text.Contains(name) || Defines(loaded, name)
                     // What it refers by the name is another.
                     || loaded.Requires.Any(r => r.Refer.Any(referred => referred.Local == name))
                     || SymbolResolver.TryCreate(loaded.Text, workspace.Forms(), ImportedAliases(loaded).Keys) is not { } resolver)

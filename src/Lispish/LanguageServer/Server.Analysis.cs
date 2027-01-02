@@ -688,13 +688,9 @@ internal sealed partial class Server
             || Evaluator.TypeWithoutRunning(new Symbol(name), Session) is not null)
             return;
 
-        Advice? advice = null;
-        if (PlainExporter(file, name) is { } exporter)
-            advice = new Advice(HowToReach(exporter.ModuleName!, name,
-                [.. file.Requires.Where(r => _workspace.Resolve(file, r) == exporter)]), static (_, _) => []);
-        // Anywhere else, a file that defines the name may be one that gives it to this one.
-        else if (_workspace.Files.Any(f => f.Definitions.Any(d => d.Name == name))) return;
-        add(use.Range, $"'{name}' is not defined", Warning, "undefined-symbol", advice: advice ?? near());
+        // Where no module that is required exports it, a file that defines it may be one that gives it to this one.
+        if (PlainExporter(file, name) is null && _workspace.Files.Any(f => f.Named(name).Any())) return;
+        add(use.Range, $"'{name}' is not defined", Warning, "undefined-symbol", advice: near());
     }
 
     // A module that a plain require brings in, which exports a name that the file then cannot write alone.
