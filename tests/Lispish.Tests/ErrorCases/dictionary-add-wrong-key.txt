@@ -1,0 +1,15 @@
+error: Wrong type
+  ┌─ dictionary-add-wrong-key.lsp:2:14
+  │
+2 │ (.Add visits :ada 1)
+  │              ^^^^ this gives a Keyword
+
+.Add expects the key to be:
+
+    String
+
+But it was given:
+
+    :ada
+
+The dictionary was first declared with keys of type String, and keeps that type. Write a key of that type, or use another dictionary.

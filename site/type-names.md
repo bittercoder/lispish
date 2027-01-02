@@ -78,6 +78,9 @@ An atom keeps the type that you first declare for it. Here that happens when you
 The type has to match exactly. An atom that keeps `Integer` can't be passed as an `(Atom Number)`. A parameter declared
 `Atom` or `(Atom Any)` takes any atom, and doesn't give it a type. Neither does `matches?`.
 
+A [mutable dictionary](collections.md#declaring-the-types-of-a-dictionary) keeps the types of its keys and values in the
+same way.
+
 A [tref](transactions.md) keeps its type in the same way, and `(TRef Any)` takes any tref. Inside `dosync`, the tref gets
 the type when the transaction commits. The transaction's own writes are checked before that.
 

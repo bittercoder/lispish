@@ -187,6 +187,21 @@ internal static partial class Admit
     {
         if (type.Arguments is not [var key, var value]) return true;
         var (keys, values) = DictionaryTypes.Guaranteed(held, key, value);
+        var kept = (held as IKeptDictionary)?.Keeps;
+        if (kept?.Key is { } keptKey && KeptType.Asks(key))
+        {
+            if (!keptKey.Is(key)) return false;
+            keys = true;
+        }
+
+        if (kept?.Value is { } keptValue && KeptType.Asks(value))
+        {
+            if (!keptValue.Is(value)) return false;
+            values = true;
+        }
+
+        // One that new or .NET made has the type that .NET gave it, which a declaration has to match.
+        if (held is not IKeptDictionary && !DictionaryTypes.Matches(held, key, value)) return false;
         return keys && values || DotNetCollections.Entries(held).All(e =>
             (keys || Accepts(DotNet.ToLispish(e.Key), key, passes))
             && (values || Accepts(DotNet.ToLispish(e.Value), value, passes)));

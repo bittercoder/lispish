@@ -104,6 +104,10 @@ internal static class Blamed
         if (text.Length > MaxValue) return;
         switch (value)
         {
+            // Shown with what it holds, as println shows it, and not by the long name of its class.
+            case DotNetObject { Value: IKeptDictionary } held when held.CollectionText() is { } entries:
+                text.Append(entries);
+                break;
             case ISequence or RecordValue when nesting >= MaxNesting:
                 text.Append("...");
                 break;

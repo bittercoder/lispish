@@ -862,6 +862,25 @@ public sealed partial class Evaluator
         : named.Name == "TRef" && given is TRefCell cell && KeptOf(cell) is { } tref ? ("TRef", tref)
         : null;
 
+    private static string? DictionaryAdvice(DeclaredParameter declared, SExprBase given)
+    {
+        if (TypeSubstitution.WithoutNil(declared.Type) is not NamedType { Name: DictionaryTypes.Name, Arguments: [var key, var value] }
+            || !DictionaryTypes.IsHeld(given, out var held))
+            return null;
+        if (held is not IKeptDictionary made)
+            return DictionaryTypes.Matches(held, key, value)
+                ? null
+                : "A dictionary that new or .NET made has the types that .NET gave it. "
+                  + $"Declare {declared.Name} with those, or make the dictionary with mutable-dict.";
+        if (made.Keeps is not { } keeps
+            || !(keeps.Key is { } keys && KeptType.Asks(key) && !keys.Is(key)
+                 || keeps.Value is { } values && KeptType.Asks(value) && !values.Is(value)))
+            return null;
+        var kept = $"({DictionaryTypes.Name} {keeps.Key?.Type ?? TypeExpr.Any} {keeps.Value?.Type ?? TypeExpr.Any})";
+        return "A dictionary keeps the types it was first declared with. "
+               + $"Declare {declared.Name} as {kept}, or pass another dictionary.";
+    }
+
     // A value of the right type that a constraint or a test refuses is not one of the wrong type.
     private static string TitleFor(TypeExpr type, SExprBase given) =>
         RefusedByRule(type, given) ? "Value not allowed" : "Wrong type";
@@ -931,6 +950,8 @@ public sealed partial class Evaluator
     private static string Advice(DeclaredParameter declared, SExprBase given) =>
         declared.BuiltIn
         ? BuiltInAdvice(declared)
+        : DictionaryAdvice(declared, given) is { } dictionary
+        ? dictionary
         : KeptFor(given, declared.Type) is var (container, kept)
         ? $"{(container == "Atom" ? "An atom" : "A tref")} keeps the type it was first declared with. Declare {declared.Name} as ({container} {kept.Type}), or pass another {(container == "Atom" ? "atom" : "tref")}."
         : given is LazySeq or VectorTail or ConsSequence

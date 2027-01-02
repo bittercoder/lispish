@@ -123,16 +123,9 @@ These are about every program, not only the ones in the tests.
 - Assumes that the types stated for built-in functions are right, as nothing checks them. A `LispishType` attribute on a
   C# method is checked when the method returns, but not for a method that returns a task, or for `out` and `ref`
   parameters.
-- Status: gap. See the one below.
-- A type argument of something mutable can stop being true when the same object is
-  changed through a broader type. This is also strict-clean and fails:
-
-  ```lisp missed
-  (defn number [(n :type Integer)] :returns Integer 1)
-  (defn put [(d :type MutableDictionary)] :returns Any (put! d "a" "x"))
-  (defn f [(d :type (MutableDictionary String Integer))] :returns Integer (put d) (number (?? (get d "a") 0)))
-  (f (mutable-dict (String Object) ("a" 1)))
-  ```
+- Status: holds. A type argument of an atom, a tref or a mutable dictionary stays true, as the container keeps it and
+  refuses a write of anything else, also one made through a broader type. From
+  [ADR 0013](../adr/0013-a-container-keeps-its-type.md).
 
 **P2. No false alarms.** If loose mode reports that a value doesn't fit, running that code always raises an error.
 From [ADR 0002](../adr/0002-types-are-optional-and-checked-as-the-program-runs.md).
@@ -141,7 +134,7 @@ From [ADR 0002](../adr/0002-types-are-optional-and-checked-as-the-program-runs.m
 - Exception P2-a: collections whose items can never fit are reported, although an empty one would be accepted. Giving a
   `(List String)` to a `(List Integer)` parameter is an example. A lazy sequence is reported too, although it's accepted
   whatever it holds, and fails only when an item is used. ADR 0002 doesn't mention this exception.
-- Status: gap. Every gap in P1 can cause a false alarm in loose mode, as a value is then judged by a type that it isn't of.
+- Status: holds.
 
 Undecided. These are reported in both modes although the code runs, and ADR 0002 mentions neither. Each finds likely
 mistakes, so the answer may be to make them exceptions:
@@ -149,7 +142,7 @@ mistakes, so the answer may be to make them exceptions:
 | ID | Reported | Why it runs |
 |---|---|---|
 | P2-b | A function given for `(fn [A] B)`, if what it takes or gives can never fit, or it takes another number of parameters | The run accepts any function (M1) |
-| P2-c | A value of the wrong type put in a typed mutable dictionary, with `reset!`, `put!` or `.Add`, or looked up in one with `.ContainsKey` | The run checks the container when it's given, and not what is put in it later |
+| P2-c | A key of the wrong type looked up in or removed from a typed mutable dictionary, as with `.ContainsKey` | Nothing is put in the dictionary |
 
 ```lisp false-alarm
 (defn name-of [(n :type Integer)] :returns String "a")
@@ -158,8 +151,8 @@ mistakes, so the answer may be to make them exceptions:
 ```
 
 ```lisp false-alarm
-(defn f [(d :type (MutableDictionary String Integer))] :returns Any (put! d "a" "x"))
-(f (mutable-dict (String Object) ("a" 1)))
+(defn f [(d :type (MutableDictionary String Integer))] :returns Any (.ContainsKey d :a))
+(f (mutable-dict (Object Object) ("a" 1)))
 ```
 
 **P3. Strict-clean means something.** If strict mode reports nothing, running the program never gives a declared
@@ -255,11 +248,11 @@ empty collection fits, which is reported as a No is (M4, P2-a).
 
 - A queue has to match exactly, so a `(stm/Queue Integer)` is No for a `(stm/Queue Number)`. From
   [ADR 0012](../adr/0012-a-queue-keeps-the-type-it-was-made-with.md).
-- An atom or a tref that keeps a type has to match exactly, as a queue does, when the program runs. One that keeps none is
-  judged by what it holds, and then keeps the type. A parameter of `(Atom Any)` or `(TRef Any)` takes any. From
+- An atom, a tref or a mutable dictionary that keeps a type has to match exactly, as a queue does, when the program runs.
+  One that keeps none is judged by what it holds, and then keeps the type. A parameter of `(Atom Any)` or `(TRef Any)`
+  takes any, as does `Any` for a dictionary's keys or values. One that `new` or .NET made has .NET's types. From
   [ADR 0013](../adr/0013-a-container-keeps-its-type.md).
-- A mutable dictionary is judged by its entries, so the function that takes it may put in what its caller doesn't expect.
-  `lispish check` judges an atom and a tref by what they hold too. Status: gap.
+- `lispish check` judges an atom, a tref and a mutable dictionary by what they hold. Status: gap.
 
 **R6. Tuples.** No if the lengths differ or any place is No. Yes if every place is Yes.
 

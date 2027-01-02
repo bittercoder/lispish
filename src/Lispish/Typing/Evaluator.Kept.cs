@@ -21,6 +21,7 @@ public sealed partial class Evaluator
     private static bool HoldsCell(TypeExpr type) => type switch
     {
         NamedType { Name: "Atom" or "TRef", Arguments.Count: > 0 } => true,
+        NamedType { Name: DictionaryTypes.Name, Arguments.Count: 2 } => true,
         NamedType named => AnyHoldsCell(named.Arguments),
         RunType declared => AnyHoldsCell(declared.Arguments),
         UnionType union => AnyHoldsCell(union.Choices),
@@ -66,6 +67,11 @@ public sealed partial class Evaluator
                 return ClaimTRef(tref, item, declared, scope, at)
                        // Reading it makes a transaction depend on it, so only where there is more to claim inside.
                        && (!HoldsCell(item) || Of(Transaction.Current?.Read(tref) ?? tref.Value, item));
+            case (DotNetObject { Value: IKeptDictionary dictionary },
+                NamedType { Name: DictionaryTypes.Name, Arguments: [var key, var of] }):
+                return ClaimDictionary(dictionary, key, of, declared, scope, at)
+                       && (!HoldsCell(key) && !HoldsCell(of)
+                           || DictionaryTypes.Entries(dictionary).All(e => Of(e.Key, key) && Of(e.Value, of)));
             case (_, UnionType union):
                 // A choice that claims nothing is taken before one that does.
                 var chosen = union.Choices.FirstOrDefault(c => !HoldsCell(c) && Fits(value, c, scope, at))
@@ -119,11 +125,48 @@ public sealed partial class Evaluator
     private bool ClaimTRef(TRefCell tref, TypeExpr item, DeclaredParameter declared, Environment scope, SourcePosition at) =>
         !KeptType.Asks(item) || (KeptOf(tref)?.Is(item) ?? false) || ClaimNew(tref, item, declared, scope, at);
 
+    private bool ClaimDictionary(IKeptDictionary dictionary, TypeExpr key, TypeExpr value, DeclaredParameter declared,
+        Environment scope, SourcePosition at)
+    {
+        while (true)
+        {
+            var seen = dictionary.Keeps;
+            var (keys, values) = (seen?.Key, seen?.Value);
+            if (KeptType.Asks(key) && keys is not null && !keys.Is(key)
+                || KeptType.Asks(value) && values is not null && !values.Is(value))
+                return false;
+            var newKey = keys is null && KeptType.Asks(key);
+            var newValue = values is null && KeptType.Asks(value);
+            if (!newKey && !newValue) return true;
+            if (!AllEntriesFit(dictionary, newKey ? key : null, newValue ? value : null, scope, at)) return false;
+
+            var keeps = new DictionaryKeeps(
+                newKey ? Keeping(key, declared, scope) : keys,
+                newValue ? Keeping(value, declared, scope) : values,
+                (kept, given, operation, argument, isKey) => TryAdmit(operation, kept.Declared, given, kept.Scope, default,
+                    out var held)
+                    ? held
+                    : throw WrongWrite(operation, DictionaryTypes.Name, kept, given, argument, isKey ? "key" : "value"),
+                (kept, given) => TryAdmit("put!", kept.Declared, given, kept.Scope, default, out _));
+            if (!dictionary.Keep(seen, keeps)) continue;
+            dictionary.HoldAsWritten();
+            return true;
+        }
+    }
+
+    private bool AllEntriesFit(IKeptDictionary dictionary, TypeExpr? key, TypeExpr? value, Environment scope,
+        SourcePosition at) =>
+        DictionaryTypes.Entries(dictionary).All(e => (key is null || Fits(e.Key, key, scope, at))
+                                                     && (value is null || Fits(e.Value, value, scope, at)));
+
+    // The scope is kept only for a test, as it holds on to all that is bound where the type is declared.
+    private KeptType Keeping(TypeExpr type, DeclaredParameter declared, Environment scope) =>
+        new(type, RunsNoTest(NilValue.Instance, type) ? _global : scope, declared.Name, declared.At);
+
     // Apart, as what the test reads is allocated on entry to the method that declares it.
     private bool ClaimNew(SExprBase cell, TypeExpr item, DeclaredParameter declared, Environment scope, SourcePosition at)
     {
-        // The scope is kept only for a test, as it holds on to all that is bound where the type is declared.
-        var kept = new KeptType(item, RunsNoTest(NilValue.Instance, item) ? _global : scope, declared.Name, declared.At);
+        var kept = Keeping(item, declared, scope);
         bool Admits(SExprBase held) => Fits(held, item, scope, at);
         return cell switch
         {
@@ -150,17 +193,21 @@ public sealed partial class Evaluator
     internal static SExprBase AsHeld(SExprBase value, KeptType? kept) =>
         kept is null ? value : Converted(value, kept.Type);
 
-    private static EvalException WrongWrite(string name, string container, KeptType kept, SExprBase given, int argument)
+    private static EvalException WrongWrite(string name, string container, KeptType kept, SExprBase given, int argument,
+        string? part = null)
     {
-        var it = container == "Atom" ? "atom" : "tref";
+        var it = container == "Atom" ? "atom" : container == "TRef" ? "tref" : "dictionary";
         var (shown, kind, expected, _) = Said(kept.Declared, given);
-        return EvalException.Blaming($"{name}: this {it} holds {kept.Type}, but was given {shown}, {kind}",
+        var holds = part is null ? $"holds {kept.Type}" : $"has {part}s of type {kept.Type}";
+        return EvalException.Blaming($"{name}: this {it} {holds}, but was given {shown}, {kind}",
             new Blame(argument, name, expected, given)
             {
                 Fault = (TitleFor(kept.Type, given), $"this gives {kind}"),
-                Wanted = ($"{name} expects the {it}'s new value to be:", WithDefinition(kept.Type, expected), shown),
-                Hint = $"The {it} was first declared ({container} {kept.Type}), and keeps that type. "
-                    + $"Write a value of that type, or use another {it}."
+                Wanted = (part is null ? $"{name} expects the {it}'s new value to be:" : $"{name} expects the {part} to be:",
+                    WithDefinition(kept.Type, expected), shown),
+                Hint = (part is null ? $"The {it} was first declared ({container} {kept.Type}), and keeps that type. "
+                        : $"The dictionary was first declared with {part}s of type {kept.Type}, and keeps that type. ")
+                    + $"Write a {part ?? "value"} of that type, or use another {it}."
             });
     }
 }

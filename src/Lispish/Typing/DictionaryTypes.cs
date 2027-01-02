@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Numerics;
 using System.Reflection;
 
 namespace Lispish;
@@ -106,6 +107,26 @@ internal static class DictionaryTypes
                 Keeps(values, value) || values == typeof(string) && value is UnionType union
                     && union.Choices.Contains(TypeExpr.Nil) && IsString(TypeSubstitution.WithoutNil(union)))
             : (key.Equals(TypeExpr.Any), value.Equals(TypeExpr.Any));
+
+    // Whether .NET's types of the keys and of the values are the ones declared.
+    public static bool Matches(IDictionary held, TypeExpr key, TypeExpr value)
+    {
+        var arguments = held.GetType() is { IsGenericType: true } type ? type.GetGenericArguments() : [];
+        return arguments is [var keys, var values]
+            ? IsExactly(keys, key) && IsExactly(values, value)
+            : !KeptType.Asks(key) && !KeptType.Asks(value);
+    }
+
+    private static bool IsExactly(Type held, TypeExpr wanted) =>
+        !KeptType.Asks(wanted) || TypeSubstitution.WithoutNil(wanted) switch
+        {
+            NamedType { Name: "Integer" } => held == typeof(long) || held == typeof(int) || held == typeof(BigInteger),
+            NamedType { Name: Name, Arguments: [var key, var value] } => held.IsGenericType
+                && held.GetGenericArguments() is [var keys, var values] && IsExactly(keys, key) && IsExactly(values, value),
+            NamedType { Arguments.Count: 0, Name: var name } => BuiltInType.Converted(name) == held
+                || TypeRules.Find(name) == held || DotNet.NameOf(held) == name,
+            _ => false
+        };
 
     private static bool IsString(TypeExpr type) => type is NamedType { Name: "String", Arguments.Count: 0 };
 

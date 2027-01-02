@@ -21,5 +21,10 @@ type in any case. A type with variables, such as `(Atom A)`, claims nothing eith
 Inside `dosync`, a tref is claimed when the transaction commits. The transaction checks its own writes against the claim
 before then. One that does not commit claims nothing.
 
-This is being built in stages. Queues, atoms and trefs already work this way, when the program runs. Mutable dictionaries
-and `lispish check` do not yet.
+A mutable dictionary is a .NET `Dictionary`, whose writes nothing can intercept, so `mutable-dict` makes a subclass of
+it. Its keys and its values are claimed apart, and `Any` for one of them claims nothing there. A dictionary that `new` or
+.NET made has the types that .NET gave it: it has to be declared with those, and can't take a bound or a `where` test.
+.NET code that holds the subclass as its base class writes without the check.
+
+This is being built in stages. Queues, atoms, trefs and mutable dictionaries already work this way, when the program runs.
+`lispish check` does not yet.

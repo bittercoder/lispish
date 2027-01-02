@@ -1,0 +1,5 @@
+(def d (mutable-dict (Object Object)))
+(defn add [(x :type MutableDictionary)] :returns Any (put! x :a 1))
+(defn typed [(x :type (MutableDictionary String Integer))] :returns Any x)
+(typed d)
+(add d)
