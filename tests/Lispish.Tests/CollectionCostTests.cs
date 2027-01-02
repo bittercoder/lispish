@@ -37,6 +37,23 @@ public class CollectionCostTests
     [InlineData("(first s)")]
     [InlineData("(first m)")]
     [InlineData("(let [[a b] v] a)")]
+    [InlineData("(rest m)")]
+    [InlineData("(rest s)")]
+    [InlineData("(first (rest (rest m)))")]
+    [InlineData("(first (rest (rest s)))")]
+    [InlineData("(count (rest m))")]
+    [InlineData("(count (rest s))")]
+    [InlineData("(empty? (rest s))")]
+    [InlineData("(nth m 2)")]
+    [InlineData("(nth s 2)")]
+    [InlineData("(map first m)")]
+    [InlineData("(first (map first m))")]
+    [InlineData("(first (map inc s))")]
+    [InlineData("(first (filter some? s))")]
+    [InlineData("(let [[a b] s] a)")]
+    [InlineData("(.Any v)")]
+    [InlineData("(.Any m)")]
+    [InlineData("(.LongCount s)")]
     public void TheCostDoesNotGrowWithTheSize(string code) =>
         Assert.InRange(Allocated(10_000, code), 0, Allocated(10, code) + 1_000);
 
@@ -58,6 +75,39 @@ public class CollectionCostTests
     {
         using var evaluator = new Evaluator();
         Assert.Equal(expected, evaluator.EvalAll(code).ToSyntax());
+    }
+
+    [Theory]
+    [InlineData("(.Any [])", "false")]
+    [InlineData("(.Any #{1})", "true")]
+    [InlineData("(.LongCount {:a 1})", "1")]
+    [InlineData("(rest #{})", "()")]
+    [InlineData("(rest #{1})", "()")]
+    [InlineData("(rest {:a 1})", "()")]
+    [InlineData("(let [m {:a 1 :b 2 :c 3}] (= (cons (first m) (rest m)) (map (fn [e] e) m)))", "true")]
+    [InlineData("(let [s (set (range 100)) r (rest s)] [(count r) (= (cons (first s) r) (map (fn [x] x) s)) (= r (rest s))])", "[99 true true]")]
+    public void AViewOfAMapOrSetReadsAsItsCopyDid(string code, string expected)
+    {
+        using var evaluator = new Evaluator();
+        Assert.Equal(expected, evaluator.EvalAll(code).ToSyntax());
+    }
+
+    [Fact]
+    public void AViewGivesTheSameItemsToEveryReader()
+    {
+        using var evaluator = new Evaluator();
+        var view = (ISequence)evaluator.EvalAll("(rest (hash-map 1 2 3 4 5 6 7 8))");
+        var read = Enumerable.Range(0, 8).AsParallel().Select(_ => Items(view)).ToList();
+
+        Assert.Equal(3, read[0].Count);
+        Assert.All(read, items => Assert.True(items.SequenceEqual(read[0], ReferenceEqualityComparer.Instance)));
+
+        static System.Collections.Generic.List<SExprBase> Items(ISequence sequence)
+        {
+            var items = new System.Collections.Generic.List<SExprBase>();
+            while (sequence.TryUncons(out var first, out sequence!)) items.Add(first);
+            return items;
+        }
     }
 
     [Theory]
