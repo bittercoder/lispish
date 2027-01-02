@@ -18,11 +18,12 @@
 
 ; The option pairs of a list, as a map; the keywords must be in allowed.
 (defn %ch-pairs [who (allowed :type Seq) (xs :type Seq)] :returns Map
-  (cond (empty? xs) {}
-        (empty? (rest xs)) (%ch-fail who (str "option " (pr-str (first xs)) " has no value"))
-        (not (keyword? (first xs))) (%ch-fail who (str "expected an option keyword, got " (pr-str (first xs))))
-        (not (any? (fn [k] (equals k (first xs))) allowed)) (%unknown-option (str "ch/" who) (first xs) allowed nil)
-        :else (assoc (%ch-pairs who allowed (rest (rest xs))) (first xs) (second xs))))
+  (%assume Map
+           (cond (empty? xs) {}
+                 (empty? (rest xs)) (%ch-fail who (str "option " (pr-str (first xs)) " has no value"))
+                 (not (keyword? (first xs))) (%ch-fail who (str "expected an option keyword, got " (pr-str (first xs))))
+                 (not (any? (fn [k] (equals k (first xs))) allowed)) (%unknown-option (str "ch/" who) (first xs) allowed nil)
+                 :else (assoc (%ch-pairs who allowed (rest (rest xs))) (first xs) (second xs)))))
 
 (defn %ch-check-options [who (opts :type Map)] :returns Map
   (let [n (get opts :parallel) buffer (get opts :buffer) retry (get opts :retry) on-error (get opts :on-error)
@@ -49,7 +50,7 @@
 
 (defn %ch-channel [who x] :returns Chan
   (unless (chan? x) (%ch-fail who (str "expected a channel, got " (pr-str x))))
-  x)
+  (%assume Chan x))
 
 ; (%ch-args who allowed positional-count args) splits (positional... option pairs... channel) into a map of :args, :opts
 ; and :in. The allowed options are those the stage's table entry names.
@@ -310,7 +311,7 @@
 (defn %ch-check-ports [ports] :returns Seq
   (unless (and (or (vector? ports) (list? ports)) (not (empty? ports)) (every? keyword? ports))
     (%ch-fail "split" "needs :ports, a vector of keywords"))
-  ports)
+  (%assume Seq ports))
 
 (defn ch/split
   "(ch/split classify :ports [:a :b] option... in) sends each item of in to the port (classify item) names, and gives a map from each port to its channel. Each port channel closes when in has. Closing a port drops the items for that port, which chan-info counts in its :dropped, and the split carries on; it closes in once every port is closed. It takes :buffer and :overflow."
@@ -383,11 +384,12 @@
 (defn ch/pipe
   "(ch/pipe to in) puts each item of in on the channel to, and gives to. To is closed when in closes, unless :close-sink false is given first. An error of in closes to with it."
   [to & args] :returns Chan
-  (let [parsed (%ch-args "pipe" '(:close-sink) 1 (cons to args))
-        close? (not (equals (get (get parsed :opts) :close-sink) false))]
-    (%ch-channel "pipe" to)
-    (go (try (await (%ch-pump (%assume Chan to) (get parsed :in) close?)) (catch System.Exception e nil)))
-    to))
+  (%assume Chan
+           (let [parsed (%ch-args "pipe" '(:close-sink) 1 (cons to args))
+                 close? (not (equals (get (get parsed :opts) :close-sink) false))]
+             (%ch-channel "pipe" to)
+             (go (try (await (%ch-pump (%assume Chan to) (get parsed :in) close?)) (catch System.Exception e nil)))
+             to)))
 
 (defn %ch-each [f (opts :type Map) (in :type Chan)] :returns Any
   (let [out (chan)]
@@ -440,7 +442,7 @@
 (defn ch/into
   "(ch/into coll in) gives a task for coll with every item of in added, in the order they came, once in has closed. A vector stays a vector, a list a list, and a set or map is added to."
   [coll in] :returns (Task Seq)
-  (%ch-into coll (%ch-channel "into" in)))
+  (%assume (Task Seq) (%ch-into coll (%ch-channel "into" in))))
 
 ; ---- the stage table: what a later interpreter calls for an op, with the node's arguments, options and input channel
 

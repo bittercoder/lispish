@@ -139,7 +139,9 @@ internal sealed partial class Inference
         var type = Apply(shaped, read, bindings);
         if (type.Equals(TypeExpr.Any)) return null;
         var from = OriginIn(read, bindings);
-        return new(type, from?.Why, from?.At ?? default);
+        // An item of a written collection has as many items as the shortest of them.
+        return new(type, from?.Why, from?.At ?? default)
+            { Holding = read is TypeVariable && from is { ItemsAtLeast: > 0 } ? (from.ItemsAtLeast, type) : null };
     }
 
     // What the parts of a call say of the type variables, those that are written first being read first.

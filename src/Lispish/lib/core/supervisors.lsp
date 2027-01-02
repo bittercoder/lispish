@@ -10,7 +10,7 @@
   (list :child id function args :permanent))
 
 (defn %child-spec? [spec] :returns Boolean
-  (and (list? spec) (= (count spec) 5) (equals (first spec) :child) (%function? (nth 2 spec))))
+  (%assume Boolean (and (list? spec) (= (count spec) 5) (equals (first spec) :child) (%function? (nth 2 spec)))))
 
 (defn %child-with-restart [spec restart] (list :child (nth 1 spec) (nth 2 spec) (nth 3 spec) restart))
 

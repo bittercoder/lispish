@@ -38,7 +38,7 @@
     (send journal conj drink)
     drink))
 
-(defn order [(drink :type Keyword)] :returns System.Threading.Tasks.Task<object>
+(defn order [(drink :type Keyword)] :returns Any
   (dosync-async (make drink)))
 
 (defn restock [(beans :type Integer) (milk :type Integer)] :returns nil

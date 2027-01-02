@@ -37,7 +37,7 @@
 (defn queue?
   "True if x is a queue."
   [x] :returns Boolean
-  (%queue? x))
+  (%assume Boolean (%queue? x)))
 
 (defn put!
   "Adds item to the end of the queue, waiting while the queue is full. Call it inside dosync to make it one with other

@@ -43,10 +43,11 @@
    (on-error :message ":message sends (:channel-error ch message) if the channel was closed with an error, and :exit ends the pump with that reason instead")
    (on-close false "true sends (:channel-closed ch) when the channel closes")]
   :returns Pid
-  (let [spawn-pump (if (try (pid? (self)) (catch System.Exception e false)) spawn-link spawn)]
-    (unless (chan? ch) (throw (new System.ArgumentException "forward: the first argument is a channel")))
-    (unless (pid? pid) (throw (new System.ArgumentException "forward: the second argument is a pid")))
-    (spawn-pump %forward-pump ch pid tell on-error on-close)))
+  (%assume Pid
+           (let [spawn-pump (if (try (pid? (self)) (catch System.Exception e false)) spawn-link spawn)]
+             (unless (chan? ch) (throw (new System.ArgumentException "forward: the first argument is a channel")))
+             (unless (pid? pid) (throw (new System.ArgumentException "forward: the second argument is a pid")))
+             (spawn-pump %forward-pump ch pid tell on-error on-close))))
 
 (defn stop-forward
   "Stops a pump that forward started, and lets it finish what it is doing first: it takes no more from the channel."

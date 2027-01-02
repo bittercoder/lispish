@@ -107,7 +107,7 @@ dictionary:
 | Maybe, as a `Pid` doesn't say which server it runs | | reported |
 | Maybe, for any other reason: a narrower number, a `where` test, a key that may be missing, a broader type | | |
 | The type is unknown, for an argument | | reported, except as in P3-c and P3-h |
-| The type is unknown, for a declared result | | reported. Gap: see P3 |
+| The type is unknown, for a declared result | | reported, except as in P3-c and P3-h |
 
 ## Promises
 
@@ -118,7 +118,7 @@ These are about every program, not only the ones in the tests.
 - Assumes that the types stated for built-in functions are right, as nothing checks them. A `LispishType` attribute on a
   C# method is checked when the method returns, but not for a method that returns a task, or for `out` and `ref`
   parameters.
-- Status: gap. See F2, F3 and F4, and the two below.
+- Status: gap. See the two below.
 - The run never checks a result declared as a type variable. The checker reports one that plainly isn't of the variable's
   type, such as a literal, but misses others, such as an `Any`. This is strict-clean and fails:
 
@@ -179,20 +179,13 @@ Exceptions, which strict mode doesn't report on purpose:
 
 Status: gap. The gaps in P1 and C4 get past strict mode, and so do these:
 
-- Strict mode has to report a value of unknown type that is returned where `:returns` declares a type, as it does for an
-  argument. It doesn't:
+- An inferred `(or ...)` that may be `nil` isn't reported if another member only may fit, such as a `Number` where an
+  `Integer` is wanted:
 
   ```lisp missed
-  (defn g [x] :returns Integer x)
-  (g "a")
-  ```
-
-- A call written directly in `try`, `catch` or `doto` isn't judged, in either mode. Inside a `let` or `do` there, it is:
-
-  ```lisp missed
-  (defn text [(s :type String)] :returns Integer 1)
-  (defn f [] :returns Integer (try (text 1) (finally (println "done"))))
-  (f)
+  (defn number [(n :type Integer)] :returns Integer 1)
+  (defn f [(xs :type (List Number))] :returns Integer (number (reduce + xs)))
+  (f (list))
   ```
 
 - A declared `(or ...)` is asked about when it's a parameter or a field, but not when it's an item that `first` gives:
@@ -211,7 +204,7 @@ Undecided. None of these is reported, and nothing records whether that's on purp
 | P3-e | A member of an inferred `(or ...)` that doesn't fit, as in `(if ready 1 "a")` | Yes |
 | P3-f | A key that may be missing: `Optional` in the type given, not mentioned by it, or the type given is a plain `Map` | No |
 | P3-g | Any other broader type, apart from a union for one of its cases, such as `Object` for a `String`, `(Seq Integer)` for a `(List Integer)`, or `Keyword` for an enum | No |
-| P3-h | An argument of unknown type for a `fn`, `Function` or `Object` parameter. `Object` refuses `nil` | No |
+| P3-h | An argument or result of unknown type where a `fn`, `Function` or `Object` is declared. `Object` refuses `nil` | No |
 | P3-i | What a function is given when it's called by another, as in `(apply number (list "a"))`, `(map number x)` with a plain `List`, or a `Function` parameter | No |
 
 **P4. No silence.** Every piece of code has a type, or is unknown for a reason that the checker can give.
@@ -381,34 +374,29 @@ exactly (R5), so they become an `(or ...)` too. A branch that isn't written give
 - **Recursion.** What functions that call themselves or each other give is assumed and then checked against their bodies,
   until the two agree. If they never do, it's unknown.
 
-Status: holds, apart from F2 to F4. Tests: `TypeSpecTests`, `TypeInferenceTests`, `EverydayInferenceTests`.
+Status: holds. Tests: `TypeSpecTests`, `TypeInferenceTests`, `EverydayInferenceTests`.
 
-**F2. `reduce` with no start can give `nil`.** With an empty collection it gives `nil`, so its type has to include it.
-Status: gap.
+**F2. `reduce` with no start can give `nil`.** With an empty collection it gives `nil`, so its type includes it, unless
+the collection is written out with an item in it, or a tuple says that it has one.
 
-```lisp missed
+```lisp reported
 (defn number [(n :type Number)] :returns Integer 1)
 (defn f [(xs :type (List Integer))] :returns Integer (number (reduce + xs)))
 (f (list))
 ```
 
-**F3. A name with no item is `nil`.** In `[a b c]`, a name past the end of the sequence is `nil`. Its type has to include
-`nil`, unless a tuple says how many items there are. Status: gap.
+**F3. A name with no item is `nil`.** In `[a b c]` in a binding, a name past the end of the sequence is `nil`. Its type
+includes `nil`, unless a tuple or a written vector or list says that there is an item for it. A pattern of `match` fits
+only a sequence of its length, so its names are the items.
 
-```lisp missed
+```lisp reported
 (defn text [(s :type String)] :returns Integer 1)
 (defn f [(v :type (Vector String))] :returns Integer (let [[a b c] v] (text c)))
 (f ["a"])
 ```
 
-**F4. What `&` takes in a pattern is a sequence or `nil`.** If the type of what's taken apart is unknown, the checker says
-it's a `List`. It may be another sequence, or `nil` if nothing is left. Status: gap.
-
-```lisp missed
-(defn listed [(l :type List)] :returns Integer 1)
-(defn f [v] :returns Integer (let [[a & more] v] (listed more)))
-(f [1 2])
-```
+**F4. What `&` takes in a binding is a sequence or `nil`.** If the type of what's taken apart is unknown, that is
+`(or (Seq Any) nil)`.
 
 **F5. Calling a function-typed parameter.** What calling a parameter declared as `(fn [A] B)` gives is unknown. M1 says
 that it isn't checked, so giving it the type `B` would break P1 unless the run checked it too. Undecided.

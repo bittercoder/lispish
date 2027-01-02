@@ -17,6 +17,6 @@
     (dotimes [i n]
       (let [it (item "x" (if (= 0 (mod i 2)) (circle 2) (rect 3 4)))]
         (set! sum (+ sum (area (:shape it))))))
-    sum))
+    (expect Integer sum)))
 
 (defn main [] :returns Integer (run 10000))

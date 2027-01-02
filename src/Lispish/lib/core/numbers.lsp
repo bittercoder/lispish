@@ -34,14 +34,15 @@
 (defn quot
   "Division that drops the fraction, towards zero."
   [a b] :returns Number
-  (check-on-error b (number? b) "a number"
-                  (check-on-error a (number? a) "a number"
-                                  (if (and (integer? a) (integer? b))
-                                      (if (= b 0)
-                                          (raise-error "Division by zero" :title "Division by zero" :blame b :label "this is zero"
-                                                       :exception (new System.DivideByZeroException "Division by zero"))
-                                          (System.Numerics.BigInteger:Divide a b))
-                                      (System.Math:Truncate (double (/ a b)))))))
+  (%assume Number
+           (check-on-error b (number? b) "a number"
+                           (check-on-error a (number? a) "a number"
+                                           (if (and (integer? a) (integer? b))
+                                               (if (= b 0)
+                                                   (raise-error "Division by zero" :title "Division by zero" :blame b :label "this is zero"
+                                                                :exception (new System.DivideByZeroException "Division by zero"))
+                                                   (System.Numerics.BigInteger:Divide a b))
+                                               (System.Math:Truncate (double (/ a b))))))))
 
 ; The remainder after quot, so it has the sign of a. Use mod for the sign of b.
 (defn rem

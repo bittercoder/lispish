@@ -15,6 +15,16 @@ internal sealed record Inferred(TypeExpr Type, string? Why = null, SourcePositio
     // from the program, and strict mode does not ask about it.
     public bool OwnChoices { get; init; }
 
+    // How many items a collection that is written out has, for as long as it is that collection.
+    public (int Count, TypeExpr Type)? Holding { get; init; }
+
+    public int AtLeast => Type is TupleType tuple ? tuple.Items.Count
+        : Holding is var (count, type) && ReferenceEquals(type, Type) ? count
+        : 0;
+
+    // How many items each item of a written collection has at least.
+    public int ItemsAtLeast { get; init; }
+
     // The map that was written, for as long as the value is that map: a copy with another type is another value.
     public (MapValue Map, TypeExpr Type)? Literal { get; init; }
 
@@ -161,6 +171,9 @@ internal sealed partial class Inference(ITypeSource source)
             });
     }
 
+    // Whether code is a call that gives what a task holds, which is what an async function returns for it.
+    public bool GivesTask(SExprBase code) => KeptTask(code) is not null;
+
     // A call that is kept is a task of what the function says it returns. Where the call is a result instead, an async
     // function gives what the task holds, so TypeOf says nothing of it.
     private Inferred? KeptTask(SExprBase value) =>
@@ -202,11 +215,13 @@ internal sealed partial class Inference(ITypeSource source)
                 _ when LiteralName(code) is { } name => new(new NamedType(name)),
                 NilValue => new(TypeExpr.Nil),
                 Symbol symbol => Refine(symbol, source.Declared(symbol) ?? (source.BindingOf(symbol) is { } at ? OfBinding(at) : null)),
-                VectorValue vector => Items("Vector", vector.Items),
+                VectorValue vector => Counted(Items("Vector", vector.Items), vector.Items.Length),
                 // In an order of their own, which a set's items and a map's entries have none of from one run to the next.
-                SetValue set => Items("Set", set.Items.OrderBy(item => item.ToSyntax(), StringComparer.Ordinal)),
-                MapValue map => Map(map),
-                List { IsEmpty: false } call => Call(call),
+                SetValue set => Counted(Items("Set", set.Items.OrderBy(item => item.ToSyntax(), StringComparer.Ordinal)), set.Items.Count),
+                MapValue map => Counted(Map(map), map.Items.Count),
+                List { IsEmpty: false } call => Called(code, "list") is { } listed ? Counted(Call(call), listed.Length - 1)
+                    : Called(code, "quote") is [_, List quoted] ? Counted(Call(call), quoted.Count)
+                    : Call(call),
                 _ => null
             };
         }
@@ -215,6 +230,9 @@ internal sealed partial class Inference(ITypeSource source)
             _depth--;
         }
     }
+
+    private static Inferred? Counted(Inferred? found, int count) =>
+        found is null ? null : found with { Holding = (count, found.Type) };
 
     public Inferred? OfBinding(int declaration)
     {
@@ -232,14 +250,17 @@ internal sealed partial class Inference(ITypeSource source)
     {
         TypeExpr? joined = null;
         Inferred? first = null;
+        var shortest = int.MaxValue;
         foreach (var item in items)
         {
             if ((typeOf ?? TypeOf)(item) is not { } found) return new(new NamedType(container, TypeExpr.Any));
             first ??= found;
+            shortest = Math.Min(shortest, found.AtLeast);
             joined = joined is null ? found.Type : Unify.Join(joined, found.Type);
         }
 
-        return new(new NamedType(container, joined ?? TypeExpr.Any), first?.Why, first?.At ?? default);
+        return new(new NamedType(container, joined ?? TypeExpr.Any), first?.Why, first?.At ?? default)
+            { ItemsAtLeast = joined is null ? 0 : shortest };
     }
 
     // A quoted value is the data as written: a name in it is a symbol and a list is not a call.
@@ -727,6 +748,9 @@ internal sealed partial class Inference(ITypeSource source)
         if (result is TypeVariable variable && bindings[variable.Name] is null) return null;
         var type_ = bindings.Apply(result);
         if (type_.Equals(TypeExpr.Any)) return null;
+        // With no start, and nothing to reduce, reduce gives nil.
+        if (name == "reduce" && arguments.Length == 2 && !(TypeOf(arguments[1]) is { AtLeast: > 0 }))
+            type_ = TypeSubstitution.Union(type_, TypeExpr.Nil);
         var from = OriginIn(result, bindings);
         // What is taken from a union that the program declared is still the program's, unless a predicate chose it,
         // which may have left only one of the choices.

@@ -10,5 +10,6 @@
 
 (println (paint :green :matt))
 (println (values-of Colour))
-(try (paint :gren :matt)
+; The call is wrong on purpose, and (expect Any ...) tells check not to report it
+(try (paint (expect Any :gren) :matt)
   (catch System.Exception e (.Message e)))

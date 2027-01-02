@@ -25,10 +25,134 @@ internal sealed partial class Server
                 // A declaration of metadata is written like a function and is none.
                 if (word == "defmeta") continue;
                 if (DefinitionHeads.IsDefn(word) || DefinitionHeads.IsDefine(word)) Result(word, form);
-                else if (head.Name is "->" or "->>" && TypeSource.IsLanguage(head)) Threaded(form, head.Name == "->>");
+                else if (IsThread(head.Name) && TypeSource.IsLanguage(head)) Threaded(form);
                 else if (head.Name == "match" && TypeSource.IsLanguage(head)) continue;
                 else Arguments(head, form);
             }
+
+            DeclaredResults();
+        }
+
+        // What is returned where :returns declares a type, as an argument is where a parameter does.
+        private void DeclaredResults()
+        {
+            foreach (var (closure, form, last) in Context.WrittenResults)
+                Returned(closure.Name ?? "the function", closure.Returns!.Type, last, form.Position, closure.IsAsync);
+
+            foreach (var member in Context.Bodies)
+            {
+                if (member.Returns is not { } written || member.Body is not [.., var last]) continue;
+                var (meant, _) = Context.Read(written, Context.Named(File, Lists, quiet: true));
+                if (!DotNet.DropsResult(TypeRules.Carry(meant).Carrier))
+                    Returned(member.Name, meant, last, member.Written.Position, isAsync: false);
+            }
+        }
+
+        private void Returned(string function, TypeExpr wanted, SExprBase last, SourcePosition form, bool isAsync)
+        {
+            if (!Asks(wanted) || !form.IsKnown || !last.Position.IsKnown) return;
+            var at = Index.Offset(form);
+            var end = Index.Offset(last.Position);
+            if (Context.Servers.Holds(new TextRange(at, at)) || Thrown.Holds(new TextRange(end, end))
+                || isAsync && GivesTaskSomewhere(last) || !IsUnknown(last, out var declaration, out var held))
+                return;
+
+            // What is not known inside it has been reported, and is likely why.
+            if (Parser.EndOfExpression(Text, end) is { } close
+                && Findings.Exists(f => f.Code == "strict" && f.Range.Start >= end && f.Range.End <= close))
+                return;
+
+            var said = Blame.ShownWithin(last, 60);
+            Report(last, last.Position, said, $"{function}: the result must be {Unify.Show(wanted)}", wanted, declaration, held,
+                composed: false, before: "", check: "Check it with expect.");
+        }
+
+        // One report of a value that nothing shows to be what is asked for, whether it is handed on or handed back.
+        private void Report(SExprBase value, SourcePosition at, string said, string asked, TypeExpr wanted,
+            int? declaration, TypeExpr? held, bool composed, string before, string check)
+        {
+            var label = $"the type of {said} is unknown until it runs";
+            if (MissingReply(value) is var (hint, edits))
+            {
+                Add(new Diagnostic("Unknown value") { Primary = new Label(at, label), Text = $"{asked}, and {label}, as {Inference.WhyUnknown(value)}", Hint = hint, Fixes = edits },
+                    at, Error);
+                return;
+            }
+
+            var fixes = Remedies(wanted, value, declaration, composed);
+            if (held is not null && SomeCaseOf(held, wanted) is var (union, one))
+            {
+                var may = $"{said} is {Inference.Article(union)}, which may not be {Inference.Article(one)}";
+                Add(new Diagnostic("Value that may not fit")
+                {
+                    Primary = new Label(at, may),
+                    Text = $"{asked}, and {may}",
+                    Hint = $"Take it apart with match, or check it with {one}? or expect{before}.",
+                    Fixes = fixes
+                }, at, Error);
+                return;
+            }
+
+            Add(new Diagnostic("Unknown value")
+            {
+                Primary = new Label(at, label),
+                Text = $"{asked}, and {label}, as {Inference.WhyUnknown(value)}",
+                Hint = declaration is { } own && _bare.ContainsKey(own)
+                    ? $"Declare what {said} takes, or check it with expect{(before.Length > 0 ? " or matches?" : "")}{before}."
+                    : check,
+                Fixes = fixes
+            }, at, Error);
+        }
+
+        // An async function gives what the task holds, whichever of its last forms gives the task.
+        private bool GivesTaskSomewhere(SExprBase code)
+        {
+            if (Inference.GivesTask(code)) return true;
+            if (code is not List { Count: > 1, First: Symbol head } form || !TypeSource.IsLanguage(head)) return false;
+            var tails = head.Name switch
+            {
+                "do" or "let" or "when" or "unless" => [form.Last()],
+                "if" => form.Skip(2),
+                "cond" => form.Skip(1).Where((_, i) => i % 2 == 1),
+                "try" => form.Skip(1).Select(c => c is List { First: Symbol { Name: "catch" } } handler ? handler.Last() : c),
+                _ => []
+            };
+            return tails.Any(GivesTaskSomewhere);
+        }
+
+        // Whether nothing says what a value is, where the file could.
+        private bool IsUnknown(SExprBase code, out int? declaration, out TypeExpr? held)
+        {
+            declaration = null;
+            held = null;
+            if (code is not (Symbol or List { IsEmpty: false }) || !code.Position.IsKnown) return false;
+            held = KnownAs(code)?.Type;
+            if (held is not null && !held.Equals(TypeExpr.Any) || DeclaredByBadType(code)) return false;
+            if (code is Symbol symbol)
+            {
+                // What set! writes to, with no type declared, may hold anything, and is not asked about.
+                if (Context.IsAssigned(symbol)) return false;
+                // Only what the file binds: a name of another file or of the library says nothing here.
+                declaration = Context.DeclarationOf(symbol);
+                var at = declaration;
+                return at is not null && !File.Definitions.Any(d => d.NameStart == at && d.Form != "def");
+            }
+
+            return ((List)code).First is not Symbol made || !IsUnasked(made);
+        }
+
+        private System.Collections.Generic.List<Fix> Remedies(TypeExpr wanted, SExprBase code, int? declaration, bool composed)
+        {
+            var fixes = new System.Collections.Generic.List<Fix>();
+            // What is composed by threading has no text to edit.
+            if (composed || !Reads(wanted)) return fixes;
+            var written = Written(code);
+            fixes.Add(declaration is { } at && _bare.TryGetValue(at, out var named)
+                ? new Fix($"Declare {named.Name} as {wanted}",
+                    [new Edit(named.Position, named.Name.Length, $"({named.Name} :type {wanted})")], Confidence.Likely)
+                : new Fix($"Check it with (expect {wanted} ...)",
+                    [new Edit(code.Position, written.Length, $"(expect {wanted} {written})")], Confidence.Likely));
+            return fixes;
         }
 
         private void CollectBare(System.Collections.Generic.List<(List Form, bool IsStep)> forms)
@@ -135,9 +259,9 @@ internal sealed partial class Server
         }
 
         // Each step is judged as the call that it makes, with what the steps before it give in its place.
-        private void Threaded(List form, bool last)
+        private void Threaded(List form)
         {
-            foreach (var (head, call, before) in Steps(form, last))
+            foreach (var (head, call, before) in Steps(form))
                 if (head is Symbol function) Arguments(function, call, before);
         }
 
@@ -188,71 +312,13 @@ internal sealed partial class Server
         private void Unknown(Symbol function, string parameter, TypeExpr wanted, SExprBase argument, SExprBase? threaded)
         {
             if (wanted is DeclaredProtocol { Protocol: var protocol }) Satisfies(function, parameter, protocol, argument);
-            if (!Asks(wanted) || argument is not (Symbol or List { IsEmpty: false }) || !argument.Position.IsKnown) return;
+            if (!Asks(wanted) || !IsUnknown(argument, out var declaration, out var held)) return;
             var composed = ReferenceEquals(argument, threaded);
-            var held = KnownAs(argument)?.Type;
-            if (held is not null && !held.Equals(TypeExpr.Any)) return;
-            if (DeclaredByBadType(argument)) return;
-            int? declaration = null;
-            if (argument is Symbol symbol)
-            {
-                // What set! writes to, with no type declared, may hold anything, and is not asked about.
-                if (Context.IsAssigned(symbol)) return;
-                // Only what the file binds: a name of another file or of the library says nothing here.
-                declaration = Context.DeclarationOf(symbol);
-                if (declaration is null || File.Definitions.Any(d => d.NameStart == declaration && d.Form != "def")) return;
-            }
-            else if (((List)argument).First is Symbol made && IsUnasked(made))
-            {
-                return;
-            }
 
             var said = composed ? "what is threaded in" : Blame.ShownWithin(argument, 60);
-            if (MissingReply(argument) is var (hint, edits))
-            {
-                var at = composed ? function.Position : argument.Position;
-                Add(new Diagnostic("Unknown value")
-                {
-                    Primary = new Label(at, $"the type of {said} is unknown until it runs"),
-                    Text = $"{function.Name}: {parameter} takes {Inference.Article(Unify.Show(wanted))}, and the type of {said} is unknown until it runs, as {Inference.WhyUnknown(argument)}",
-                    Hint = hint,
-                    Fixes = edits
-                }, at, Error);
-                return;
-            }
-
-            var shownAt = composed ? function.Position : argument.Position;
-            var written = composed ? "" : Written(argument);
-            var fixes = new System.Collections.Generic.List<Fix>();
-            // What is composed by threading has no text to edit.
-            if (!composed && Reads(wanted))
-                fixes.Add(declaration is { } at && _bare.TryGetValue(at, out var named)
-                    ? new Fix($"Declare {named.Name} as {wanted}",
-                        [new Edit(named.Position, named.Name.Length, $"({named.Name} :type {wanted})")], Confidence.Likely)
-                    : new Fix($"Check it with (expect {wanted} ...)",
-                        [new Edit(argument.Position, written.Length, $"(expect {wanted} {written})")], Confidence.Likely));
-            if (held is not null && SomeCaseOf(held, wanted) is var (union, one))
-            {
-                var may = $"{said} is {Inference.Article(union)}, which may not be {Inference.Article(one)}";
-                Add(new Diagnostic("Value that may not fit")
-                {
-                    Primary = new Label(shownAt, may),
-                    Text = $"{function.Name}: {parameter} takes {Inference.Article(Unify.Show(wanted))}, and {may}",
-                    Hint = $"Take it apart with match, or check it with {one}? or expect before the call.",
-                    Fixes = fixes
-                }, shownAt, Error);
-                return;
-            }
-
-            Add(new Diagnostic("Unknown value")
-            {
-                Primary = new Label(shownAt, $"the type of {said} is unknown until it runs"),
-                Text = $"{function.Name}: {parameter} takes {Inference.Article(Unify.Show(wanted))}, and the type of {said} is unknown until it runs, as {Inference.WhyUnknown(argument)}",
-                Hint = declaration is { } own && _bare.ContainsKey(own)
-                    ? $"Declare what {said} takes, or check it with expect or matches? before the call."
-                    : "Check it with expect, or ask with matches? before the call.",
-                Fixes = fixes
-            }, shownAt, Error);
+            Report(argument, composed ? function.Position : argument.Position, said,
+                $"{function.Name}: {parameter} takes {Inference.Article(Unify.Show(wanted))}", wanted, declaration, held,
+                composed, " before the call", "Check it with expect, or ask with matches? before the call.");
         }
 
         // What to say of a reply of a server whose clause does not say what it replies with, with the edit that would say

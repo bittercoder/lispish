@@ -5,6 +5,6 @@
       (let [x (* i 3) y (+ i 1)]
         (set! total (+ total (- x y))))
       (set! i (+ i 1)))
-    total))
+    (expect Integer total)))
 
 (defn main [] :returns Integer (run 100000))

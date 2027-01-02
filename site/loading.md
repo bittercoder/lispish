@@ -11,7 +11,8 @@ at the new definitions. Files that required the old version keep it until they r
 ```lisp
 (defn write-version [(n :type Integer)] :returns nil
   (System.IO.File:WriteAllText "version.lsp"
-    (System.String:Concat "(module demo.version (export number)) (def number " (.ToString n) ")")))
+    (System.String:Concat "(module demo.version (export number)) (def number " (.ToString n) ")"))
+  nil)
 
 (write-version 1)
 (require "version.lsp" :as v)
