@@ -180,6 +180,21 @@ function that never returns anything but its own result. If a function can retur
 Strict mode also asks a `match` to handle every case, and reports values that may be `nil` or of another type. See
 [missing cases and values that may not fit](strict-mode-values.md).
 
+An [atom or a tref](type-names.md#atoms-trefs-and-tasks) keeps the type that it's first declared with, and so does a
+[mutable dictionary](collections.md#declaring-the-types-of-a-dictionary). Strict mode reports two things that might break
+that while the program runs:
+
+```lisp
+(language :types :strict)
+
+(defn bump [(a :type (Atom Integer))] :returns Any (swap! a inc))
+(defn reset-hits [(a :type Atom)] :returns Any (bump a))
+```
+
+Here `a` may already keep a `String`. Declare it as `(Atom Integer)`. Strict mode also reports a value with no declared
+type that you pass as two different types, such as an atom that you pass as an `(Atom Integer)` and then as an
+`(Atom Number)`.
+
 ## What it doesn't find
 
 Strict mode doesn't check that every value will fit. It doesn't report the following mistakes, which can still cause an

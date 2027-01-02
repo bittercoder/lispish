@@ -26,5 +26,5 @@ it. Its keys and its values are claimed apart, and `Any` for one of them claims 
 .NET made has the types that .NET gave it: it has to be declared with those, and can't take a bound or a `where` test.
 .NET code that holds the subclass as its base class writes without the check.
 
-This is being built in stages. Queues, atoms, trefs and mutable dictionaries already work this way, when the program runs.
-`lispish check` does not yet.
+`lispish check` matches exactly where both types are declared. What it cannot tell, a plain container or one name
+passed as two types, it reports in strict mode only.

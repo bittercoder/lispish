@@ -342,6 +342,10 @@ internal static class Relations
             if (wanted is { Name: QueueValue.TypeName, Arguments: [var kept] } && given.Arguments is [var stored]
                 && !Unify.HasVariables(stored))
                 return QueueValue.Holds(stored, kept) ? Verdict.Yes : No(given, wanted);
+            // An atom or a tref that has a type keeps it, so one of another type does not fit either (ADR 0013).
+            if (wanted is { Name: "Atom" or "TRef", Arguments: [var asked1] } && given.Arguments is [var said]
+                && KeptType.Asks(asked1) && KeptType.Asks(said))
+                return QueueValue.Holds(said, asked1) ? Verdict.Yes : No(given, wanted);
             if (given.Arguments.Count == wanted.Arguments.Count && (have & ~SomeNamed(wanted)) == ValueClasses.None)
                 return Items(given.Arguments.Zip(wanted.Arguments).Select((p, i) => (new PathStep(i), p.First, p.Second)),
                     given, wanted);

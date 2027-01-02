@@ -1,0 +1,10 @@
+error: Wrong type
+  ┌─ cli-check-strict-plain-atom.lsp:3:54
+  │
+3 │ (defn pass [(counter :type Atom)] :returns Any (ints counter))
+  │                                                      ^^^^^^^ this is a plain Atom
+
+ints: a must be (Atom Integer), but counter is declared Atom, which may already keep another type
+
+Declare counter as (Atom Integer).
+Checked 1 file: 1 error.

@@ -1,0 +1,10 @@
+error: Wrong type
+  ┌─ cli-check-dictionary-kept-type.lsp:2:84
+  │
+2 │ (defn pass [(scores :type (MutableDictionary String Integer))] :returns Any (total scores))
+  │                                                                                    ^^^^^^ this is declared (MutableDictionary String Integer)
+
+total: d must be (MutableDictionary String Number), but scores is declared (MutableDictionary String Integer)
+
+A dictionary keeps its types, so they have to match exactly. Declare d as (MutableDictionary String Integer), or pass another dictionary.
+Checked 1 file: 1 error.

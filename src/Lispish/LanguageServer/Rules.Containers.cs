@@ -1,0 +1,82 @@
+namespace Lispish.LanguageServer;
+
+// An atom, a tref or a mutable dictionary keeps the type that it is first declared with (ADR 0013). What the check of an
+// argument against a parameter's type does not see of that is asked here.
+internal sealed partial class Server
+{
+    private sealed partial class CallsRule
+    {
+        // The first type that each name which has none of its own was passed as, by where the name is declared.
+        private readonly Dictionary<int, (NamedType Type, SourcePosition At)> _passedAs = [];
+
+        private void JudgeContainers(string name, ClosureValue closure, List written)
+        {
+            if (closure.Types is not { } types) return;
+            foreach (var (place, argument) in Evaluator.Placed(closure, written))
+                if (argument is Symbol given && types.Each[place] is { } declared && Kept(declared.Type) is { } wanted)
+                    JudgeContainer(name, declared, wanted, given);
+        }
+
+        // The type of a container whose contents the type says.
+        private static NamedType? Kept(TypeExpr type) =>
+            TypeSubstitution.WithoutNil(type) is NamedType { Name: "Atom" or "TRef" or DictionaryTypes.Name } named
+            && named.Arguments.Count > 0 && named.Arguments.Any(KeptType.Asks) && !named.Arguments.Any(Unify.HasVariables)
+                ? named
+                : null;
+
+        private void JudgeContainer(string name, DeclaredParameter declared, NamedType wanted, Symbol given)
+        {
+            var known = KnownAs(given);
+            var held = known is null ? null : TypeSubstitution.WithoutNil(known.Type) as NamedType;
+            if (held is not null && held.Name != wanted.Name) return;
+            var isDeclared = known is { Why: null, Matched: false };
+            if (held is { Arguments.Count: > 0 })
+            {
+                // An atom or a tref of another type is refused where the types are compared. What mutable-dict writes is
+                // not kept until it is declared, so only a declared dictionary is asked here.
+                if (isDeclared)
+                {
+                    if (wanted.Name == DictionaryTypes.Name && Differs(held, wanted))
+                        Refuse(given, $"{name}: {declared.Name} must be {wanted}, but {given.Name} is declared {held}",
+                            $"this is declared {held}", default,
+                            $"A dictionary keeps its types, so they have to match exactly. Declare {declared.Name} as {held}, or pass another dictionary.");
+                    return;
+                }
+            }
+            else if (isDeclared && held is not null)
+            {
+                if (Context.Judgements.Policy.Asks(Question.UnkeptContainer))
+                    Refuse(given,
+                        $"{name}: {declared.Name} must be {wanted}, but {given.Name} is declared {held}, which may already keep another type",
+                        $"this is a plain {held}", default, $"Declare {given.Name} as {wanted}.");
+                return;
+            }
+
+            if (!Context.Judgements.Policy.Asks(Question.UnkeptContainer) || Context.DeclarationOf(given) is not { } at)
+                return;
+            if (!_passedAs.TryGetValue(at, out var first)) _passedAs[at] = (wanted, given.Position);
+            else if (first.Type.Name == wanted.Name && Differs(first.Type, wanted))
+                Refuse(given,
+                    $"{name}: {declared.Name} must be {wanted}, but {given.Name} is also passed as {first.Type}",
+                    $"this is also passed as {first.Type}", first.At,
+                    $"{given.Name} keeps the first type that it is declared with. Declare the same type in both places, or pass another one here.");
+        }
+
+        private static bool Differs(NamedType held, NamedType wanted) =>
+            held.Arguments.Count == wanted.Arguments.Count && held.Arguments.Zip(wanted.Arguments).Any(p =>
+                KeptType.Asks(p.First) && KeptType.Asks(p.Second) && !QueueValue.Holds(p.First, p.Second)
+                // A dictionary that .NET made takes a long or an int for Integer.
+                && !(IsWhole(p.First) && IsWhole(p.Second)));
+
+        private static bool IsWhole(TypeExpr type) => type is NamedType { Name: "Integer" or "Int32" or "Int64" };
+
+        private void Refuse(Symbol given, string message, string label, SourcePosition first, string hint) =>
+            Emit(new Diagnostic("Wrong type")
+            {
+                Primary = new Label(given.Position, label),
+                Secondary = first.IsKnown ? [new Label(first, "it is passed here first")] : [],
+                Text = message,
+                Hint = hint
+            }, given.Position, message, "wrong-type");
+    }
+}

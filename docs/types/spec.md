@@ -252,7 +252,10 @@ empty collection fits, which is reported as a No is (M4, P2-a).
   One that keeps none is judged by what it holds, and then keeps the type. A parameter of `(Atom Any)` or `(TRef Any)`
   takes any, as does `Any` for a dictionary's keys or values. One that `new` or .NET made has .NET's types. From
   [ADR 0013](../adr/0013-a-container-keeps-its-type.md).
-- `lispish check` judges an atom, a tref and a mutable dictionary by what they hold. Status: gap.
+- `lispish check` says No for an atom or a tref of another type, and for a declared dictionary of another type. Strict mode
+  also reports a plain one given where the type of its contents is declared, and one name passed as two types.
+- `lispish check` asks the last two only of the arguments of the program's own functions. It doesn't ask them of a record's
+  field, of a `def` with a type, or of a container inside a collection. Status: gap.
 
 **R6. Tuples.** No if the lengths differ or any place is No. Yes if every place is Yes.
 

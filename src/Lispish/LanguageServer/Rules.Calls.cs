@@ -4,7 +4,7 @@ namespace Lispish.LanguageServer;
 internal sealed partial class Server
 {
     // What the calls of functions, records and the steps of threading forms give them.
-    private sealed class CallsRule(CheckContext context) : CheckRule(context)
+    private sealed partial class CallsRule(CheckContext context) : CheckRule(context)
     {
         public override void Run()
         {
@@ -84,7 +84,11 @@ internal sealed partial class Server
                 foreach (var wrong in Evaluator.UnfitArguments(closure, written, macro ? _ => null : KnownAs,
                          TypeSource.IsLanguage, Context.Judgements))
                     Report(wrong);
-                if (!macro) JudgeArities(closure, written);
+                if (!macro)
+                {
+                    JudgeArities(closure, written);
+                    JudgeContainers(name, closure, written);
+                }
                 if (closure.Rules is { } rules && Evaluator.BrokenRule(
                         CallSignature.Of(closure.Name ?? name, closure.Written()) with { Rules = rules }, written) is { } broken)
                     Emit(broken.Diagnostic, broken.Position, broken.Detail, "argument-rule");
