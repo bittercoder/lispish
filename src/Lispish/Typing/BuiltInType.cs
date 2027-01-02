@@ -60,6 +60,10 @@ internal sealed record BuiltInType(string Name, Type? Carrier, BuiltinType?[]? K
     public static Type? Converted(string name) =>
         Named(name) is { Member: true, Carrier: { } carrier } found && found.Name == carrier.Name ? carrier : null;
 
+    // Lispish's name for the values that a .NET type holds, where a member can be written with it.
+    public static string? Holding(Type carrier) =>
+        All.Values.FirstOrDefault(t => t.Member && t.Carrier == carrier && carrier != typeof(object))?.Name;
+
     // How many types a name is applied to, as in Map<String,Integer>.
     public static int ArgumentCount(string name) => name switch
     {

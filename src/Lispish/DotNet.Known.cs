@@ -102,7 +102,7 @@ internal static partial class DotNet
     // A struct, such as the DateTime of DateTime.Now, is just what it says, so its members can be checked.
     private static NamedType? ExactResult(Type type) =>
         type is { IsValueType: true, IsEnum: false, IsGenericType: false }
-            ? new NamedType(BuiltInType.All.Values.FirstOrDefault(b => b.Carrier == type)?.Name ?? type.FullName!)
+            ? new NamedType(BuiltInType.Holding(type) ?? type.FullName!)
             : null;
 
     private static TypeExpr? MemberResult(Type type, string name, int count)
