@@ -14,6 +14,8 @@ internal sealed partial class Inference
         Differ,
         // That a value has a key, which says nothing of what is held by it.
         Has,
+        // That a value passed a test which does not say what it is. A key that was thought to be missing is not.
+        Found,
         // What one of several tests says, without telling which.
         Either
     }
@@ -64,21 +66,33 @@ internal sealed partial class Inference
             case "some?" or "nil?" when arguments is [var asked] && Tested(asked) is var (name, key):
                 yield return (name, new(passed == (head.Name == "some?") ? Holds.Some : Holds.Nil) { Key = key });
                 break;
-            case "has?" when passed && arguments is [Symbol held, KeywordValue entry]:
-                yield return (held, new(Holds.Has) { Key = entry.Name });
+            case "has?" when passed && arguments is [Symbol held, KeywordValue or StringValue]:
+                yield return (held, new(Holds.Has) { Key = KeyOf(arguments[1]) });
                 break;
-            case "matches?" when arguments is [var type, Symbol name]:
+            case "matches?" when arguments is [var type, var asked] && Tested(asked) is var (name, key):
                 if (source.ReadType(type, []) is { } read)
-                    yield return (name, passed ? new(Holds.Is, read, Matched: true) : new(Holds.IsNot, read));
+                    yield return (name,
+                        (passed ? new Fact(Holds.Is, read, Matched: true) : new(Holds.IsNot, read)) with { Key = key });
                 break;
             case "=" or "/=" or "!=" or "not=" when arguments is [var one, var other]:
                 var (tested, value) = Tested(one) is { } first && TypeSyntax.IsLiteral(other) ? (first, other)
                     : Tested(other) is { } second && TypeSyntax.IsLiteral(one) ? (second, one)
                     : (default((Symbol Name, string? Key)), null);
-                if (value is null) break;
+                if (value is null)
+                {
+                    // The other side is worked out, and may be nil.
+                    if (passed == (head.Name == "="))
+                        foreach (var side in arguments)
+                            if (LookupOf(side) is var (compared, otherKey))
+                                yield return (compared, new(Holds.Found) { Key = otherKey });
+                    break;
+                }
+
                 var equal = passed == (head.Name == "=");
                 // Of what a key holds, only whether it is nil is followed.
-                if (tested.Key is not null && value is not NilValue) break;
+                // A key that was thought to be missing holds something, if that is equal to a value.
+                if (tested.Key is not null && value is not NilValue && equal)
+                    yield return (tested.Name, new(Holds.Some) { Key = tested.Key });
                 yield return (tested.Name, (value is NilValue
                     ? new(equal ? Holds.Nil : Holds.Some)
                     : new Fact(equal ? Holds.Equal : Holds.Differ, Value: value)) with { Key = tested.Key });
@@ -96,16 +110,18 @@ internal sealed partial class Inference
                 foreach (var fact in AnyOf(arguments, passed)) yield return fact;
                 break;
             default:
-                if (arguments is not [Symbol target]) break;
+                if (arguments is not [var only] || Tested(only) is not var (target, keyed)) break;
                 if (language && Predicates.TryGetValue(head.Name, out var built))
-                    yield return (target, passed
-                        ? new(Holds.Is, built.Type, Value: built.Says ? null : NilValue.Instance)
-                        : new(Holds.IsNot, built.Type));
+                    yield return (target, (passed
+                        ? new Fact(Holds.Is, built.Type, Value: built.Says ? null : NilValue.Instance)
+                        : new(Holds.IsNot, built.Type)) with { Key = keyed });
                 else if (DeclaredPredicate(head) is { } declared)
-                    yield return (target, new(passed ? Holds.Is : Holds.IsNot, declared));
+                    yield return (target, new(passed ? Holds.Is : Holds.IsNot, declared) { Key = keyed });
                 else
                     foreach (var fact in FactsOfBody(head, passed))
-                        yield return (target, fact);
+                        // Only what a name holds by one key is followed, not what is held below that.
+                        if (keyed is null || fact.Key is null)
+                            yield return (target, fact with { Key = fact.Key ?? keyed });
                 break;
         }
     }
@@ -118,16 +134,18 @@ internal sealed partial class Inference
         _ => null
     };
 
-    // (:k name) or (get name :k).
+    // (:k name), (get name :k) or (get name "k"). A string key keeps its quotes, so that it is not a keyword's.
     private (Symbol Name, string Key)? LookupOf(SExprBase code)
     {
         if (code is not List { IsEmpty: false } call) return null;
         if (call is { Count: 2, First: KeywordValue key } && call[1] is Symbol target) return (target, key.Name);
         return call is { Count: 3, First: Symbol { Name: "get" } get } && source.IsLanguage(get)
-               && call[1] is Symbol of && call[2] is KeywordValue by
-            ? (of, by.Name)
+               && call[1] is Symbol of && call[2] is KeywordValue or StringValue
+            ? (of, KeyOf(call[2]))
             : null;
     }
+
+    private static string KeyOf(SExprBase key) => key is KeywordValue keyword ? keyword.Name : key.ToSyntax();
 
     // A function of one parameter whose body is a test says of its argument what that test says of the parameter.
     private IEnumerable<Fact> FactsOfBody(Symbol head, bool passed)
@@ -227,7 +245,7 @@ internal sealed partial class Inference
     {
         switch (fact.Kind)
         {
-            case Holds.Has:
+            case Holds.Has or Holds.Found:
                 return IsNil(found) ? null : found;
             case Holds.Nil:
                 return new(TypeExpr.Nil, found?.Why, found?.At ?? default);

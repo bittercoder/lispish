@@ -134,7 +134,8 @@ internal sealed partial class Server
                 : found.Matched ? new DeclaredParameter("it", found.Type, found.Type.ToString(), default) { Matched = true }
                 : new DeclaredParameter("it", found.Type, Unify.Show(found.Type), found.At)
                 {
-                    Why = found.Why ?? "it is this", Lookup = found.Lookup, CopyOf = found.StillDeclared
+                    Why = found.Why ?? "it is this", Lookup = found.Lookup, CopyOf = found.StillDeclared,
+                    OwnChoices = found.OwnChoices
                 });
 
         // What a call gives, as far as its arguments pick it.

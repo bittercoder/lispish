@@ -23,7 +23,7 @@ internal sealed partial class Server
         {
             _typeSource.Declared = symbol => DeclaredAs(symbol) is { } declared
                 ? new Inferred(declared.Type, $"{symbol.Name} is declared {declared.Written}", declared.At)
-                    { Declaration = declared }
+                    { Declaration = declared, OwnChoices = true }
                 : symbol.Name.Split('.') is [var owner, var property]
                     && Property(new Symbol(owner) { Position = symbol.Position }, property) is { } held
                     ? held

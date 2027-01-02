@@ -11,6 +11,10 @@ internal sealed record Inferred(TypeExpr Type, string? Why = null, SourcePositio
 
     public bool Lookup => ReferenceEquals(LookedUp, Type);
 
+    // Whether the program declared the choices of a union in the type. A union in a library's signature did not come
+    // from the program, and strict mode does not ask about it.
+    public bool OwnChoices { get; init; }
+
     // The map that was written, for as long as the value is that map: a copy with another type is another value.
     public (MapValue Map, TypeExpr Type)? Literal { get; init; }
 
@@ -307,9 +311,10 @@ internal sealed partial class Inference(ITypeSource source)
                     return Generically(head.Name, ParametersOf(closure), closure.Returns?.Type, arguments, call)
                         ?? (closure.Returns is null ? source.ResultOf(head) : null);
                 if (closure.Returns is { Type.Spelling.Match: { } match } all && match.ResultOf(closure, all.Type, call) is { } chosen)
-                    return new(chosen, $"{head.Name} returns {Unify.Show(chosen)}, as {chosen.Spelling.Because}", all.At);
+                    return new(chosen, $"{head.Name} returns {Unify.Show(chosen)}, as {chosen.Spelling.Because}", all.At)
+                        { OwnChoices = true };
                 return closure.Returns is { } returns
-                    ? new(returns.Type, $"{head.Name} returns {Unify.Show(returns.Type)}", returns.At)
+                    ? new(returns.Type, $"{head.Name} returns {Unify.Show(returns.Type)}", returns.At) { OwnChoices = true }
                     : source.ResultOf(head);
             case Callable.Library { Signature: var signature }:
                 if (!signature.Accepts(arguments.Length)) return null;
@@ -856,7 +861,7 @@ internal sealed partial class Inference(ITypeSource source)
         {
             if (shape.Entries.FirstOrDefault(e => e.Key == key.Name) is not { } entry) return null;
             var left = entry.Optional && !HoldsNil(entry.Type);
-            var field = new Inferred(Read(left ? TypeSubstitution.Union(entry.Type, TypeExpr.Nil) : entry.Type), target.Why, target.At);
+            var field = new Inferred(Read(left ? TypeSubstitution.Union(entry.Type, TypeExpr.Nil) : entry.Type), target.Why, target.At) { OwnChoices = true };
             // Where nil comes only of a target that a lookup gave, it is that lookup's.
             return absent && target.Lookup && !left && !HoldsNil(entry.Type) ? LookedUpNil(field) : field;
         }
@@ -896,9 +901,9 @@ internal sealed partial class Inference(ITypeSource source)
         if (held.Any(f => f.Type.Equals(TypeExpr.Any))) return null;
         var joined = held.Select(f => f.Type).Aggregate(Unify.Join);
         if (joined.Equals(TypeExpr.Any)) return null;
-        if (cases is [{ } single] && !absent) return new(joined, $"{single.Name}'s {key.Name} is declared {joined}", held[0].At);
+        if (cases is [{ } single] && !absent) return new(joined, $"{single.Name}'s {key.Name} is declared {joined}", held[0].At) { OwnChoices = true };
         var read = Read(joined);
-        var found = new Inferred(read, $"{key.ToSyntax()} of {Said(written)} is {Unify.Show(read)}");
+        var found = new Inferred(read, $"{key.ToSyntax()} of {Said(written)} is {Unify.Show(read)}") { OwnChoices = true };
         return absent && target.Lookup && !HoldsNil(joined) ? LookedUpNil(found) : found;
     }
 
