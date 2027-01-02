@@ -4,7 +4,7 @@ import { docCardOf } from './doc-card.js';
 import { colouredNodes, create } from './dom.js';
 import { rules, segments, shiftSpans } from './highlight.js';
 import { Stopped } from './lispish-client.js';
-import { applyCompletion, changeBetween, kindMark, stepSelection } from './repl-logic.js';
+import { applyCompletion, briefOf, changeBetween, kindMark, stepSelection } from './repl-logic.js';
 import { createSignaturePanel } from './signature-panel.js';
 
 /** The text as nodes, coloured as the spans say. */
@@ -286,11 +286,13 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
         chosen = false;
         suggestionList.replaceChildren(...found.items.map((item, i) => {
             const kind = found.kinds?.[i];
+            const detail = found.details?.[i];
             const entry = create('li', { role: 'option', id: `${listId}-${i}` },
                 create('span', { class: 'lispish-suggestion-name' },
                     ...kind ? [create('span', { class: 'lispish-kind-mark', title: kind.replace(/-/g, ' '), 'aria-hidden': 'true' }, kindMark(kind))] : [],
                     item),
-                ...found.details?.[i] ? [create('small', { class: 'lispish-suggestion-detail' }, found.details[i])] : []);
+                ...detail ? [create('small', { class: 'lispish-suggestion-detail' },
+                    runtime.documentation ? briefOf(detail) : detail)] : []);
             // Mouse down, not click, so that the input keeps its focus.
             entry.addEventListener('mousedown', event => {
                 event.preventDefault();
@@ -508,6 +510,7 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
         /** Where a character of the text is on the page. */
         placeOf,
         popups,
+        listOpen: () => !suggestionList.hidden,
         /** Has a function called whenever a popup opens, closes or moves. */
         onPopups: changed => void (popupsChanged = changed),
         sync,

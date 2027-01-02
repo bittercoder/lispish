@@ -28,9 +28,23 @@ export function createCodeCheck(runtime, editor) {
     let answer; // what the card was last asked of and told, until it is closed
     let drawn; // which parts of the answer are in the card
 
+    // A name that is still being typed, with names offered for it, is not yet said to be unknown.
+    function reported() {
+        if (!editor.listOpen()) return problems;
+        const cursor = input.selectionStart;
+        // The problem may be of what was there before more of the name was typed.
+        const typing = p => p.title === 'Not defined' && p.start < cursor
+            && /^[^\s()[\]{}]*$/.test(input.value.slice(p.start, cursor));
+        return problems.filter(p => !typing(p));
+    }
+
+    let painted; // what the marks were last made of
     function paint() {
         const spans = [];
-        const points = problems.map(p => [p.start, endOf(p), p.severity]);
+        const points = reported().map(p => [p.start, endOf(p), p.severity]);
+        const painting = JSON.stringify([text, points]);
+        if (painting === painted) return;
+        painted = painting;
         // Where marks cross, the worse one shows.
         const edges = [...new Set(points.flatMap(([from, to]) => [from, to]))].sort((a, b) => a - b);
         for (let i = 0; i + 1 < edges.length; i++) {
@@ -62,10 +76,16 @@ export function createCodeCheck(runtime, editor) {
 
             if (input.value === source) {
                 problems = found;
-                if (card.hidden) answer = undefined; // it has the problems that there were
                 text = source;
                 fresh = true;
                 paint();
+                // An open card takes them in, with the place links and fixes that only they have.
+                if (card.hidden) answer = undefined;
+                else if (answer) {
+                    const { scrollTop } = card;
+                    render();
+                    card.scrollTop = scrollTop;
+                }
             }
         } while (input.value !== source);
         checking = false;
@@ -201,7 +221,6 @@ export function createCodeCheck(runtime, editor) {
     async function show(offset, x, full = false) {
         const mine = ++asked;
         const source = input.value;
-        const here = problems.filter(p => offset >= p.start && offset < endOf(p));
         let hover = null;
         try {
             hover = await runtime.hover(source, offset);
@@ -210,13 +229,13 @@ export function createCodeCheck(runtime, editor) {
         }
 
         if (mine !== asked || input.value !== source) return;
-        answer = { offset, x, full, here, hover };
+        answer = { offset, x, full, hover };
         drawn = undefined;
         render();
     }
 
     // Whether the card would repeat what the signature card or a problem says of the name, or get in the way of the list.
-    function isSaid({ here, hover }, { carded, listOpen }) {
+    function isSaid(hover, here, { carded, listOpen }) {
         if (listOpen) return true;
         const name = input.value.slice(hover.start, hover.start + hover.length);
         // The type worked out of a name is said nowhere else.
@@ -227,9 +246,10 @@ export function createCodeCheck(runtime, editor) {
 
     // Puts in the card what of the answer is not already on screen, and places it.
     function render() {
-        const { offset, x, full, here, hover } = answer;
+        const { offset, x, full, hover } = answer;
+        const here = (full ? problems : reported()).filter(p => offset >= p.start && offset < endOf(p));
         const popups = editor.popups();
-        const described = !!hover && (full || !isSaid(answer, popups));
+        const described = !!hover && (full || !isSaid(hover, here, popups));
         if (!here.length && !described) {
             card.hidden = true;
             drawn = undefined;
@@ -237,8 +257,10 @@ export function createCodeCheck(runtime, editor) {
         }
 
         // Rebuilt only when what it says changes, so that it is not scrolled back and its buttons stay.
-        if (described !== drawn) {
-            drawn = described;
+        const same = drawn?.described === described && drawn.here.length === here.length
+            && here.every((problem, i) => problem === drawn.here[i]);
+        if (!same) {
+            drawn = { described, here };
             card.replaceChildren(
                 ...here.map(problemPart),
                 ...described ? [create('div', { class: 'lispish-hover-doc' }, ...prose(hover.markdown))] : []);
@@ -276,6 +298,7 @@ export function createCodeCheck(runtime, editor) {
 
     // A popup has opened, closed or moved. The card is left as it is while it is in use.
     function popupsChanged() {
+        paint();
         if (answer && !answer.full && !card.matches(':hover') && !card.contains(document.activeElement)) render();
     }
 

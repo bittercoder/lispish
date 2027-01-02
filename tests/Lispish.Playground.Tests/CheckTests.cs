@@ -77,4 +77,18 @@ public class CheckTests
 
     [Fact]
     public void Nothing_is_said_of_a_bracket() => Assert.Null(_checker.Hover("(+ 1 2)", 0));
+
+    [Theory]
+    [InlineData("(defn area [w h] (* w h))", "w h]", "A parameter.")]
+    [InlineData("(defn area [w h] (* w h))", "h))", "A parameter.")]
+    [InlineData("(let [total 1] total)", "total)", "A let name.")]
+    [InlineData("(defn f [count] (+ count 1))", "count 1", "A parameter.")]
+    public void Hover_SaysWhatALocalNameIs(string source, string at, string said)
+    {
+        var hover = _checker.Hover(source, source.IndexOf(at, StringComparison.Ordinal));
+
+        Assert.NotNull(hover);
+        Assert.Contains($"```lispish\n{source}\n```", hover.Markdown);
+        Assert.Contains(said, hover.Markdown);
+    }
 }
