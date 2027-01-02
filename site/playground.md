@@ -25,9 +25,10 @@ as a misspelt name or an argument of the wrong type.
 If you change `3` to `"three"` on the Try It! page, `"three"` is marked. Point at it to read what's wrong.
 
 Where there's a fix, press **Apply fix** to change the program. **Ctrl+Z** (**Cmd+Z** on a Mac) undoes it. Point at any
-name to see what it is and how it's written.
+name to see what it is and how it's written. The description is left out while the list of suggestions is open, or when
+help beside your cursor is already about that name.
 
-From the keyboard, put the cursor on a mark or a name and press **F1**. **Tab** reaches the **Apply fix** buttons, and
+From the keyboard, put the cursor on a mark or a name and press **F1**, which always includes the description. **Tab** reaches the **Apply fix** buttons, and
 **Esc** goes back to your program.
 
 These are the checks that [your editor](editor-warnings.md) makes, in **Playground** mode's program. The REPL has none.
