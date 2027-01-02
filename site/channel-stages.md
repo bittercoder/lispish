@@ -49,13 +49,16 @@ that long after the batch's first item arrived.
 `ch/merge` has several inputs, so they all go after the options. `ch/split` calls `(classify item)` to get a port name
 for each item. A name that isn't in `:ports` fails the stage.
 
+Write the port names in `:ports`, and `lispish check` knows that `(get ports :even)` is a channel. If you pass the names
+in a variable, check what `get` returns with `expect`, because the name you ask for may not be one of them.
+
 ```lisp
 (def ports (ch/split (fn [(x :type Integer)] (if (even? x) :even :odd))
                      :ports [:even :odd] :buffer 8
                      (to-chan (range 1 7))))
 
-(list (await (ch/into [] (expect Chan (get ports :even))))
-      (await (ch/into [] (expect Chan (get ports :odd)))))
+(list (await (ch/into [] (get ports :even)))
+      (await (ch/into [] (get ports :odd))))
 ;=> ([2 4 6] [1 3 5])
 ```
 
@@ -66,11 +69,11 @@ items and carries on. [`chan-info`](channels.md#looking-inside) counts them in t
 (def numbers (chan))
 (def ports (ch/split (fn [(x :type Integer)] (if (even? x) :even :odd))
                      :ports [:even :odd] :buffer 8 numbers))
-(def evens (expect Chan (get ports :even)))
+(def evens (get ports :even))
 (close! evens)
 (onto-chan! numbers (range 1 7))
 
-(list (await (ch/into [] (expect Chan (get ports :odd))))
+(list (await (ch/into [] (get ports :odd)))
       (get (chan-info evens) :dropped))
 ;=> ([1 3 5] 3)
 ```

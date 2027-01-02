@@ -314,7 +314,7 @@
 
 (defn ch/split
   "(ch/split classify :ports [:a :b] option... in) sends each item of in to the port (classify item) names, and gives a map from each port to its channel. Each port channel closes when in has. Closing a port drops the items for that port, which chan-info counts in its :dropped, and the split carries on; it closes in once every port is closed. It takes :buffer and :overflow."
-  [classify & args] :returns Map
+  [classify & args] :returns (Map Keyword Chan)
   (let [parsed (%ch-args "split" (%ch-allowed :split) 1 (cons classify args))
         opts (get parsed :opts)
         in (get parsed :in)
