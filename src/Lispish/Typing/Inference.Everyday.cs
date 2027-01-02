@@ -78,6 +78,25 @@ internal sealed partial class Inference
         return kept.Lookup && nil && !found.Lookup ? kept with { LookedUp = null } : kept;
     }
 
+    // What an accumulator starts as. One that starts empty holds what is put in it, so its items start as nothing.
+    private TypeExpr Starting(SExprBase start, TypeExpr type) =>
+        SumTypes.Widened(type) is var widened && StartsEmpty(start) && widened is NamedType { Arguments.Count: > 0 } empty
+            ? new NamedType(empty.Name, [.. empty.Arguments.Select(_ => Never)])
+            : widened;
+
+    private bool StartsEmpty(SExprBase code) =>
+        code is SetValue { Items.Count: 0 } or MapValue { Items.Count: 0 }
+        || ItemsWritten(code) is { } items && !items.Any();
+
+    // Nothing was ever put in it, so nothing is known of its items.
+    private static TypeExpr Filled(TypeExpr type) => type switch
+    {
+        NamedType { Arguments.Count: > 0 } named =>
+            new NamedType(named.Name, [.. named.Arguments.Select(a => a.Equals(Never) ? TypeExpr.Any : Filled(a))]),
+        UnionType union => union.Choices.Select(Filled).Aggregate((a, b) => TypeSubstitution.Union(a, b)),
+        _ => type
+    };
+
     // Binds the names of a loop to what they start as and what every recur gives them. A name that is a pattern is null.
     public void BindLoop(List loop, IReadOnlyList<(int At, Symbol Name, SExprBase Start)?> names)
     {
@@ -119,7 +138,7 @@ internal sealed partial class Inference
             {
                 if (names[i] is not var (at, name, start)) continue;
                 found[i] = TypeOf(start) is { } first
-                    ? first with { Type = SumTypes.Widened(first.Type), Literal = null, Why = first.Why ?? $"{name.Name} is {Said(start)}" }
+                    ? first with { Type = Starting(start, first.Type), Literal = null, Why = first.Why ?? $"{name.Name} is {Said(start)}" }
                     : null;
                 _bound[at] = found[i];
             }
@@ -142,6 +161,8 @@ internal sealed partial class Inference
             }
 
             if (changed) Array.Clear(found);
+            for (var i = 0; i < found.Length; i++)
+                if (found[i] is { } settled) found[i] = settled with { Type = Filled(settled.Type) };
             for (var i = 0; i < names.Count; i++)
                 if (names[i] is { } name)
                 {
@@ -351,12 +372,12 @@ internal sealed partial class Inference
         return Assuming(() =>
         {
             if (TypeOf(call[2]) is not { } start) return null;
-            var first = start with { Type = SumTypes.Widened(start.Type), Literal = null, Why = $"{so.Name} starts as {Said(call[2])}" };
+            var first = start with { Type = Starting(call[2], start.Type), Literal = null, Why = $"{so.Name} starts as {Said(call[2])}" };
             return Widest(first, held =>
             {
                 Assume(at, held);
                 return Widen(held, lambda.Last());
-            });
+            }) is { } widest ? widest with { Type = Filled(widest.Type) } : null;
         });
     }
 

@@ -1,0 +1,19 @@
+error: Wrong type
+  ┌─ tref-reset-wrong-type.lsp:2:61
+  │
+2 │ (defn clear [(a :type TRef)] :returns Any (dosync (reset! a "none")))
+  │                                                             ^^^^^^ this gives a String
+
+reset! expects the tref's new value to be:
+
+    Integer
+
+But it was given:
+
+    "none"
+
+The tref was first declared (TRef Integer), and keeps that type. Write a value of that type, or use another tref.
+
+Called from:
+
+    tref-reset-wrong-type.lsp:5:1, calling clear

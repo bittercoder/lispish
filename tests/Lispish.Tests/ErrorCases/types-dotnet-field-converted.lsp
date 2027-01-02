@@ -1,2 +1,2 @@
 (defrecord Visit [(at :type System.DateTimeOffset)])
-(Visit System.DateTime.Now)
+(Visit "2027-01-02")

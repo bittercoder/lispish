@@ -156,6 +156,16 @@ internal static partial class DotNet
         return agreed;
     }
 
+    // What .name gives where a subclass cannot change it: a property of one of .NET's own classes that is not
+    // overridable. Such a class is open, so ExactTypes does not give it.
+    internal static TypeExpr? FixedPropertyResult(TypeExpr type, string name) =>
+        TypeSubstitution.WithoutNil(type) is NamedType { Arguments.Count: 0, Name: var written }
+        && written.StartsWith("System.", StringComparison.Ordinal) && TryFindType(written, out var found)
+        && found is { IsClass: true, ContainsGenericParameters: false }
+        && MemberNamed(found, name).Value is PropertyInfo { GetMethod: { } get } && !IsOverridable(get)
+            ? ResultType(get)
+            : null;
+
     // What Type.Member gives, for the links of a chain that follow it; null if that cannot be told.
     internal static TypeExpr? StaticValueResult(Type type, string name, int count) =>
         StaticMembers(type, name) switch

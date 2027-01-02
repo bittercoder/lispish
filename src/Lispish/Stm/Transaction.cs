@@ -38,6 +38,8 @@ internal sealed class Transaction
     private readonly Dictionary<TRefCell, SExprBase> _writes = new(ReferenceEqualityComparer.Instance);
     private Dictionary<TRefCell, List<Func<SExprBase, SExprBase>>>? _commutes;
     private Dictionary<TRefCell, SExprBase>? _staged;
+    // The trefs that it has given a type, which they keep only if it commits.
+    private Dictionary<TRefCell, KeptType>? _claims;
     private bool _conflicted;
     private SourcePosition? _retry;
     private List<Action>? _undo;
@@ -109,7 +111,7 @@ internal sealed class Transaction
         _targets.Clear();
         Sends.Clear();
         AfterCommit.Clear();
-        (_commutes, _staged, _undo, _timed, _retry, _wakeAt) = (null, null, null, null, null, null);
+        (_commutes, _staged, _claims, _undo, _timed, _retry, _wakeAt) = (null, null, null, null, null, null, null);
         (_conflicted, Deadlines, Running) = (false, null, Phase.Body);
         _spare = this;
     }
@@ -186,6 +188,7 @@ internal sealed class Transaction
     {
         var writes = _writes.Count == 0 ? null : new Dictionary<TRefCell, SExprBase>(_writes, ReferenceEqualityComparer.Instance);
         var commutes = CopyCommutes();
+        var claims = _claims is null ? null : new Dictionary<TRefCell, KeptType>(_claims, ReferenceEqualityComparer.Instance);
         var (sends, afterCommit, undo) = (Sends.Count, AfterCommit.Count, _undo?.Count ?? 0);
         result = default!;
         try
@@ -200,7 +203,7 @@ internal sealed class Transaction
         _retry = null;
         _writes.Clear();
         foreach (var (cell, value) in writes ?? []) _writes.Add(cell, value);
-        _commutes = commutes;
+        (_commutes, _claims) = (commutes, claims);
         DropActions(sends, afterCommit);
         UndoFrom(undo);
         return false;
@@ -273,6 +276,48 @@ internal sealed class Transaction
         var value = Commuted(state.Value, pending);
         _commutes.Remove(cell);
         return _writes[cell] = value;
+    }
+
+    /// <summary>The type that the tref keeps, or that this transaction has given it.</summary>
+    public KeptType? KeptOf(TRefCell cell) => cell.State.Kept ?? _claims?.GetValueOrDefault(cell);
+
+    // Gives the tref the type at the commit, if it has none and what this transaction sees in it is of the type. A
+    // validator only looks, so it gives none.
+    public bool Claim(TRefCell cell, KeptType kept, Func<SExprBase, bool> admits)
+    {
+        if (KeptOf(cell) is { } already) return already.Is(kept.Type);
+        var value = Read(cell);
+        if (!admits(value)) return false;
+        if (Running != Phase.Body) return true;
+        (_claims ??= new(ReferenceEqualityComparer.Instance)).TryAdd(cell, kept);
+        // A keyword held for an enum is written as its value.
+        var held = Evaluator.AsHeld(value, kept);
+        if (!ReferenceEquals(held, value)) Write(cell, held);
+        return KeptOf(cell)!.Is(kept.Type);
+    }
+
+    // The same outside any transaction. The new state is a commit of its own, so that a transaction that has written
+    // the tref without knowing its type runs again.
+    public static bool ClaimNow(TRefCell cell, KeptType kept, Func<SExprBase, bool> admits)
+    {
+        while (true)
+        {
+            var seen = Settled(cell);
+            if (seen.Kept is { } already) return already.Is(kept.Type);
+            if (!admits(seen.Value)) return false;
+            lock (cell.Gate)
+            {
+                if (cell.State != seen) continue;
+                var keep = Volatile.Read(ref _snapshots) > 0;
+                if (keep && seen.Older is null) _keeping.Enqueue(cell);
+                cell.State = new(Evaluator.AsHeld(seen.Value, kept), Interlocked.Increment(ref _commits))
+                {
+                    Older = keep ? Trimmed(seen) : null,
+                    Kept = kept
+                };
+                return true;
+            }
+        }
     }
 
     public void Write(TRefCell cell, SExprBase value)
@@ -396,7 +441,7 @@ internal sealed class Transaction
         changes = null;
         if (_conflicted) return false;
         // What it read was all as of when it began, so it can be said to have run then.
-        if (_writes.Count == 0 && _commutes is not { Count: > 0 }) return true;
+        if (_writes.Count == 0 && _commutes is not { Count: > 0 } && _claims is null) return true;
         if (_commutes is not { Count: > 0 })
         {
             Validate(evaluator, at, _writes);
@@ -438,6 +483,10 @@ internal sealed class Transaction
         var targets = _targets;
         targets.Clear();
         foreach (var (cell, _) in values) targets.Add(cell);
+        if (_claims is not null)
+            foreach (var (cell, _) in _claims)
+                if (!values.ContainsKey(cell))
+                    targets.Add(cell);
         if (targets.Count > 1) targets.Sort(static (a, b) => a.Id.CompareTo(b.Id));
         var locked = 0;
         var keep = false;
@@ -452,7 +501,7 @@ internal sealed class Transaction
             // A full fence, so that of two commits that each write what the other read, one sees the other.
             var version = Interlocked.Increment(ref _commits);
             // Serialisable needs what was only read to be unchanged too. Snapshot isolation checks only the writes.
-            if (((_snapshot ? null : Stale(_reads)) ?? Stale(_writes.Keys)) is { } stale)
+            if (((_snapshot ? null : Stale(_reads)) ?? Stale(_writes.Keys) ?? StaleClaim()) is { } stale)
             {
                 stale.CountConflict();
                 return false;
@@ -469,10 +518,14 @@ internal sealed class Transaction
             keep = Volatile.Read(ref _snapshots) > 0;
             foreach (var cell in targets)
             {
-                var (old, value) = (cell.State.Value, values[cell]);
+                var old = cell.State.Value;
+                // One that is only claimed keeps its value, and tells nobody.
+                var changed = values.TryGetValue(cell, out var value);
+                var kept = KeptOf(cell);
                 if (keep && cell.State.Older is null) _keeping.Enqueue(cell);
-                cell.State = new(value, version) { Older = keep ? Trimmed(cell.State) : null };
-                if (!cell.Watching.Watches.IsEmpty) (changes ??= []).Add(new(cell, old, value));
+                cell.State = new(changed ? value! : old, version) { Older = keep ? Trimmed(cell.State) : null, Kept = kept };
+                if (!changed) continue;
+                if (!cell.Watching.Watches.IsEmpty) (changes ??= []).Add(new(cell, old, value!));
                 if (cell.Waiting is not { } waiting) continue;
                 cell.Waiting = null;
                 foreach (var each in waiting) each.TrySetResult(true);
@@ -512,6 +565,15 @@ internal sealed class Transaction
         for (var kept = 1; kept < History && oldest.Older is not null; kept++) oldest = oldest.Older;
         oldest.Older = null;
         return newest;
+    }
+
+    private TRefCell? StaleClaim()
+    {
+        if (_claims is null) return null;
+        foreach (var (cell, _) in _claims)
+            if (IsStale(cell))
+                return cell;
+        return null;
     }
 
     // The first of the cells that another transaction has committed to, or is committing to. Overloaded so that

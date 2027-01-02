@@ -1,0 +1,15 @@
+error: Bad argument
+  ┌─ dictionary-kept-item.lsp:4:13
+  │
+4 │ (put! d "k" [1 "x"])
+  │             ^^^^^^^ this is a Vector
+
+The put! function expects this argument to be:
+
+    a value of type (Vector Integer), with an Integer as item 2 of it
+
+But this argument has this value:
+
+    [1 "x"]
+
+The dictionary was first declared with values of type (Vector Integer), and keeps that type. Write a value of that type, or use another dictionary.

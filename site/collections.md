@@ -195,8 +195,27 @@ declaration, it says nothing when you `put!` the wrong thing into a dictionary.
 members to the same types: `.Item`, `.Add`, `.TryAdd` and `set!` of an `.Item`. It also knows that
 `get` returns an `Integer` here, or `nil` if you give no default and the key is missing.
 
-When the program runs, the dictionary is checked as it is passed in. Every entry that it holds at that moment has to fit.
-The check can look at each entry, so it takes longer for a large dictionary. A later `put!` isn't checked by this type.
+A dictionary keeps the types that you first declare for it. When you pass it in, every entry that it holds has to fit.
+From then on, every write is checked, even through a parameter declared only `MutableDictionary`:
+
+```lisp
+(defn count-visit [(visits :type (MutableDictionary String Integer))] :returns Any (put! visits "Ada" 1))
+(defn spoil [(d :type MutableDictionary)] :returns Any (put! d "Ada" "once"))
+
+(def visits (mutable-dict))
+(count-visit visits)
+;=> 1
+(spoil visits)
+;error> put!: expected a value of type Integer, got "once"
+```
+
+The types have to match exactly. A dictionary that keeps `Integer` values can't be passed as a
+`(MutableDictionary String Number)`. Write `Any` for the keys or the values to take a dictionary with any type there.
+
+A dictionary that `new` or a .NET method made has the types that .NET gave it. A
+`System.Collections.Generic.Dictionary<String,Object>` can't be passed as a `(MutableDictionary String Integer)`.
+Such a dictionary can't be passed where the keys or values have a bound or a `where` test either. Make the dictionary
+with `mutable-dict` instead.
 
 The types written in `mutable-dict`, such as `(String Int32)`, declare the same thing to `lispish check`. .NET keeps
 to them too, so it also refuses a wrong `put!` while the program runs. `(MutableDictionary K V)` takes any type of

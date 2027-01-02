@@ -1,0 +1,10 @@
+error: Unknown System.DayOfWeek
+  ┌─ main.lsp:2:17
+  │
+2 │ (println (= day :Sundy))
+  │                 ^^^^^^ :Sundy is not a System.DayOfWeek
+
+Did you mean :Sunday?
+
+    (println (= day :Sunday))
+Checked 1 file: 1 error.

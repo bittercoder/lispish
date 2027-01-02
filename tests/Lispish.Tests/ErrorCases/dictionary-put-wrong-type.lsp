@@ -1,0 +1,5 @@
+(defn add [(d :type (MutableDictionary String Integer))] :returns Any (put! d "a" 1))
+(defn spoil [(d :type MutableDictionary)] :returns Any (put! d "a" "once"))
+(def visits (mutable-dict))
+(add visits)
+(spoil visits)

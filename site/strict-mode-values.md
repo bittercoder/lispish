@@ -131,6 +131,14 @@ Some cases are missed: see [what strict mode doesn't find](strict-mode-limits.md
 They're also reported when your own branches give different types, as in `(if ready 1 "a")` passed where a string is
 taken.
 
+A lookup is reported too when only its `nil` would be accepted. `count` takes `nil` but no number, so this fails for
+every list that has an item:
+
+```lisp no-run
+(defn digits [(ids :type (List Integer))] :returns Integer
+  (count (first ids)))   ; error: (first ids) may be another type
+```
+
 A test narrows the type in the code that it guards. This works on a field too, so after `(matches? String (:id order))`,
 `(:id order)` is a string.
 

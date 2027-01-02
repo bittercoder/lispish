@@ -1,0 +1,17 @@
+error: Wrong type
+  ┌─ cli-check-strict-array-write.lsp:2:63
+  │
+2 │ (defn f [(a :type (Array Integer))] :returns nil (.SetValue a "x" 0) nil)
+  │                   --------------- item is declared here
+  │                                                               ^^^ this is a String
+
+.SetValue expects item to be:
+
+    Integer
+
+But it was given:
+
+    "x"
+
+Give item a value that fits, or change its declared type.
+Checked 1 file: 1 error.

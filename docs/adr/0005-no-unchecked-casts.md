@@ -10,4 +10,5 @@ as their items are used.
 ## Consequences
 
 - A `where` test or a `defconstraint` can depend on things that change, so it runs every time.
-- Some types can't be looked into, such as what a `fn` type takes. Those are checked only as far as running can.
+- Some types can't be looked into, such as what a `fn` type takes. Those are checked only as far as running can: a
+  function is [held to its type](0014-a-function-is-held-to-the-type-it-arrives-at.md) each time it is called.

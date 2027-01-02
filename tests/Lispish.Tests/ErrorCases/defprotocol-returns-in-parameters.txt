@@ -1,0 +1,10 @@
+error: Return type among the parameters
+  ┌─ defprotocol-returns-in-parameters.lsp:2:16
+  │
+2 │   (area [shape :returns Number]))
+  │                ^^^^^^^^ this is inside the [ ]
+
+Write it after the ]: [...] :returns Number.
+
+    (defprotocol Shape
+      (area [shape] :returns Number))

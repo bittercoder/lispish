@@ -401,7 +401,7 @@ public sealed partial class Evaluator
                 if (_depth == 0) CheckNesting(expanded, list.Position);
 
                 // Two arguments to a built-in that has a route for them need no argument array.
-                if (list.Count == 3 && callee is BuiltinFunction { Binary: { } binary } direct)
+                if (list.Count == 3 && callee is BuiltinFunction { Binary: { } binary, Held.Value: null } direct)
                 {
                     direct.Deprecated.Value?.Invoke(list.Position);
                     var left = Eval(list[1], env);
@@ -443,6 +443,13 @@ public sealed partial class Evaluator
                 string? chosenBy = null;
                 if (callee is GenericFunction generic)
                 {
+                    if (generic.Held.Value is { } kept)
+                    {
+                        args = AdmitHeld(kept, args, call, list.Position);
+                        // Before the method's own, so that it is asked after them.
+                        Expect(ref expected, kept, list.Position);
+                    }
+
                     var method = generic.Dispatch(args, list.Position, call);
                     args = CheckArguments(generic, args, call, list.Position);
                     (signature, chosenBy) = (generic.Signature, generic.Name);
@@ -475,6 +482,8 @@ public sealed partial class Evaluator
                 }
                 else debugged?.Replace(closure, args);
 
+                // Before the function's own, so that it is asked after it.
+                if (closure.Held.Value is { } contract) Expect(ref expected, contract, list.Position);
                 // Any refuses nothing, so there is nothing to keep for later.
                 if (closure.Returns is { Type: var promises } && !promises.Equals(TypeExpr.Any))
                     Expect(ref expected, closure, env, list.Position);
@@ -566,7 +575,7 @@ public sealed partial class Evaluator
         return value switch
         {
             ClosureValue { Name: null } anonymous => Bound(anonymous),
-            BuiltinFunction { Async: { Name: null } anonymous } => AsyncFunction(Bound(anonymous)),
+            BuiltinFunction { Async: { Name: null } anonymous } => AsyncFunction(Bound(anonymous)) with { Held = ((BuiltinFunction)value).Held },
             _ => value
         };
     }

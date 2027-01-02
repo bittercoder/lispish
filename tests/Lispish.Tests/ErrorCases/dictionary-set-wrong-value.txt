@@ -1,0 +1,15 @@
+error: Wrong type
+  ┌─ dictionary-set-wrong-value.lsp:2:28
+  │
+2 │ (set! (.Item visits "ada") "once")
+  │                            ^^^^^^ this gives a String
+
+set! expects the value to be:
+
+    Integer
+
+But it was given:
+
+    "once"
+
+The dictionary was first declared with values of type Integer, and keeps that type. Write a value of that type, or use another dictionary.

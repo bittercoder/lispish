@@ -1,0 +1,11 @@
+error: Number cannot be converted
+  ┌─ types-conversion-inexact-result.lsp:2:1
+  │
+1 │ (defn total [(n :type (or Integer nil))] :returns Double n)
+  │                                                   ------ the result is declared here
+2 │ (total 9007199254740993)
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^ 9007199254740993 has no exact Double
+
+total: the result must be Double, but 9007199254740993 has no exact Double
+
+To round it to the nearest Double, write (double 9007199254740993).

@@ -27,8 +27,19 @@ public class DecimalTypeTests
     [InlineData("(defn one [] :returns Decimal 1) (one)")]
     [InlineData("(defrecord P [(x :type Decimal)]) (P 1)")]
     [InlineData("(defrecord P :struct [(x :type Decimal)]) (P 1)")]
-    [InlineData("(deftype Price :distinct Decimal) (Price 1)")]
-    public void An_integer_is_refused_in_both_modes_and_when_run(string source)
+    [InlineData("(deftype Metres :distinct Decimal) (Metres 1)")]
+    public void An_integer_is_converted_in_both_modes_and_when_run(string source)
+    {
+        foreach (var mode in (string[])["loose", "strict"])
+            Assert.DoesNotContain(new Checker(() => new Evaluator()).CheckText($"(language :types :{mode})\n{source}"),
+                f => f.Severity == 1);
+        Eval(source);
+    }
+
+    [Theory]
+    [InlineData(Share + "(share 10.0 4)")]
+    [InlineData("(def (x :type Decimal) 1)")]
+    public void What_has_no_conversion_is_refused_in_both_modes_and_when_run(string source)
     {
         foreach (var mode in (string[])["loose", "strict"])
             Assert.Contains(new Checker(() => new Evaluator()).CheckText($"(language :types :{mode})\n{source}"),

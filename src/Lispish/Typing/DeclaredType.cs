@@ -36,6 +36,9 @@ internal sealed class WrittenRecord(string name, Lazy<IReadOnlyList<RecordField>
     private protected override string Spelled() => Name;
 }
 
+// What reify makes of an interface or class that the program declares, which is an object that has only that.
+internal sealed class ReifiedType(string name) : DeclaredType(name);
+
 // A declared type that has what tells its values apart when the program runs.
 internal abstract class RunType(string name) : DeclaredType(name)
 {

@@ -454,9 +454,11 @@ internal sealed partial class Inference
     {
         var bases = parts.Skip(1).OfType<List>()
             .Where(c => c is { Count: > 0, First: KeywordValue { Name: "implements" or "extends" } }).ToList();
-        return bases is [{ Count: > 1 } only] && only[1] is Symbol written && source.ReadType(written, []) is { } type
-            ? new(type, $"reify makes a {written.Name}")
-            : null;
+        if (bases is not [{ Count: > 1 } only] || only[1] is not Symbol written) return null;
+        var type = source.ReadType(written, []);
+        // What the program declares with definterface or defclass is read as Any, which any value is.
+        if (type is null || type.Equals(TypeExpr.Any)) type = new ReifiedType(written.Name);
+        return new(type, $"reify makes a {written.Name}");
     }
 
     private NamedType MadeDictionary(SExprBase[] parts)

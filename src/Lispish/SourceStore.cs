@@ -33,6 +33,19 @@ public static class SourceStore
         }
     }
 
+    private static Tuple<SourceText, IReadOnlyList<SExprBase>>? _read;
+
+    // The forms of a kept text, for the errors that ask for what is around them. A check may explain many errors of one
+    // long text, so those of the text last asked for are kept, and only those, as they are large.
+    internal static IReadOnlyList<SExprBase> FormsOf(SourceText source)
+    {
+        var last = _read;
+        if (ReferenceEquals(last?.Item1, source)) return last.Item2;
+        var forms = SourceReading.ReadAll(source.Text);
+        _read = Tuple.Create(source, forms);
+        return forms;
+    }
+
     // The source of the expression that starts at a position, for a fix to replace. Null if the source is not available,
     // or takes no fixes.
     internal static string? ExpressionAt(SourcePosition at) =>

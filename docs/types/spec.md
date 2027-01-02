@@ -52,20 +52,20 @@ surprise you:
 | `Any` | Every value, `nil` included |
 | `Object` | Every value except `nil` |
 | `Nothing` | None |
-| `Double`, `Single`, `Decimal` | Only a value of that type. `1` doesn't fit `Double`, so the caller writes `1.0` or `(double n)` |
+| `Double`, `Single`, `Decimal` | Only a value of that type. `1` doesn't fit `Double`, though it's converted where it's passed (M1-e) |
 | `Ratio` | Integers too, as `(/ 4 2)` is `2`. `1.0` doesn't fit `Integer` |
 | A .NET type | A value of that type, or of one that derives from it or implements it. The exceptions are M1-a to M1-d |
 | `(suggest ...)` | Every value |
 | `{:k T}` | Any map whose `:k` fits `T`. Other keys are allowed |
-| `(fn [A] B)` | Anything that can be called. What it takes and returns isn't looked at |
+| `(fn [A] B)` | Anything that can be called. What it takes and returns is checked at each call, not here. M1-e |
 | `(LazySeq T)`, and `(Seq T)` for a lazy sequence | Any lazy sequence. Its items aren't looked at |
 | A type variable with no constraint | Every value |
 
-The body of a function gets the value that was passed, and it's never converted. A `Double` that is an integer would do
-integer arithmetic, so `(/ 1 3)` would give a ratio. What's given to .NET is converted, as .NET does it: an argument of a
+The body of a function gets a value that fits its parameter's type. A value that doesn't fit is converted first, where
+M1-e allows it. What's given to .NET is converted, as .NET does it: an argument of a
 .NET method, the result of a class's own method, and what is put in a property or a `Dictionary<string,double>`.
 
-```lisp reported
+```lisp clean
 (defn area [(w :type Double) (h :type Double)] :returns Double (/ w h))
 (area 1 3)
 ```
@@ -76,8 +76,25 @@ integer arithmetic, so `(/ 1 3)` would give a ratio. What's given to .NET is con
   `System.Numerics.BigInteger`. A character fits `System.Text.Rune`.
 - Exception M1-c: a function fits a delegate type, such as `System.Func<Int32,Int32>`, if the delegate can call it. The
   body gets the function.
+- Exception M1-e: a keyword, map, set or vector given for a `fn` type that asks something of it becomes a function that
+  looks up as it does. It is then not equal to what was given. It stays as it is if another choice of an `(or ...)` takes
+  it.
 - Exception M1-d: a collection fits a read-only collection interface, such as `IReadOnlyList<Int32>`, if its items fit.
   A map fits the dictionary ones. The body gets the collection. A .NET union type takes what one of its cases takes.
+- M1-e: **implicit conversion.** This isn't part of fitting, and no type holds more values because of it. Where a value
+  is passed to a parameter, stored in a record field or returned, and doesn't fit, it's converted if C# or .NET would
+  convert it implicitly: a whole number to `Double`, `Single` or `Decimal`, a `Single` to `Double`, and an `op_Implicit`
+  of either type. The converted value then has to fit, constraints included. A number with no exact value in the target
+  is an error. So is a value that two choices of an `(or ...)` could each convert. Nothing is converted inside a
+  collection, by `def`, `set!`, `expect`, `matches?` or a pattern, or for a parameter's default.
+- Exception to M1-e: strict mode reports such a number only where it's written out. One that is worked out while the
+  program runs is found then.
+
+```lisp missed
+(defn half [(n :type Double)] :returns Double (/ n 2.0))
+(defn run [(n :type Integer)] :returns Double (half n))
+(run 9007199254740993)
+```
 
 Whether a value fits can change. An atom, a mutable dictionary or a `where` test can give another answer later.
 
@@ -121,19 +138,24 @@ These are about every program, not only the ones in the tests.
 
 **P1. Truth.** If the checker infers `T` for `e`, and running `e` gives `v`, then `v` fits `T` at that moment.
 
+- Exception P1-a: what is read from a .NET array or collection declared as `(Array T)` or `(Seq T)`. The items are
+  checked when it's given, and .NET can change them later, including to `nil` in a `String[]` or to a number outside a
+  bound. From [ADR 0013](../adr/0013-a-container-keeps-its-type.md). Strict mode reports a `.SetValue` or a `set!` of an
+  `.Item` that it can see on a declared `(Array T)`, but not one made elsewhere:
+
+  ```lisp missed
+  (defn spoil [(a :type Array)] :returns Any (.SetValue a "a" 0))
+  (defn number [(n :type Integer)] :returns Integer n)
+  (defn f [(xs :type (Array Integer))] :returns Integer (spoil xs) (number (?? (first xs) 1)))
+  (f (expect (Array Integer) (System.Linq.Enumerable:ToArray<Object> [1])))
+  ```
+
 - Assumes that the types stated for built-in functions are right, as nothing checks them. A `LispishType` attribute on a
   C# method is checked when the method returns, but not for a method that returns a task, or for `out` and `ref`
   parameters.
-- Status: gap. See the one below.
-- A type argument of something mutable can stop being true when the same object is
-  changed through a broader type. This is also strict-clean and fails:
-
-  ```lisp missed
-  (defn number [(n :type Integer)] :returns Integer 1)
-  (defn put [(a :type Atom)] :returns Any (reset! a "x"))
-  (defn f [(a :type (Atom Integer))] :returns Integer (put a) (number (deref a)))
-  (f (atom 1))
-  ```
+- Status: holds. A type argument of an atom, a tref or a mutable dictionary stays true, as the container keeps it and
+  refuses a write of anything else, also one made through a broader type. From
+  [ADR 0013](../adr/0013-a-container-keeps-its-type.md).
 
 **P2. No false alarms.** If loose mode reports that a value doesn't fit, running that code always raises an error.
 From [ADR 0002](../adr/0002-types-are-optional-and-checked-as-the-program-runs.md).
@@ -142,27 +164,24 @@ From [ADR 0002](../adr/0002-types-are-optional-and-checked-as-the-program-runs.m
 - Exception P2-a: collections whose items can never fit are reported, although an empty one would be accepted. Giving a
   `(List String)` to a `(List Integer)` parameter is an example. A lazy sequence is reported too, although it's accepted
   whatever it holds, and fails only when an item is used. ADR 0002 doesn't mention this exception.
-- Status: gap. Every gap in P1 can cause a false alarm in loose mode, as a value is then judged by a type that it isn't of.
+- Status: holds.
 
 Exceptions. These are reported in both modes although the code runs, as each finds a likely mistake:
 
 | ID | Reported | Why it runs |
 |---|---|---|
-| P2-b | A function given for `(fn [A] B)`, if what it takes or gives can never fit, or it takes another number of parameters | The run accepts any function (M1) |
-| P2-c | A key of the wrong type looked up in, or removed from, a typed mutable dictionary, as with `.ContainsKey` | The key is just not found |
-
-A value of the wrong type put in a typed atom or mutable dictionary, with `reset!`, `put!` or `.Add`, is reported too.
-The run checks the container when it's given, and not what is put in it later, so this is a gap in P2.
+| P2-b | A function given for `(fn [A] B)`, if what it takes or gives can never fit, or it takes another number of parameters | The run accepts the function (M1), and checks it only when it's called |
+| P2-c | A key of the wrong type looked up in or removed from a typed mutable dictionary, as with `.ContainsKey` | Nothing is put in the dictionary |
 
 ```lisp false-alarm
 (defn name-of [(n :type Integer)] :returns String "a")
-(defn show [(g :type (fn [Integer] Integer))] :returns String (str (g 1)))
-(show name-of)
+(defn keep-it [(g :type (fn [Integer] Integer))] :returns String "kept")
+(keep-it name-of)
 ```
 
 ```lisp false-alarm
-(defn f [(a :type (Atom Integer))] :returns Any (reset! a "x"))
-(f (atom 1))
+(defn f [(d :type (MutableDictionary String Integer))] :returns Any (.ContainsKey d :a))
+(f (mutable-dict (Object Object) ("a" 1)))
 ```
 
 **P3. Strict-clean means something.** If strict mode reports nothing, running the program never gives a declared
@@ -181,6 +200,7 @@ Exceptions, which strict mode doesn't report on purpose:
 | P3-g | A plain collection given for a typed one of its kind, such as a `List` for a `(List Integer)`, or a `Seq` for a `(Seq Any)` | Nothing is known of its items. A plain `Seq` can be a map, which `(Seq Any)` refuses |
 | P3-h | An argument or result of unknown type where a `fn` or `Function` is declared | Any function is accepted (M1) |
 | P3-i | The arguments of a call through a `Function` parameter | What it takes isn't declared |
+| P3-j | A change that .NET makes later to an array or collection declared as `(Array T)` or `(Seq T)` (P1-a) | .NET writes can't be intercepted |
 
 Status: gap. The gaps in P1 get past strict mode, and so do these:
 
@@ -189,12 +209,6 @@ Status: gap. The gaps in P1 get past strict mode, and so do these:
 
   ```lisp reported
   (defn pick<A> [(a :type A) (b :type Any)] :returns A (if true b a))
-  ```
-
-- The items that a built-in function is given aren't judged when it is passed to `reduce`, `some` or the like:
-
-  ```lisp missed
-  (reduce + 0 ["a"])
   ```
 
 - `=` between a .NET collection and a vector isn't reported where the collection is only known as a `Seq`, such as a
@@ -211,9 +225,13 @@ Status: gap. The gaps in P1 get past strict mode, and so do these:
 given: at every call, every return and every `set!`. From ADR 0002.
 
 - It can stop fitting later, if it's something mutable.
-- As M1 says, this enforces little for a `fn` type or a type variable. The items of a lazy sequence are checked when
-  they're used.
-- Status: holds.
+- A function that arrives where a `fn` type is declared is held to it: each call has its count, arguments and result
+  checked ([ADR 0014](../adr/0014-a-function-is-held-to-the-type-it-arrives-at.md)). It is then the same function to
+  `=`.
+- This enforces little for a type variable. The items of a lazy sequence are checked when they're used.
+- An async function gives a task, so its result is checked as one: it does not fit `(fn [A] Integer)`.
+- A function passed to .NET as a delegate is the same delegate each time, made from how it was first passed.
+- Status: gap. Functions inside a collection are not held. Test: `HeldFunctionTests`.
 
 **P7. Checking runs nothing unsafe.** An editor runs code from a program only if Lispish can tell that it's pure. From
 [ADR 0006](../adr/0006-editors-run-only-what-lispish-knows-is-pure.md).
@@ -254,10 +272,21 @@ empty collection fits, which is reported as a No is (M4, P2-a).
 
 - A queue has to match exactly, so a `(stm/Queue Integer)` is No for a `(stm/Queue Number)`. From
   [ADR 0012](../adr/0012-a-queue-keeps-the-type-it-was-made-with.md).
-- An atom, a tref and a mutable dictionary are judged by their items, so an `(Atom Integer)` is Yes for
-  `(Atom (or Integer String))`. That's true when it's asked, but the function that takes it may put a `String` in.
-  Status: gap. They have to match exactly, as a queue does. Matching alone doesn't close P1's gap, as a plain `Atom` or an
-  untyped parameter can still be written to. A queue is safe because it keeps its type and checks each `put!`.
+- An atom, a tref or a mutable dictionary that keeps a type has to match exactly, as a queue does, when the program runs.
+  One that keeps none is judged by what it holds, and then keeps the type. A parameter of `(Atom Any)` or `(TRef Any)`
+  takes any, as does `Any` for a dictionary's keys or values. One that `new` or .NET made has .NET's types. From
+  [ADR 0013](../adr/0013-a-container-keeps-its-type.md).
+- `lispish check` says No for an atom or a tref of another type, and for a declared dictionary of another type. Strict mode
+  also reports a plain one given where the type of its contents is declared, and one name passed as two types.
+- Where `Integer` is declared on one side and `Int32` or `Int64` on the other, the run may accept the dictionary, so
+  only strict mode reports it.
+- `lispish check` asks the last two of the arguments of the program's own functions, of a record's fields, of `def` and
+  `set!` with a type, and of containers inside a type's arguments, such as a `(Vector (Atom Integer))`. It doesn't ask them
+  inside a map, a shape or a tuple, or of a keyword argument. Status: gap.
+- A container is claimed once a call is known to fit, so a refused call claims none. An atom that is given twice in one
+  call, as two types, can still keep the first. So can one in a call refused for a keyword argument or a parameter rule. A lazy sequence of containers claims them as it makes them, as a
+  parameter or as a record's field, but not inside another type, such as a `(Vector (LazySeq (Atom Integer)))`.
+  Status: gap.
 
 **R6. Tuples.** No if the lengths differ or any place is No. Yes if every place is Yes.
 
@@ -360,7 +389,9 @@ What the table shows:
 exactly (R5), so they become an `(or ...)` too. A branch that isn't written gives `nil`, and one that only throws adds nothing. If a branch is
   unknown, so is the whole. More than three members become unknown.
 - **A name widens.** `(let [c (circle 1)] ...)` shows `c` as a `Shape`.
-- **A lookup adds `nil`** unless the key is known to be there, or a default is given.
+- **A lookup adds `nil`** unless the key is known to be there, or a default is given. Where the type that takes it
+  accepts the `nil` and no other member, as `count` does for `(or Integer nil)`, strict mode reports another type,
+  whether or not a declaration gave the items.
 - **Arithmetic** keeps the type if every argument is an `Integer`, a `Decimal` or a `Double`, and all are the same. It's a
   `Number` otherwise, as is every division.
 - **A call** gives what `:returns` says, or else what the body gives. A call of a protocol's function gives the
@@ -368,7 +399,10 @@ exactly (R5), so they become an `(or ...)` too. A branch that isn't written give
 - **A local of `let` that `set!` writes to** holds what it starts as or any value written to it. It is unknown if it
   may be `nil`, or if one of those values is unknown.
 - **`cast` to a number type** gives that type.
-- **`dosync-async`** gives a task, and **`reify`** a value of the one interface or class that it's written with.
+- **`dosync-async`** gives a task, and **`reify`** a value of the one interface or class that it's written with. An interface or class that the program declares makes a value of that name, which is no value of the
+  language's own types.
+- **An accumulator of `loop` or `reduce` that starts as `[]` or `{}`** holds what is put in it.
+- **`assoc`** keeps the type of a map or vector if what it adds is of the types held.
 - **Recursion.** What functions that call themselves or each other give is assumed and then checked against their bodies,
   until the two agree. If they never do, it's unknown.
 
@@ -396,8 +430,8 @@ only a sequence of its length, so its names are the items.
 **F4. What `&` takes in a binding is a sequence or `nil`.** If the type of what's taken apart is unknown, that is
 `(or (Seq Any) nil)`.
 
-**F5. Calling a function-typed parameter.** What calling a parameter declared as `(fn [A] B)` gives is unknown. M1 says
-that it isn't checked, so giving it the type `B` would break P1 unless the run checked it too. Undecided.
+**F5. Calling a function-typed parameter.** What calling a parameter declared as `(fn [A] B)` gives is unknown to the
+checker. The run checks it is `B` (P6), so the checker may give it that type. It does not yet. Status: gap.
 
 ## Narrowing
 
@@ -599,7 +633,7 @@ wins. Status: holds.
 ```lisp reported
 (defn f [(c :type (or System.DateTimeOffset String))] :returns Integer
   (match c (System.DateTimeOffset q) 1 (String s) 2))
-(f System.DateTime.Now)
+(f (System.TimeSpan:FromDays 1.0))
 ```
 
 **C5. Every known type has to be covered in strict mode.** This goes for any type but `Any`, whether it's declared or

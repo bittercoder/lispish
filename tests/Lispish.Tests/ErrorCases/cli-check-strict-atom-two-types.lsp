@@ -1,0 +1,6 @@
+(language :types :strict)
+(defn ints [(a :type (Atom Integer))] :returns Any a)
+(defn numbers [(a :type (Atom Number))] :returns Any a)
+(def hits (atom 0))
+(ints hits)
+(numbers hits)

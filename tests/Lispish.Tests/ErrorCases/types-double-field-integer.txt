@@ -1,8 +1,8 @@
 error: Wrong type
   ┌─ types-double-field-integer.lsp:2:9
   │
-2 │ (Circle 2)
-  │         ^ this is an Integer
+2 │ (Circle 2M)
+  │         ^^ this is a Decimal
 
 Circle expects radius to be:
 
@@ -10,6 +10,6 @@ Circle expects radius to be:
 
 But it was given:
 
-    2
+    2M
 
 Convert the number to a Double first, as in (double n).

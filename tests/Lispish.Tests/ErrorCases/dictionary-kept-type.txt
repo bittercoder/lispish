@@ -1,0 +1,18 @@
+error: Wrong type
+  ┌─ dictionary-kept-type.lsp:5:8
+  │
+2 │ (defn total [(d :type (MutableDictionary String Number))] :returns Any d)
+  │                       --------------------------------- d is declared here
+  ⋮
+5 │ (total visits)
+  │        ^^^^^^ this is a MutableDictionary
+
+total expects d to be:
+
+    (MutableDictionary String Number)
+
+But it was given:
+
+    #<Dictionary {"a" 1}>
+
+A dictionary keeps the types it was first declared with. Declare d as (MutableDictionary String Integer), or pass another dictionary.

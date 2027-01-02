@@ -1,0 +1,10 @@
+error: Wrong type
+  ┌─ cli-check-strict-nested-atom.lsp:3:66
+  │
+3 │ (defn pass [(counters :type (Vector Atom))] :returns Any (nested counters))
+  │                                                                  ^^^^^^^^ this is declared (Vector Atom)
+
+nested: v must be (Vector (Atom Integer)), but counters is declared (Vector Atom), which may hold a container that keeps another type
+
+Declare it as (Vector (Atom Integer)).
+Checked 1 file: 1 error.

@@ -4,7 +4,7 @@ namespace Lispish.LanguageServer;
 internal sealed partial class Server
 {
     // What the calls of functions, records and the steps of threading forms give them.
-    private sealed class CallsRule(CheckContext context) : CheckRule(context)
+    private sealed partial class CallsRule(CheckContext context) : CheckRule(context)
     {
         public override void Run()
         {
@@ -74,9 +74,10 @@ internal sealed partial class Server
             if (callee is null && Context.RecordCalled(name) is { } record && written.Count - 1 == record.Fields.Count)
             {
                 foreach (var (field, argument) in record.Fields.Zip(written.Rest))
-                    if (Unfit(name, new DeclaredParameter(field.Name, field.Type, field.Type.ToString(), Here(record.Name, field.At)),
-                            argument, written) is { } wrong)
-                        Report(wrong);
+                {
+                    var declared = new DeclaredParameter(field.Name, field.Type, field.Type.ToString(), Here(record.Name, field.At));
+                    Judge(name, declared, argument, written, converts: true);
+                }
             }
             else if (callee is var (closure, macro))
             {
@@ -84,7 +85,14 @@ internal sealed partial class Server
                 foreach (var wrong in Evaluator.UnfitArguments(closure, written, macro ? _ => null : KnownAs,
                          TypeSource.IsLanguage, Context.Judgements))
                     Report(wrong);
-                if (!macro) JudgeArities(closure, written);
+                if (!macro)
+                {
+                    JudgeArities(closure, written);
+                    if (closure.Types is { } types)
+                        foreach (var (place, argument) in Evaluator.Placed(closure, written))
+                            if (types.Each[place] is { } declared)
+                                JudgeContainers(name, declared, argument);
+                }
                 if (closure.Rules is { } rules && Evaluator.BrokenRule(
                         CallSignature.Of(closure.Name ?? name, closure.Written()) with { Rules = rules }, written) is { } broken)
                     Emit(broken.Diagnostic, broken.Position, broken.Detail, "argument-rule");
@@ -96,6 +104,7 @@ internal sealed partial class Server
                 {
                     JudgeArray(head.Name, written);
                     JudgeKinds(head.Name, written);
+                    JudgeDecimals(head.Name, written);
                 }
                 var library = made ?? Context.LibraryOnce(name);
                 if (library is null) return;
@@ -116,7 +125,7 @@ internal sealed partial class Server
                     ReportArray(call[1], array, "Type mismatch", $"conj can't add to {call[1].ToSyntax()}, which is an array",
                         "an array can't be added to");
             }
-            else if (name is "=" or "/=" or "!=" or "not=")
+            else if (IsEquality(name))
             {
                 var arrays = call.Rest.Select(ArrayType).ToList();
                 foreach (var (left, right) in ComparedPairs(name, call.Count))
@@ -130,6 +139,8 @@ internal sealed partial class Server
                 }
             }
         }
+
+        private static bool IsEquality(string name) => name is "=" or "/=" or "!=" or "not=";
 
         // /= asks that all differ, so it compares every two. The others compare each argument with the next.
         private static IEnumerable<(int Left, int Right)> ComparedPairs(string name, int count) =>
@@ -167,11 +178,18 @@ internal sealed partial class Server
         // = compares two values only where they are of one kind, or one of them is nil.
         private void JudgeKinds(string name, List call)
         {
-            if (name is not ("=" or "/=" or "!=" or "not=")) return;
+            if (!IsEquality(name)) return;
             foreach (var (left, right) in ComparedPairs(name, call.Count))
             {
-                if (KindsOf(call[left]) is not var (first, firstKinds) || KindsOf(call[right]) is not var (second, secondKinds)
-                    || firstKinds.Overlaps(secondKinds)) continue;
+                if (KindsOf(call[left]) is not var (first, firstKinds) || KindsOf(call[right]) is not var (second, secondKinds))
+                    continue;
+                if ((UnknownMember(first, call[right], name) ?? UnknownMember(second, call[left], name)) is { } unknown)
+                {
+                    Report(unknown);
+                    return;
+                }
+
+                if (firstKinds.Overlaps(secondKinds)) continue;
                 var position = call[right].Position.IsKnown ? call[right].Position : call.First!.Position;
                 if (!position.IsKnown) return;
                 var (one, other) = (Inference.Article(Unify.Show(first)), Inference.Article(Unify.Show(second)));
@@ -187,6 +205,63 @@ internal sealed partial class Server
             }
         }
 
+        // No comparison mixes a Decimal with a floating point number.
+        private void JudgeDecimals(string name, List call)
+        {
+            var equality = IsEquality(name);
+            var pairs = name switch
+            {
+                "<" or "<=" or ">" or ">=" => ComparedPairs(name, call.Count),
+                _ when equality => ComparedPairs(name, call.Count),
+                // What max and min compare after the first two depends on the values.
+                "max" or "min" when call.Count == 3 => ComparedPairs("<", call.Count),
+                _ => []
+            };
+            foreach (var (left, right) in pairs)
+            {
+                var first = NumberName(call[left]);
+                if (first is not ("Decimal" or "Double" or "Single")) continue;
+                var second = NumberName(call[right]);
+                var decimalAt = first == "Decimal" && second is "Double" or "Single" ? left
+                    : second == "Decimal" && first is "Double" or "Single" ? right
+                    : 0;
+                if (decimalAt == 0) continue;
+                var position = call[right].Position.IsKnown ? call[right].Position : call.First!.Position;
+                if (!position.IsKnown) return;
+                var other = call[decimalAt == left ? right : left];
+                var message = $"{name} can't compare {Blame.ShownWithin(call[left], 60)}, a {first}, with "
+                              + $"{Blame.ShownWithin(call[right], 60)}, a {second}";
+                Emit(new Diagnostic(equality ? Evaluator.DifferentKindsTitle : "Values that cannot be compared")
+                {
+                    Primary = new Label(position, $"this is a {second}"),
+                    Secondary = call[left].Position.IsKnown ? [new Label(call[left].Position, $"this is a {first}")] : [],
+                    Text = $"{message}.",
+                    Hint = "Convert one first, with (double x) or (decimal x).",
+                    Fixes = Conversions((call[decimalAt], "double"), (other, "decimal"))
+                }, position, message, "wrong-type");
+                return;
+            }
+        }
+
+        private static System.Collections.Generic.List<Fix> Conversions(params (SExprBase Value, string To)[] offered) =>
+        [
+            .. offered
+                .Where(o => o.Value is Symbol && o.Value.Position.IsKnown)
+                .Select(o => Fix.Replace(o.Value.Position, $"({o.To} {o.Value.ToSyntax()})", null, Confidence.Suggestion))
+                .OfType<Fix>()
+        ];
+
+        private string? NumberName(SExprBase given) =>
+            KnownAs(given)?.Type is NamedType { Arguments.Count: 0, Name: var name }
+                ? name
+                : null;
+
+        // = takes a keyword or a set for a value of an enum, and stops at one that stands for none.
+        private static EvalException? UnknownMember(TypeExpr type, SExprBase written, string name) =>
+            written is KeywordValue or SetValue && Evaluator.EnumOf(type) is { } found
+                ? Evaluator.UnknownToEnum(found, written, name)
+                : null;
+
         // The type of a value with the kinds that = tells apart in it, or null where it may be compared with anything.
         private (TypeExpr Type, HashSet<string> Kinds)? KindsOf(SExprBase given)
         {
@@ -196,6 +271,13 @@ internal sealed partial class Server
             var kinds = new HashSet<string>(StringComparer.Ordinal);
             foreach (var choice in type is UnionType union ? union.Choices : [type])
             {
+                if (Evaluator.EnumOf(choice) is not null)
+                {
+                    // Which = takes a keyword or a set for.
+                    kinds.UnionWith([".NET", "Keyword", "Set"]);
+                    continue;
+                }
+
                 if (KindOf(choice, held) is not { } kind) return null;
                 kinds.Add(kind);
             }
@@ -271,10 +353,9 @@ internal sealed partial class Server
                 if (fields.IndexOf(key.Name) is >= 0 and var at)
                 {
                     var field = record.Fields[at];
-                    if (i + 1 < call.Count && Unfit(record.Name,
-                            new DeclaredParameter(field.Name, field.Type, field.Type.ToString(), Here(record.Name, field.At)),
-                            call[i + 1], call) is { } wrong)
-                        Report(wrong);
+                    if (i + 1 >= call.Count) continue;
+                    var declared = new DeclaredParameter(field.Name, field.Type, field.Type.ToString(), Here(record.Name, field.At));
+                    Judge(record.Name, declared, call[i + 1], call, converts: true);
                     continue;
                 }
 

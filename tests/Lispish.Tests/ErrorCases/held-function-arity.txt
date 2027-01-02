@@ -1,0 +1,18 @@
+error: Wrong number of arguments
+  ┌─ held-function-arity.lsp:6:13
+  │
+1 │ (defn apply-once [(step :type (fn [Integer] Integer))] :returns Integer
+  │                               ---------------------- step is declared here
+2 │   (step 1))
+  │   -------- step is called here
+  ⋮
+6 │ (apply-once add)
+  │             ^^^ add takes 2 arguments
+
+apply-once declares step as (fn [Integer] Integer).
+
+Pass a function that takes 1 argument.
+
+Called from:
+
+    held-function-arity.lsp:6:1, calling apply-once

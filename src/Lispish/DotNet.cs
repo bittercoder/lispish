@@ -64,7 +64,7 @@ public sealed record DotNetObject(object Value) : AtomBase
             i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IReadOnlyCollection<>));
         if (!counted) return type.IsVisible ? null : "#<sequence>";
 
-        var name = type.IsArray ? DotNet.NameOf(type) : type.Name.Split('`')[0];
+        var name = type.IsArray ? DotNet.NameOf(type) : DotNet.Unmarked(type).Name.Split('`')[0];
         if (t_nesting >= 3) return $"#<{name} ...>";
         t_nesting++;
         try
@@ -107,6 +107,9 @@ internal static partial class DotNet
 {
     [GeneratedRegex(@"_v\d+(?=`|$)")]
     private static partial Regex Redefinition();
+
+    [GeneratedRegex(@"`\d+")]
+    private static partial Regex GenericArity();
 
     private static readonly ConcurrentDictionary<string, Type> Types = new();
 
@@ -499,13 +502,16 @@ internal static partial class DotNet
         if (type.IsByRef) return NameOf(type.GetElementType()!) + "&";
         if (type.IsArray) return NameOf(type.GetElementType()!) + "[" + new string(',', type.GetArrayRank() - 1) + "]";
         if (type.IsGenericParameter) return type.Name;
+        type = Unmarked(type);
 
         var name = (type.FullName ?? $"{type.Namespace}.{type.Name}").Replace('+', '.');
         // A type that a program made with no namespace is known to it by the name it was given.
         if (type.Namespace == ClassNamespace) name = Redefinition().Replace(type.Name, "");
         if (!type.IsGenericType) return name;
-        var tick = name.IndexOf('`');
-        if (tick >= 0) name = name[..tick];
+        // The full name of a constructed type ends with its arguments, which are written after it instead.
+        var arguments = name.IndexOf('[');
+        if (arguments >= 0) name = name[..arguments];
+        name = GenericArity().Replace(name, "");
         return name + "<" + string.Join(",", type.GetGenericArguments().Select(NameOf)) + ">";
     }
 }

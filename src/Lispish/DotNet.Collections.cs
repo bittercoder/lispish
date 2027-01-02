@@ -12,7 +12,7 @@ internal static partial class DotNet
         valueType ??= SharedType(entries.Select(e => e.Value));
         RequireItemType(keyType, "mutable-dict");
         RequireItemType(valueType, "mutable-dict");
-        var type = typeof(Dictionary<,>).MakeGenericType(keyType, valueType);
+        var type = typeof(MutableDictionary<,>).MakeGenericType(keyType, valueType);
         var dictionary = (IDictionary)Activator.CreateInstance(type)!;
         for (var i = 0; i < entries.Count; i++)
         {
@@ -46,10 +46,14 @@ internal static partial class DotNet
             throw new EvalException($"{form}: {NameOf(type)} cannot be the type of an item", default);
     }
 
+    // Lispish's own dictionary is shown, and shared as an item type, as the .NET one that it is.
+    internal static Type Unmarked(Type type) =>
+        type.IsGenericType && type.GetGenericTypeDefinition() == typeof(MutableDictionary<,>) ? type.BaseType! : type;
+
     // The class of a value, or the nearest one above it that Lispish code could name.
     private static Type VisibleType(object value)
     {
-        var type = value.GetType();
+        var type = Unmarked(value.GetType());
         while (!type.IsVisible) type = type.BaseType!;
         return type;
     }

@@ -116,14 +116,44 @@ These types describe collections and functions.
 
 Items are checked when the value is passed in. A lazy sequence is different: its items are
 [checked as they're used](checking-values.md#lazy-sequences-and-large-lists). Items of a .NET sequence that reads them on
-demand, such as `File.ReadLines`, aren't checked. For a function, Lispish only checks that it is a function, not its
-parameters or result.
+demand, such as `File.ReadLines`, aren't checked. A function is checked
+[when it's called](#function-types). A .NET array can be changed after it's passed, and its items aren't checked again.
+To keep them from changing, copy it with `vec` and declare `(Vector T)`.
 
 `map`, `filter`, `take` and `range` return a lazy sequence, not a `List`. `lispish check` reports it if you pass one as
 a `(List T)`. The result of `rest` on a vector isn't a `List` either. If your function only reads the items, declare
 `(Seq T)`. It accepts lists, vectors and lazy sequences.
 
 To limit the number of items, add `:min-length` or `:max-length`, as in `(List Int32 :min-length 1)`.
+
+## Function types
+
+Lispish can't look inside a function to see what it returns. So a function type such as `(fn [Integer] Integer)` accepts
+anything that can be called. The types are checked later, at each call.
+
+```lisp
+(defn apply-once [(step :type (fn [Integer] Integer))] :returns Any
+  (step 1))
+
+(defn label [(n :type Integer)] :returns String
+  (str "item " n))
+
+(apply-once inc)
+;=> 2
+(apply-once label)
+;error> apply-once: step must give an Integer, but label gave "item 1", a String
+```
+
+Every kind of function is checked, including protocol functions, keywords and maps. Functions inside a collection
+aren't checked.
+
+An `async` function returns a task, so it doesn't fit a type whose result is `Integer`.
+
+The error points at `label`, where you passed it in. An argument that doesn't fit, as in `(step "a")` inside
+`apply-once`, is reported at that argument.
+
+If you don't use the result of a function, write `Any` for it, as in `(fn [Integer] Any)`. A part with a type
+variable, such as `A`, isn't checked. Write `Function` for a function with nothing to check.
 
 ## Out parameters
 

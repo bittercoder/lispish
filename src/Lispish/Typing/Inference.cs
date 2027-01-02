@@ -204,6 +204,7 @@ internal sealed partial class Inference(ITypeSource source)
         StringValue => "String",
         IntValue or BigIntValue or ByteValue => "Integer",
         DecimalValue => "Decimal",
+        FloatValue => "Single",
         DoubleValue => "Double",
         BooleanValue => "Boolean",
         KeywordValue => "Keyword",
@@ -486,7 +487,12 @@ internal sealed partial class Inference(ITypeSource source)
                 if (TypeOf(arguments[0]) is not { } whole) return null;
                 return TypeSubstitution.WithoutNil(whole.Type) switch
                 {
+                    NamedType { Name: "Map", Arguments: [var keys, var values] } when whole.Written is null => whole with
+                    {
+                        Type = new NamedType("Map", Added(keys, 1), Added(values, 2))
+                    },
                     var kind when kind.Equals(TypeExpr.Nil) || kind is NamedType { Name: "Map" } => whole with { Type = new NamedType("Map", TypeExpr.Any, TypeExpr.Any) },
+                    NamedType { Name: "Vector", Arguments: [var items] } => whole with { Type = new NamedType("Vector", Added(items, 2)) },
                     NamedType { Name: "Vector" } => whole with { Type = new NamedType("Vector", TypeExpr.Any) },
                     _ => null
                 };
@@ -536,6 +542,17 @@ internal sealed partial class Inference(ITypeSource source)
                     : OrMissing(target with { Type = under }, arguments.Length > 2 ? arguments[2] : null, "get");
             default:
                 return null;
+        }
+
+        // What is held with what assoc puts there, which is every second argument from one of them. It is Any where that
+        // is of another type than what was held.
+        TypeExpr Added(TypeExpr held, int from)
+        {
+            var empty = held is NamedType { Name: "Nothing" };
+            var joined = held;
+            for (var i = from; i < arguments.Length; i += 2)
+                joined = Unify.Join(joined, TypeOf(arguments[i]) is { } added ? SumTypes.Widened(added.Type) : TypeExpr.Any);
+            return empty || joined.Equals(held) ? joined : TypeExpr.Any;
         }
     }
 
@@ -713,6 +730,10 @@ internal sealed partial class Inference(ITypeSource source)
         NamedType { Name: "String" } when container == "Seq" => new NamedType("Char"),
         NamedType { Arguments: [var item], Name: var name } when container == "Seq" || name == container => item,
         UnionType union when TypeSubstitution.WithoutNil(union) is var one && one != union => ItemsOf(one, container),
+        // A loop that walks a list holds the list and then what rest gives.
+        UnionType union when union.Choices.All(c => c is NamedType { Name: "List" or "Vector" or "Seq" or "LazySeq" }) =>
+            union.Choices.Select(c => ItemsOf(c, container)).Aggregate(
+                (all, item) => all is null || item is null ? null : Unify.Join(all, item)),
         _ => null
     };
 
@@ -770,6 +791,10 @@ internal sealed partial class Inference(ITypeSource source)
         // With no start, and nothing to reduce, reduce gives nil.
         if (name == "reduce" && arguments.Length == 2 && !(TypeOf(arguments[1]) is { AtLeast: > 0 }))
             type_ = TypeSubstitution.Union(type_, TypeExpr.Nil);
+        // The signature reads what an empty start holds, and not what the function puts in it.
+        if (name == "reduce" && arguments.Length == 3 && StartsEmpty(arguments[1])
+            && (Accumulated(call, 0)?.Type ?? AccumulatorOf(arguments[0])) is { } filled)
+            type_ = filled;
         var from = OriginIn(result, bindings);
         // What is taken from a union that the program declared is still the program's, unless a predicate chose it,
         // which may have left only one of the choices.
@@ -779,6 +804,13 @@ internal sealed partial class Inference(ITypeSource source)
             Branched = from?.Branched == true
         };
     }
+
+    // The type that a written fn says its first parameter is of, which for reduce is what it has so far.
+    private TypeExpr? AccumulatorOf(SExprBase function) =>
+        function is List { Count: >= 3, First: Symbol { Name: "fn" or "lambda" } } lambda
+        && BindingList.Items(lambda[1]) is [List first, ..] && TypeSyntax.IsAnnotated(first)
+            ? source.ReadType(TypeSyntax.Split(first).Type, [])
+            : null;
 
     private static Inferred? OriginIn(TypeExpr type, Bindings bindings) => type switch
     {
@@ -900,7 +932,8 @@ internal sealed partial class Inference(ITypeSource source)
         bool items)
     {
         if (Unify.HasVariables(type)
-            || Raises(site, given, type, declared: origin?.Stated == true) is not { } raised) return true;
+            || Raises(site, ImplicitConversion.Arriving(given, type), type, declared: origin?.Stated == true) is not { } raised)
+            return true;
         Report(
             $"{caller}: {called} takes {Article(Unify.Show(type))}, but is given {Article(Unify.Show(given))}",
             at, items ? "this is called with each item" : $"this is called with {Article(Unify.Show(given))}",
@@ -946,7 +979,7 @@ internal sealed partial class Inference(ITypeSource source)
             if (parameter?.Type is not { } type) continue;
             var from = new Inferred(given[i], origin?.Why, origin?.At ?? default) 
                 { OwnChoices = origin?.OwnChoices == true, Branched = origin?.Branched == true };
-            if (callee is Callable.Program)
+            if (callee is Callable.Program || callee is Callable.Library && Calls(caller, given, call))
                 ReportGiven(caller, name.Name, name, type, given[i], origin, PositionOf(name, call), items);
             bindings.Match(type, given[i], from);
         }
@@ -956,6 +989,11 @@ internal sealed partial class Inference(ITypeSource source)
         var gives = bindings.Apply(result);
         return gives.Equals(TypeExpr.Any) ? null : new(gives, $"{name.Name} returns {Unify.Show(gives)}");
     }
+
+    // With no start, reduce gives back the only item of a collection without calling the function.
+    private static bool Calls(string caller, List<TypeExpr> given, List call) =>
+        caller != "reduce" || given.Count != 2 || call.Count != 3
+        || call[2] is not (VectorValue { Items.Length: 1 } or List { Count: 2, First: Symbol { Name: "list" } });
 
     private Inferred? Field(KeywordValue key, Inferred target, SExprBase written, SourcePosition at)
     {

@@ -1,0 +1,21 @@
+error: Wrong type
+  ┌─ held-function-argument.lsp:2:9
+  │
+1 │ (defn apply-once [(step :type (fn [Integer] Integer))] :returns Integer
+  │                               ---------------------- step is declared here
+2 │   (step "a"))
+  │         ^^^ this is a String
+
+apply-once declares that step takes:
+
+    Integer
+
+But it was given:
+
+    "a"
+
+Give step a value that fits, or change its declared type.
+
+Called from:
+
+    held-function-argument.lsp:4:1, calling apply-once

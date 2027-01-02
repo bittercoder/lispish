@@ -1,0 +1,24 @@
+error: Wrong result
+  ┌─ held-function-nil-result.lsp:4:6
+  │
+1 │ (defn run [(log :type (fn [String] String))] :returns Any
+  │                       -------------------- log is declared here
+2 │   (log "started"))
+  │   --------------- log is called here
+  ⋮
+4 │ (run (fn [message] nil))
+  │      ^^^^^^^^^^^^^^^^^^ the function gave nil
+
+run declares that log gives:
+
+    String
+
+But the function gave:
+
+    nil
+
+If the result of log is not used, declare its result as Any, as in (fn [String] Any).
+
+Called from:
+
+    held-function-nil-result.lsp:4:1, calling run

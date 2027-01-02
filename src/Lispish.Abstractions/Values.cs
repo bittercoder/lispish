@@ -92,7 +92,7 @@ public sealed record StringValue(string Value) : AtomBase
 [System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 public sealed record FloatValue(float Value) : AtomBase
 {
-    internal override string KindName => KindNames.Float;
+    internal override string KindName => KindNames.Single;
 
     // There is no literal for a float that isn't finite, so it is written as the double is.
     public override string ToSyntax() => float.IsFinite(Value)

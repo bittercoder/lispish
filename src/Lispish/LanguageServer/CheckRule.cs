@@ -3,7 +3,7 @@ namespace Lispish.LanguageServer;
 internal sealed partial class Server
 {
     // One kind of thing that is wrong with the types of a file, which reports what it finds to the check.
-    private abstract class CheckRule(CheckContext context)
+    private abstract partial class CheckRule(CheckContext context)
     {
         protected CheckContext Context => context;
 
@@ -29,8 +29,9 @@ internal sealed partial class Server
         protected Policy Policy => context.Policy;
 
         // The error of what is given for a parameter or result that is declared, or null.
-        protected EvalException? Unfit(string function, DeclaredParameter declared, SExprBase given, List call) =>
-            Evaluator.Unfit(function, declared, given, call, KnownAs, TypeSource.IsLanguage, context.Judgements);
+        protected EvalException? Unfit(string function, DeclaredParameter declared, SExprBase given, List call,
+            bool converts = false) =>
+            Evaluator.Unfit(function, declared, given, call, KnownAs, TypeSource.IsLanguage, context.Judgements, converts);
 
         protected TypeSource TypeSource => context.TypeSource;
 

@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using Lispish.LanguageServer;
 
@@ -58,6 +59,9 @@ public sealed record PlaygroundHover(int Start, int Length, string Markdown);
 /// </summary>
 public sealed class PlaygroundChecker
 {
+    // What hovering has found at each offset of a text, null where there was nothing to say.
+    private readonly ConditionalWeakTable<string, Dictionary<int, PlaygroundHover?>> _hovered = [];
+
     private readonly Lazy<Checker> _checker = new(() =>
     {
         var evaluator = new Evaluator();
@@ -68,6 +72,7 @@ public sealed class PlaygroundChecker
     /// <summary>What is wrong with the program, in the order of where it is.</summary>
     public IReadOnlyList<PlaygroundProblem> Check(string source)
     {
+        source = SameText.Of(source);
         return [.. _checker.Value.CheckText(source)
             .Where(f => f.Severity <= 2) // errors and warnings
             .OrderBy(f => f.Range.Start)
@@ -80,10 +85,24 @@ public sealed class PlaygroundChecker
     }
 
     /// <summary>What the name at an offset is, or null if there is nothing to say of what is there.</summary>
-    public PlaygroundHover? Hover(string source, int offset) =>
-        offset >= 0 && offset < source.Length && _checker.Value.Hover(source, offset) is var (range, markdown)
+    public PlaygroundHover? Hover(string source, int offset)
+    {
+        if (offset < 0 || offset >= source.Length) return null;
+        var text = SameText.Of(source);
+        var said = _hovered.GetOrCreateValue(text);
+        if (said.TryGetValue(offset, out var before)) return before;
+        var hover = _checker.Value.Hover(text, offset) is var (range, markdown)
             ? new PlaygroundHover(range.Start, range.End - range.Start, markdown)
             : null;
+        said[offset] = hover;
+
+        // A pointer moves about within a name, so what is said of a plain one is kept for all of it. A name with parts,
+        // such as Alias:member, has more than one thing to be said of it.
+        if (hover is not null && text.AsSpan(hover.Start, hover.Length).IndexOfAny(':', '.', '/') < 0)
+            for (var at = hover.Start; at < hover.Start + hover.Length; at++)
+                said[at] = hover;
+        return hover;
+    }
 
     // What is underlined. What is missing at the end of a line or of the program has no character of its own, so the one
     // before it is marked.

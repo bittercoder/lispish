@@ -21,6 +21,7 @@ public sealed partial class Evaluator
         Func<Symbol, TypeExpr>? named = null, IReadOnlyList<string>? typeVariables = null,
         Func<string, Constraint?>? constraints = null)
     {
+        if (MisplacedReturns(parameters) is { } misplaced) throw misplaced;
         var doc = TakeDoc(ref body);
         var result = TakeReturns(ref body);
         if (body.IsEmpty) throw new EvalException("A function needs at least one body expression", at);
@@ -302,6 +303,34 @@ public sealed partial class Evaluator
         return type;
     }
 
+    /// <summary>The refusal of a ":returns T" that is written among the parameters, or null where there is none.</summary>
+    internal static EvalException? MisplacedReturns(List parameters)
+    {
+        var items = parameters.ToArray();
+        // After :type or :meta the word is what they take.
+        var at = Array.FindIndex(items, item => item is KeywordValue { Name: "returns" });
+        if (at < 0 || at > 0 && items[at - 1] is KeywordValue { Name: "type" or "meta" }) return null;
+
+        var marker = items[at].Position;
+        var type = at + 1 < items.Length ? items[at + 1] : null;
+        var written = type is null ? ":returns" : $":returns {type.ToSyntax()}";
+        return new EvalException($":returns goes after the parameters, got {written} among them", marker)
+        {
+            Explain = _ => new Diagnostic("Return type among the parameters")
+            {
+                Primary = new Label(default, "this is inside the [ ]"),
+                Hint = type is null
+                    ? "Write :returns and its type after the ], as in [a b] :returns Integer."
+                    : $"Write it after the ]: [...] {written}.",
+                Fixes = type is not null && FixEdits.MoveOut(parameters.Position, marker, type.Position,
+                    $"Move {written} after the parameters",
+                    // With a parameter after it, the type may have been meant to be that one's.
+                    at + 2 == items.Length ? Confidence.Certain : Confidence.Likely) is { } fix
+                    ? [fix] : []
+            }
+        };
+    }
+
     private enum Section { Required, Optional, Key, Rest }
 
     // (a & more): "&" says that the parameter after it takes any remaining arguments.
@@ -335,6 +364,13 @@ public sealed partial class Evaluator
     private Environment Bind(
         ClosureValue closure, SExprBase[] args, SourcePosition at, List? call = null, bool givesArguments = false)
     {
+        if (closure.Held.Value is { } held)
+        {
+            var passed = args;
+            args = AdmitHeld(held, args, call, at);
+            givesArguments |= !ReferenceEquals(args, passed);
+        }
+
         var required = closure.Required;
         var positional = required + closure.OptionalCount;
         if (args.Length < required || (!closure.TakesMore && args.Length > positional))
@@ -395,8 +431,9 @@ public sealed partial class Evaluator
             return index < args.Length ? index : null;
         }
 
+        // A named argument is converted as it is bound, and not among the arguments.
         SExprBase? ValueOf(string name) =>
-            Given(name) is { } place ? args[IsKey(name) ? place + 1 : place]
+            Given(name) is { } place && !IsKey(name) ? args[place]
             : scope.TryLookup(closure.Parameters[IndexOf(name)], out var bound) ? bound : null;
 
         bool IsGiven(string name) => Given(name) is not null;
@@ -542,10 +579,14 @@ public sealed partial class Evaluator
             {
                 // Finding what was written walks the call, so it is only done where it is needed.
                 var written = Mismatch.HasShape(declared.Type) ? WrittenValue(call, parameter) : null;
-                value = TryAdmit(name, declared, value, types.Scope, at, out var bound)
+                var passing = value;
+                value = TryAdmit(name, declared, value, types.Scope, at, out var bound, converts: true, out var tried)
                     ? bound
-                    : throw WrongArgument(name, declared, value, types.Scope, WrittenValue(call, parameter), at);
+                    : throw Unconverted(name, declared.Name, declared, value, tried, WrittenValue(call, parameter), at)
+                        ?? WrongArgument(name, declared, AsChecked(value, tried), types.Scope,
+                            WrittenValue(call, parameter), at);
                 if (UnknownKey(name, declared, written, at) is { } unknown) throw unknown;
+                NotePassed(value, passing, WrittenValue(call, parameter)?.Position ?? default);
             }
             scope.Bind(parameter, value);
         }

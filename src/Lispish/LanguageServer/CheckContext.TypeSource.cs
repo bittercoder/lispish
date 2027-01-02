@@ -360,7 +360,7 @@ internal sealed partial class Server
             {
                 // A type brings no extension methods. What is not loaded here may be a namespace that the run loads.
                 if (DotNet.Children(space).Count > 0) imported.Add(space);
-                else if (!DotNet.TryFindType(space, out _)) return;
+                else if (!IsType(space)) return;
             }
 
             if (!imported.All(n => n == "System" || n.StartsWith("System.", StringComparison.Ordinal))) return;
@@ -371,8 +371,9 @@ internal sealed partial class Server
                 if (call.First is not Symbol head || IsAssigned(head)) return null;
                 var result = !DotNet.IsMemberName(head.Name) ? WalkChain(head, call.Count - 1)
                     : call.Count > 1 && Inference.TypeOf(call[1]) is { } target
-                      && DotNet.ExactTypes(target.Type) is { } types
-                        ? DotNet.MemberResult(types, head.Name[1..], call.Count - 2, namespaces)
+                        ? DotNet.ExactTypes(target.Type) is { } types
+                            ? DotNet.MemberResult(types, head.Name[1..], call.Count - 2, namespaces)
+                            : call.Count == 2 ? DotNet.FixedPropertyResult(target.Type, head.Name[1..]) : null
                         : null;
                 return result is null ? null
                     : new(result, $"{head.Name} returns {Unify.Show(result)}") { DotNetHeld = IsSequenceOfDotNet(result) };
@@ -402,8 +403,13 @@ internal sealed partial class Server
 
             for (var i = first; i < parts.Count && type is not null; i++)
             {
-                if (DotNet.ExactTypes(type) is not { } types) return null;
                 mayBeNil |= (symbol.Name[0] == '?' || parts[i - 1].Safe) && TypeSubstitution.WithoutNil(type) != type;
+                if (DotNet.ExactTypes(type) is not { } types)
+                {
+                    type = i == parts.Count - 1 && arguments > 0 ? null : DotNet.FixedPropertyResult(type, parts[i].Text);
+                    continue;
+                }
+
                 var count = i == parts.Count - 1 ? arguments : 0;
                 if (DotNet.Refuses(types, parts[i].Text, count, imports) is { } why)
                 {
@@ -416,6 +422,11 @@ internal sealed partial class Server
 
             return type is not null && mayBeNil ? TypeSubstitution.Union(type, TypeExpr.Nil) : type;
         }
+
+        // A generic type is imported by its name alone, which .NET has with its count of type arguments.
+        private static bool IsType(string name) =>
+            DotNet.TryFindType(name, out _)
+            || Enumerable.Range(1, 8).Any(arity => DotNet.TryFindType($"{name}`{arity}", out _));
 
         // What each (import name) names, wherever it is written.
         private static IEnumerable<string> ImportedAlone(SExprBase code)

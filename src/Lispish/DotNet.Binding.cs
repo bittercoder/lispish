@@ -542,7 +542,16 @@ internal static partial class DotNet
                 chosen = Choose([], given, dotted, setters);
             }
 
-            Call(chosen, receiver, dotted, given);
+            try
+            {
+                Call(chosen, receiver, dotted, given);
+            }
+            // A dictionary that keeps a type refuses from within the setter, and names the key or the value.
+            catch (EvalException refused) when (form is not null && refused.Blame is { Function: "set!" })
+            {
+                throw PlacedInSet(refused, form);
+            }
+
             return;
         }
 

@@ -1,0 +1,5 @@
+(defn bump [(a :type (Atom Integer))] (swap! a inc))
+(defn clear [(a :type Atom)] :returns Any (reset! a "none"))
+(def hits (atom 0))
+(bump hits)
+(clear hits)

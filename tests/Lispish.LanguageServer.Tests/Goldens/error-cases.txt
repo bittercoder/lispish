@@ -66,6 +66,16 @@ both 2:15-2:22 warning bad-form: this waits, and the function around it cannot |
 both 1:14-1:19 error wrong-type: this is a String | Pass a value of type Number in its place.
 == tests/Lispish.Tests/ErrorCases/async-unawaited-go.lsp
 both 1:22-1:23 error wrong-type: this is an Integer | Pass a value of type (or Seq nil) in its place.
+== tests/Lispish.Tests/ErrorCases/atom-kept-item.lsp
+strict 2:7-2:8 hint strict: f returns (Atom (Vector Integer)), as worked out | Write it, so that it is checked and stays so.
+== tests/Lispish.Tests/ErrorCases/atom-kept-type.lsp
+strict 1:7-1:11 hint strict: bump returns Integer, as worked out | Write it, so that it is checked and stays so.
+strict 2:7-2:12 hint strict: total returns Number, as worked out | Write it, so that it is checked and stays so.
+strict 5:8-5:12 error wrong-type: this is also passed as (Atom Integer) | hits keeps the first type that it is declared with. Declare the same type in both places, or pass another one here.
+== tests/Lispish.Tests/ErrorCases/atom-reset-wrong-type.lsp
+strict 1:7-1:11 hint strict: bump returns Integer, as worked out | Write it, so that it is checked and stays so.
+== tests/Lispish.Tests/ErrorCases/atom-swap-wrong-type.lsp
+strict 1:7-1:11 hint strict: bump returns Integer, as worked out | Write it, so that it is checked and stays so.
 == tests/Lispish.Tests/ErrorCases/atom-timeout.lsp
 both 1:8-1:9 error wrong-type: this is an Integer | Pass a value of type (or Atom TRef) in its place.
 == tests/Lispish.Tests/ErrorCases/atom-validator-not-function.lsp
@@ -196,13 +206,19 @@ both 1:10-1:15 warning undefined-symbol: 'Total' is not defined
 both 5:6-5:8 warning bad-form: (sq s) binds the whole value to s, as sq? is not in scope | Export sq? from shapes, and name it in :refer if the require has one.
 == tests/Lispish.Tests/ErrorCases/cli-check-cast-to-union/main.lsp
 both 3:32-3:37 error unknown-type: Shape is a union | To fail for a value that is not one, write (expect Shape value).
+== tests/Lispish.Tests/ErrorCases/cli-check-decimal-double/main.lsp
+both 2:12-2:17 error wrong-type: this is a Double | Convert one first, with (double x) or (decimal x).
 == tests/Lispish.Tests/ErrorCases/cli-check-definterface-member/main.lsp
 both 1:22-1:28 error bad-form: definterface has no area member here | A member here starts with :meta, :extends, property, event or static.
 == tests/Lispish.Tests/ErrorCases/cli-check-defunion-name/main.lsp
 both 1:1-1:32 warning bad-form: the macro defunion refused this
+== tests/Lispish.Tests/ErrorCases/cli-check-dictionary-kept-type.lsp
+both 2:84-2:90 error wrong-type: this is declared (MutableDictionary String Integer) | A dictionary keeps its types, so they have to match exactly. Declare d as (MutableDictionary String Integer), or pass another dictionary.
 == tests/Lispish.Tests/ErrorCases/cli-check-dotnet-argument/main.lsp
 check 2:17-2:20 warning wrong-type: this is a String | Give it arguments of one of these types.
 strict 2:17-2:20 error wrong-type: this is a String | Give it arguments of one of these types.
+== tests/Lispish.Tests/ErrorCases/cli-check-enum-no-such-member/main.lsp
+both 2:17-2:23 error wrong-type: :Sundy is not a System.DayOfWeek | Did you mean :Sunday?
 == tests/Lispish.Tests/ErrorCases/cli-check-equals-dotnet-list/main.lsp
 both 2:17-2:22 error wrong-type: this is (Vector Integer) | (equals a b) is false for two kinds, and never an error.
 == tests/Lispish.Tests/ErrorCases/cli-check-equals-kinds/main.lsp
@@ -332,6 +348,8 @@ both 5:6-5:9 warning bad-form: (Box v) binds the whole value to v, as Box? is no
 strict 3:7-3:8 hint strict: g returns String, as worked out | Write it, so that it is checked and stays so.
 strict 4:7-4:8 hint strict: f returns String, as worked out | Write it, so that it is checked and stays so.
 both 4:32-4:52 error wrong-type: this is (or a/Order b/Order) | Give s a value that fits, or change the declared type.
+== tests/Lispish.Tests/ErrorCases/cli-check-reduce-builtin/main.lsp
+both 1:18-1:19 error wrong-type: this is called with each item | Give reduce items of Number, or a function that takes a String.
 == tests/Lispish.Tests/ErrorCases/cli-check-refer-vector/main.lsp
 both 1:30-1:41 warning bad-form: write these in parentheses after :refer | Write :refer (area side).
 == tests/Lispish.Tests/ErrorCases/cli-check-server-message-no-clause.lsp
@@ -350,6 +368,10 @@ strict 2:7-2:12 hint strict: greet returns Person, as worked out | Write it, so 
 both 4:8-4:11 error wrong-type: this is (Map Keyword String) | Give person a value that fits, or change the declared type.
 == tests/Lispish.Tests/ErrorCases/cli-check-sort-by-key.lsp
 both 2:19-2:25 error wrong-type: this is called with each item | Give sort-by items of Integer, or a function that takes a String.
+== tests/Lispish.Tests/ErrorCases/cli-check-strict-array-write.lsp
+both 2:63-2:66 error wrong-type: this is a String | Give item a value that fits, or change its declared type.
+== tests/Lispish.Tests/ErrorCases/cli-check-strict-atom-two-types.lsp
+both 6:10-6:14 error wrong-type: this is also passed as (Atom Integer) | hits keeps the first type that it is declared with. Declare the same type in both places, or pass another one here.
 == tests/Lispish.Tests/ErrorCases/cli-check-strict-broader-type/main.lsp
 strict 5:9-5:10 error other-case: this may be another type, as it is Number | Check it first, with matches? or expect, or declare it as Integer where it comes from.
 == tests/Lispish.Tests/ErrorCases/cli-check-strict-case-type/main.lsp
@@ -364,6 +386,8 @@ both 3:3-3:9 error strict: the type of person is unknown until it runs | Declare
 both 3:35-3:39 error wrong-type: this is a String | Pass a value of type Number in its place.
 == tests/Lispish.Tests/ErrorCases/cli-check-strict-delegate-result/main.lsp
 both 3:16-3:47 error wrong-type: this gives Integer | To ask whether there is a value, use some?.
+== tests/Lispish.Tests/ErrorCases/cli-check-strict-dictionary-size.lsp
+both 3:81-3:86 error wrong-type: this is declared (MutableDictionary String Int32) | A dictionary keeps its types, so they have to match exactly. Declare both with the same type.
 == tests/Lispish.Tests/ErrorCases/cli-check-strict-field-other-choice/main.lsp
 strict 3:58-3:69 error other-case: this may be another type, as it is (or Integer String) | Test which it is first, with match or matches?, or declare name as (or Integer String).
 == tests/Lispish.Tests/ErrorCases/cli-check-strict-inside/main.lsp
@@ -386,6 +410,8 @@ both 3:78-3:84 error may-be-nil: this may hold nil, as it is (List (or String ni
 strict 5:10-5:16 error other-case: this may be another type, as it is {:name (Optional String)} | Check it first, with matches? or expect, or declare it as {:name String} where it comes from.
 == tests/Lispish.Tests/ErrorCases/cli-check-strict-missing-key/main.lsp
 both 3:39-3:56 error wrong-type: this is nil | Give name a value that fits, or change the declared type.
+== tests/Lispish.Tests/ErrorCases/cli-check-strict-nested-atom.lsp
+both 3:66-3:74 error wrong-type: this is declared (Vector Atom) | Declare it as (Vector (Atom Integer)).
 == tests/Lispish.Tests/ErrorCases/cli-check-strict-new/main.lsp
 both 4:8-4:16 error wrong-type: this is a System.Text.StringBuilder | Give text a value that fits, or change the declared type.
 == tests/Lispish.Tests/ErrorCases/cli-check-strict-nil-condition/main.lsp
@@ -398,8 +424,12 @@ both 2:64-2:69 error may-be-nil: this may be nil, as it is (or String nil) | Giv
 both 3:12-3:23 warning unreachable-clause: no value of String fits (Integer i) | Remove it, or move it before the clause that takes its values.
 == tests/Lispish.Tests/ErrorCases/cli-check-strict-other-case/main.lsp
 both 2:64-2:66 error other-case: this may be another type, as it is (or String Symbol) | Test which it is first, with match or matches?, or declare :returns (or String Symbol).
+== tests/Lispish.Tests/ErrorCases/cli-check-strict-plain-atom.lsp
+both 3:54-3:61 error wrong-type: this is a plain Atom | Declare counter as (Atom Integer).
 == tests/Lispish.Tests/ErrorCases/cli-check-strict-protocol/main.lsp
 both 4:21-4:24 error strict: nothing here gives string the methods of Show | Give it them with (extend string Show ...).
+== tests/Lispish.Tests/ErrorCases/cli-check-strict-record-atom.lsp
+both 3:53-3:60 error wrong-type: this is a plain Atom | Declare counter as (Atom Integer).
 == tests/Lispish.Tests/ErrorCases/cli-check-strict-reduce.lsp
 both 2:7-2:12 hint strict: total returns Number, as worked out | Write it, so that it is checked and stays so.
 both 2:29-2:30 error strict: the type of x is unknown until it runs | Declare what x takes, or check it with expect or matches? before the call.
@@ -650,8 +680,14 @@ both 1:1-1:23 warning bad-form: this does not declare a key | Give its name, its
 both 1:19-1:23 warning bad-form: this is not an option of defmeta | After the parameters write :on with a set of targets, and :repeats true if it can be written twice.
 == tests/Lispish.Tests/ErrorCases/defmeta-unknown-target.lsp
 both 1:25-1:33 warning bad-form: metadata cannot go on this | A target is one of :function, :macro, :value, :record, :union, :case, :enum, :enum-value, :class, :field and 2 more.
+== tests/Lispish.Tests/ErrorCases/defn-returns-in-parameters-no-type.lsp
+both 1:16-1:24 warning bad-form: this is inside the [ ] | Write :returns and its type after the ], as in [a b] :returns Integer.
+== tests/Lispish.Tests/ErrorCases/defn-returns-in-parameters.lsp
+both 1:16-1:24 warning bad-form: this is inside the [ ] | Write it after the ]: [...] :returns Integer.
 == tests/Lispish.Tests/ErrorCases/defn-typed-parameter.lsp
 both 1:32-1:45 warning bad-form: this has no :type | Write it as (name :type String).
+== tests/Lispish.Tests/ErrorCases/defprotocol-returns-in-parameters.lsp
+both 2:16-2:24 warning bad-form: this is inside the [ ] | Write it after the ]: [...] :returns Number.
 == tests/Lispish.Tests/ErrorCases/defprotocol-same-name.lsp
 both 1:20-1:24 warning bad-form: this is the protocol's name too | Name the function for what it does, as in (defprotocol Shown (show [x])).
 == tests/Lispish.Tests/ErrorCases/defrecord-type-variables.lsp
@@ -693,8 +729,18 @@ strict 1:7-1:10 hint strict: old returns Integer, as worked out | Write it, so t
 both 1:8-1:9 error wrong-type: this is an Integer | Pass a value of type (or Agent Atom TRef) in its place.
 == tests/Lispish.Tests/ErrorCases/dict-literal-dup.lsp
 both 1:14-1:16 error parse: The key :a is in the map twice
+== tests/Lispish.Tests/ErrorCases/dictionary-add-wrong-key.lsp
+both 2:14-2:18 error wrong-type: this is a Keyword | Pass a value of type String in its place.
+== tests/Lispish.Tests/ErrorCases/dictionary-dotnet-declared.lsp
+strict 2:7-2:8 hint strict: f returns (MutableDictionary String Integer), as worked out | Write it, so that it is checked and stays so.
 == tests/Lispish.Tests/ErrorCases/dictionary-get-key.lsp
 both 2:13-2:14 error wrong-type: this is an Integer | Give key a value that fits, or change its declared type.
+== tests/Lispish.Tests/ErrorCases/dictionary-kept-item.lsp
+strict 2:7-2:8 hint strict: f returns (MutableDictionary String (Vector Integer)), as worked out | Write it, so that it is checked and stays so.
+== tests/Lispish.Tests/ErrorCases/dictionary-kept-type.lsp
+strict 5:8-5:14 error wrong-type: this is also passed as (MutableDictionary String Integer) | visits keeps the first type that it is declared with. Declare the same type in both places, or pass another one here.
+== tests/Lispish.Tests/ErrorCases/dictionary-set-wrong-value.lsp
+both 2:28-2:34 error wrong-type: this is a String | Give value a value that fits, or change its declared type.
 == tests/Lispish.Tests/ErrorCases/disj-not-set.lsp
 both 1:7-1:12 error wrong-type: this is a Vector | Pass a value of type (or Set nil) in its place.
 == tests/Lispish.Tests/ErrorCases/display-bad-data.lsp
@@ -1120,6 +1166,8 @@ both 2:14-2:15 error wrong-type: this is an Integer | Pass a value of type (or S
 == tests/Lispish.Tests/ErrorCases/frames-select-in-function.lsp
 strict 3:7-3:8 hint strict: g returns (or Frame Plan), as worked out | Write it, so that it is checked and stays so.
 strict 4:13-4:14 error strict: the type of d is unknown until it runs | Declare what d takes, or check it with expect or matches? before the call.
+== tests/Lispish.Tests/ErrorCases/frames-select-map-value.lsp
+both 3:15-3:29 error wrong-type: this is called with each item | Give map items of Frame, or a function that takes an Integer.
 == tests/Lispish.Tests/ErrorCases/frames-select-map.lsp
 both 3:35-3:40 error unknown-column: there is no column :unit; the columns are :fruit :units | Did you mean :units?
 == tests/Lispish.Tests/ErrorCases/frames-select-name-type.lsp
@@ -1183,6 +1231,21 @@ both 1:15-1:35 error wrong-type: this is (List String) | To read an item by its 
 strict 1:7-1:17 error strict: what set-volume returns is unknown | Write :returns and a type after its parameters.
 == tests/Lispish.Tests/ErrorCases/good-shape.lsp
 strict 1:7-1:11 hint strict: area returns Integer, as worked out | Write it, so that it is checked and stays so.
+== tests/Lispish.Tests/ErrorCases/held-function-argument.lsp
+strict 2:3-2:13 error strict: the type of (step "a") is unknown until it runs | Check it with expect.
+== tests/Lispish.Tests/ErrorCases/held-function-arity.lsp
+strict 2:3-2:11 error strict: the type of (step 1) is unknown until it runs | Check it with expect.
+strict 4:7-4:10 hint strict: add returns Number, as worked out | Write it, so that it is checked and stays so.
+strict 4:20-4:21 error strict: the type of a is unknown until it runs | Declare what a takes, or check it with expect or matches? before the call.
+strict 4:22-4:23 error strict: the type of b is unknown until it runs | Declare what b takes, or check it with expect or matches? before the call.
+both 6:13-6:16 error wrong-type: add takes 2 arguments | Give a function that takes 1 argument, or change the type of step.
+== tests/Lispish.Tests/ErrorCases/held-function-count.lsp
+strict 2:3-2:13 error strict: the type of (step 1 2) is unknown until it runs | Check it with expect.
+== tests/Lispish.Tests/ErrorCases/held-function-nil-result.lsp
+both 4:6-4:24 error wrong-type: this gives nil | Give run a function that gives String.
+== tests/Lispish.Tests/ErrorCases/held-function-result.lsp
+strict 2:3-2:11 error strict: the type of (step 1) is unknown until it runs | Check it with expect.
+both 7:13-7:18 error wrong-type: this gives String | Give apply-once a function that gives Integer.
 == tests/Lispish.Tests/ErrorCases/if-part-names.lsp
 both 3:5-3:9 warning bad-form: then is not a word to write | Did you mean:\n    (if (> x 0)\n        "yes"\n        "no")
 == tests/Lispish.Tests/ErrorCases/if-toomany.lsp
@@ -2242,11 +2305,28 @@ both 1:42-1:45 warning bad-form: this pattern cannot be read | Invalid pattern '
 both 1:39-1:47 warning bad-form: this does not suit the type | Write :matches on String, or use where.
 == tests/Lispish.Tests/ErrorCases/types-bound-wrong-type.lsp
 both 1:33-1:37 warning bad-form: this does not suit the type | Bound a length with :min-length or :max-length, or write :max on Integer or Number.
+== tests/Lispish.Tests/ErrorCases/types-conversion-ambiguous.lsp
+strict 1:7-1:12 hint strict: price returns (or Decimal Double), as worked out | Write it, so that it is checked and stays so.
+both 2:8-2:9 error wrong-type: 1 could become a Double or a Decimal | Convert it yourself to the one you mean, as with double, decimal or cast.
+== tests/Lispish.Tests/ErrorCases/types-conversion-decimal-range.lsp
+both 2:8-2:41 error wrong-type: 100000000000000000000000000000000N is outside the range of a Decimal | Give a smaller number.
+== tests/Lispish.Tests/ErrorCases/types-conversion-failed-field.lsp
+both 2:10-2:21 error wrong-type: .NET could not convert "two words" to a System.Xml.Linq.XName | Give a value that the conversion accepts.
+== tests/Lispish.Tests/ErrorCases/types-conversion-failed.lsp
+strict 1:7-1:10 hint strict: tag returns System.Xml.Linq.XName, as worked out | Write it, so that it is checked and stays so.
+both 2:6-2:17 error wrong-type: .NET could not convert "two words" to a System.Xml.Linq.XName | Give a value that the conversion accepts.
+== tests/Lispish.Tests/ErrorCases/types-conversion-inexact-field.lsp
+both 2:9-2:25 error wrong-type: 9007199254740993 has no exact Double | To round it to the nearest Double, write (double 9007199254740993).
+== tests/Lispish.Tests/ErrorCases/types-conversion-inexact-result.lsp
+strict 1:58-1:59 error may-be-nil: this may be nil, as it is (or Integer nil) | Give a value for nil, as in (?? n fallback), or declare :returns (or Double nil).
+== tests/Lispish.Tests/ErrorCases/types-conversion-inexact.lsp
+strict 1:7-1:11 hint strict: area returns Double, as worked out | Write it, so that it is checked and stays so.
+both 2:7-2:23 error wrong-type: 9007199254740993 has no exact Double | To round it to the nearest Double, write (double 9007199254740993).
 == tests/Lispish.Tests/ErrorCases/types-decimal-field-integer.lsp
-both 2:8-2:10 error wrong-type: this is an Integer | Convert the number to a Decimal:\n    (Order 25M)
+both 2:8-2:11 error wrong-type: this is a Double | Convert the number to a Decimal:\n    (Order (decimal 2.5))
 == tests/Lispish.Tests/ErrorCases/types-decimal-given-integer.lsp
 strict 1:7-1:12 hint strict: share returns Number, as worked out | Write it, so that it is checked and stays so.
-both 2:12-2:13 error wrong-type: this is an Integer | Convert the number to a Decimal:\n    (share 10M 4M)
+both 2:12-2:15 error wrong-type: this is a Double | Convert the number to a Decimal:\n    (share 10M (decimal 4.0))
 == tests/Lispish.Tests/ErrorCases/types-deftype-definition-shown.lsp
 strict 2:7-2:11 hint strict: size returns Small, as worked out | Write it, so that it is checked and stays so.
 both 3:7-3:9 error wrong-type: this is an Integer | Give n a value that fits, or change its declared type.
@@ -2276,17 +2356,15 @@ both 1:17-1:25 warning bad-form: deftype has no :distint option | For a type of 
 == tests/Lispish.Tests/ErrorCases/types-distinct-variables.lsp
 both 1:10-1:15 warning bad-form: a distinct type is not generic | Leave out :distinct for a generic alias, or the variables for a distinct type.
 == tests/Lispish.Tests/ErrorCases/types-dotnet-field-converted.lsp
-both 2:8-2:27 error wrong-type: this is a DateTime | Give at a value that fits, or change the declared type.
+both 2:8-2:20 error wrong-type: this is a String | Give at a value that fits, or change its declared type.
 == tests/Lispish.Tests/ErrorCases/types-dotnet-given-converted.lsp
-both 2:7-2:26 error wrong-type: this is a DateTime | Give when a value that fits, or change the declared type.
+strict 2:7-2:37 error strict: the type of (System.TimeSpan:FromDays 1.0) is unknown until it runs | Check it with expect, or ask with matches? before the call.
 == tests/Lispish.Tests/ErrorCases/types-double-field-integer.lsp
-both 2:9-2:10 error wrong-type: this is an Integer | Convert the number to a Double:\n    (Circle 2.0)
+both 2:9-2:11 error wrong-type: this is a Decimal | Convert the number to a Double:\n    (Circle (double 2M))
 == tests/Lispish.Tests/ErrorCases/types-double-given-integer.lsp
-both 2:7-2:8 error wrong-type: this is an Integer | Convert the number to a Double:\n    (area 1.0 3.0)
+both 1:27-1:28 error wrong-type: this is an Integer | Convert the number to a Double first, as in (double n).
 == tests/Lispish.Tests/ErrorCases/types-double-given-name.lsp
-both 3:7-3:12 error wrong-type: this is an Integer | Convert the number to a Double:\n    (half (double count))
-== tests/Lispish.Tests/ErrorCases/types-double-result-integer.lsp
-both 1:32-1:33 error wrong-type: this call of start gives an Integer | Convert the number to a Double first, as in (double n).
+both 3:7-3:12 error wrong-type: this is a Decimal | Convert the number to a Double:\n    (half (double count))
 == tests/Lispish.Tests/ErrorCases/types-fn-form.lsp
 both 1:7-1:12 warning shadowed-form: 'check' hides the built-in form 'check' here; lisp/check is still the built-in one
 both 1:26-1:45 warning bad-form: this is not a type | Write the parameter types in square brackets and then the result, as in (fn [String] Boolean).
@@ -2347,6 +2425,9 @@ both 1:24-1:30 warning bad-form: this is not a keyword | Write the key as a keyw
 both 1:36-1:40 warning shadowed-type: 'List' hides the built-in type List here; lispish/List is still the built-in one
 strict 2:7-2:12 hint strict: total returns System.Collections.Generic.List<>, as worked out | Write it, so that it is checked and stays so.
 both 3:8-3:18 error wrong-type: this is (List Integer) | Give items a value that fits, or change the declared type.
+== tests/Lispish.Tests/ErrorCases/types-single-for-string.lsp
+strict 1:7-1:12 hint strict: greet returns String, as worked out | Write it, so that it is checked and stays so.
+both 2:8-2:12 error wrong-type: this is a Single | Give name a value that fits, or change its declared type.
 == tests/Lispish.Tests/ErrorCases/types-split-unknown-port.lsp
 strict 2:9-2:26 error strict: the type of (get ports :evne) is unknown until it runs | Check it with expect, or ask with matches? before the call.
 == tests/Lispish.Tests/ErrorCases/types-tuple-count.lsp

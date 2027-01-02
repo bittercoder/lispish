@@ -135,37 +135,56 @@ that type's range. The value isn't converted:
 ;error> n must be Int32
 ```
 
-`Double` accepts only a `Double`. An integer such as `3` isn't one, so write `3.0`. To convert a number you already have,
-call `double`:
+In C#, you can pass `3` where a `double` is expected. Lispish does the same. A function with a `Double` parameter gets
+`3.0`, so its arithmetic is never integer arithmetic:
 
 ```lisp
-(defn area [(width :type Double) (height :type Double)]
-  (* width height))
+(defn average [(total :type Double) (count :type Double)]
+  (/ total count))
 
-(def sides 3)
-(area (double sides) 2.5)
-;=> 7.5
-(area sides 2.5)
-;error> width must be Double
+(average 1 4)
+;=> 0.25
 ```
 
-`Decimal` and `Single` work the same way. Write `3M` or `(decimal n)` for a `Decimal`, and `(cast Single x)` for a
-`Single`. When you call a .NET method, .NET still converts an
-integer for you.
+This is an *implicit conversion*. It happens when you pass an argument, fill a record field or return a result, and the
+value doesn't fit the declared type. `Decimal` and `Single` parameters take whole numbers this way too.
+
+Some whole numbers are too large for a `Double` to hold exactly. Lispish doesn't round them for you:
+
+```lisp
+(defn half [(n :type Double)]
+  (/ n 2.0))
+
+(half 9007199254740993)
+;error> 9007199254740993 has no exact Double
+```
+
+A `def` with a type, `set!`, [`expect` and `matches?`](checking-values.md) don't convert. Neither do the items of a list
+or another collection.
 
 A .NET type in a signature works the same way. It accepts a value of that type, or of a type that derives from it or
-implements it. .NET may be able to convert another value to it, but the signature doesn't:
+implements it. It also accepts a value that .NET converts to it implicitly, as a `DateTime` converts to a
+`DateTimeOffset`:
 
 ```lisp
 (defn year [(when :type System.DateTimeOffset)]
   when.Year)
 
-(year System.DateTime.Now)
+(year (new System.DateTime 2027 1 1))
+;=> 2027
+```
+
+A value with no implicit conversion is an error:
+
+```lisp
+(defn year [(when :type System.DateTimeOffset)]
+  when.Year)
+
+(year "2027-01-01")
 ;error> when must be System.DateTimeOffset
 ```
 
-Convert the value yourself, as in `(cast System.DateTimeOffset value)`. A few values are written differently in Lispish,
-so these also fit:
+A few values are written differently in Lispish, so these also fit:
 
 | Declared type | Also accepts |
 |---|---|

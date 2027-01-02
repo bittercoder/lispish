@@ -32,7 +32,7 @@ public sealed partial class Evaluator
     internal Retirement? RetirementOf(string name)
     {
         if (FormOf(name) is not null) return OldForms.RetirementOf(name);
-        return (_replScope ?? _global).TryLookup(name, out var value) && _deprecated.TryGetValue(value, out var deprecation)
+        return (_replScope ?? _global).TryLookup(name, out var value) && _deprecated.TryGetValue(Unheld(value), out var deprecation)
             ? deprecation.Retirement()
             : null;
     }
@@ -53,7 +53,7 @@ public sealed partial class Evaluator
             GenericFunction generic => generic with { Deprecated = warn.Value },
             _ => throw CannotWarn(name, value)
         };
-        _deprecated.AddOrUpdate(marked, notice.Deprecation);
+        _deprecated.AddOrUpdate(Unheld(marked), notice.Deprecation);
         return marked;
     });
 

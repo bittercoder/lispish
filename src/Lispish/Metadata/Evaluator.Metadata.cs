@@ -238,7 +238,7 @@ public sealed partial class Evaluator
                 _ => value
             });
         if (value is ClosureValue or MacroValue or GenericFunction or BuiltinFunction)
-            _valueMeta.TryAdd(value, set); // An alias does not change what the function says of itself.
+            _valueMeta.TryAdd(Unheld(value), set); // An alias does not change what the function says of itself.
         if (TextOf(set, "deprecated", "since") is { } since)
         {
             var use = Given(set, "deprecated", "use");
@@ -246,7 +246,7 @@ public sealed partial class Evaluator
                 { new Symbol("deprecate"), new Symbol(name), new KeywordValue("since"), new StringValue(since) };
             if (use is not (null or NilValue)) call.AddRange([new KeywordValue("use"), use]);
             Eval(new List([.. call]) { Position = at }, env);
-            if (env.TryLookup(name, out var deprecated)) _valueMeta.TryAdd(deprecated, set);
+            if (env.TryLookup(name, out var deprecated)) _valueMeta.TryAdd(Unheld(deprecated), set);
         }
     }
 
@@ -310,7 +310,7 @@ public sealed partial class Evaluator
         if (value is RecordValue { Type: var type } record && type == _nameType && record.Values[0] is Symbol named)
             return NamedMeta(named.Name, env);
         if (value is ClosureValue or MacroValue or GenericFunction or BuiltinFunction
-            && _valueMeta.TryGetValue(value, out var found))
+            && _valueMeta.TryGetValue(Unheld(value), out var found))
             return found;
         return null;
     }

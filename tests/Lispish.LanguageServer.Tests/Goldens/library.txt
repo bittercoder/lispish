@@ -53,7 +53,7 @@ strict 283:7-283:22 hint strict: %flow-tune-node returns (or Map Vector), as wor
 strict 302:7-302:18 hint strict: %flow-place returns (List (or String nil)), as worked out | Write it, so that it is checked and stays so.
 strict 336:7-336:25 hint strict: %flowm-check-twice returns nil, as worked out | Write it, so that it is checked and stays so.
 == src/Lispish/lib/core/flow-render.lsp
-strict 153:7-153:21 hint strict: %fr-wrap-words returns (or (LazySeq String) (List (or String nil))), as worked out | Write it, so that it is checked and stays so.
+strict 153:7-153:21 hint strict: %fr-wrap-words returns (or (LazySeq (or String nil)) (List (or String nil))), as worked out | Write it, so that it is checked and stays so.
 == src/Lispish/lib/core/flow-run.lsp
 strict 21:7-21:23 hint strict: %frun-keep-flow! returns (or Map Vector), as worked out | Write it, so that it is checked and stays so.
 strict 30:7-30:16 hint strict: %frun-in? returns Boolean, as worked out | Write it, so that it is checked and stays so.
@@ -101,7 +101,7 @@ strict 808:7-808:16 hint strict: %frun-sum returns Number, as worked out | Write
 strict 811:7-811:22 hint strict: %frun-edge-view returns Map, as worked out | Write it, so that it is checked and stays so.
 strict 819:7-819:26 hint strict: %frun-node-state-of returns Keyword, as worked out | Write it, so that it is checked and stays so.
 strict 830:7-830:26 hint strict: %frun-node-stats-of returns Map, as worked out | Write it, so that it is checked and stays so.
-strict 848:7-848:23 hint strict: flow/%node-stats returns (Map Any Any), as worked out | Write it, so that it is checked and stays so.
+strict 848:7-848:23 hint strict: flow/%node-stats returns (Map Any Map), as worked out | Write it, so that it is checked and stays so.
 == src/Lispish/lib/core/flow-transform.lsp
 strict 45:7-45:22 hint strict: %ft-index-where returns (or Number nil), as worked out | Write it, so that it is checked and stays so.
 strict 54:7-54:20 hint strict: %ft-edge-text returns String, as worked out | Write it, so that it is checked and stays so.
@@ -261,7 +261,7 @@ strict 76:7-76:24 hint strict: %union-field-name returns String, as worked out |
 strict 159:7-159:20 hint strict: %meta-clause? returns Boolean, as worked out | Write it, so that it is checked and stays so.
 == src/Lispish/lib/stm.lsp
 both 24:7-24:16 hint unused: '%queue-of' is defined but never used
-both 131:13-131:25 hint unused: '%with-permit' is defined but never used
+both 135:13-135:25 hint unused: '%with-permit' is defined but never used
 == src/Lispish/lib/testing.lsp
 both 8:7-8:16 hint unused: '%register' is defined but never used
 both 32:7-32:17 hint unused: '%not-equal' is defined but never used
