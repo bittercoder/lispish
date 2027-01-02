@@ -8,7 +8,7 @@ namespace Lispish;
 internal sealed record DeclaredParameter(string Name, TypeExpr Type, string Written, SourcePosition At)
 {
     // Whether the type was not declared but is what a matches? found.
-    public bool Matched { get; init; }
+    public string? FoundBy { get; init; }
 
     // The declaration of the name that this is a copy of, as a let or a match makes.
     public DeclaredParameter? CopyOf { get; init; }

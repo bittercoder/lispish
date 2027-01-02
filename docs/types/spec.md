@@ -531,9 +531,10 @@ earlier clause that didn't match:
 | A record or case, such as `(circle r)` | is a `circle` | isn't, if every field is a plain name and there is no guard |
 | `nil` or a literal | nothing | isn't that value, if there is no guard |
 | Any pattern with `:when g` | what `g` says on passing | nothing |
-| A type pattern, such as `(String s)` | nothing (N11) | nothing (N11) |
+| A type pattern, such as `(String s)` | is a `String` | isn't, if the pattern is only a type and a name, and there is no guard |
 
-Status: holds.
+A type pattern of a class or an interface of the program's says nothing. `(or (String v) (Integer v))` says what each
+alternative says, joined. Status: holds. Tests: `TypePatternNarrowingTests`.
 
 ### What isn't narrowed
 
@@ -541,8 +542,6 @@ These are safe, as they only make the checker know less. Each can make strict mo
 
 **N11. Undecided.** Nothing says whether these should narrow:
 
-- `x` after a type pattern: `(match x (String s) (text x) _ (number x))`. `s` does get its type. The message for this
-  mistake suggests `match`, so it's the one most likely to matter.
 - `x` after a call to a function that is declared `:returns Nothing`, or after a `cond` with a clause that throws.
 - A test that was given a name: `(let [ok (some? x)] (if ok ...))`.
 - Another name for the same value: `(let [y x] (if (some? x) (text y) 0))`.

@@ -4,7 +4,7 @@ namespace Lispish;
 internal sealed record Inferred(TypeExpr Type, string? Why = null, SourcePosition At = default)
 {
     // That a (matches? type name) which has held says so, rather than a declaration.
-    public bool Matched { get; init; }
+    public string? FoundBy { get; init; }
 
     // The type that first, get or the like gave. A copy with another type has nil from elsewhere too, or none.
     public TypeExpr? LookedUp { get; init; }
