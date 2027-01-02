@@ -204,6 +204,7 @@ internal sealed partial class Inference(ITypeSource source)
         StringValue => "String",
         IntValue or BigIntValue or ByteValue => "Integer",
         DecimalValue => "Decimal",
+        FloatValue => "Single",
         DoubleValue => "Double",
         BooleanValue => "Boolean",
         KeywordValue => "Keyword",
