@@ -62,8 +62,8 @@ module. The module has to export the type.
 ;=> 3
 ```
 
-Only types work this way. To use a function or a value, you still need `:as` or `:refer`. If an alias is spelled like a
-module's name, the alias wins.
+This works for types, and for the test of a record or a union, such as `demo.geometry/Point?`. To use any other
+function or value, you still need `:as` or `:refer`. If an alias is spelled like a module's name, the alias wins.
 
 `:refer` brings in names without a prefix, and `:rename` gives them other names.
 

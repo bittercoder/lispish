@@ -123,4 +123,15 @@ public sealed class ModuleQualifiedTypeTests : IDisposable
         Assert.Equal(1, code);
         Assert.Contains("no type has this name", errors);
     }
+
+    [Theory]
+    [InlineData("Shape", "union Shape")]
+    [InlineData("Point", "A record with the fields x.")]
+    [InlineData("Id", "type Id")]
+    public void Doc_describes_a_type_written_with_the_modules_name(string type, string said)
+    {
+        var (code, log, errors) = Run($"(require acme.geo)\n(say (doc-string 'acme.geo/{type}))");
+        Assert.Equal((0, ""), (code, errors));
+        Assert.Contains(said, log);
+    }
 }

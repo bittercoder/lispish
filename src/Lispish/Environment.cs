@@ -217,6 +217,11 @@ public sealed class Environment(Environment? parent = null)
         return false;
     }
 
+    /// <summary>The module of a module/Type, where the module exports a type by that name.</summary>
+    internal bool TryLookupQualifiedModule(string name, out Module module, out string member) =>
+        TryLookupQualified(name, out module, out member)
+        && (module.Types.ContainsKey(member) || module.Records.ContainsKey(member) || module.Declarations.ContainsKey(member));
+
     // The values that stand for a type, or ask for one. A module's name gives no others.
     private bool TryLookupQualifiedType(string name, out SExprBase value)
     {

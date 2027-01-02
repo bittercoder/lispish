@@ -54,4 +54,18 @@ public class ModuleNameTypeTests
         Assert.Equal("Spot", (string)edit["newText"]!);
         Assert.NotEmpty(changes[ws.UriOf("acme/geo.lsp")]!.AsArray());
     }
+
+    [Theory]
+    [InlineData("(def origin 0)", "origin")]
+    [InlineData("(defn origin [] 0)", "origin")]
+    public void A_value_written_with_the_modules_name_is_not_followed(string definition, string name)
+    {
+        var user = $"(require acme.geo)\nacme.geo/{name}\n";
+        using var ws = new TempWorkspace(("acme/geo.lsp", $"(module acme.geo (export {name}))\n{definition}\n"), ("user.lsp", user));
+        using var client = new TestClient();
+        client.Initialize(ws.RootUri);
+        client.Open(ws.UriOf("user.lsp"), user);
+
+        Assert.Null(client.Request("textDocument/definition", At(ws, 1, 10))["result"]);
+    }
 }
