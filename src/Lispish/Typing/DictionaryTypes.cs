@@ -111,7 +111,10 @@ internal static class DictionaryTypes
     // Whether .NET's types of the keys and of the values are the ones declared.
     public static bool Matches(IDictionary held, TypeExpr key, TypeExpr value)
     {
-        var arguments = held.GetType() is { IsGenericType: true } type ? type.GetGenericArguments() : [];
+        // A class of .NET's may derive from Dictionary<K,V> without being generic itself.
+        var type = held.GetType();
+        var arguments = type.GetInterfaces().FirstOrDefault(i =>
+            i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IDictionary<,>))?.GetGenericArguments() ?? [];
         return arguments is [var keys, var values]
             ? IsExactly(keys, key) && IsExactly(values, value)
             : !KeptType.Asks(key) && !KeptType.Asks(value);
