@@ -483,9 +483,10 @@ internal sealed class Transaction
         var targets = _targets;
         targets.Clear();
         foreach (var (cell, _) in values) targets.Add(cell);
-        foreach (var (cell, _) in _claims ?? [])
-            if (!values.ContainsKey(cell))
-                targets.Add(cell);
+        if (_claims is not null)
+            foreach (var (cell, _) in _claims)
+                if (!values.ContainsKey(cell))
+                    targets.Add(cell);
         if (targets.Count > 1) targets.Sort(static (a, b) => a.Id.CompareTo(b.Id));
         var locked = 0;
         var keep = false;
@@ -568,7 +569,8 @@ internal sealed class Transaction
 
     private TRefCell? StaleClaim()
     {
-        foreach (var (cell, _) in _claims ?? [])
+        if (_claims is null) return null;
+        foreach (var (cell, _) in _claims)
             if (IsStale(cell))
                 return cell;
         return null;

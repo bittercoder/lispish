@@ -8,7 +8,11 @@ internal sealed record KeptType(TypeExpr Type, Environment Scope, string Name, S
     public static bool Asks(TypeExpr declared) => !declared.Equals(TypeExpr.Any) && !Unify.HasVariables(declared);
 
     // Types have to match exactly: a (Atom Integer) is not a (Atom Number).
-    public bool Is(TypeExpr asked) => Type.Equals(asked) || Relations.Fits(Type, asked) && Relations.Fits(asked, Type);
+    public bool Is(TypeExpr asked) => QueueValue.Holds(Type, asked);
+
+    // What a write is admitted as, made the first time one is.
+    private DeclaredParameter? _declared;
+    public DeclaredParameter Declared => _declared ??= new("item", Type, Type.ToString(), At);
 }
 
 public sealed partial class Evaluator
@@ -57,13 +61,9 @@ public sealed partial class Evaluator
         switch (value, type)
         {
             case (AtomCell atom, NamedType { Name: "Atom", Arguments: [var item] }):
-                // Asked first, so that an atom that has its type costs nothing more.
-                return (!KeptType.Asks(item) || (atom.Kept?.Is(item) ?? false)
-                        || atom.Claim(new(item, scope, declared.Name, declared.At), held => Fits(held, item, scope, at)))
-                       && Of(atom.Value, item);
+                return ClaimAtom(atom, item, declared, scope, at) && Of(atom.Value, item);
             case (TRefCell tref, NamedType { Name: "TRef", Arguments: [var item] }):
-                return (!KeptType.Asks(item)
-                        || ClaimTRef(tref, new(item, scope, declared.Name, declared.At), held => Fits(held, item, scope, at)))
+                return ClaimTRef(tref, item, declared, scope, at)
                        // Reading it makes a transaction depend on it, so only where there is more to claim inside.
                        && (!HoldsCell(item) || Of(Transaction.Current?.Read(tref) ?? tref.Value, item));
             case (_, UnionType union):
@@ -112,10 +112,27 @@ public sealed partial class Evaluator
         }
     }
 
-    private static bool ClaimTRef(TRefCell cell, KeptType kept, Func<SExprBase, bool> admits) =>
-        Transaction.Current is { } transaction
-            ? transaction.Claim(cell, kept, admits)
-            : Transaction.ClaimNow(cell, kept, admits);
+    // Asked first in each, so that a container that has its type costs nothing more.
+    private bool ClaimAtom(AtomCell atom, TypeExpr item, DeclaredParameter declared, Environment scope, SourcePosition at) =>
+        !KeptType.Asks(item) || (atom.Kept?.Is(item) ?? false) || ClaimNew(atom, item, declared, scope, at);
+
+    private bool ClaimTRef(TRefCell tref, TypeExpr item, DeclaredParameter declared, Environment scope, SourcePosition at) =>
+        !KeptType.Asks(item) || (KeptOf(tref)?.Is(item) ?? false) || ClaimNew(tref, item, declared, scope, at);
+
+    // Apart, as what the test reads is allocated on entry to the method that declares it.
+    private bool ClaimNew(SExprBase cell, TypeExpr item, DeclaredParameter declared, Environment scope, SourcePosition at)
+    {
+        // The scope is kept only for a test, as it holds on to all that is bound where the type is declared.
+        var kept = new KeptType(item, RunsNoTest(NilValue.Instance, item) ? _global : scope, declared.Name, declared.At);
+        bool Admits(SExprBase held) => Fits(held, item, scope, at);
+        return cell switch
+        {
+            AtomCell atom => atom.Claim(kept, Admits),
+            TRefCell tref when Transaction.Current is { } transaction => transaction.Claim(tref, kept, Admits),
+            TRefCell tref => Transaction.ClaimNow(tref, kept, Admits),
+            _ => true
+        };
+    }
 
     internal static KeptType? KeptOf(TRefCell cell) =>
         Transaction.Current is { } transaction ? transaction.KeptOf(cell) : Transaction.Settled(cell).Kept;
@@ -125,7 +142,7 @@ public sealed partial class Evaluator
         SourcePosition at)
     {
         if (kept is null) return value;
-        if (TryWrite(name, kept.Type, value, kept.Scope, at, out var held)) return held;
+        if (TryAdmit(name, kept.Declared, value, kept.Scope, at, out var held)) return held;
         throw WrongWrite(name, container, kept, value, argument);
     }
 
@@ -136,8 +153,7 @@ public sealed partial class Evaluator
     private static EvalException WrongWrite(string name, string container, KeptType kept, SExprBase given, int argument)
     {
         var it = container == "Atom" ? "atom" : "tref";
-        var declared = new DeclaredParameter("item", kept.Type, kept.Type.ToString(), kept.At);
-        var (shown, kind, expected, _) = Said(declared, given);
+        var (shown, kind, expected, _) = Said(kept.Declared, given);
         return EvalException.Blaming($"{name}: this {it} holds {kept.Type}, but was given {shown}, {kind}",
             new Blame(argument, name, expected, given)
             {
