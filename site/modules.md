@@ -47,6 +47,24 @@ g/mark
 A module's types are named in the same way. Write `s/Point` when the module is required as `s`, or add `Point` to
 `:refer`.
 
+You can also write a type with the module's own name, as in `demo.geometry/Point`. This works however you require the
+module. The module has to export the type.
+
+```lisp
+(System.IO.File:WriteAllText "geometry.lsp" "
+  (module demo.geometry (export Point point))
+  (defrecord Point [x y])
+  (defn point [x y] (Point x y))")
+
+(require "geometry.lsp" :refer (point))
+(defn across [(p :type demo.geometry/Point)] :returns Any (:x p))
+(across (point 3 4))
+;=> 3
+```
+
+Only types work this way. To use a function or a value, you still need `:as` or `:refer`. If an alias is spelled like a
+module's name, the alias wins.
+
 `:refer` brings in names without a prefix, and `:rename` gives them other names.
 
 ```lisp
