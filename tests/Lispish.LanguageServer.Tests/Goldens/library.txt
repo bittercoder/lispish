@@ -238,9 +238,9 @@ both 227:9-227:13 hint unused: 'args' is never used
 both 231:9-231:13 hint unused: 'arms' is never used
 both 233:9-233:18 hint unused: 'otherwise' is never used
 == src/Lispish/lib/core/strings.lsp
-strict 26:7-26:10 hint strict: str returns String, as worked out | Write it, so that it is checked and stays so.
-strict 32:7-32:11 hint strict: join returns String, as worked out | Write it, so that it is checked and stays so.
-strict 44:7-44:14 hint strict: %spaced returns String, as worked out | Write it, so that it is checked and stays so.
+strict 27:7-27:10 hint strict: str returns String, as worked out | Write it, so that it is checked and stays so.
+strict 33:7-33:11 hint strict: join returns String, as worked out | Write it, so that it is checked and stays so.
+strict 45:7-45:14 hint strict: %spaced returns String, as worked out | Write it, so that it is checked and stays so.
 == src/Lispish/lib/core/supervisors.lsp
 strict 15:7-15:26 hint strict: %child-with-restart returns (List Keyword), as worked out | Write it, so that it is checked and stays so.
 strict 17:7-17:16 hint strict: permanent returns (List Keyword), as worked out | Write it, so that it is checked and stays so.

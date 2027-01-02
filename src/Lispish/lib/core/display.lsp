@@ -50,7 +50,7 @@
 
 ; Keys are written in the order of their names, as a map has none of its own, so that the same data is the same text.
 (defn %json-key [k] :returns String
-  (let [text (if (or (matches? Double k) (matches? System.Single k)) (format "{0}" k) (str k))]
+  (let [text (if (or (matches? Double k) (matches? System.Single k)) (.ToString k System.Globalization.CultureInfo:InvariantCulture) (str k))]
     (if (and (keyword? k) (.StartsWith text ":")) (.Substring text 1) text)))
 
 (defn %json [x] :returns String
