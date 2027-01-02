@@ -57,7 +57,7 @@ surprise you:
 | A .NET type | A value of that type, or of one that derives from it or implements it. The exceptions are M1-a to M1-d |
 | `(suggest ...)` | Every value |
 | `{:k T}` | Any map whose `:k` fits `T`. Other keys are allowed |
-| `(fn [A] B)` | Anything that can be called. What it takes and returns is checked at each call, not here |
+| `(fn [A] B)` | Anything that can be called. What it takes and returns is checked at each call, not here. M1-e |
 | `(LazySeq T)`, and `(Seq T)` for a lazy sequence | Any lazy sequence. Its items aren't looked at |
 | A type variable with no constraint | Every value |
 
@@ -76,6 +76,9 @@ integer arithmetic, so `(/ 1 3)` would give a ratio. What's given to .NET is con
   `System.Numerics.BigInteger`. A character fits `System.Text.Rune`.
 - Exception M1-c: a function fits a delegate type, such as `System.Func<Int32,Int32>`, if the delegate can call it. The
   body gets the function.
+- Exception M1-e: a keyword, map, set or vector given for a `fn` type that asks something of it becomes a function that
+  looks up as it does. It is then not equal to what was given. It stays as it is if another choice of an `(or ...)` takes
+  it.
 - Exception M1-d: a collection fits a read-only collection interface, such as `IReadOnlyList<Int32>`, if its items fit.
   A map fits the dictionary ones. The body gets the collection. A .NET union type takes what one of its cases takes.
 
@@ -216,8 +219,9 @@ given: at every call, every return and every `set!`. From ADR 0002.
   checked ([ADR 0014](../adr/0014-a-function-is-held-to-the-type-it-arrives-at.md)). It is then the same function to
   `=`.
 - This enforces little for a type variable. The items of a lazy sequence are checked when they're used.
-- Status: gap. Keywords, maps, sets and vectors used as functions, protocol functions (generics) and async functions
-  are not held yet, nor are functions inside a collection. Test: `HeldFunctionTests`.
+- An async function gives a task, so its result is checked as one: it does not fit `(fn [A] Integer)`.
+- A function passed to .NET as a delegate is the same delegate each time, made from how it was first passed.
+- Status: gap. Functions inside a collection are not held. Test: `HeldFunctionTests`.
 
 **P7. Checking runs nothing unsafe.** An editor runs code from a program only if Lispish can tell that it's pure. From
 [ADR 0006](../adr/0006-editors-run-only-what-lispish-knows-is-pure.md).

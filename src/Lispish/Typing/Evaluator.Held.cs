@@ -40,6 +40,18 @@ internal sealed class Contract(
             : null);
     }
 
+    private Dictionary<string, DeclaredParameter>? _keys;
+
+    // What the value of this keyword is held to, or null where it may be anything.
+    public DeclaredParameter? Key(string name)
+    {
+        if (_keys?.GetValueOrDefault(name) is { } made) return made;
+        foreach (var entry in type.Keys!.Entries)
+            if (entry.Key == name && KeptType.Asks(entry.Type))
+                return (_keys ??= [])[name] = new($":{name} of {Subject}", entry.Type, entry.Type.ToString(), declared.At);
+        return null;
+    }
+
     // Null where the result may be anything.
     public DeclaredParameter? Result { get; } = KeptType.Asks(type.Result)
         ? new(Evaluator.TheResult, type.Result, type.Result.ToString(), declared.At)
@@ -52,6 +64,7 @@ public sealed partial class Evaluator
     {
         ClosureValue closure => closure.Held.Value,
         BuiltinFunction builtin => builtin.Held.Value,
+        GenericFunction generic => generic.Held.Value,
         _ => null
     };
 
@@ -61,7 +74,7 @@ public sealed partial class Evaluator
     // The value as it is to be bound, once it has been admitted. Anything but a function of a fn type is left as it is.
     private SExprBase Hold(string holder, DeclaredParameter declared, SExprBase value, Environment scope)
     {
-        if (value is not (ClosureValue or BuiltinFunction { Async: null })
+        if (!IsCallable(value)
             || HeldType(declared.Type, value) is not { } type || !AsksAnything(type, value))
             return value;
 
@@ -72,6 +85,8 @@ public sealed partial class Evaluator
             if (other.Type.Equals(type) && (!tested || ReferenceEquals(other.Scope, scope)))
                 return value;
 
+        // A keyword, map, set or vector has nowhere to keep the type, so it becomes a function that looks up as it does.
+        if (IsLookup(value)) value = LookupFunction(value);
         var contract = new Contract(this, type, holder, declared, scope, earlier?.Original ?? value, earlier);
         return value switch
         {
@@ -79,9 +94,13 @@ public sealed partial class Evaluator
             // These are told apart by which function they are.
             BuiltinFunction builtin when !ReferenceEquals(builtin, _apply) && !ReferenceEquals(builtin, _load) =>
                 builtin with { Held = new(contract) },
+            GenericFunction generic => generic with { Held = new(contract) },
             _ => value
         };
     }
+
+    private BuiltinFunction LookupFunction(SExprBase lookup) =>
+        new(lookup.ToSyntax(), (args, at) => CallLookup(lookup, [.. args], at, null));
 
     // The one fn type that the value arrives at. In a choice, a type that takes the function and asks nothing of it
     // wins, and with two fn types there is no telling which was meant.
@@ -116,6 +135,8 @@ public sealed partial class Evaluator
     private static bool AsksAnything(FunctionType type, SExprBase value)
     {
         var asks = KeptType.Asks(type.Result) || type.Rest is { } rest && KeptType.Asks(rest);
+        if (type.Keys is { } keys)
+            foreach (var entry in keys.Entries) asks |= KeptType.Asks(entry.Type);
         foreach (var parameter in type.Parameters) asks |= KeptType.Asks(parameter);
         // With nothing to check but how many there are, a fn type that takes any number of them checks nothing.
         if (!asks) return type.Rest is null && type.Keys is null;
@@ -123,7 +144,8 @@ public sealed partial class Evaluator
     }
 
     private static bool HasTest(FunctionType type) => CallSignature.IsTested(type.Result)
-        || type.Rest is { } rest && CallSignature.IsTested(rest) || type.Parameters.Any(CallSignature.IsTested);
+        || type.Rest is { } rest && CallSignature.IsTested(rest)
+        || type.Keys is { } keys && keys.Entries.Any(e => CallSignature.IsTested(e.Type)) || type.Parameters.Any(CallSignature.IsTested);
 
     // Whether the function declares the very types that it would be held to, and so checks them itself.
     private static bool DeclaresTheSame(FunctionType type, SExprBase value)
@@ -153,23 +175,51 @@ public sealed partial class Evaluator
                 throw WrongHeldCount(contract, bound.Length, at);
 
             var checkedTo = type.Rest is null ? count : bound.Length;
-            for (var i = 0; i < checkedTo; i++)
-            {
-                if (contract.Parameter(i) is not { } declared) continue;
-                if (!TryAdmit(contract.Holder, declared, bound[i], contract.Scope, at, out var converted))
-                    throw WrongHeldArgument(contract, declared, i, bound[i], ExpressionAt(call, args.Length, i), at);
-                if (ReferenceEquals(converted, bound[i])) continue;
-                if (ReferenceEquals(bound, args)) bound = [.. args];
-                bound[i] = converted;
-            }
+            // The named arguments start at the first keyword that the type knows of.
+            var named = type.Keys is null ? bound.Length : FirstKey(type.Keys, bound, count);
+            for (var i = 0; i < Math.Min(checkedTo, named); i++)
+                if (contract.Parameter(i) is { } declared)
+                    Admit1(contract, declared, i, $"argument {i + 1}");
+
+            for (var i = named; i + 1 < bound.Length; i += 2)
+                if (bound[i] is KeywordValue keyword && contract.Key(keyword.Name) is { } declared)
+                    Admit1(contract, declared, i + 1, $":{keyword.Name}");
         }
 
-        if (held.Original is ClosureValue function && (args.Length < function.Required
-                || !function.TakesMore && args.Length > function.Required + function.OptionalCount))
-            throw WrongHeldArity(held, function, args.Length, at);
+        if (ArgumentsTaken(held.Original) is var (required, most) && (args.Length < required || args.Length > most))
+            throw WrongHeldArity(held, required, most, args.Length, at);
 
         return bound;
+
+        void Admit1(Contract contract, DeclaredParameter declared, int i, string place)
+        {
+            if (!TryAdmit(contract.Holder, declared, bound[i], contract.Scope, at, out var converted))
+                throw WrongHeldArgument(contract, declared, place, bound[i], ExpressionAt(call, args.Length, i), at);
+            if (ReferenceEquals(converted, bound[i])) return;
+            if (ReferenceEquals(bound, args)) bound = [.. args];
+            bound[i] = converted;
+        }
     }
+
+    private static int FirstKey(ShapeType keys, SExprBase[] args, int from)
+    {
+        for (var i = from; i < args.Length; i++)
+            if (args[i] is KeywordValue keyword && keys.Entries.Any(e => e.Key == keyword.Name))
+                return i;
+        return args.Length;
+    }
+
+    // How many arguments the function itself takes, where that is its to say and not what it calls.
+    private static (int Required, int Most)? ArgumentsTaken(SExprBase function) => function switch
+    {
+        GenericFunction generic => (generic.Arity, generic.Arity),
+        ClosureValue closure => Taken(closure),
+        BuiltinFunction { Async: { } closure } => Taken(closure),
+        _ => null
+    };
+
+    private static (int, int) Taken(ClosureValue closure) =>
+        (closure.Required, closure.TakesMore ? int.MaxValue : closure.Required + closure.OptionalCount);
 
     // The earliest type is checked first, as it is the nearest to the function.
     private SExprBase CheckHeldResult(Contract held, SExprBase value, SourcePosition at)
@@ -209,7 +259,9 @@ public sealed partial class Evaluator
     private static string FunctionName(SExprBase function) => function switch
     {
         ClosureValue { Name: { } name } => name,
+        BuiltinFunction { Async: { } closure } => closure.Name ?? "the function",
         BuiltinFunction builtin => builtin.Name,
+        GenericFunction generic => generic.Name,
         _ => "the function"
     };
 
@@ -221,13 +273,13 @@ public sealed partial class Evaluator
     private static Label[] DeclaredHere(Contract held) =>
         held.Declared.At.IsKnown ? [new Label(held.Declared.At, $"{held.Subject} is declared here")] : [];
 
-    private static EvalException WrongHeldArgument(Contract held, DeclaredParameter declared, int index,
+    private static EvalException WrongHeldArgument(Contract held, DeclaredParameter declared, string place,
         SExprBase given, SExprBase? written, SourcePosition at)
     {
         var position = written?.Position is { IsKnown: true } known ? known : at;
         var (shown, kind, expected, _) = Said(declared, given);
         return new EvalException(
-            $"{held.Holder}: {held.Subject} takes {Wanted(declared.Type)} as argument {index + 1}, but was given {shown}, {kind}",
+            $"{held.Holder}: {held.Subject} takes {Wanted(declared.Type)} as {place}, but was given {shown}, {kind}",
             position)
         {
             Explain = _ => new Diagnostic(TitleFor(declared.Type, given))
@@ -270,11 +322,10 @@ public sealed partial class Evaluator
     private static Label[] CalledHere(Contract held, SourcePosition at) =>
         at.IsKnown && AtFault(held, at) != at ? [new Label(at, $"{held.Subject} is called here"), .. DeclaredHere(held)] : DeclaredHere(held);
 
-    private static EvalException WrongHeldArity(Contract held, ClosureValue function, int count, SourcePosition at)
+    private static EvalException WrongHeldArity(Contract held, int required, int most, int count, SourcePosition at)
     {
-        var name = FunctionName(function);
-        var takes = CountOfArguments(ArgumentRange(function.Required,
-            function.TakesMore ? int.MaxValue : function.Required + function.OptionalCount));
+        var name = FunctionName(held.Original);
+        var takes = CountOfArguments(ArgumentRange(required, most));
         return new EvalException(
             $"{held.Holder}: {held.Subject} is called with {Arguments(count)}, but {name} takes {takes}", AtFault(held, at))
         {

@@ -1,0 +1,21 @@
+error: Wrong type
+  ┌─ held-function-keyword-argument.lsp:2:15
+  │
+1 │ (defn run [(step :type (fn [&key {:size Integer}] Any))] :returns Any
+  │                        ------------------------------- step is declared here
+2 │   (step :size "big"))
+  │               ^^^^^ this is a String
+
+run declares that step takes:
+
+    Integer
+
+But it was given:
+
+    "big"
+
+Give step a value that fits, or change its declared type.
+
+Called from:
+
+    held-function-keyword-argument.lsp:4:1, calling run

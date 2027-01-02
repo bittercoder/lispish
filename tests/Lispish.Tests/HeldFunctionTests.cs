@@ -63,6 +63,43 @@ public sealed class HeldFunctionTests
     [InlineData("(defn two [(g :type (fn [Integer] Any))] :returns Any (g 1))\n(two (fn [x] (if (matches? Integer x) (recur \"b\") x)))", "\"b\"")]
     public void What_does_as_its_type_says_runs(string source, string result) => Assert.Equal(result, Run(source));
 
+    private const string More = """
+        (defrecord thing [])
+        (defprotocol shown (label [x]))
+        (extend thing shown (label [x] "a thing"))
+        (defn keyed [(g :type (fn [&key {:n Integer}] Any))] :returns Any (g :n "a"))
+        (defn keyed-well [(g :type (fn [&key {:n Integer}] Any))] :returns Any (g :n 1))
+        (defn count-of [(g :type (fn [Any] Integer)) (x :type Any)] :returns Any (g x))
+        (defn-async later [x] "a")
+
+        """;
+
+    [Theory]
+    [InlineData("(keyed (fn [&key n] n))", "g takes an Integer as :n")]
+    [InlineData("(count-of :name {:name \"a\"})", "g must give an Integer, but :name gave \"a\"")]
+    [InlineData("(count-of {1 \"a\"} 1)", "g must give an Integer")]
+    [InlineData("(count-of [\"a\"] 0)", "g must give an Integer")]
+    [InlineData("(count-of #{\"a\"} \"a\")", "g must give an Integer")]
+    [InlineData("((expect (fn [Any] Integer) :name) {:name \"a\"})", "must give an Integer")]
+    [InlineData("(count-of label (thing))", "g must give an Integer, but label gave \"a thing\"")]
+    [InlineData("(defn two [(g :type (fn [Any] Integer))] :returns Any (first (map g [(thing)])))\n(two label)", "g must give an Integer")]
+    [InlineData("(defn two [(g :type (fn [Integer Integer] Any))] :returns Any (g 1 2))\n(two label)", "g is called with 2 arguments, but label takes 1")]
+    [InlineData("(count-of later 1)", "g must give an Integer, but later gave")]
+    [InlineData("(defn two [(g :type (fn [Integer] Any))] :returns Any (g \"a\"))\n(await (go (two later)))", "g takes an Integer")]
+    [InlineData("(defn two [(g :type (fn [Integer] Any))] :returns Any (g \"a\"))\n(defn-async run [] (await (two later)))\n(await (run))", "g takes an Integer")]
+    [InlineData("(def (f :type (fn [Integer] Any)) later)\n(defn-async run [] (await (f \"a\")))\n(await (run))", "f takes an Integer")]
+    public void Every_kind_of_function_is_held(string source, string said) => Assert.Contains(said, Fails(More + source));
+
+    [Theory]
+    [InlineData("(keyed-well (fn [&key n] n))", "1")]
+    [InlineData("(count-of :n {:n 1})", "1")]
+    [InlineData("(defn two [(g :type (or (fn [Any] Integer) Keyword))] :returns Any (type-of g))\n(two :name)", "Keyword")]
+    [InlineData("(defn two [(g :type Function)] :returns Any (type-of g))\n(two [1])", "Vector")]
+    [InlineData("(def (f :type (fn [Integer] Any)) later)\n(await (f 1))", "\"a\"")]
+    // An event is taken off with the function that was put on, whether or not either was held.
+    [InlineData("(def seen (atom 0))\n(defclass door (event Opened System.EventHandler) (method Open [this] void (raise-event this Opened System.EventArgs:Empty)))\n(defn note [sender e] (swap! seen inc))\n(defn off [d (g :type (fn [Any Any] Any))] (remove! (.Opened d) g))\n(def d (new door))\n(add! (.Opened d) note)\n(off d note)\n(.Open d)\n@seen", "0")]
+    public void Every_kind_of_function_still_runs(string source, string result) => Assert.Equal(result, Run(More + source));
+
     [Fact]
     public void A_function_that_goes_round_with_itself_is_held_only_once() => Assert.Equal("0", Run(
         "(defn down [(g :type (fn [Integer] Integer)) (n :type Integer)] :returns Integer (if (= n 0) (g n) (down g (dec n))))\n(down (fn [x] x) 100000)"));

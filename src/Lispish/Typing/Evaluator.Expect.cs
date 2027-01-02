@@ -14,7 +14,7 @@ public sealed partial class Evaluator
         var value = Eval(written, env);
         // What a lazy sequence holds is checked as it is used, which only TryAdmit sets up.
         if (LazyItemsOf(asked) is null && RunsNoTest(value, asked) && !HoldsCell(asked)
-            && value is not (ClosureValue or BuiltinFunction)
+            && (!IsCallable(value) || HeldType(asked, value) is null)
             && Admit.Accepts(value, asked))
             return Converted(value, asked);
         declared ??= Declare(TheValue, type, asked, type) with { At = default };

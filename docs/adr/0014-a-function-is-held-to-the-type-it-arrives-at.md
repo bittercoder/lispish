@@ -7,6 +7,9 @@ call of the copy checks the number of arguments, each argument and the result, a
 
 - What fits does not change. Anything that can be called does, and `matches?` and `match` hold it to nothing.
 - The copy is equal to the function. What is keyed by which function it is uses the original.
+- A keyword, map, set or vector has nowhere to keep a type, so it becomes a new function. It is no longer equal to what
+  was given, which is the price of checking it.
+- The result of an async function is a task, and is checked as one.
 - A function that arrives at a second `fn` type is held to both.
 - A part with a type variable is not checked, nor is a choice of two `fn` types. A choice that takes the function and
   asks nothing of it, such as `(or (fn [A] B) Function)`, wins.

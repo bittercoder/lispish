@@ -207,7 +207,9 @@ public sealed partial class Evaluator
     private SExprBase Invoke(SExprBase function, SExprBase[] args, SourcePosition at, List? call = null)
     {
         if (function is GenericFunction generic)
-            return InvokeMethod(generic, generic.Dispatch(args, at, call), args, at, call);
+            return generic.Held.Value is { } kept
+                ? InvokeHeld(kept, generic, args, at, call)
+                : InvokeMethod(generic, generic.Dispatch(args, at, call), args, at, call);
         if (function is BuiltinFunction builtin) return CallBuiltin(builtin, args, at, call);
         if (function is not ClosureValue closure)
         {
@@ -229,6 +231,13 @@ public sealed partial class Evaluator
         if (closure.Returns is not null)
             result = CheckResult(closure.Name ?? "the function", ResultFor(closure, scope), result, closure.Environment, at);
         return closure.Held.Value is { } held ? CheckHeldResult(held, result, at) : result;
+    }
+
+    // The arguments are admitted before a method is chosen, as what is admitted may be converted.
+    private SExprBase InvokeHeld(Contract held, GenericFunction generic, SExprBase[] args, SourcePosition at, List? call)
+    {
+        args = AdmitHeld(held, args, call, at);
+        return CheckHeldResult(held, InvokeMethod(generic, generic.Dispatch(args, at, call), args, at, call), at);
     }
 
     private SExprBase InvokeMethod(

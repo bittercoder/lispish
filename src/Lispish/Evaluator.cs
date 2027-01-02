@@ -442,6 +442,13 @@ public sealed partial class Evaluator
                 string? chosenBy = null;
                 if (callee is GenericFunction generic)
                 {
+                    if (generic.Held.Value is { } kept)
+                    {
+                        args = AdmitHeld(kept, args, call, list.Position);
+                        // Before the method's own, so that it is asked after them.
+                        Expect(ref expected, kept, list.Position);
+                    }
+
                     var method = generic.Dispatch(args, list.Position, call);
                     args = CheckArguments(generic, args, call, list.Position);
                     (signature, chosenBy) = (generic.Signature, generic.Name);
@@ -567,7 +574,7 @@ public sealed partial class Evaluator
         return value switch
         {
             ClosureValue { Name: null } anonymous => Bound(anonymous),
-            BuiltinFunction { Async: { Name: null } anonymous } => AsyncFunction(Bound(anonymous)),
+            BuiltinFunction { Async: { Name: null } anonymous } => AsyncFunction(Bound(anonymous)) with { Held = ((BuiltinFunction)value).Held },
             _ => value
         };
     }

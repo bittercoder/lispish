@@ -197,7 +197,7 @@ public sealed partial class Evaluator
                             default:
                                 var call = wait.Call!;
                                 var (callee, args, written) = await Carry(Arguments(wait.Expression, call, wait.Scope!));
-                                if (callee is BuiltinFunction { Async: { } next } deferred)
+                                if (callee is BuiltinFunction { Async: { } next, Held.Value: null } deferred)
                                 {
                                     deferred.Deprecated.Value?.Invoke(call.Position);
                                     (expr, env) = await Carry(EnterAsync(next, args, call.Position, written));
