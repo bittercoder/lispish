@@ -22,7 +22,7 @@ internal sealed partial class Inference
             ? Math.Min(2, parts.Length)
             : parts.Length;
         for (var i = 1; i < inSequence; i++)
-            if (Passed(parts[i]) is var (test, held))
+            foreach (var (test, held) in Passed(parts[i]))
                 foreach (var later in parts.Skip(i + 1))
                     if (later is not List { IsEmpty: false, First: Symbol { Name: "catch" or "finally" } })
                         Say(Facts(test, held), later);
@@ -52,6 +52,9 @@ internal sealed partial class Inference
                 }
 
                 break;
+            case "case" when parts.Length > 3 && Tested(parts[1]) is var (name, key):
+                NarrowCase(name, key, parts);
+                break;
             case "match" when parts.Length > 3:
                 NarrowClauses(parts[1] as Symbol, MatchClauses(form));
                 break;
@@ -66,8 +69,8 @@ internal sealed partial class Inference
     {
         for (var i = 0; i < forms.Count; i++)
         {
-            if (Passed(forms[i]) is not var (test, held)) continue;
-            foreach (var later in forms.Skip(i + 1)) Say(Facts(test, held), later);
+            foreach (var (test, held) in Passed(forms[i]))
+                foreach (var later in forms.Skip(i + 1)) Say(Facts(test, held), later);
         }
     }
 
@@ -77,21 +80,64 @@ internal sealed partial class Inference
             ? call.ToArray()
             : null;
 
-    // The test of a check-arg, or of a when, unless or if that throws one way, and what it gave wherever what follows
-    // it runs.
-    private (SExprBase Test, bool Held)? Passed(SExprBase code)
+    // The tests of a check-arg, of a when, unless or if that never returns one way, or of a cond, and what each gave
+    // wherever what follows it runs.
+    private IEnumerable<(SExprBase Test, bool Held)> Passed(SExprBase code)
     {
-        if (Called(code, "check-arg") is { Length: >= 3 } check) return (check[2], true);
-        if (Called(code, "when") is { Length: > 2 } when && Throws(when[^1])) return (when[1], false);
-        if (Called(code, "unless") is { Length: > 2 } unless && Throws(unless[^1])) return (unless[1], true);
-        if (Called(code, "if") is not { Length: > 2 } branch) return null;
-        if (Throws(branch[2])) return (branch[1], false);
-        return branch.Length > 3 && Throws(branch[3]) ? (branch[1], true) : null;
+        if (Called(code, "check-arg") is { Length: >= 3 } check) return [(check[2], true)];
+        if (Called(code, "when") is { Length: > 2 } when && Throws(when[^1])) return [(when[1], false)];
+        if (Called(code, "unless") is { Length: > 2 } unless && Throws(unless[^1])) return [(unless[1], true)];
+        if (Called(code, "cond") is { Length: > 2 } cond) return PassedCond(cond);
+        if (Called(code, "if") is not { Length: > 2 } branch) return [];
+        if (Throws(branch[2])) return [(branch[1], false)];
+        return branch.Length > 3 && Throws(branch[3]) ? [(branch[1], true)] : [];
+    }
+
+    // The tests before the first clause that returns all failed. Where it is the only one, and some clause is always
+    // taken, its own test passed.
+    private IEnumerable<(SExprBase Test, bool Held)> PassedCond(SExprBase[] parts)
+    {
+        var clauses = (parts.Length - 1) / 2;
+        var returning = Enumerable.Range(0, clauses).Where(i => !Throws(parts[2 * i + 2])).ToList();
+        var first = returning.Count > 0 ? returning[0] : clauses;
+        for (var i = 0; i < first; i++) yield return (parts[2 * i + 1], false);
+        if (returning.Count == 1
+            && Enumerable.Range(0, clauses).Any(i => parts[2 * i + 1] is KeywordValue { Name: "else" } or BooleanValue { Value: true }))
+            yield return (parts[2 * first + 1], true);
     }
 
     private bool Throws(SExprBase code) =>
         Called(code, "throw") is not null || Called(code, "raise-error") is not null
-        || Called(code, "do") is { Length: > 1 } body && Throws(body[^1]);
+        || Called(code, "do") is { Length: > 1 } body && Throws(body[^1])
+        || code is List { IsEmpty: false, First: Symbol head } && source.CalleeOf(head) switch
+        {
+            Callable.Program { Closure: { IsAsync: false, Returns: { } returns } } => returns.Type.Equals(Never),
+            Callable.Library { Signature: { IsAwaited: false, Result: { } result } } => result.Equals(Never),
+            _ => false
+        };
+
+    // Each result of a case is reached by the values before it, and the default by none of any.
+    private void NarrowCase(Symbol tested, string? key, SExprBase[] parts)
+    {
+        var earlier = new System.Collections.Generic.List<(Symbol, Fact)>();
+        var i = 2;
+        for (; i + 1 < parts.Length; i += 2)
+        {
+            var values = parts[i] is List group ? group.ToArray() : [parts[i]];
+            // What is not written out is a symbol or a collection, which says nothing of a type.
+            if (!values.All(v => v is NilValue || TypeSyntax.IsLiteral(v))) continue;
+            var ways = values.Select(v => (IReadOnlyList<Fact>)[Compared(v, equal: true)]).ToList();
+            Say([(tested, ways is [[var only]] ? only : new Fact(Holds.Either, Ways: ways) { Key = key })], parts[i + 1]);
+            earlier.AddRange(values.Select(v => (tested, Compared(v, equal: false))));
+        }
+
+        if (i < parts.Length) Say(earlier, parts[i]);
+
+        Fact Compared(SExprBase value, bool equal) =>
+            (value is NilValue
+                ? new Fact(equal ? Holds.Nil : Holds.Some)
+                : new Fact(equal ? Holds.Equal : Holds.Differ, Value: value)) with { Key = key };
+    }
 
     // The tested name is null where a clause is given no name, as in receive.
     private void NarrowClauses(Symbol? tested, List<MatchClause> clauses)
