@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Reflection;
 
 namespace Lispish;
 
@@ -27,6 +28,46 @@ internal static class DictionaryTypes
             // A dictionary that new made is named with .NET's own names, such as System.Int32.
             ?? (DotNet.TryFindArgument(name, out var type) ? BuiltInType.Holding(type) : null))
         is { } own && own != "Object" ? new NamedType(own) : TypeExpr.Any;
+
+    // For each argument of a member of a .NET dictionary, its name, whether it is a key or a value, and the .NET type
+    // that holds it, where every overload that takes this many declares it a key, or every one a value; null elsewhere.
+    // An extension method's first parameter is the dictionary.
+    public static (string Name, bool Key, Type Held)?[] Arguments(IEnumerable<MethodBase> methods, int count)
+    {
+        static ParameterInfo[] Taken(MethodBase method) =>
+            [.. method.GetParameters().Skip(method.IsStatic ? 1 : 0).Where(p => !DotNet.IsOutOnly(p))];
+
+        var overloads = methods.Select(m => (Made: Taken(m), Declared: Open(m)))
+            .Where(m => m.Declared is not null && m.Made.Length == count)
+            .Select(m => (m.Made, Declared: Taken(m.Declared!))).ToList();
+        return Enumerable.Range(0, count)
+            .Select(i => overloads.Select(m => IsKey(m.Declared[i].ParameterType)).Distinct().ToArray() is [{ } key]
+                ? (overloads[0].Declared[i].Name!, key, overloads[0].Made[i].ParameterType)
+                : ((string, bool, Type)?)null)
+            .ToArray();
+    }
+
+    // What an error says a dictionary's key or value has to be.
+    public static string Wanted(bool key, Type held) =>
+        $"a {(key ? "key" : "value")} of type {BuiltInType.Holding(held) ?? Blame.TypeName(held)}";
+
+    // The method as its generic definition declares it, which says TKey where a made one says String.
+    private static MethodBase? Open(MethodBase method) => method.IsStatic
+        ? method is MethodInfo { IsGenericMethod: true } made ? made.GetGenericMethodDefinition() : method
+        : method.DeclaringType is { IsGenericType: true } type && type.GetInterfaces().Prepend(type).Any(IsDictionary)
+            ? (MethodBase)type.GetGenericTypeDefinition().GetMemberWithSameMetadataDefinitionAs(method)
+            : null;
+
+    private static bool IsDictionary(Type type) => type.IsGenericType
+        && (type.GetGenericTypeDefinition() == typeof(IReadOnlyDictionary<,>)
+            || type.GetGenericTypeDefinition() == typeof(IDictionary<,>));
+
+    private static bool? IsKey(Type parameter) => !parameter.IsGenericParameter ? null : parameter.Name switch
+    {
+        "TKey" => true,
+        "TValue" => false,
+        _ => null
+    };
 
     // Whether a value of the type is also a value of what is wanted, which is a .NET type or one of the language's.
     public static bool Is(NamedType wanted) => wanted.Arguments.Count == 0

@@ -61,5 +61,9 @@ internal sealed class Checker
         Func<SExprBase, string, Inference, Func<string, Inferred?>, Inferred?> foreign) =>
         _server.TypesAt(text, offset, foreign);
 
+    public string? ResultWorked(string text, string name) => _server.ResultWorked("file:///asked.lsp", text, name);
+
+    public string? ResultShown(string name, ClosureValue closure) => _server.ResultShown(name, closure);
+
     public Inferred? ResultOfClosure(string name, ClosureValue closure) => _server.ResultOfClosure(name, closure);
 }

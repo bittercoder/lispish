@@ -51,7 +51,7 @@ internal sealed class SetForm() : KernelForm("set!")
                     if (args is [DotNetObject { Value: ValueType and not Enum } or TypedValue { Value: ValueType and not Enum }, ..] && Evaluator.IsMemberUse(place[1], env))
                         throw Evaluator.CopyOfStruct(head.Name, default);
                     var value = context.Eval(list[2]);
-                    DotNet.WriteMember(head.Name, args, value);
+                    DotNet.WriteMember(head.Name, args, value, list);
                     return Step.Value(value);
                 }
             }

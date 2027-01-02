@@ -105,6 +105,38 @@ internal static partial class DotNet
 
     private static bool IsAboveChar(SExprBase value) => value is CharacterValue { Value.IsBmp: false };
 
+    // For a key or a value that a .NET dictionary cannot hold, says which of the two it is, and underlines it. The blame
+    // counts from the first argument that the member takes, after those skipped.
+    private static EvalException? NotHeld(
+        string dotted, MethodBase[] methods, IReadOnlyList<SExprBase> args, int skipped = 0)
+    {
+        var arguments = global::Lispish.DictionaryTypes.Arguments(methods, args.Count);
+        for (var i = 0; i < args.Count; i++)
+        {
+            if (arguments[i] is not var (_, isKey, held)) continue;
+            if (TryConvert(args[i], held, out _)) continue;
+            var wanted = global::Lispish.DictionaryTypes.Wanted(isKey, held);
+            return EvalException.Blaming($"{dotted} takes {wanted}, got {args[i].ToSyntax()}",
+                new Blame(i + skipped, dotted, wanted, args[i])
+                {
+                    Fault = ("Bad argument", $"this is {Blame.Describe(args[i])}"),
+                    Wanted = ($"{dotted} expects this argument to be:", wanted, Blame.Shown(args[i]))
+                });
+        }
+
+        return null;
+    }
+
+    // The extension methods of a dictionary, such as GetValueOrDefault, made for the types that this one holds.
+    private static MethodBase[] Closed(MethodBase[] extensions, Type type) =>
+        type.GetInterfaces().FirstOrDefault(i => i.IsGenericType
+            && i.GetGenericTypeDefinition() == typeof(IReadOnlyDictionary<,>)) is { } held
+            ? [.. extensions.OfType<MethodInfo>()
+                .Where(m => m.DeclaringType == typeof(System.Collections.Generic.CollectionExtensions)
+                    && m.GetGenericArguments().Length == 2)
+                .Select(m => m.MakeGenericMethod(held.GetGenericArguments()))]
+            : [];
+
     private static EvalException NoneTakes(
         string message, string name, IReadOnlyList<SExprBase> args, IEnumerable<MethodBase> methods) =>
         new(message, default)
