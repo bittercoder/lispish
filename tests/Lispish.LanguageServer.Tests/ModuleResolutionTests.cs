@@ -374,4 +374,13 @@ public class SharedLoadedFileRenameTests
         Assert.Equal("(defn run [] (greet))\n", result["shared.lsp"]);
         Assert.Equal("(load \"hooks.lsp\")\n(load \"shared.lsp\")\n(greet)\n", result["one.lsp"]);
     }
+
+    [Fact]
+    public void RenameReachesAFileLoadedThroughOneThatDoesNotWriteTheName()
+    {
+        using var ws = new TempWorkspace(("top.lsp", "(def x 1)\n(load \"middle.lsp\")\n"),
+            ("middle.lsp", "(load \"bottom.lsp\")\n"), ("bottom.lsp", "(print x)\n"));
+        using var client = Ws.Start(ws, "top.lsp");
+        Assert.Equal("(print total)\n", Ws.Rename(client, ws, "top.lsp", 0, 5, "total")["bottom.lsp"]);
+    }
 }
