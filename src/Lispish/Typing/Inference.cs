@@ -778,7 +778,9 @@ internal sealed partial class Inference(ITypeSource source)
             }
 
             var asked = bindings.Apply(function.Result);
-            if (!Unify.HasVariables(function.Result) && Raises(arguments[i], gave.Type, function.Result, gave.Lookup) is { } raised)
+            if (!Unify.HasVariables(function.Result)
+                && Raises(arguments[i], ImplicitConversion.Arriving(gave.Type, function.Result), function.Result,
+                    gave.Lookup) is { } raised)
                 Report(
                     $"{name}: {parameters[i].Name} must give {Unify.Show(asked)}, but {Said(arguments[i])} gives {Unify.Show(gave.Type)}",
                     PositionOf(arguments[i], call), $"this gives {Unify.Show(gave.Type)}", gave,
@@ -908,10 +910,17 @@ internal sealed partial class Inference(ITypeSource source)
             case Symbol symbol when source.CalleeOf(symbol) is { } callee:
                 return ResultOfNamed(caller, symbol, callee, given, origin, call, items);
             case Symbol symbol when HeldAs(symbol) is { } held:
-                for (var i = 0; Calls(caller, given, call) && i < given.Count; i++)
-                    if ((i < held.Parameters.Count ? held.Parameters[i] : held.Rest) is { } type)
-                        ReportGiven(caller, symbol.Name, symbol, type, given[i], origin, PositionOf(symbol, call), items,
-                            converts: false);
+                if (Calls(caller, given, call))
+                {
+                    if (given.Count < held.Parameters.Count
+                        || held.Rest is null && held.Keys is null && given.Count > held.Parameters.Count)
+                        ReportCount(caller, symbol, held, given.Count, PositionOf(symbol, call));
+                    else
+                        for (var i = 0; i < given.Count; i++)
+                            if ((i < held.Parameters.Count ? held.Parameters[i] : held.Rest) is { } type)
+                                ReportGiven(caller, symbol.Name, symbol, type, given[i], origin, PositionOf(symbol, call), items);
+                }
+
                 return HeldResult(symbol, held);
             case Symbol symbol:
                 return source.ResultOf(symbol);
@@ -929,6 +938,19 @@ internal sealed partial class Inference(ITypeSource source)
         held is { Result: var result } && KeptType.Asks(result)
             ? new(result, $"{name.Name} is declared to give {Unify.Show(result)}") { OwnChoices = true }
             : null;
+
+    // A function that is given to a call, which calls it with another number of arguments than its type takes.
+    private void ReportCount(string caller, Symbol called, FunctionType held, int given, SourcePosition at)
+    {
+        var takes = held.Parameters.Count;
+        var wanted = Evaluator.CountOfArguments(Evaluator.ArgumentRange(
+            takes, held.Rest is null && held.Keys is null ? takes : int.MaxValue));
+        var passed = Evaluator.Arguments(given);
+        Report($"{caller}: {called.Name} takes {wanted}, but is called with {passed}", at,
+            $"this is called with {passed}", new Inferred(held, null, source.DeclaredAs(called)?.At ?? default),
+            $"Give {caller} a function that takes {passed}, or change the type of {called.Name}.",
+            headline: $"`{called.Name}` takes {wanted}, not {given}");
+    }
 
     // A function written in place is judged as a named one is.
     private bool TakesWhatIsGiven(string caller, List lambda, List<TypeExpr> given, Inferred? origin, bool items)
@@ -949,10 +971,10 @@ internal sealed partial class Inference(ITypeSource source)
 
     // False where what is given does not fit.
     private bool ReportGiven(string caller, string called, SExprBase site, TypeExpr type, TypeExpr given, Inferred? origin, SourcePosition at,
-        bool items, bool converts = true)
+        bool items)
     {
         if (Unify.HasVariables(type)
-            || Raises(site, converts ? ImplicitConversion.Arriving(given, type) : given, type, declared: origin?.Stated == true) is not { } raised)
+            || Raises(site, ImplicitConversion.Arriving(given, type), type, declared: origin?.Stated == true) is not { } raised)
             return true;
         Report(
             $"{caller}: {called} takes {Article(Unify.Show(type))}, but is given {Article(Unify.Show(given))}",

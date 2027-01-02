@@ -1,0 +1,16 @@
+error: Number cannot be converted
+  ┌─ held-function-result-inexact.lsp:3:8
+  │
+1 │ (defn scale [(g :type (fn [] Double))] :returns Double
+  │                       -------------- the result of g is declared here
+  ⋮
+3 │ (scale (fn [] 9007199254740993))
+  │        ^^^^^^^^^^^^^^^^^^^^^^^^ 9007199254740993 has no exact Double
+
+scale: the result of g must be Double, but 9007199254740993 has no exact Double
+
+To round it to the nearest Double, write (double 9007199254740993).
+
+Called from:
+
+    held-function-result-inexact.lsp:3:1, calling scale

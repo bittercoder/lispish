@@ -21,7 +21,7 @@ internal static partial class DotNet
     {
         converted = default;
         if (!CanBeDelegate(function, target, out var cost)) return false;
-        converted = new(DelegateFor(function, target), cost);
+        converted = new(DelegateFor(function, target, Evaluator.HeldKey(function)), cost);
         return true;
     }
 
@@ -69,17 +69,18 @@ internal static partial class DotNet
     private static bool IsComparison(Type type) =>
         type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Comparison<>);
 
-    private static Delegate DelegateFor(SExprBase function, Type type)
+    // The delegate of an event handler has no held key, so that remove! finds it however the function is held by then.
+    private static Delegate DelegateFor(SExprBase function, Type type, string held)
     {
         var evaluator = Evaluator.Current
             ?? throw new EvalException("A delegate can only be made while code is being evaluated", default);
 
-        // One delegate per function and delegate type, so that an event can be unsubscribed from with the same
-        // function. It calls into its evaluator, and a function for a .NET method is shared by them all.
-        var made = PerEvaluator<SExprBase, Dictionary<Type, Delegate>>.GetOrAdd(Evaluator.Unheld(function), evaluator, static _ => new());
+        // One delegate per function, delegate type and what the function is held to, as each has its own checks. It calls into its evaluator, and a function for a .NET method is shared by them all.
+        var made = PerEvaluator<SExprBase, Dictionary<(Type, string), Delegate>>.GetOrAdd(Evaluator.Unheld(function), evaluator, static _ => new());
         lock (made)
         {
-            if (!made.TryGetValue(type, out var existing)) made[type] = existing = MakeDelegate(evaluator, function, type);
+            if (!made.TryGetValue((type, held), out var existing))
+                made[(type, held)] = existing = MakeDelegate(evaluator, function, type);
             return existing;
         }
     }

@@ -44,7 +44,7 @@ internal sealed partial class Server
             }
         }
 
-        // A call of a name declared as a fn type, which the run checks against that type without converting anything.
+        // A call of a name declared as a fn type, which the run checks against that type.
         private void JudgeHeld(Symbol head, List call, TextRange span)
         {
             if (!head.Position.IsKnown || Thrown.Holds(span) || TypeSource.CalleeOf(head) is not null
@@ -71,7 +71,7 @@ internal sealed partial class Server
             foreach (var (place, wanted, argument) in Evaluator.HeldArguments(type, arguments))
                 if (KeptType.Asks(wanted))
                     Judge(head.Name, new DeclaredParameter(place, wanted, wanted.ToString(), at),
-                        argument, call);
+                        argument, call, converts: true);
         }
 
         // A request or a message that no clause takes crashes the server.

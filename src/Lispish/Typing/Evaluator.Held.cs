@@ -69,6 +69,22 @@ public sealed partial class Evaluator
         _ => null
     };
 
+    // What tells one way that a function is held from another, which is empty for one that is not. A where test reads
+    // where its type was declared, so that counts too.
+    internal static string HeldKey(SExprBase value)
+    {
+        var key = "";
+        for (var held = HeldOf(value); held is not null; held = held.Earlier)
+        {
+            var scope = CallSignature.IsTested(held.Type)
+                ? System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(held.Scope)
+                : 0;
+            key += $"{held.Holder}\n{held.Subject}\n{held.Type}\n{scope}\n";
+        }
+
+        return key;
+    }
+
     // The function itself, whatever it has been held to.
     internal static SExprBase Unheld(SExprBase value) => HeldOf(value)?.Original ?? value;
 
@@ -80,7 +96,7 @@ public sealed partial class Evaluator
             return value;
 
         // One that already has the type is not held to it again, so that recursion does not add up.
-        var tested = HasTest(type);
+        var tested = CallSignature.IsTested(type);
         var earlier = HeldOf(value);
         for (var other = earlier; other is not null; other = other.Earlier)
             if (other.Type.Equals(type) && (!tested || ReferenceEquals(other.Scope, scope)))
@@ -147,16 +163,12 @@ public sealed partial class Evaluator
         return !DeclaresTheSame(type, value);
     }
 
-    private static bool HasTest(FunctionType type) => CallSignature.IsTested(type.Result)
-        || type.Rest is { } rest && CallSignature.IsTested(rest)
-        || type.Keys is { } keys && keys.Entries.Any(e => CallSignature.IsTested(e.Type)) || type.Parameters.Any(CallSignature.IsTested);
-
     // Whether the function declares the very types that it would be held to, and so checks them itself.
     private static bool DeclaresTheSame(FunctionType type, SExprBase value)
     {
         if (value is not ClosureValue { IsVariadic: false, OptionalCount: 0, KeyCount: 0, Rules: null } closure
             || type.Rest is not null || type.Keys is not null || closure.Parameters.Length != type.Parameters.Count
-            || HasTest(type))
+            || CallSignature.IsTested(type))
             return false;
 
         for (var i = 0; i < type.Parameters.Count; i++)
@@ -196,8 +208,13 @@ public sealed partial class Evaluator
 
         void Admit1(Contract contract, DeclaredParameter declared, int i, string place)
         {
-            if (!TryAdmit(contract.Holder, declared, bound[i], contract.Scope, at, out var converted))
-                throw WrongHeldArgument(contract, declared, place, bound[i], ExpressionAt(call, args.Length, i), at);
+            if (!TryAdmit(contract.Holder, declared, bound[i], contract.Scope, at, out var converted, converts: true,
+                    out var tried))
+            {
+                var written = ExpressionAt(call, args.Length, i);
+                throw Unconverted(contract.Holder, declared.Name, declared, bound[i], tried, written, at)
+                    ?? WrongHeldArgument(contract, declared, place, AsChecked(bound[i], tried), written, at);
+            }
             if (ReferenceEquals(converted, bound[i])) return;
             if (ReferenceEquals(bound, args)) bound = [.. args];
             bound[i] = converted;
@@ -256,8 +273,9 @@ public sealed partial class Evaluator
 
     private SExprBase CheckHeldValue(Contract held, DeclaredParameter result, SExprBase value, SourcePosition at)
     {
-        if (!TryAdmit(held.Holder, result, value, held.Scope, at, out var bound))
-            throw WrongHeldResult(held, result, value, at);
+        if (!TryAdmit(held.Holder, result, value, held.Scope, at, out var bound, converts: true, out var tried))
+            throw Unconverted(held.Holder, $"the result of {held.Subject}", result, value, tried, null, AtFault(held, at))
+                ?? WrongHeldResult(held, result, AsChecked(value, tried), at);
         return bound;
     }
 

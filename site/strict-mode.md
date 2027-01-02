@@ -98,6 +98,9 @@ is reported:
   (+ (price 2) (price "tea")))   ; error: this is a String
 ```
 
+A number that a parameter would [convert](types.md#types-and-net) is converted in such a call too, as it runs. So
+`(price 2)` passes `2.0` where `price` is a `(fn [Double] Double)`.
+
 This works where the name you call is declared with the function type, or with that type `or` `nil`. A function that
 you take out of a collection isn't checked in this way, so what it gives is unknown. Check that result with
 [`expect`](checking-values.md).

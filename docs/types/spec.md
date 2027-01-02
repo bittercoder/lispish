@@ -82,7 +82,8 @@ M1-e allows it. What's given to .NET is converted, as .NET does it: an argument 
 - Exception M1-d: a collection fits a read-only collection interface, such as `IReadOnlyList<Int32>`, if its items fit.
   A map fits the dictionary ones. The body gets the collection. A .NET union type takes what one of its cases takes.
 - M1-e: **implicit conversion.** This isn't part of fitting, and no type holds more values because of it. Where a value
-  is passed to a parameter, stored in a record field or returned, and doesn't fit, it's converted if C# or .NET would
+  is passed to a parameter, stored in a record field or returned, including through a function held to a `fn` type (P6),
+  and doesn't fit, it's converted if C# or .NET would
   convert it implicitly: a whole number to `Double`, `Single` or `Decimal`, a `Single` to `Double`, and an `op_Implicit`
   of either type. The converted value then has to fit, constraints included. A number with no exact value in the target
   is an error. So is a value that two choices of an `(or ...)` could each convert. Nothing is converted inside a
@@ -230,7 +231,8 @@ given: at every call, every return and every `set!`. From ADR 0002.
   `=`.
 - This enforces little for a type variable. The items of a lazy sequence are checked when they're used.
 - An async function gives a task, so its result is checked as one: it does not fit `(fn [A] Integer)`.
-- A function passed to .NET as a delegate is the same delegate each time, made from how it was first passed.
+- A function passed to .NET as a delegate is the same delegate each time that it's held the same way. A handler that
+  `add!` takes is the same delegate however it's held, made from how it was first added, so that `remove!` finds it.
 - Status: gap. Functions inside a collection are not held. Test: `HeldFunctionTests`.
 
 **P7. Checking runs nothing unsafe.** An editor runs code from a program only if Lispish can tell that it's pure. From
@@ -432,8 +434,8 @@ only a sequence of its length, so its names are the items.
 
 **F5. Calling a function-typed name.** A call of a name that is itself declared `(fn [A] B)`, or `(or (fn [A] B) nil)`,
 gives `B`, as the run holds the function to it (P6). The checker judges the arguments and their number against `A`.
-Nothing is converted, as the run converts nothing for a held function. A function that calls the name with items, such
-as `map`, has the items judged, and not their number.
+What's given is converted as an argument of a parameter is (M1-e). A function that calls the name with items, such as
+`map`, has the items judged, and their number.
 
 - A function from a collection, a `deref` or a `match` isn't held, so what it gives is unknown.
 - `B` that is `Any` or has a type variable is unknown.

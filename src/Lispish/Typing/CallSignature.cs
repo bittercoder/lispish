@@ -275,6 +275,8 @@ public sealed record CallSignature
     internal static bool IsTested(TypeExpr type) => type switch
     {
         WhereType => true,
+        FunctionType f => IsTested(f.Result) || f.Parameters.Any(IsTested) || f.Rest is { } rest && IsTested(rest)
+            || f.Keys is { } keys && IsTested(keys),
         NamedType named => named.Arguments.Any(IsTested),
         UnionType union => union.Choices.Any(IsTested),
         IntersectionType all => all.All.Any(IsTested),
