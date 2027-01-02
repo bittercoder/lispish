@@ -108,7 +108,7 @@ public sealed partial class SignatureHelper(Evaluator evaluator)
     // Whether what is given for the argument being written is converted.
     internal bool Converts(string text, int cursor) =>
         CallAt(text, cursor) is var (way, list) && ValueHelp.ParameterAt(way, text, list, cursor) is { } found
-        && found.Admission is { Converted: true };
+        && found.Admission is { Converted: true, Written: null, Rejects.Count: 0 };
 
     // Who is asked what a function of the text gives, where the editor has no check of its own to ask.
     internal Func<string, string, string?>? Worked { get; init; }

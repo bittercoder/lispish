@@ -77,6 +77,6 @@ internal sealed partial class Server
         // The fields of a record are typed too.
         foreach (var record in forms.OfType<List>().Where(f => f is { IsEmpty: false, First: Symbol { Name: "defrecord" } }))
         foreach (var field in record.Skip(2).Select(BindingList.Items).OfType<List>().SelectMany(fields => fields))
-            if (TypeSyntax.IsAnnotated(field)) Judge(((List)field)[((List)field).Count - 1]);
+            if (TypeSyntax.IsAnnotated(field)) Judge(TypeSyntax.Split((List)field).Type);
     }
 }

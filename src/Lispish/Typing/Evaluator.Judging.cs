@@ -228,7 +228,8 @@ public sealed partial class Evaluator
         var arrives = converts && Arrival(code, declared.Type) is not null;
         if (arrives && declared.Admission is { Converted: false }) return whole();
         if (converts && declared.Admission?.IsRejected(code) == true && (arrives || found is null)) return whole();
-        if (converts && found is null && declared.Admission is { } admission && !admission.Allows(Admission.WayOf(code, declared.Type)))
+        if (converts && found is null && declared.Admission is { } admission
+            && !admission.Allows(Converted(code, declared.Type) != code ? Way.Converted : Admission.WayOf(code, declared.Type)))
             return whole();
         if (found is null || arrives) return null;
         if (found is { Trouble: Trouble.Wrong, Path.Count: 0 }) return whole();
@@ -247,7 +248,10 @@ public sealed partial class Evaluator
     // The type that a literal arrives as, where it is converted and the parameter lets it; null otherwise.
     internal static string? ConvertedTo(SExprBase code, TypeExpr type, Admission admission)
     {
-        if (admission.Accepting(code) is not null)
+        // What a filter function decides is only known as the program runs.
+        var accepting = admission.Accepting(code) is not null;
+        if (!accepting && (admission.Written is not null || admission.IsRejected(code))) return null;
+        if (accepting)
             return Admit.Accepts(code, type) ? null : type.ToString();
         return admission.Converted && !Admit.Accepts(code, type) && Arrival(code, type) is { } arrived
             ? TypeOf(arrived).ToSyntax()

@@ -1,0 +1,7 @@
+error: Bad filter
+  ┌─ filter-rejects-many.lsp:2:32
+  │
+2 │ (defn f [(x :type Any :rejects Id)] x)
+  │                                ^^ this is not the type of any argument
+
+Name the types that values have, such as Integer and Double.

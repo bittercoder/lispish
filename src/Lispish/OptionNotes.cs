@@ -51,8 +51,12 @@ internal static class OptionNotes
         var head = type is List { IsEmpty: false, First: Symbol { Name: "or" } } or ? or.Rest.First : type;
         var name = (head is List { IsEmpty: false } list ? list.First : head) is Symbol symbol ? symbol.Name : null;
         var takes = new System.Collections.Generic.List<string>();
-        if (admission?.Converted != false && name is "Double" or "Decimal")
-            takes.Add(name == "Double" ? "an Integer or a Single" : "an Integer");
+        if (admission is null or { Converted: true, Written: null } && name is "Double" or "Decimal")
+        {
+            var converted = (name == "Double" ? new[] { "Integer", "Single" } : ["Integer"])
+                .Where(from => admission?.Rejects.Any(r => r.Name == from) != true).Select(Inference.Article).ToList();
+            if (converted.Count > 0) takes.Add(string.Join(" or ", converted));
+        }
         if (admission is not null)
             takes.AddRange(admission.Accepts.Select(a => Inference.Article(a.Type.ToString())));
         return takes.Count == 0 ? null : $"Also takes {string.Join(" or ", takes)}, converted";

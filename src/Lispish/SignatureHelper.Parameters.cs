@@ -63,7 +63,7 @@ public sealed partial class SignatureHelper
             2 => "The default is used where the keyword is left out. The description is shown in the doc.",
             _ => head == "defmacro"
                 ? "A list without :type takes its argument apart."
-                : "A value of another type fails as the function is called."
+                : "A value of another type fails as the function is called. After the type, :strict, :filter, :rejects or :accepts narrow or add to what is taken."
         };
         return Bracketed('(', parts, ')', active, parameter.Start, hint) with { Name = head };
     }

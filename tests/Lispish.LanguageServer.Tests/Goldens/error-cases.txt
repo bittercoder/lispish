@@ -786,6 +786,8 @@ strict 1:7-1:11 hint strict: area returns Double, as worked out | Write it, so t
 both 2:7-2:8 error wrong-type: 1 is an Integer, which w does not take | Give a value of another type, or change what w lets in.
 == tests/Lispish.Tests/ErrorCases/filter-rejects-bare.lsp
 both 1:46-1:53 warning bad-form: this is outside the vector | Write it as :rejects [Integer Decimal].
+== tests/Lispish.Tests/ErrorCases/filter-rejects-many.lsp
+strict 2:7-2:8 error strict: what f returns is unknown | Write :returns and a type after its parameters.
 == tests/Lispish.Tests/ErrorCases/filter-rejects-not-type.lsp
 both 1:38-1:41 warning bad-form: this is not a type or a vector of types | Write the types to refuse, as in :rejects Integer.
 == tests/Lispish.Tests/ErrorCases/filter-rejects-sized.lsp
