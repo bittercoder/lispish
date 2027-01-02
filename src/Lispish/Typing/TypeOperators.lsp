@@ -66,6 +66,10 @@
   "A tref that holds a value of the type."
   [ type]
   "(TRef Integer)")
+'(deftype-operator Pid
+  "The pid of a process that runs a server."
+  [ server]
+  "(defserver counter (init [] 0)) (defn f [(c :type (Pid counter))] c)")
 '(deftype-operator Task
   "A .NET task whose result is of the type."
   [ type]

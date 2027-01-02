@@ -144,7 +144,8 @@ internal static partial class Admit
         "Atom" => value is AtomCell atom && (type.Arguments is not [var item] || Accepts(atom.Value, item, passes)),
         "TRef" => value is TRefCell tref && (type.Arguments is not [var item]
             || Accepts(Transaction.Current?.Read(tref) ?? tref.Value, item, passes)),
-        "Pid" => value is PidValue,
+        "Pid" => value is PidValue pid && (type.Arguments is not [ServerType server]
+            || pid.Server is { } runs && server.Definition.IsSame(runs)),
         "Ref" => value is RefValue,
         "Chan" => value is ChanValue,
         "Agent" => value is AgentCell,

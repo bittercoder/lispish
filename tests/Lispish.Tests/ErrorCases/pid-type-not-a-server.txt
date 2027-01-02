@@ -1,0 +1,7 @@
+error: Bad type
+  ┌─ pid-type-not-a-server.lsp:2:28
+  │
+2 │ (defn total [(c :type (Pid Counter))] c)
+  │                            ^^^^^^^ this is not a server
+
+Write the name of a server that defserver defines, as in (Pid counter).

@@ -328,7 +328,25 @@ public sealed partial class Evaluator
             ? MayBeNil(raised, function, declared, given, from)
             : raised == Question.OtherChoice
                 ? OtherChoice(function, declared, given, from)
-                : WrongKnown(function, declared, given, from);
+                : raised == Question.UnknownServer
+                    ? UnknownServer(function, declared, given)
+                    : WrongKnown(function, declared, given, from);
+
+    private static EvalException UnknownServer(string function, DeclaredParameter declared, SExprBase given)
+    {
+        var shown = Blame.ShownWithin(given, 60);
+        var subject = declared.Name == TheResult ? "the result" : declared.Name;
+        var message = $"{function}: {subject} must be {declared.Written}, and which server {shown} runs is unknown until it runs";
+        return new EvalException(message, given.Position)
+        {
+            Explain = _ => new Diagnostic("Unknown server")
+            {
+                Primary = new Label(default, $"which server {shown} runs is unknown until it runs"),
+                Text = message,
+                Hint = $"Check it with (expect {declared.Written} {shown}), or declare it as {declared.Written} where it comes from."
+            }
+        };
+    }
 
     private static EvalException OtherChoice(string function, DeclaredParameter declared, SExprBase given,
         DeclaredParameter from)

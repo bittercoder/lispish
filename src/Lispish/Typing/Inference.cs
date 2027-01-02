@@ -65,6 +65,9 @@ internal interface ITypeSource
     // Whether a name calls a macro of the program's, whose code is not read here.
     bool IsMacro(Symbol head);
 
+    // The server that defserver defines by a name, or null.
+    ServerDefinition? ServerOf(Symbol name);
+
     // What .NET says that a call of a static method gives, or null.
     Inferred? StaticResult(List call);
 
@@ -133,7 +136,7 @@ internal sealed partial class Inference(ITypeSource source)
     // A call that is kept is a task of what the function says it returns. Where the call is a result instead, an async
     // function gives what the task holds, so TypeOf says nothing of it.
     private Inferred? KeptTask(SExprBase value) =>
-        value is List { First: Symbol head } && Awaited(head) is { } held
+        value is List { First: Symbol head } made && (Awaited(head) ?? Replied(made)) is { } held
             ? held with { Type = new NamedType(TypeNames.Task, held.Type), Why = $"{head.Name} returns a task" }
             : null;
 
@@ -259,6 +262,7 @@ internal sealed partial class Inference(ITypeSource source)
                 ? Entry(record, key) ?? Field(key, record, target, call.Position)
                 : null;
         if (call.First is not Symbol head) return null;
+        if (Spawned(head, arguments) is { } spawned) return spawned;
         if (source.Delegates(call) is { Count: > 0 } delegates)
             Generically(head.Name == "new" && arguments[0] is Symbol made ? $"new {made.Name}" : head.Name,
                 ParametersOf(delegates, arguments.Length), null, arguments, call);

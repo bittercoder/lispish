@@ -112,6 +112,13 @@ internal sealed partial class Server
                 return library is null || !server.LibraryClaims ? null : new Callable.Library(library);
             };
             _typeSource.GraphType = (Evaluator.ValueWithoutRunning("Flow") as TypeAliasValue)?.Type;
+            _typeSource.ServerOf = head =>
+                GlobalName(head) is not { } name ? null
+                : Records().GetValueOrDefault(name) is ServerType read ? read.Definition
+                // One that an earlier input of the session defined.
+                : server.Session is { } session && !file.Named(name).Any()
+                  && Evaluator.TypeWithoutRunning(head, session) is ServerType ran ? ran.Definition
+                : null;
             _typeSource.TestOf = head => GlobalName(head) is { } name ? TestOnce(name) : null;
             _typeSource.DotNetCall = call =>
             {

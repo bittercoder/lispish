@@ -278,7 +278,8 @@ internal sealed partial class Inference
             case "await" when parts is [_, var task] && TypeOf(task) is { } held && HeldBy(held.Type, TypeNames.Task) is { } given:
                 result = held with { Type = given, Why = $"{Said(task)} gives {Unify.Show(given)}" };
                 return true;
-            case "await" when parts is [_, List { IsEmpty: false, First: Symbol called }] && Awaited(called) is { } awaited:
+            case "await" when parts is [_, List { IsEmpty: false, First: Symbol called } made]
+                && (Awaited(called) ?? Replied(made)) is { } awaited:
                 result = awaited;
                 return true;
             // Each gives a list of maps that describe what was asked about.

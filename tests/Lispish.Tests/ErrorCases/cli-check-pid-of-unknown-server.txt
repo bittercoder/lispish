@@ -1,0 +1,10 @@
+error: Unknown server
+  ┌─ cli-check-pid-of-unknown-server.lsp:5:48
+  │
+5 │ (defn pass [(c :type Pid)] :returns nil (total c))
+  │                                                ^ which server c runs is unknown until it runs
+
+total: c must be (Pid counter), and which server c runs is unknown until it runs
+
+Check it with (expect (Pid counter) c), or declare it as (Pid counter) where it comes from.
+Checked 1 file: 1 error.

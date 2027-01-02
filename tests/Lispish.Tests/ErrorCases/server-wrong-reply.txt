@@ -1,0 +1,13 @@
+Process #<pid N> crashed:
+error: Wrong reply
+  ┌─ server-wrong-reply.lsp:1:67
+  │
+1 │ (defserver counter (init [] "none") (call :get n :returns Integer (reply n n)))
+  │                                                           ------- the clause says it replies with this
+  │                                                                   ^^^^^^^^^^^ this replies "none"
+
+Reply with a value of the type Integer, or change the clause's :returns.
+
+Called from:
+
+    server-wrong-reply.lsp:1:1, calling a function

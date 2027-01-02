@@ -103,7 +103,8 @@ It knows what `deref` returns for an atom or [agent](atoms.md#agents), if the fi
 doesn't work for an agent created with options such as `:error-handler`.
 
 When you `await` a call to a `defn-async` function, you get the type in its `:returns`. The same is true if you give
-the task a name and `await` it later.
+the task a name and `await` it later. A [`call` to a server](servers.md#typed-replies) works the same way, with the
+`:returns` of the clause that answers it.
 
 The [flow](flows.md) that `flow` or `pipeline` defines has the type `Flow`. You can write that type on a parameter or
 after `:returns`. The parameters of a [`defendpoints`](web-services.md) route have the types that you write for them.

@@ -13,6 +13,9 @@ public sealed record PidValue(long Id) : AtomBase
     // What a pid is the address of. A pid that is kept keeps its process's reason for ending, and no more.
     internal LispishProcess? Target { get; set; }
 
+    // The defserver that the process runs, or null.
+    internal ServerDefinition? Server { get; set; }
+
     public bool Equals(PidValue? other) => other is not null && Id == other.Id;
 
     public override int GetHashCode() => Id.GetHashCode();
@@ -680,7 +683,8 @@ internal sealed class ProcessSystem
         SourcePosition startedAt = default, List? call = null)
     {
         var scheduler = NextScheduler();
-        var pid = new PidValue(Interlocked.Increment(ref _lastId));
+        // Set before the pid is given out, as it may be checked before the process has run.
+        var pid = new PidValue(Interlocked.Increment(ref _lastId)) { Server = Evaluator.ServerOf(function) };
         var process = new LispishProcess(pid, new Mailbox(_evaluator, scheduler)) { Parent = Current?.Pid };
         pid.Target = process;
         process.Mailbox.Owner = process;

@@ -53,6 +53,10 @@ internal sealed partial class Server
 
         bool ITypeSource.IsMacro(Symbol head) => IsMacro(head);
 
+        public Func<Symbol, ServerDefinition?> ServerOf { get; set; } = static _ => null;
+
+        ServerDefinition? ITypeSource.ServerOf(Symbol name) => ServerOf(name);
+
         Inferred? ITypeSource.StaticResult(List call) => StaticResult(call);
 
         Inferred? ITypeSource.Constructed(Symbol written) => Constructed(written);

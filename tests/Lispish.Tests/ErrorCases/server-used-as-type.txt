@@ -1,0 +1,7 @@
+error: Bad type
+  ┌─ server-used-as-type.lsp:2:23
+  │
+2 │ (defn total [(c :type counter)] c)
+  │                       ^^^^^^^ this is a server
+
+Write (Pid counter) for a process that runs it.

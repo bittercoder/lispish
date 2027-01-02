@@ -14,6 +14,8 @@ internal sealed class TypeSamples : IDisposable
         (defprotocol Shown (shown [x]))
         (defmethod shown [(n Int64)] "n")
         (defn of-shown [(x :type Shown)] x)
+        (defserver counter (init [] 0))
+        (defn of-pid [(x :type (Pid counter))] x)
         """;
 
     private readonly Evaluator _evaluator = new();
@@ -36,6 +38,7 @@ internal sealed class TypeSamples : IDisposable
             [typeof(RunRecord)] = () => [_order, _note],
             [typeof(WrittenRecord)] = () => [Written(_order), Written(_note)],
             [typeof(DeclaredUnion)] = () => [_shape],
+            [typeof(ServerType)] = () => [new(((ClosureValue)_evaluator.EvalAll("of-pid")).Types!.Each[0]!.Type is NamedType { Arguments: [var server] } ? server : throw new InvalidOperationException(), [])],
             [typeof(DeclaredProtocol)] = () => [new(((ClosureValue)_evaluator.EvalAll("of-shown")).Types!.Each[0]!.Type, Values("1", "2"))],
             [typeof(TypeVariable)] = Variables,
             [typeof(TupleType)] = () => Many(Tuple),

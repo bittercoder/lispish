@@ -53,7 +53,7 @@ public class TypeSignatureHelpTests
             Assert.StartsWith($"({name} ", entry.Signature);
             Assert.NotEmpty(entry.Doc);
             using var evaluator = new Evaluator();
-            foreach (var form in Parser.ParseAll(entry.Example.StartsWith("(defn", StringComparison.Ordinal)
+            foreach (var form in Parser.ParseAll(entry.Example.StartsWith("(def", StringComparison.Ordinal)
                          ? entry.Example : $"(defn f [(x :type {entry.Example})] x)"))
                 evaluator.Eval(form);
         }
