@@ -39,6 +39,7 @@ public sealed class CheckBuiltInItemsTests
     [InlineData("(let [d (new Dictionary<String,Int32>)] (println (text d.Values)))")]
     [InlineData("(defn f [(xs :type (List Integer))] :returns Integer\n"
                 + "  (loop [left xs n 0] (if (empty? left) n (recur (rest left) (+ n (text (first left)))))))")]
+    [InlineData("(defn f [(x :type (or System.Uri nil))] :returns Integer (text ?x.Host))")]
     public void What_a_run_refuses_is_reported(string source) => Assert.Single(Found(source));
 
     [Theory]
