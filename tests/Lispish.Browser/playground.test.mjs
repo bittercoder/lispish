@@ -684,8 +684,111 @@ describe('the Playground', { timeout: 300_000 }, () => {
 
     test('a name is described where the pointer is on it', async () => {
         await setProgram('(defn square [(n :type Integer)] (* n n))\n(square 2');
+        // The signature card is about the last call, so the name is pointed at where it is defined, which it is not about.
+        await page.getByLabel('Lispish program').blur();
         await pointAt('square 2');
         await shows(page.locator('.lispish-hover-card'), '(defn square [(n :type Integer)]');
+        assert.deepEqual(errors, []);
+    });
+
+    // The card for the name at a piece of the program, once the pointer has rested on it.
+    async function hoverOn(text) {
+        const card = page.locator('.lispish-hover-card');
+        await page.mouse.move(0, 0);
+        await card.waitFor({ state: 'hidden' });
+        await pointAt(text);
+        await card.waitFor();
+        return card;
+    }
+
+    const clear = (a, b) => a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y;
+
+    const filler = count => Array.from({ length: count }, (_, i) => `(def a${i} ${i})\n`).join('');
+
+    test('the hover card opens above the line, and below it at the top of the window', async () => {
+        await setProgram(`${filler(14)}(println (inc 1))\n`);
+        await page.getByLabel('Lispish program').blur();
+        const line = await spotOf('println');
+        let box = await (await hoverOn('println')).boundingBox();
+        assert.ok(box.y + box.height < line.y, `${box.y + box.height} ${line.y}`);
+
+        await setProgram('(println 1)\n' + filler(40));
+        await page.getByLabel('Lispish program').blur();
+        await page.getByLabel('Lispish program').evaluate(e => scrollBy(0, e.getBoundingClientRect().top - 90));
+        const top = await spotOf('println');
+        box = await (await hoverOn('println')).boundingBox();
+        assert.ok(box.y > top.y, `${box.y} ${top.y}`);
+        assert.deepEqual(errors, []);
+    });
+
+    test('the hover card leaves out what the signature card says, and keeps clear of it', async () => {
+        const program = page.getByLabel('Lispish program');
+        const signatureCard = page.locator('.lispish-signature-card:visible');
+        await setProgram(`${filler(6)}(defn doubled [xs] (map inc xs))\n`);
+        await hoverOn('defn'); // so that the runtime is there to be asked about the call
+        await program.evaluate(e => {
+            const at = e.value.indexOf('inc xs');
+            e.focus();
+            e.setSelectionRange(at, at);
+        });
+        await program.press('Shift');
+        await shows(signatureCard, 'map');
+
+        await page.mouse.move(0, 0);
+        await pointAt('map');
+        await page.waitForTimeout(1000);
+        assert.equal(await page.locator('.lispish-hover-card').isVisible(), false);
+
+        const card = await hoverOn('defn');
+        const box = await card.boundingBox();
+        for (const popup of ['.lispish-signature-panel:visible', '.lispish-signature-card:visible']) {
+            assert.ok(clear(box, await page.locator(popup).boundingBox()), popup);
+        }
+
+        await program.press('F1');
+        await card.waitFor();
+        assert.deepEqual(errors, []);
+    });
+
+    test('a problem is shown while the suggestion list is open, without the description', async () => {
+        const program = page.getByLabel('Lispish program');
+        await setProgram('(println totl)\n');
+        await page.locator('.lispish-problem-mark').filter({ hasText: 'totl' }).waitFor();
+        await program.press('ControlOrMeta+End');
+        await program.pressSequentially('(ma');
+        await page.locator('.lispish-suggestions:visible').waitFor();
+        const card = await hoverOn('totl');
+        await shows(card, 'totl');
+        assert.equal(await card.locator('.lispish-hover-doc').count(), 0);
+        assert.deepEqual(errors, []);
+    });
+
+    test('a problem that says how the name is called is shown without the description, until F1', async () => {
+        const program = page.getByLabel('Lispish program');
+        await setProgram(`(defn f [x] x)\n(f 1 2)\n`);
+        await page.locator('.lispish-problem-mark').first().waitFor();
+        await program.blur();
+        const card = await hoverOn('f 1 2');
+        await shows(card, '(f x)');
+        assert.equal(await card.locator('.lispish-hover-doc').count(), 0);
+
+        await program.evaluate(e => {
+            const at = e.value.indexOf('f 1 2');
+            e.focus();
+            e.setSelectionRange(at, at);
+        });
+        await program.press('F1');
+        await card.locator('.lispish-hover-doc').waitFor();
+        assert.deepEqual(errors, []);
+    });
+
+    test('pressing the mouse in the program closes the hover card', async () => {
+        await setProgram('(println 1)\n');
+        await page.getByLabel('Lispish program').blur();
+        const card = await hoverOn('println');
+        await page.mouse.down();
+        await card.waitFor({ state: 'hidden' });
+        await page.mouse.up();
         assert.deepEqual(errors, []);
     });
 

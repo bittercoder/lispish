@@ -21,9 +21,12 @@ export function coded(highlight, tag, cls, source) {
     return made;
 }
 
+// A type's signature adds its bounds to what the panel writes, so its card keeps it.
+const keepsSignature = new Set(['type', 'built-in-type', 'record-type', 'constraint']);
+
 /**
  * The nodes of the doc card. highlight is the runtime's, so that code has the colours that it has in the editor. With
- * said, how the name is written is shown beside the card, and is left out of it.
+ * said, how the name is written is shown beside the card, and is left out of it unless the name is a type's or a constraint's.
  */
 export function docCardOf(name, { signature, kind, doc, example, line, retired, types }, highlight, { said = false } = {}) {
     const code = (tag, cls, source) => coded(highlight, tag, cls, source);
@@ -53,7 +56,7 @@ export function docCardOf(name, { signature, kind, doc, example, line, retired, 
         // With no example to label, the line is said of the definition.
         ...line && !example ? [element('div', 'lispish-doc-card-example-label', `Defined on line ${line}`)] : [],
         // One that is written in several ways may have more to say than the panel does.
-        ...signature && (!said || signature.includes(') or (')) ? [code('pre', 'lispish-doc-card-signature', signature)] : [],
+        ...signature && (!said || keepsSignature.has(kind) || signature.includes(') or (')) ? [code('pre', 'lispish-doc-card-signature', signature)] : [],
         ...rest.map(paragraph => prose('lispish-doc-card-details', paragraph)),
         ...types ? [prose('lispish-doc-card-details', types)] : [],
         ...example ? [element('div', 'lispish-doc-card-example-label', line ? `Declared on line ${line}` : 'Example'), code('pre', 'lispish-doc-card-example', example)] : [],
