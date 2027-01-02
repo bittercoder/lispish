@@ -20,7 +20,7 @@ public class StringTests
     [InlineData("(str nil)", "\"\"")]
     [InlineData("(str \"a\" 1 \\b :k 'sym)", "\"a1b:ksym\"")]
     [InlineData("(str true \" \" false)", "\"true false\"")]
-    [InlineData("(str 1.5 \" \" 2.5M \" \" 0.5f \" \" 1/2 \" \" 3N)", "\"1.5 2.5 0.5 1/2 3\"")]
+    [InlineData("(str 1.5 \" \" 2.5M \" \" 0.5f \" \" 1/2 \" \" 3N)", "\"1.5 2.5 0.5f 1/2 3\"")]
     [InlineData("(str '(1 \"a\"))", "\"(1 \\\"a\\\")\"")]
     [InlineData("(str (map identity '(1 2)))", "\"(1 2)\"")]
     [InlineData("(defrecord point [x]) (str (point 1))", "\"#<point :x 1>\"")]

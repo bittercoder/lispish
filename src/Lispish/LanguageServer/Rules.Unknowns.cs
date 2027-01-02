@@ -125,6 +125,8 @@ internal sealed partial class Server
                 "do" or "let" or "when" or "unless" => [form.Last()],
                 "if" => form.Skip(2),
                 "cond" => form.Skip(1).Where((_, i) => i % 2 == 1),
+                // After the value come pairs, and case may end in a result of its own.
+                "match" or "case" => form.Skip(2).Where((_, i) => i % 2 == 1 || i == form.Count - 3),
                 "try" => form.Skip(1).Select(c => c is List { First: Symbol { Name: "catch" } } handler ? handler.Last() : c),
                 _ => []
             };
