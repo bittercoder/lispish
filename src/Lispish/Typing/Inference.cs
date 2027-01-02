@@ -691,7 +691,9 @@ internal sealed partial class Inference(ITypeSource source)
         var type_ = bindings.Apply(result);
         if (type_.Equals(TypeExpr.Any)) return null;
         var from = OriginIn(result, bindings);
-        return new(type_, from?.Why ?? $"{name} gives {Unify.Show(type_)}", from?.At ?? default);
+        // What is taken from a union that the program declared is still the program's.
+        return new(type_, from?.Why ?? $"{name} gives {Unify.Show(type_)}", from?.At ?? default)
+            { OwnChoices = from is { OwnChoices: true, Type: UnionType } };
     }
 
     private static Inferred? OriginIn(TypeExpr type, Bindings bindings) => type switch

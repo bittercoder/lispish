@@ -30,4 +30,22 @@ public sealed class InferredResultTests
     [InlineData("(defn f [(n :type Integer)] :returns String (need (case n 0 0 (raise-error \"no\"))))")]
     public void A_case_of_a_wrong_value_is_reported(string source) =>
         Assert.Equal("wrong-type", Assert.Single(Found(source)).Code);
+
+    private const string Items = "(defn f [(v :type (Vector (or String Integer)))] :returns String ";
+
+    [Theory]
+    [InlineData("(need (first v)))")]
+    [InlineData("(need (second v)))")]
+    [InlineData("(need (last v)))")]
+    [InlineData("(let [x (first v)] (need x)))")]
+    [InlineData("(need (first (reverse v))))")]
+    public void An_item_of_a_declared_union_may_be_another_type(string body) =>
+        Assert.Equal("other-case", Assert.Single(Found(Items + body)).Code);
+
+    [Theory]
+    [InlineData("(let [x (first v)] (if (string? x) (need x) \"\")))")]
+    [InlineData("(need (first [\"a\" 1])))")]
+    [InlineData("(need (first [\"a\"])))")]
+    public void An_item_that_is_tested_or_undeclared_is_not_asked_about(string body) =>
+        Assert.DoesNotContain(Found(Items + body), f => f.Code == "other-case");
 }
