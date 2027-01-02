@@ -54,7 +54,7 @@ internal sealed partial class Server
             var at = Index.Offset(form);
             var end = Index.Offset(last.Position);
             if (Context.Servers.Holds(new TextRange(at, at)) || Thrown.Holds(new TextRange(end, end))
-                || isAsync && Inference.GivesTask(last) || !IsUnknown(last, out var declaration, out var held))
+                || isAsync && GivesTaskSomewhere(last) || !IsUnknown(last, out var declaration, out var held))
                 return;
 
             // What is not known inside it has been reported, and is likely why.
@@ -95,6 +95,22 @@ internal sealed partial class Server
                     : "Check it with expect.",
                 Fixes = fixes
             }, last.Position, Error);
+        }
+
+        // An async function gives what the task holds, whichever of its last forms gives the task.
+        private bool GivesTaskSomewhere(SExprBase code)
+        {
+            if (Inference.GivesTask(code)) return true;
+            if (code is not List { Count: > 1, First: Symbol head } form || !TypeSource.IsLanguage(head)) return false;
+            var tails = head.Name switch
+            {
+                "do" or "let" or "when" or "unless" => [form.Last()],
+                "if" => form.Skip(2),
+                "cond" => form.Skip(1).Where((_, i) => i % 2 == 1),
+                "try" => form.Skip(1).Select(c => c is List { First: Symbol { Name: "catch" } } handler ? handler.Last() : c),
+                _ => []
+            };
+            return tails.Any(GivesTaskSomewhere);
         }
 
         // Whether nothing says what a value is, where the file could.

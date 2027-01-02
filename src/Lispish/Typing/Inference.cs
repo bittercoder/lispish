@@ -22,6 +22,9 @@ internal sealed record Inferred(TypeExpr Type, string? Why = null, SourcePositio
         : Holding is var (count, type) && ReferenceEquals(type, Type) ? count
         : 0;
 
+    // How many items each item of a written collection has at least.
+    public int ItemsAtLeast { get; init; }
+
     // The map that was written, for as long as the value is that map: a copy with another type is another value.
     public (MapValue Map, TypeExpr Type)? Literal { get; init; }
 
@@ -202,9 +205,11 @@ internal sealed partial class Inference(ITypeSource source)
                 Symbol symbol => Refine(symbol, source.Declared(symbol) ?? (source.BindingOf(symbol) is { } at ? OfBinding(at) : null)),
                 VectorValue vector => Counted(Items("Vector", vector.Items), vector.Items.Length),
                 // In an order of their own, which a set's items and a map's entries have none of from one run to the next.
-                SetValue set => Items("Set", set.Items.OrderBy(item => item.ToSyntax(), StringComparer.Ordinal)),
-                MapValue map => Map(map),
-                List { IsEmpty: false } call => Called(call, "list") is { } listed ? Counted(Call(call), listed.Length - 1) : Call(call),
+                SetValue set => Counted(Items("Set", set.Items.OrderBy(item => item.ToSyntax(), StringComparer.Ordinal)), set.Items.Count),
+                MapValue map => Counted(Map(map), map.Items.Count),
+                List { IsEmpty: false } call => Called(code, "list") is { } listed ? Counted(Call(call), listed.Length - 1)
+                    : Called(code, "quote") is [_, List quoted] ? Counted(Call(call), quoted.Count)
+                    : Call(call),
                 _ => null
             };
         }
@@ -232,14 +237,17 @@ internal sealed partial class Inference(ITypeSource source)
     {
         TypeExpr? joined = null;
         Inferred? first = null;
+        var shortest = int.MaxValue;
         foreach (var item in items)
         {
             if ((typeOf ?? TypeOf)(item) is not { } found) return new(new NamedType(container, TypeExpr.Any));
             first ??= found;
+            shortest = Math.Min(shortest, found.AtLeast);
             joined = joined is null ? found.Type : Unify.Join(joined, found.Type);
         }
 
-        return new(new NamedType(container, joined ?? TypeExpr.Any), first?.Why, first?.At ?? default);
+        return new(new NamedType(container, joined ?? TypeExpr.Any), first?.Why, first?.At ?? default)
+            { ItemsAtLeast = joined is null ? 0 : shortest };
     }
 
     // A quoted value is the data as written: a name in it is a symbol and a list is not a call.

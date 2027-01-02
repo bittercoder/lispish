@@ -254,6 +254,10 @@ internal sealed partial class Inference
                 // Where no clause fits, it throws.
                 result = Joined(MatchClauses(call).Select(c => c.Result));
                 return true;
+            // Gives back what it was given to work on.
+            case "doto" when parts.Length > 1:
+                result = TypeOf(parts[1]);
+                return result is not null;
             case "lazy-seq":
                 result = new(new NamedType("LazySeq", TypeExpr.Any));
                 return true;
@@ -489,15 +493,17 @@ internal sealed partial class Inference
             : null;
     }
 
-    // The type of each item that walking a value gives, or of the item at a place.
     // A name at a place that a sequence may not reach is nil there.
     private static Inferred? ItemOrNil(Inferred whole, int at) =>
         ItemOf(whole, at) is not { } item || at < whole.AtLeast
             ? ItemOf(whole, at)
             : LookedUpNil(item with { Type = TypeSubstitution.Union(item.Type, TypeExpr.Nil) });
 
+    // The type of each item that walking a value gives, or of the item at a place.
     public static Inferred? ItemOf(Inferred whole, int at = 0) =>
         NotNil(whole.Type) is TupleType tuple
             ? at < tuple.Items.Count ? whole with { Type = tuple.Items[at] } : null
-            : ItemsOf(whole.Type, "Seq") is { } item && !item.Equals(TypeExpr.Any) ? whole with { Type = item } : null;
+            : ItemsOf(whole.Type, "Seq") is { } item && !item.Equals(TypeExpr.Any)
+                ? whole with { Type = item, Holding = (whole.ItemsAtLeast, item) }
+                : null;
 }

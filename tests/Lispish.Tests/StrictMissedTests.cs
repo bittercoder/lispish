@@ -82,4 +82,13 @@ public sealed class StrictMissedTests
     [InlineData("(defn-async g [] :returns Integer 1)\n(defn-async f [] :returns Integer (await (g)))")]
     [InlineData("(defn f [] :returns Integer (throw (new System.Exception \"no\")))")]
     public void A_result_that_is_not_in_doubt_is_not_reported(string source) => Assert.Empty(Found(source));
+
+    [Theory]
+    [InlineData("(defn f [] :returns Integer (let [[[a] b] [[\"x\"] [\"y\"]]] (text a)))")]
+    [InlineData("(defn f [] :returns nil (doseq [[k v] [[\"a\" \"b\"]]] (text v)))")]
+    [InlineData("(defn f [] :returns Integer (text (reduce str #{\"a\"})))")]
+    [InlineData("(defn f [] :returns Integer (text (reduce str '(\"a\"))))")]
+    [InlineData("(defn f [] :returns System.Text.StringBuilder (doto (new System.Text.StringBuilder) (.Append \"a\")))")]
+    [InlineData("(defn-async g [] :returns Integer 1)\n(defn-async f [] :returns Integer (do (println \"x\") (await (g))))")]
+    public void Written_data_and_what_doto_gives_are_not_in_doubt(string source) => Assert.Empty(Found(source));
 }
