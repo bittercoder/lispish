@@ -184,6 +184,7 @@ internal sealed class CrossFile(Workspace workspace)
         void Visit(FileInfo exporter, string name, bool editable)
         {
             if (!visited.Add((exporter.Uri, name))) return;
+            if (exporter.ModuleName is null) VisitLoaded(exporter, name, editable);
             foreach (var (file, require) in workspace.Importers(exporter))
             {
                 if (require.IsLoad && exporter.ModuleName is not null) continue;
@@ -217,6 +218,19 @@ internal sealed class CrossFile(Workspace workspace)
                     if (prefix is not null)
                         foreach (var o in resolver.Globals($"{prefix}/{name}"))
                             Add(file, new TextRange(o.Range.Start + prefix.Length + 1, o.Range.End), false, editable);
+            }
+        }
+
+        // A file that is loaded shares the names of the file that loads it.
+        void VisitLoaded(FileInfo loader, string name, bool editable)
+        {
+            foreach (var require in loader.Requires.Where(r => r.IsLoad))
+            {
+                if (workspace.Resolve(loader, require) is not { ModuleName: null } loaded || Defines(loaded, name)
+                    || SymbolResolver.TryCreate(loaded.Text, workspace.Forms(), ImportedAliases(loaded).Keys) is not { } resolver)
+                    continue;
+                foreach (var o in resolver.Globals(name)) Add(loaded, o.Range, false, editable);
+                Visit(loaded, name, editable);
             }
         }
 

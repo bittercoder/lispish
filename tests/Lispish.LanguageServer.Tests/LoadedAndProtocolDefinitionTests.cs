@@ -69,4 +69,24 @@ public class LoadedAndProtocolDefinitionTests
         Assert.NotNull(found);
         Assert.EndsWith("main.lsp", (string)found["uri"]!);
     }
+
+    [Theory]
+    [InlineData("part.lsp", 0, 2)]
+    [InlineData("main.lsp", 0, 7)]
+    public void Rename_and_references_follow_a_loaders_name(string file, int line, int character)
+    {
+        using var ws = new TempWorkspace(
+            ("main.lsp", "(defn area [] 1)\n(load \"part.lsp\")\n"), ("part.lsp", "(area)\n"));
+        using var client = Start(ws, file);
+
+        var asked = At(ws, file, line, character);
+        asked["context"] = new JsonObject { ["includeDeclaration"] = true };
+        var found = client.Request("textDocument/references", asked)["result"]!.AsArray();
+        var rename = At(ws, file, line, character);
+        rename["newName"] = "size";
+        var changes = client.Request("textDocument/rename", rename)["result"]!["changes"]!.AsObject();
+
+        Assert.Equal(2, found.Count);
+        Assert.Equal(2, changes.Count);
+    }
 }
