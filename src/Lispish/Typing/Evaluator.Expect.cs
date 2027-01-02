@@ -13,7 +13,7 @@ public sealed partial class Evaluator
         var declared = read is null ? null : read.Declared ??= Declare(TheValue, type, asked, type) with { At = default };
         var value = Eval(written, env);
         // What a lazy sequence holds is checked as it is used, which only TryAdmit sets up.
-        if (LazyItemsOf(asked) is null && RunsNoTest(value, asked) && !HoldsCell(asked)
+        if (!ChecksItems(asked) && RunsNoTest(value, asked) && !HoldsCell(asked)
             && !HoldsFunction(asked)
             && Admit.Accepts(value, asked))
             return Converted(value, asked);
@@ -108,52 +108,161 @@ public sealed partial class Evaluator
         static SExprBase AsData(TypeExpr type) => Parser.ParseAll(type.ToString())[0];
     }
 
+    // How a wrapper of a lazy sequence was made, where its items' type does not say it all: Scope is where the tests in
+    // the type were run. Source is what was wrapped for a choice of sequence types, which another wrapper replaces.
+    private sealed record LazyMark(TypeExpr Type, Environment Scope, ISequence? Source = null);
+
     // A lazy sequence is wrapped so that each item is checked as it is used, and only the once: what is left of a
     // wrapped one is wrapped already.
     private SExprBase Checking(string name, DeclaredParameter declared, SExprBase value, Environment scope, SourcePosition at)
     {
-        if (LazyItemsOf(declared.Type) is not { } item
+        var item = LazyItemsOf(declared.Type);
+        if (item is null && Mismatch.Held(declared.Type) is not UnionType
             || value is not ISequence sequence
             // A marked cell is of a sequence that has no lazy end, so it is not walked to look for one.
             // A mark says that an item fits, not that a function among them has been held.
-            || !HoldsFunction(item) && value is ConsSequence { Checked: TypeExpr marked } && Remembered.Covers(marked, item)
-            || Remembered.LazyEnd(sequence) is not { } lazy || IsCheckedFor(lazy, item))
+            || item is not null && !HoldsFunction(item) && value is ConsSequence { Checked: TypeExpr marked }
+            && Remembered.Covers(marked, item)
+            || Remembered.LazyEnd(sequence) is not { } lazy)
             return value;
 
         // Apart, so that a check of what is not lazy allocates nothing for it.
-        return CheckedAsUsed(name, declared, item, sequence, value.Position, scope, at);
+        return item is not null
+            ? IsCheckedFor(lazy, item, scope)
+                ? value
+                : CheckedAsUsed(name, declared, [item], sequence, value.Position, scope, at)
+            : CheckedAsOneChoice(name, declared, sequence, lazy, value, scope, at);
+    }
+
+    private SExprBase CheckedAsOneChoice(string name, DeclaredParameter declared, ISequence sequence, LazySeq lazy,
+        SExprBase value, Environment scope, SourcePosition at)
+    {
+        var union = (UnionType)Mismatch.Held(declared.Type);
+        return ItemChoicesOf(union, lazy) is not { } items || IsWrappedFor(lazy, union, scope)
+            ? value
+            : CheckedAsUsed(name, declared, items, sequence, value.Position, scope, at);
     }
 
     // What each item of a lazy sequence is to be, which is checked as the item is used.
     private static TypeExpr? LazyItemsOf(TypeExpr type) =>
         Mismatch.Held(type) is NamedType { Name: "Seq" or "LazySeq", Arguments: [var item] } ? item : null;
 
-    private static bool IsCheckedFor(LazySeq sequence, TypeExpr item) =>
-        sequence.Checked is TypeExpr mark && (HoldsFunction(item) ? mark.Equals(item) : Remembered.Covers(mark, item));
-
-    private LazySeq CheckedAsUsed(string name, DeclaredParameter declared, TypeExpr item, ISequence sequence,
-        SourcePosition position, Environment scope, SourcePosition at)
+    // The item types of the choices of sequence, or null where another choice takes a lazy sequence whatever it holds.
+    private static List<TypeExpr>? ItemChoicesOf(UnionType union, LazySeq lazy)
     {
-        return Wrapped(sequence, 0);
+        System.Collections.Generic.List<TypeExpr>? items = null;
+        foreach (var choice in union.Choices)
+            if (LazyItemsOf(choice) is { } item)
+                (items ??= []).Add(item);
+            else if (Admit.Accepts(lazy, choice))
+                return null;
+        return items;
+    }
 
-        // What a recursive producer gives may be checked already, and another layer would make walking it quadratic.
-        ISequence Next(ISequence rest, int index) => rest is LazySeq lazy && IsCheckedFor(lazy, item) ? lazy : Wrapped(rest, index);
+    private static bool ChecksItems(TypeExpr type) =>
+        LazyItemsOf(type) is not null
+        || Mismatch.Held(type) is UnionType union && union.Choices.Any(c => LazyItemsOf(c) is not null);
 
-        LazySeq Wrapped(ISequence rest, int index) => new(() =>
+    private static bool IsCheckedFor(LazySeq sequence, TypeExpr item, Environment scope) => sequence.Checked switch
+    {
+        TypeExpr mark => HoldsFunction(item) ? mark.Equals(item) : Remembered.Covers(mark, item),
+        LazyMark { Source: null } mark => (HoldsFunction(item) ? mark.Type.Equals(item) : Remembered.Covers(mark.Type, item))
+                                          && TestsReadTheSame(item, mark.Scope, scope),
+        _ => false
+    };
+
+    private static bool IsWrappedFor(LazySeq sequence, UnionType union, Environment scope) =>
+        sequence.Checked is LazyMark { Source: not null } mark && ReferenceEquals(mark.Type, union)
+                                                           && TestsReadTheSame(union, mark.Scope, scope);
+
+    private static System.Collections.Generic.List<SExprBase>? TestsIn(TypeExpr type)
+    {
+        System.Collections.Generic.List<SExprBase>? tests = null;
+        Find(type);
+        return tests;
+
+        bool Find(TypeExpr part)
+        {
+            if (part is WhereType where) (tests ??= []).Add(where.Test);
+            if (part is not FunctionType function) return AnyPart(part, Find);
+            foreach (var parameter in function.Parameters) Find(parameter);
+            if (function.Rest is { } rest) Find(rest);
+            if (function.Keys is { } keys) Find(keys);
+            return Find(function.Result);
+        }
+    }
+
+    // Whether each name that a test in the type reads is the same value from both scopes. A recursive function binds
+    // its parameters again at every step, and wrapping at every step would nest without end.
+    private static bool TestsReadTheSame(TypeExpr type, Environment one, Environment other) =>
+        ReferenceEquals(one, other) || TestsIn(type) is not { } tests || tests.All(test => ReadsTheSame(test, one, other));
+
+    private static bool ReadsTheSame(SExprBase form, Environment one, Environment other) => form switch
+    {
+        Symbol symbol => one.TryLookup(symbol, out var first) == other.TryLookup(symbol, out var second)
+                         && Equals(first, second),
+        MapValue map => map.Items.All(e => ReadsTheSame(e.Key, one, other) && ReadsTheSame(e.Value, one, other)),
+        VectorValue vector => vector.Items.All(item => ReadsTheSame(item, one, other)),
+        SetValue set => set.Items.All(item => ReadsTheSame(item, one, other)),
+        ISequence sequence and (List or ConsSequence) => Remembered.IsMade(sequence) && AllReadTheSame(sequence, one, other),
+        _ => true
+    };
+
+    private static bool AllReadTheSame(ISequence sequence, Environment one, Environment other)
+    {
+        while (sequence.TryUncons(out var first, out var rest))
+        {
+            if (!ReadsTheSame(first, one, other)) return false;
+            sequence = rest;
+        }
+
+        return true;
+    }
+
+    private LazySeq CheckedAsUsed(string name, DeclaredParameter declared, IReadOnlyList<TypeExpr> choices,
+        ISequence sequence, SourcePosition position, Environment scope, SourcePosition at)
+    {
+        var union = choices.Count > 1 || LazyItemsOf(declared.Type) is null ? (UnionType)Mismatch.Held(declared.Type) : null;
+        var tested = TestsIn((TypeExpr?)union ?? choices[0]) is not null;
+        return Wrapped(sequence, 0, choices);
+
+        // What a recursive producer gives may be checked already, and another layer would make walking it quadratic. A
+        // wrapper for a choice may yet turn out to be of another one, so what it wraps is wrapped instead.
+        ISequence Next(ISequence rest, int index, IReadOnlyList<TypeExpr> left)
+        {
+            if (rest is not LazySeq lazy) return Wrapped(rest, index, left);
+            if (union is null) return IsCheckedFor(lazy, left[0], scope) ? lazy : Wrapped(rest, index, left);
+            return Wrapped(IsWrappedFor(lazy, union, scope) ? ((LazyMark)lazy.Checked!).Source! : rest, index, left);
+        }
+
+        LazySeq Wrapped(ISequence rest, int index, IReadOnlyList<TypeExpr> left) => new(() =>
         {
             if (!rest.TryUncons(out var first, out var next)) return List.Empty;
+            var still = left;
+            if (left.Count > 1)
+            {
+                var fitting = left.Where(choice => Fits(first, choice, scope, at)).ToArray();
+                if (fitting.Length > 0) still = fitting;
+            }
+
+            var item = still.Count == 1 ? still[0] : new UnionType([.. still]);
             if (Fits(first, item, scope, at) && Claim(first, item, declared, scope, at))
             {
                 var sized = Sizes.Apply(first, item);
                 return new ConsSequence(
                     declared.FoundBy is null ? HoldItem(name, declared, "an item", sized, item, scope) : sized,
-                    Next(next, index + 1));
+                    Next(next, index + 1, still));
             }
 
             var wrong = Admit.FirstRefusal(first, item, written: false, Passes(scope, at))
                         ?? new Mismatch(Trouble.Wrong, [], first, item);
             throw Inside(name, declared.Name, declared, wrong with { Path = [new PathStep(index), .. wrong.Path] }, at,
                 pointsAtIt: false);
-        }, position) { Checked = item };
+        }, position)
+        {
+            Checked = union is not null ? new LazyMark(union, scope, rest)
+                : tested ? new LazyMark(left[0], scope)
+                : left[0]
+        };
     }
 }

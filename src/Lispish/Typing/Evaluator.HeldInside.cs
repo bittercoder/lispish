@@ -51,7 +51,7 @@ public sealed partial class Evaluator
         switch (value, type)
         {
             case (ISequence sequence, _) when LazyItemsOf(type) is { } lazyItem
-                && Remembered.LazyEnd(sequence) is { } lazy && !IsCheckedFor(lazy, lazyItem):
+                && Remembered.LazyEnd(sequence) is { } lazy && !IsCheckedFor(lazy, lazyItem, scope):
                 return Checking(holder, declared with { Type = type, Written = type.ToString() }, value, scope, default);
             case (_, BoundedType bounded):
                 return HoldInside(holder, declared, value, bounded.Type, scope);

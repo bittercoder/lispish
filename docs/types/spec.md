@@ -334,7 +334,9 @@ empty collection fits, which is reported as a No is (M4, P2-a).
   call is refused before it keeps either. The same goes for what `expect`, `def`, `set!` or a result is given. Tests:
   `KeptContainerClaimTests`, `HeldFunctionTests`, `HeldValueGapTests`.
 - A lazy sequence of containers claims them as it makes them, wherever it is in the declared type. One inside a value
-  that a choice of two sequence types takes is neither checked nor claimed. Status: gap.
+  that a choice of two sequence types takes, as in `(Vector (or (LazySeq (Atom Integer)) (LazySeq (Atom String))))`, is
+  neither checked nor claimed. Status: gap. A lazy sequence that is the value itself has each item held to the choices
+  that the items before it fit. Tests: `HeldValueGapTests`.
 
 **R6. Tuples.** No if the lengths differ or any place is No. Yes if every place is Yes.
 

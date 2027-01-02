@@ -68,6 +68,11 @@ public class HeldValueGapTests
     public void AChoiceOfLazySequencesHasItemsOfOneChoice(string call) =>
         Assert.Contains("item", Refused(Either + call).Message);
 
+    [Fact]
+    public void ARecordsLazySequenceHasItsItemsChecked() =>
+        Assert.Contains("item 2", Refused(
+            "(defrecord R [(xs :type (LazySeq Integer))]) (vec (:xs (R (map identity [1 \"a\"]))))").Message);
+
     [Theory]
     [InlineData("(f (map identity [1 2]))", "[1 2]")]
     [InlineData("(f (map identity [\"a\"]))", "[\"a\"]")]
