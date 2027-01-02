@@ -30,7 +30,7 @@ strict 9:7-9:16 hint strict: print-all returns (LazySeq String), as worked out |
 strict 9:7-9:12 hint strict: label returns String, as worked out | Write it, so that it is checked and stays so.
 == examples/playground/174-types-converted-arguments.lsp
 strict 6:7-6:11 hint strict: half returns Number, as worked out | Write it, so that it is checked and stays so.
-strict 9:7-9:11 hint strict: wait returns Double, as worked out | Write it, so that it is checked and stays so.
+strict 8:7-8:11 hint strict: wait returns Double, as worked out | Write it, so that it is checked and stays so.
 == examples/playground/201-column-types.lsp
 strict 11:7-11:12 hint strict: total returns (Frame {:units Int64}), as worked out | Write it, so that it is checked and stays so.
 == examples/playground/420-channels.lsp

@@ -2,7 +2,7 @@ namespace Lispish;
 
 // The sized integers: which values have a size, the size that a declared type or a cast gives, and their ranges.
 // A UInt64 has none, as its values do not all fit in the long that holds a sized one.
-internal static class Sizes
+internal static partial class Sizes
 {
     internal static IntSize Of(SExprBase value) => value switch
     {
@@ -15,6 +15,8 @@ internal static class Sizes
 
     internal static bool IsSigned(IntSize size) =>
         size is IntSize.SByte or IntSize.Int16 or IntSize.Int32 or IntSize.Int64;
+
+    internal static IntSize Of(Type type) => Named(type.FullName ?? "");
 
     private static (long Min, long Max) Range(IntSize size) => size switch
     {
@@ -42,7 +44,7 @@ internal static class Sizes
     {
         var (min, max) = Range(size);
         if (value < min || value > max) throw Overflow(value, size, name);
-        return asByte ? new ByteValue((byte)value) : new IntValue((long)value) { Size = size };
+        return asByte ? Numbers.Byte((byte)value) : new IntValue((long)value) { Size = size };
     }
 
     private static EvalException Overflow(Int128 value, IntSize size, string name)
@@ -50,9 +52,10 @@ internal static class Sizes
         var (min, max) = Range(size);
         var article = IsSigned(size) ? "an" : "a";
         var type = size.ToString();
-        var remedy = name == "+" && size == IntSize.Byte
-            ? "To total many bytes, start from an Integer, as in (reduce + 0 bytes)."
-            : "An Integer has no range. Make one of them an Integer first, as in (+ a 0).";
+        var remedy = name != "+" ? "An Integer has no range. Make one of them an Integer first, as in (+ a 0)."
+            : size == IntSize.Byte ? "To total many bytes, start from an Integer, as in (reduce + 0 bytes)."
+            : "An Integer has no range. Start a total from one, as in (reduce + 0 xs), or make one number an Integer "
+              + "first, as in (+ a 0).";
         return new EvalException($"{name}: {value} does not fit in {article} {type}", default)
         {
             Explain = _ => new Diagnostic("Integer overflow")
@@ -64,15 +67,15 @@ internal static class Sizes
         };
     }
 
-    private static IntSize Named(string name) => name switch
+    internal static IntSize Named(string name) => name switch
     {
-        "SByte" or "System.SByte" => IntSize.SByte,
-        "Byte" or "System.Byte" => IntSize.Byte,
-        "Int16" or "System.Int16" => IntSize.Int16,
-        "UInt16" or "System.UInt16" => IntSize.UInt16,
-        "Int32" or "System.Int32" => IntSize.Int32,
-        "UInt32" or "System.UInt32" => IntSize.UInt32,
-        "Int64" or "System.Int64" => IntSize.Int64,
+        "SByte" or "System.SByte" or "sbyte" => IntSize.SByte,
+        "Byte" or "System.Byte" or "byte" => IntSize.Byte,
+        "Int16" or "System.Int16" or "short" => IntSize.Int16,
+        "UInt16" or "System.UInt16" or "ushort" => IntSize.UInt16,
+        "Int32" or "System.Int32" or "int" => IntSize.Int32,
+        "UInt32" or "System.UInt32" or "uint" => IntSize.UInt32,
+        "Int64" or "System.Int64" or "long" => IntSize.Int64,
         _ => IntSize.None
     };
 
@@ -97,20 +100,7 @@ internal static class Sizes
             case NamedType { Arguments.Count: 0 } named: return Sized(value, Named(named.Name));
             case BoundedType bounded: return Declared(value, bounded.Type);
             case WhereType where: return Declared(value, where.Type);
-            case UnionType union:
-            {
-                TypeExpr? only = null;
-                // Indexed, as an enumerator would be allocated at every call.
-                for (var i = 0; i < union.Choices.Count; i++)
-                {
-                    var choice = union.Choices[i];
-                    if (!Admit.Accepts(value, choice, static (_, _) => true)) continue;
-                    if (only is not null) return value;
-                    only = choice;
-                }
-
-                return only is null ? value : Declared(value, only);
-            }
+            case UnionType union: return Only(value, union) is { } only ? Declared(value, only) : value;
             default: return value;
         }
     }

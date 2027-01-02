@@ -16,7 +16,8 @@ internal sealed partial class Server
             Imported = ImportedAliases(uri),
             Elsewhere = (name, at) => ImportedFunction(uri, name, at),
             Worked = (written, name) => ResultWorked(uri, written, name),
-            RequiredConstraints = () => RequiredConstraints(uri)
+            RequiredConstraints = () => RequiredConstraints(uri),
+            RequiredConversions = () => RequiredConversions(uri)
         };
         if (helper.WaysAt(text, offset) is not var (lines, chosen)) return null;
 

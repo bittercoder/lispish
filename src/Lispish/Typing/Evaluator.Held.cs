@@ -25,6 +25,10 @@ internal sealed class Contract(
     // What a call runs, which differs from the original where that is a lookup.
     public SExprBase Callee => callee;
 
+    // Whether an argument of a call may be given a type to keep.
+    public bool Claims { get; } = type.Parameters.Any(Evaluator.HoldsCell) || type.Rest is { } rest && Evaluator.HoldsCell(rest)
+        || type.Keys is { } keys && keys.Entries.Any(e => Evaluator.HoldsCell(e.Type));
+
     // What the function was held to before it arrived here.
     public Contract? Earlier => earlier;
 
@@ -200,16 +204,28 @@ public sealed partial class Evaluator
     // it is held to, the latest first, as that is the one the caller knows.
     private SExprBase[] AdmitHeld(Contract held, SExprBase[] args, List? call, SourcePosition at)
     {
+        // Every count is looked at before any argument, and what is claimed is put off until every argument has been
+        // accepted, so that a refused call claims no container.
+        var claims = false;
+        for (var contract = held; contract is not null; contract = contract.Earlier)
+        {
+            var (count, atMost) = HeldCounts(contract.Type);
+            if (args.Length < count || args.Length > atMost)
+                throw WrongHeldCount(contract, args.Length, at);
+
+            claims |= contract.Claims;
+        }
+
+        if (ArgumentsTaken(held.Original) is var (required, most) && (args.Length < required || args.Length > most))
+            throw WrongHeldArity(held, required, most, args.Length, at);
+
+        var plan = claims ? new ClaimPlan() : null;
         var bound = args;
         for (var contract = held; contract is not null; contract = contract.Earlier)
         {
             var type = contract.Type;
-            var (count, atMost) = HeldCounts(type);
-            if (bound.Length < count || bound.Length > atMost)
-                throw WrongHeldCount(contract, bound.Length, at);
-
-            var checkedTo = type.Rest is null ? count : bound.Length;
-                        var named = type.Keys is null ? bound.Length : FirstKey(type, bound);
+            var checkedTo = type.Rest is null ? type.Parameters.Count : bound.Length;
+            var named = type.Keys is null ? bound.Length : FirstKey(type, bound);
             for (var i = 0; i < Math.Min(checkedTo, named); i++)
                 if (contract.Parameter(i) is { } declared)
                     Admit1(contract, declared, i, $"argument {i + 1}");
@@ -219,15 +235,13 @@ public sealed partial class Evaluator
                     Admit1(contract, declared, i + 1, $":{keyword.Name}");
         }
 
-        if (ArgumentsTaken(held.Original) is var (required, most) && (args.Length < required || args.Length > most))
-            throw WrongHeldArity(held, required, most, args.Length, at);
-
+        if (plan is not null) Commit(plan, held.Holder, at);
         return bound;
 
         void Admit1(Contract contract, DeclaredParameter declared, int i, string place)
         {
             if (!TryAdmit(contract.Holder, declared, bound[i], contract.Scope, at, out var converted, converts: true,
-                    out var tried))
+                    out var tried, plan: plan, written: WrittenAt(call, args.Length, i)))
             {
                 var written = ExpressionAt(call, args.Length, i);
                 throw Unconverted(contract.Holder, declared.Name, declared, bound[i], tried, written, at)

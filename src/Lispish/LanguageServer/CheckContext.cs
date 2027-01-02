@@ -117,12 +117,15 @@ internal sealed partial class Server
         public void Read(bool asking = false)
         {
             _constraints = server.JudgingConstraints(file, text, lists);
+            judgements.Conversions = server.JudgingConversions(file);
             Inference = new Inference(_typeSource)
             {
+                Conversions = judgements.Conversions,
                 IsAssigned = IsAssigned,
                 IsAssignedAt = at => Assignments.Declarations.Contains(at) && !_typedSetLocals.Contains(at),
                 TakesExpectedAny = Policy.Asks(Question.UnknownValue)
             };
+            if (!asking) ReportMissingConversions();
             var calls = asking ? SetFunctionsAside() : resolver.Calls;
             ReadDefinitions(calls);
             SetUpTypeSource();

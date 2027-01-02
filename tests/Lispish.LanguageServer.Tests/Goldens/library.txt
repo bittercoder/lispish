@@ -179,11 +179,11 @@ strict 17:7-17:12 hint strict: some? returns Boolean, as worked out | Write it, 
 strict 23:7-23:10 hint strict: xor returns Boolean, as worked out | Write it, so that it is checked and stays so.
 == src/Lispish/lib/core/match.lsp
 both 12:15-12:19 hint unused: 'info' is never used
-strict 76:7-76:18 hint strict: %match-seq? returns Boolean, as worked out | Write it, so that it is checked and stays so.
-strict 80:7-80:19 hint strict: %match-dict? returns Boolean, as worked out | Write it, so that it is checked and stays so.
-both 101:9-101:15 hint unused: 'params' is never used
-strict 140:7-140:22 hint strict: %match-shallow? returns Boolean, as worked out | Write it, so that it is checked and stays so.
-strict 148:7-148:22 hint strict: %match-covering returns (or (LazySeq Any) (List Any)), as worked out | Write it, so that it is checked and stays so.
+strict 77:7-77:18 hint strict: %match-seq? returns Boolean, as worked out | Write it, so that it is checked and stays so.
+strict 81:7-81:19 hint strict: %match-dict? returns Boolean, as worked out | Write it, so that it is checked and stays so.
+both 102:9-102:15 hint unused: 'params' is never used
+strict 141:7-141:22 hint strict: %match-shallow? returns Boolean, as worked out | Write it, so that it is checked and stays so.
+strict 149:7-149:22 hint strict: %match-covering returns (or (LazySeq Any) (List Any)), as worked out | Write it, so that it is checked and stays so.
 == src/Lispish/lib/core/numbers.lsp
 strict 3:7-3:10 hint strict: inc returns Number, as worked out | Write it, so that it is checked and stays so.
 strict 8:7-8:10 hint strict: dec returns Number, as worked out | Write it, so that it is checked and stays so.
@@ -223,11 +223,11 @@ strict 87:7-87:18 hint strict: stop-server returns (List Keyword), as worked out
 strict 148:7-148:11 hint strict: tell returns Keyword, as worked out | Write it, so that it is checked and stays so.
 == src/Lispish/lib/core/sequences.lsp
 strict 5:7-5:23 hint strict: %collection-hint returns (or String nil), as worked out | Write it, so that it is checked and stays so.
-strict 211:7-211:13 hint strict: remove returns (LazySeq Any), as worked out | Write it, so that it is checked and stays so.
-strict 246:7-246:19 hint strict: %mapcat-part returns (or Seq nil), as worked out | Write it, so that it is checked and stays so.
-strict 304:7-304:20 hint strict: %pattern-rest returns (or (LazySeq Any) nil), as worked out | Write it, so that it is checked and stays so.
-strict 309:7-309:23 hint strict: %pattern-options returns (or (Map Any Any) Map), as worked out | Write it, so that it is checked and stays so.
-strict 325:7-325:25 hint strict: %pattern-field-key returns (or Nothing nil), as worked out | Write it, so that it is checked and stays so.
+strict 217:7-217:13 hint strict: remove returns (LazySeq Any), as worked out | Write it, so that it is checked and stays so.
+strict 252:7-252:19 hint strict: %mapcat-part returns (or Seq nil), as worked out | Write it, so that it is checked and stays so.
+strict 310:7-310:20 hint strict: %pattern-rest returns (or (LazySeq Any) nil), as worked out | Write it, so that it is checked and stays so.
+strict 315:7-315:23 hint strict: %pattern-options returns (or (Map Any Any) Map), as worked out | Write it, so that it is checked and stays so.
+strict 331:7-331:25 hint strict: %pattern-field-key returns (or Nothing nil), as worked out | Write it, so that it is checked and stays so.
 == src/Lispish/lib/core/servers.lsp
 strict 106:7-106:22 hint strict: %server-article returns String, as worked out | Write it, so that it is checked and stays so.
 strict 110:7-110:20 hint strict: %server-shape returns String, as worked out | Write it, so that it is checked and stays so.

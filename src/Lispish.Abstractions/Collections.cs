@@ -87,7 +87,10 @@ public sealed record MapValue(ImmutableDictionary<SExprBase, SExprBase> Items) :
 
     public int Count => Items.Count;
 
-    public ISequence Entries() => MapsAndSets.Sequence(Items.Select(e => (SExprBase)VectorValue.Of([e.Key, e.Value])));
+    public ISequence Entries() => MapsAndSets.Sequence(Items.Select(Entry));
+
+    // What an entry is as an item of the sequence.
+    internal static SExprBase Entry(KeyValuePair<SExprBase, SExprBase> entry) => VectorValue.Of([entry.Key, entry.Value]);
 
     public bool Equals(MapValue? other) =>
         other is not null && Count == other.Count

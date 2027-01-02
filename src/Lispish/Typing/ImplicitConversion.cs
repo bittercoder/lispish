@@ -25,14 +25,43 @@ internal static class ImplicitConversion
         public bool ByType { get; init; }
     }
 
-    internal static bool Exists(SExprBase value, TypeExpr wanted) =>
-        value is not NilValue && DotNet.Natural(value) is { } held
-        && Targets(wanted).Any(t => Converts(held.GetType(), t.Type));
+    // A defconversion, which the evaluator runs.
+    internal sealed record Own(UserConversion Conversion) : Outcome;
+
+    internal static bool Exists(SExprBase value, TypeExpr wanted, Conversions conversions) =>
+        value is not NilValue
+        && (!conversions.IsEmpty && OwnFor(value, wanted, conversions).Any()
+            || DotNet.Natural(value) is { } held && Targets(wanted).Any(t => Converts(held.GetType(), t.Type)));
+
+    private static IEnumerable<(string Choice, object? Key, Outcome Outcome)> OwnFor(
+        SExprBase value, TypeExpr wanted, Conversions conversions) =>
+        from choice in Choices(wanted)
+        let found = conversions.For(value, choice)
+        where found is not null
+        select (choice.ToString()!, Conversions.KeyOf(choice), (Outcome)new Own(found));
+
+    // The declared type, or the choices of an (or ...).
+    internal static IEnumerable<TypeExpr> Choices(TypeExpr wanted) => wanted switch
+    {
+        BoundedType bounded => Choices(bounded.Type),
+        WhereType where => Choices(where.Type),
+        UnionType union => union.Choices.SelectMany(Choices),
+        _ => [wanted]
+    };
 
     // Null where there is no conversion.
-    internal static Outcome? Of(SExprBase value, TypeExpr wanted)
+    internal static Outcome? Of(SExprBase value, TypeExpr wanted, Conversions conversions)
     {
         if (value is NilValue) return null;
+        if (!conversions.IsEmpty && OwnFor(value, wanted, conversions).ToList() is { Count: > 0 } own)
+        {
+            // A conversion of the program's own counts as one choice beside those that .NET has.
+            var others = Targets(wanted).DistinctBy(t => t.Type).Where(t => own.All(o => !t.Type.Equals(o.Key)))
+                .Select(t => (t.Name, Outcome: To(value, t.Type))).Where(o => o.Outcome is not null).ToList();
+            var all = own.DistinctBy(o => o.Choice).Select(o => (o.Choice, o.Outcome))
+                .Concat(others.Select(o => (o.Name, o.Outcome!))).ToList();
+            return all.Count == 1 ? all[0].Item2 : new Ambiguous([.. all.Select(a => a.Item1)]);
+        }
         // Most parameters name one type, which needs nothing gathered.
         if (wanted is NamedType) return Targets(wanted).FirstOrDefault() is { Type: { } only } ? To(value, only) : null;
         var found = new System.Collections.Generic.List<(string Choice, Outcome Outcome)>();
@@ -96,13 +125,15 @@ internal static class ImplicitConversion
 
     // The type that a value of a known type arrives as, so that the checker reports nothing where a conversion exists.
     // The same type where none does.
-    internal static TypeExpr Arriving(TypeExpr given, TypeExpr wanted)
+    internal static TypeExpr Arriving(TypeExpr given, TypeExpr wanted, Conversions conversions)
     {
         if (given is UnionType union)
         {
-            var choices = union.Choices.Select(c => Arriving(c, wanted)).ToList();
+            var choices = union.Choices.Select(c => Arriving(c, wanted, conversions)).ToList();
             return choices.SequenceEqual(union.Choices) ? given : TypeSubstitution.Union([.. choices]);
         }
+
+        if (!conversions.IsEmpty && OwnArriving(given, wanted, conversions) is { } own) return own;
 
         // Conversion changes a value and so what is said of it, but not which class an object is of.
         if (given is BoundedType bounded && ClassConstraints.ModeOf(given) is null) given = bounded.Type;
@@ -113,6 +144,37 @@ internal static class ImplicitConversion
         var found = Targets(wanted).Where(t => Converts(source, t.Type)).Select(t => t.Name).Distinct().ToList();
         return found is [var only] ? new NamedType(only) : given;
     }
+
+    // The choice that a defconversion of the given type's values leads to, where there is exactly one.
+    private static TypeExpr? OwnArriving(TypeExpr given, TypeExpr wanted, Conversions conversions)
+    {
+        if (Relations.Fits(given, wanted)) return null;
+        var names = NamesOf(given).ToList();
+        var found = Choices(wanted)
+            .Where(to => names.Any(from => conversions.Declares(from, (NameOf(to), ModuleOf(to))))).Take(2).ToList();
+        return found is [var only] ? only : null;
+    }
+
+    private static IEnumerable<(string Name, string? Module)> NamesOf(TypeExpr type)
+    {
+        yield return (NameOf(type), ModuleOf(type));
+        if (type is DeclaredType { Declared: { } use }) yield return (use.Definition.Name, use.Definition.Module);
+    }
+
+    private static string? ModuleOf(TypeExpr type) => type switch
+    {
+        BoundedType bounded => ModuleOf(bounded.Type),
+        DeclaredType { Declared: { } use } => use.Definition.Module,
+        _ => null
+    };
+
+    internal static string NameOf(TypeExpr type) => type switch
+    {
+        BoundedType bounded => NameOf(bounded.Type),
+        DeclaredType declared => Conversions.Bare(declared.Name),
+        NamedType named => named.Name,
+        _ => type.ToString()!
+    };
 
     private static Type? Source(string name) => name == "Integer" ? typeof(long) : TypeRules.Find(name);
 

@@ -1,0 +1,7 @@
+error: Bad conversion
+  ┌─ conversion-impure.lsp:2:47
+  │
+2 │ (defconversion [(c :type C)] :returns Double (println c) (:d c))
+  │                                               ^^^^^^^ a conversion cannot do this
+
+Take the call out, or write (defconversion :explicit ...), which only cast and :accepts use.

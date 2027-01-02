@@ -369,10 +369,12 @@ internal sealed partial class Inference
             case "%assume" when parts.Length == 3:
                 result = source.ReadType(parts[1], []) is { } assumed ? new(assumed, $"it is taken to be {assumed}") : null;
                 return true;
-            // A number that is cast is of the type, or the cast throws.
+            // A value that is cast to a number, or to what a defconversion leads to, is of the type, or the cast throws.
             case "cast" when parts.Length == 3:
-                result = source.ReadType(parts[1], []) is NamedType number && Unify.IsNumber(number.Name)
-                    ? new(number, $"it is cast to {number}", parts[1].Position)
+                result = source.ReadType(parts[1], []) is { } cast
+                         && (cast is NamedType number && Unify.IsNumber(number.Name)
+                             || Conversions.LeadsTo(ImplicitConversion.NameOf(cast)))
+                    ? new(cast, $"it is cast to {cast}", parts[1].Position)
                     : null;
                 return result is not null;
             case "expect" when parts.Length == 3:
@@ -413,10 +415,12 @@ internal sealed partial class Inference
                 result = held;
                 return true;
             case "swap!" when parts.Length > 2:
+                JudgeCellFunction(head, call);
                 result = Swap(call);
                 return result is not null;
             // Gives nil, which the signature says; what it writes is checked as a swap!'s is.
             case "commute!" when parts.Length > 2:
+                JudgeCellFunction(head, call);
                 Swap(call);
                 return false;
             case "apply" when parts.Length > 2:
@@ -569,13 +573,50 @@ internal sealed partial class Inference
                 }
 
                 break;
+            case List { IsEmpty: false, First: Symbol { Name: "and" } } all:
+                foreach (var part in all.Rest) BindPattern(part, given, bind, matching);
+                break;
+            case List { IsEmpty: false, First: Symbol { Name: "or" } } any:
+                BindAlternatives(any, given, bind, matching);
+                break;
             // A type pattern binds a value of the type that it names, and each property that follows.
-            case List { Count: >= 2, First: Symbol named } typed when typed.Count % 2 == 0 && PatternType(named) is var (of, dotNet):
-                BindPattern(typed[1], () => new(new NamedType(of), $"the pattern takes a {of}"), bind, matching);
+            case List { Count: >= 2, First: Symbol named } typed when TypeOfPattern(typed) is { } of:
+                BindPattern(typed[1], () => new(of, $"the pattern takes {Article(Unify.Show(of))}"), bind, matching);
+                if (PatternType(named) is not var (owner, dotNet)) break;
                 for (var i = 2; i + 1 < typed.Count; i += 2)
                     if (typed[i] is KeywordValue property && PropertyTypeName(dotNet, property.Name) is { } held)
-                        BindPattern(typed[i + 1], () => new(new NamedType(held), $"{of}'s {property.Name} is a {held}"), bind, matching);
+                        BindPattern(typed[i + 1], () => new(new NamedType(held), $"{owner}'s {property.Name} is a {held}"), bind, matching);
                 break;
+        }
+    }
+
+    // Every alternative of an or pattern binds the same names, and a name may hold what any of them gives it.
+    private void BindAlternatives(List any, Func<Inferred?> given, Action<Symbol, Func<Inferred?>> bind, bool matching)
+    {
+        var bound = new System.Collections.Generic.List<(Symbol Name, Func<Inferred?> Type, int Alternative)>();
+        var alternatives = any.Rest.ToArray();
+        for (var i = 0; i < alternatives.Length; i++)
+        {
+            var at = i;
+            BindPattern(alternatives[i], given, (name, type) => bound.Add((name, type, at)), matching);
+        }
+
+        foreach (var named in bound.GroupBy(b => b.Name.Name))
+        {
+            // Not every kind of pattern is followed, and what one that isn't gives the name is unknown.
+            var followed = named.Select(b => b.Alternative).Distinct().Count() == alternatives.Length;
+            var types = named.Select(b => b.Type).ToList();
+            Inferred? Either()
+            {
+                if (!followed) return null;
+                var each = types.Select(type => type()).ToList();
+                if (each.Contains(null)) return null;
+                var first = each[0]!;
+                var joined = each.Skip(1).Aggregate(first.Type, (so, next) => Unify.Join(so, next!.Type));
+                return joined.Equals(first.Type) ? first : new(joined) { OwnChoices = joined is UnionType };
+            }
+
+            foreach (var (name, _, _) in named) bind(name, Either);
         }
     }
 

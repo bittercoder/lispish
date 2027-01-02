@@ -208,7 +208,7 @@ internal sealed partial class Server
         ShadowedForms(file, text, resolver, result, Add);
         TypeNamings(text, lists, syntax, result, Add);
         UndefinedNames(file, text, syntax, resolver, uses, unjudged, Add, names);
-        DotNetNames(file, uses, resolver, unjudged, Add);
+        DotNetNames(file, uses, resolver, unjudged, names, Add);
         DeprecatedNames(file, text, uses, unjudged, Add);
         WrongArity(file, text, lists, syntax, byStart, resolver, unjudged, Add);
         var worked = new Dictionary<int, TypeExpr>();
@@ -349,7 +349,7 @@ internal sealed partial class Server
         var names = NamesOf(file, expansion.Text, syntax, uses, expansion);
         var unjudged = Unjudged(file, expansion.Text, syntax, byStart, names, name => IsOpaque(file, name));
         UndefinedNames(file, expansion.Text, syntax, resolver, uses, unjudged, Mapped, names);
-        DotNetNames(file, uses, resolver, unjudged, Mapped);
+        DotNetNames(file, uses, resolver, unjudged, names, Mapped);
         var lists = new SourceLists(expansion.Text);
         WrongArity(file, expansion.Text, lists, syntax, byStart, resolver, unjudged, Mapped);
         var typed = new List<Finding>();
@@ -1187,14 +1187,15 @@ internal sealed partial class Server
 {
     // After a value that is written out and converted on the way in, what it arrives as.
     private static void AddConversionHints(string text, TextIndex index, List<Node> arguments, CallSignature signature,
-        int from, int to, JsonArray result)
+        int from, int to, Conversions conversions, JsonArray result)
     {
         var takers = signature.Parameters.Where(p => p.Kind == ParameterKind.Positional).ToList();
-        for (var i = 0; i < arguments.Count && i < takers.Count; i++)
+        for (var i = 0; i < arguments.Count; i++)
         {
             var argument = arguments[i];
-            if (argument.Kind != NodeKind.Atom && argument.Kind != NodeKind.String || argument.Start < from || argument.Start > to
-                || takers[i].Type is not { } type || ConvertedTo(takers[i], type, text[argument.Start..argument.End]) is not { } arrives)
+            var taker = i < takers.Count ? takers[i] : i > 0 ? KeyedBy(arguments[i - 1]) : null;
+            if (taker is null || argument.Kind != NodeKind.Atom && argument.Kind != NodeKind.String || argument.Start < from || argument.Start > to
+                || taker.Type is not { } type || ConvertedTo(taker, type, text[argument.Start..argument.End], conversions) is not { } arrives)
                 continue;
             var (line, character) = index.PositionOf(argument.End);
             result.Add(new JsonObject
@@ -1206,14 +1207,17 @@ internal sealed partial class Server
                 ["paddingLeft"] = true
             });
         }
+
+        Parameter? KeyedBy(Node word) => signature.Parameters.FirstOrDefault(p => p.Kind == ParameterKind.Key
+            && text.AsSpan(word.Start, word.End - word.Start) is [':', .. var name] && name.SequenceEqual(p.Name.TrimEnd()));
     }
 
-    private static string? ConvertedTo(Parameter parameter, TypeExpr type, string written)
+    private static string? ConvertedTo(Parameter parameter, TypeExpr type, string written, Conversions conversions)
     {
         try
         {
             return parameter.Admission is { } admission && Parser.ParseAll(written) is [var value] && TypeSyntax.IsLiteral(value)
-                ? Evaluator.ConvertedTo(value, type, admission)
+                ? Evaluator.ConvertedTo(value, type, admission, conversions)
                 : null;
         }
         catch (Exception e) when (e is ParseException or EvalException)
@@ -1244,12 +1248,13 @@ internal sealed partial class Server
                 calls.Add(([.. call.Children.Skip(1)], callee.Signatures));
         foreach (var member in MemberCalls(file, text, syntax, opaque, syntaxOf)) calls.Add((member.Arguments, member.Signatures));
 
+        var conversions = JudgingConversions(file);
         foreach (var (arguments, signatures) in calls)
         {
             // With several definitions, the one that takes this many arguments; a single one is hinted however many are given.
             var names = signatures.Count == 1 ? signatures[0] : signatures.FirstOrDefault(s => s.Accepts(arguments.Count));
             if (names is null) continue;
-            AddConversionHints(text, index, arguments, names, from, to, result);
+            AddConversionHints(text, index, arguments, names, from, to, conversions, result);
             var words = names.Words;
             for (var i = 0; i < arguments.Count && i < words.Count; i++)
             {

@@ -407,6 +407,11 @@ public abstract record AtomBase : SExprBase
 /// <summary>Helpers for building canonical numeric values.</summary>
 public static class Numbers
 {
+    private static readonly ByteValue[] Bytes = Enumerable.Range(0, 256).Select(n => new ByteValue((byte)n)).ToArray();
+
+    /// <summary>The <see cref="ByteValue"/> for a byte, shared since it is immutable.</summary>
+    public static ByteValue Byte(byte value) => Bytes[value];
+
     // 53 is the significand bits of a double, and -1074 the exponent of the lowest bit of a subnormal.
     internal static double RatioToDouble(BigInteger numerator, BigInteger denominator) =>
         RoundRatio(numerator, denominator, 53, -1074);

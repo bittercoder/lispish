@@ -60,7 +60,7 @@
                                         (has? dictionary key)))
         (if (some? (as System.Collections.Generic.IDictionary<string,object> dictionary))
             (.Item (as System.Collections.Generic.IDictionary<string,object> dictionary) key)
-            (.Item dictionary key))
+            (%dictionary-sized dictionary (.Item dictionary key)))
         :else default))
 
 ; Adds the key or replaces its value, and gives back the value.

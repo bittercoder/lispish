@@ -1,0 +1,7 @@
+error: Bad conversion
+  ┌─ conversion-returns.lsp:2:30
+  │
+2 │ (defconversion [(c :type C)] Double (:d c))
+  │                              ^^^^^^ :returns was expected here
+
+Write :returns after the parameter, as in :returns Fahrenheit.

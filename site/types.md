@@ -162,6 +162,51 @@ Some whole numbers are too large for a `Double` to hold exactly. Lispish doesn't
 A `def` with a type, `set!`, [`expect` and `matches?`](checking-values.md) don't convert. Neither do the items of a list
 or another collection.
 
+### Converting your own types
+
+`defconversion` says how to make one type from another. It looks like `fn` with one typed parameter and `:returns`:
+
+```lisp
+(defrecord Celsius [(degrees :type Double)])
+(defrecord Fahrenheit [(degrees :type Double)])
+
+(defconversion [(c :type Celsius)] :returns Fahrenheit
+  (Fahrenheit (+ 32.0 (* 1.8 (:degrees c)))))
+
+(defn forecast [(t :type Fahrenheit)]
+  (:degrees t))
+
+(forecast (Celsius 20.0))
+;=> 68.0
+
+(:degrees (cast Fahrenheit (Celsius 0.0)))
+;=> 32.0
+```
+
+A conversion like this one is implicit. It has to be [pure](effects.md), because nothing at the call shows that it runs.
+Write `(defconversion :explicit ...)` for a conversion that prints, can fail or loses something. Only `cast` and
+`:accepts` use that one. What it does counts as an [effect](effects.md) of the function that uses it:
+
+```lisp
+(defrecord Money [(cents :type Integer)])
+
+(defconversion :explicit [(n :type Integer)] :returns Money
+  (Money n))
+
+(defn price [(m :type Money)] (:cents m))
+
+(price (cast Money 250))
+;=> 250
+
+(price (expect Any 250))
+;error> price: m must be Money
+```
+
+A conversion has no name. Its two types identify it, so there is only one for each pair. If you change it at the REPL, the new one replaces it. Write it in the module that
+defines one of the two types. Lispish uses one conversion at a time, and never chains two.
+
+The two types are records, unions, classes or built-in types. Methods of .NET types don't use `defconversion`.
+
 ### Taking no conversions
 
 Write `:strict true` after a parameter's type to turn conversion off. The caller then has to pass a value of the type:
@@ -246,6 +291,20 @@ Give a vector to list several, as in `:accepts [(:type String :converter f) (:ty
 type, and isn't converted again.
 
 A converter can't print, change anything or read anything that can change. `lispish check` doesn't run it.
+
+Write a type alone to use a conversion that is there already. It takes an `:explicit` `defconversion` or a .NET
+conversion operator, which has to exist when the function is defined:
+
+```lisp
+(defrecord Id [(value :type Integer)])
+(defconversion :explicit [(n :type Integer)] :returns Id (Id n))
+
+(defn find-user [(id :type Id :accepts Integer)]
+  (:value id))
+
+(find-user 7)
+;=> 7
+```
 
 `:strict`, `:filter`, `:rejects` and `:accepts` work on a record's field too.
 

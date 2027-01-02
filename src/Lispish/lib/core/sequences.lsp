@@ -21,6 +21,7 @@
   (check-arg coll (%seqable? coll) "a collection" :hint (%collection-hint coll))
   (let [items (%assume (or Seq nil) (cached-seq coll))]
     (cond (empty? items) nil
+          (vector? items) (%at items (- (%assume Integer (count items)) 1) nil)
           (empty? (rest items)) (first items)
           :else (%last (rest items)))))
 
@@ -130,8 +131,13 @@
 (defgeneric count [x]
   "How many items x has: nil has none, and a string has its characters.")
 
+; Lispish's own collections are counted where they are, as a .NET method is given a copy of one.
 (defmethod count [x]
-  (check-on-error x (some? (as System.Collections.IEnumerable x)) "a collection" (System.Linq.Enumerable:Count x)))
+  (%assume Integer
+           (let [size (%size x)]
+             (if (equals size nil)
+                 (check-on-error x (some? (as System.Collections.IEnumerable x)) "a collection" (System.Linq.Enumerable:Count x))
+                 size))))
 
 (defmethod count [(x nil)] 0)
 
@@ -139,7 +145,7 @@
 
 (defmethod count [(x string)] (.Length x))
 
-(defmethod count [(x list)] (.Count x))
+(defmethod count [(x list)] (%assume Integer (%size x)))
 
 (defmethod count [(x lazy-seq)]
   (let [loop (fn [items n] (if (empty? (%assume (or Seq nil) items)) n (loop (rest (%assume (or Seq nil) items)) (+ (%assume Integer n) 1))))]

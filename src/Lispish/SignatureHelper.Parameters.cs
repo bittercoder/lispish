@@ -10,9 +10,32 @@ public sealed partial class SignatureHelper
         // Inside one parameter's own brackets, its line says enough.
         if (node.IsSequence && IsParameterList(text, node, out _))
             return InAParameter(node, cursor) ? null : WholeList(text, node, cursor);
+        if (IsConversion(text, node)) return OneConversion(text, node, cursor);
         return node.Kind == NodeKind.List && node.Parent is { IsSequence: true } list && IsParameterList(text, list, out var head)
             ? OneParameter(text, node, cursor, head, Section(text, list, node.Start))
             : null;
+    }
+
+    // The (:type T :converter f) after :accepts, alone or in a vector of them.
+    private static bool IsConversion(string text, Node node)
+    {
+        if (node.Kind != NodeKind.List) return false;
+        var written = node.Parent is { IsSequence: true, Parent: { } above } vector && above.Kind == NodeKind.List
+            ? vector
+            : node;
+        if (written.Parent is not { Kind: NodeKind.List, Parent: { IsSequence: true } list } parameter
+            || !IsParameterList(text, list, out _))
+            return false;
+        var before = parameter.Children.TakeWhile(c => c.Start < written.Start).LastOrDefault();
+        return before is not null && text[before.Start..before.End] == ":accepts";
+    }
+
+    private static SignatureLine OneConversion(string text, Node node, int cursor)
+    {
+        var converter = node.Children.Any(c => c.End < cursor && text[c.Start..c.End] == ":converter");
+        return Bracketed('(', [":type type", ":converter function"], ')', converter ? 1 : 0, node.Start,
+            "The function makes a value of the parameter's type from one of this type, as in (fn [s] (System.Double:Parse s)).")
+            with { Name = ":accepts" };
     }
 
     // Past the opening bracket, and not past the closing one, which may not be written yet.

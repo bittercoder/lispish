@@ -50,6 +50,9 @@ internal enum PartSpecial
 {
     None,
 
+    /// A keyword that may be left out before parts that must be written, as :explicit of defconversion.
+    Flag,
+
     /// A name as it is written, or else a list, which is evaluated as a value is.
     NameOrValue,
 

@@ -387,7 +387,7 @@ internal static partial class DotNet
         string s => new StringValue(s),
         char c => Rune.TryCreate(c, out var rune) ? new CharacterValue(rune) : new DotNetObject(value),
         Rune r => new CharacterValue(r),
-        byte n => new ByteValue(n),
+        byte n => Numbers.Byte(n),
         sbyte n => Numbers.Int(n),
         short n => Numbers.Int(n),
         ushort n => Numbers.Int(n),

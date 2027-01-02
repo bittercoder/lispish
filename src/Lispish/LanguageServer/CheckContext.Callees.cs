@@ -233,6 +233,13 @@ internal sealed partial class Server
             var word = Evaluator.Unprefixed(head.Name);
             if (word is "def") form = MetaClause.TakeDef(form).Left;
             if (word is "defmacro") form = MetaClause.Take(form, 2).Left;
+            // A conversion declares what a fn of the same parameter, result and body does.
+            if (word == "defconversion")
+            {
+                var at = form[1] is KeywordValue ? 2 : 1;
+                form = BindingList.Build([new Symbol("fn") { Position = head.Position }, .. form.Skip(at)], form.Position);
+                word = "fn";
+            }
             var (name, parameters) = word switch
             {
                 _ when DefinitionHeads.IsDefn(word) && form.Count > DefnLayout.ParametersAt(form) =>

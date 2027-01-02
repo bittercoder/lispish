@@ -18,6 +18,7 @@ see: value-sets.md defenum values-of
 see: shapes.md deftype
 see: checking-values.md expect matches? explain fits?
 see: constraints.md defconstraint
+see: types.md defconversion
 see: argument-rules.md declare
 see: effects.md effect-of
 see: dotnet-effects.md declare-dotnet declare-dotnet-assembly

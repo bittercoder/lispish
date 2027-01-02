@@ -54,6 +54,8 @@ public sealed partial class SignatureHelper(Evaluator evaluator)
     /// <summary>The constraints that other files bring, where a host can see them.</summary>
     internal Func<IEnumerable<(string Name, Constraint Constraint)>>? RequiredConstraints { get; init; }
 
+    internal Func<IEnumerable<UserConversion>>? RequiredConversions { get; init; }
+
     // The constraint whose value is being written in a type, as the pattern of (String :matches |).
     private SignatureLine? ConstraintLine(string text, Node list, int cursor)
     {
@@ -87,7 +89,7 @@ public sealed partial class SignatureHelper(Evaluator evaluator)
 
     private Completer Completer => new(evaluator)
     {
-        Imported = Imported, Forms = Forms, RequiredConstraints = RequiredConstraints, Asked = _asked
+        Imported = Imported, Forms = Forms, RequiredConstraints = RequiredConstraints, RequiredConversions = RequiredConversions, Asked = _asked
     };
 
     /// <summary>The signature of the innermost call around the cursor, or null outside a call.</summary>
