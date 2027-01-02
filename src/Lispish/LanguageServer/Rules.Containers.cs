@@ -15,7 +15,11 @@ internal sealed partial class Server
             {
                 var index = 0;
                 foreach (var each in written.Items)
-                    JudgeContainers(name, declared with { Name = $"item {++index} of {declared.Name}", Type = item }, each);
+                {
+                    index++;
+                    if (each is Symbol or List or VectorValue)
+                        JudgeContainers(name, declared with { Name = $"item {index} of {declared.Name}", Type = item }, each);
+                }
                 return;
             }
 
@@ -28,6 +32,13 @@ internal sealed partial class Server
                 Refuse(argument,
                     $"{name}: {declared.Name} must be {declared.Type}, but {argument.ToSyntax()} is declared {known.Type}, which may hold a container that keeps another type",
                     $"this is declared {known.Type}", default, $"Declare it as {declared.Type}.");
+        }
+
+        // Reports what is given if it is refused, and otherwise asks what containers it holds.
+        protected void Judge(string name, DeclaredParameter declared, SExprBase argument, List call)
+        {
+            if (Unfit(name, declared, argument, call) is { } wrong) Report(wrong);
+            else JudgeContainers(name, declared, argument);
         }
 
         // Whether a container inside what is held has no declared type, where what is wanted says one.
@@ -99,8 +110,9 @@ internal sealed partial class Server
 
             if (first.Type.Name != wanted.Name || !Differs(first.Type, wanted)) return;
             // The rules do not run in the order of the source, and the later of the two places is the one refused.
-            var (earlier, later) = (first.Given.Position.Line, first.Given.Position.Column)
-                .CompareTo((given.Position.Line, given.Position.Column)) <= 0 ? (first, use) : (use, first);
+            var (earlier, later) = Index.Offset(first.Given.Position) <= Index.Offset(given.Position)
+                ? (first, use)
+                : (use, first);
             Refuse(later.Given,
                 $"{later.Function}: {later.Subject} must be {later.Type}, but {given.Name} is also passed as {earlier.Type}",
                 $"this is also passed as {earlier.Type}", earlier.Given.Position,

@@ -453,6 +453,18 @@ public sealed partial class Evaluator
         return number == typeof(float) || number == typeof(double) || number == typeof(decimal) ? number : null;
     }
 
+    private bool? FieldsFit(RecordType type, SExprBase[] values)
+    {
+        var holds = false;
+        for (var i = 0; i < type.Types.Length && !holds; i++)
+            holds = type.Types[i] is { } holder && HoldsCell(holder.Type);
+        if (!holds) return null;
+        for (var i = 0; i < type.Types.Length; i++)
+            if (type.Types[i] is { } asked && !Fits(values[i], asked.Type, type.Scope!, default))
+                return false;
+        return true;
+    }
+
     // The arguments as the fields of a new record, once each has been checked against its declared type.
     private ImmutableArray<SExprBase> CheckFields(RecordType type, IReadOnlyList<SExprBase> args, Func<int, int>? argumentOf = null)
     {
@@ -468,15 +480,13 @@ public sealed partial class Evaluator
             };
         var values = args.ToArray();
         // As for the arguments of a call, no field's container is claimed until every field is known to fit.
-        var holds = type.Types.Any(t => t is { } holder && HoldsCell(holder.Type));
-        var fitted = holds && Enumerable.Range(0, type.Types.Length).All(i =>
-            type.Types[i] is not { } asked || Fits(values[i], asked.Type, type.Scope!, default));
-        var unfit = holds && !fitted;
+        // Null where no field holds a container. Otherwise whether every field fits, as only then is any claimed.
+        var fits = FieldsFit(type, values);
         for (var i = 0; i < type.Types.Length; i++)
         {
             if (type.Types[i] is not { } declared) continue;
-            if (!(fitted || Fits(values[i], declared.Type, type.Scope!, default))
-                || !unfit && !Claim(values[i], declared.Type, declared, type.Scope!, default))
+            if (!(fits == true || Fits(values[i], declared.Type, type.Scope!, default))
+                || fits != false && !Claim(values[i], declared.Type, declared, type.Scope!, default))
             {
                 var found = Admit.FirstRefusal(values[i], declared.Type, written: false);
                 if (found is { Trouble: Trouble.MissingKey or Trouble.Count })

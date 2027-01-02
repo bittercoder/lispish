@@ -170,7 +170,8 @@ public sealed partial class Evaluator
     {
         if (generic.Signature is not { } signature) return args;
         var bound = args;
-        var fitted = FitFirst(generic.Name, i => signature.Each[i], args, signature.Scope, call, at);
+        var fitted = FitFirst(null, generic.Name, signature.Each, args.Length, -1, args, signature.Scope, call,
+            at);
         for (var i = 0; i < args.Length; i++)
         {
             if (signature.Each[i] is not { } declared) continue;

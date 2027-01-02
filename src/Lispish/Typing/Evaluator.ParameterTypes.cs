@@ -687,14 +687,12 @@ public sealed partial class Evaluator
     {
         var bound = args;
         var positional = closure.Required + closure.OptionalCount;
-        DeclaredParameter? TypeOf(int i) =>
-            i < positional ? types.Each[i] : closure.IsVariadic ? types.Each[positional] : null;
-
-        var fitted = FitFirst(CalledName(closure, call), TypeOf, args, types.Scope, call, at);
+        var rest = closure.IsVariadic ? positional : -1;
+        var fitted = FitFirst(closure, null, types.Each, positional, rest, args, types.Scope, call, at);
 
         for (var i = 0; i < args.Length; i++)
         {
-            if (TypeOf(i) is not { } declared) continue;
+            if (TypeAt(types.Each, i, positional, rest) is not { } declared) continue;
             var converted = AdmitArgument(CalledName(closure, call), declared, args, i, types.Scope, call, at, fitted);
             if (ReferenceEquals(converted, args[i])) continue;
             if (ReferenceEquals(bound, args)) bound = [.. args];
@@ -704,20 +702,25 @@ public sealed partial class Evaluator
         return bound;
     }
 
+    // The type of the argument in a place, where those past positional have the type of the one at rest, if there is one.
+    private static DeclaredParameter? TypeAt(ImmutableArray<DeclaredParameter?> each, int i, int positional, int rest) =>
+        i < positional ? each[i] : rest >= 0 ? each[rest] : null;
+
     // Where a container would be given its type, every argument is looked at first, so that a refused call claims none of
-    // them. False where none would be, and then nothing has been looked at.
-    private bool FitFirst(string name, Func<int, DeclaredParameter?> typeOf, SExprBase[] args, Environment scope,
-        List? call, SourcePosition at)
+    // them. False where none would be, and then nothing has been looked at. The function is closure's, or else name.
+    private bool FitFirst(ClosureValue? closure, string? name, ImmutableArray<DeclaredParameter?> each, int positional,
+        int rest, SExprBase[] args, Environment scope, List? call, SourcePosition at)
     {
         var holds = false;
         for (var i = 0; i < args.Length && !holds; i++)
-            holds = typeOf(i) is { } first && HoldsCell(first.Type);
+            holds = TypeAt(each, i, positional, rest) is { } first && HoldsCell(first.Type);
         if (!holds) return false;
         for (var i = 0; i < args.Length; i++)
         {
             _justRefused = null;
-            if (typeOf(i) is { } asked && !Fits(args[i], asked.Type, scope, at))
-                throw WrongArgument(name, asked, args[i], scope, ExpressionAt(call, args.Length, i), at);
+            if (TypeAt(each, i, positional, rest) is { } asked && !Fits(args[i], asked.Type, scope, at))
+                throw WrongArgument(name ?? CalledName(closure!, call), asked, args[i], scope,
+                    ExpressionAt(call, args.Length, i), at);
         }
 
         return true;
@@ -896,9 +899,9 @@ public sealed partial class Evaluator
             || given is not DotNetObject { Value: System.Collections.IDictionary and not IKeptDictionary } held)
             return null;
         var type = held.Value!.GetType();
-        static string Short(Type named) => DotNet.NameOf(named).Replace("System.Collections.Generic.", "").Replace("System.", "");
+        static string Short(Type named) => TypeAliases.ShortName(DotNet.NameOf(named));
         return type.IsGenericType
-            ? $"{Short(type.GetGenericTypeDefinition()).Split('<')[0]}<{string.Join(", ", type.GetGenericArguments().Select(Short))}>"
+            ? $"{Short(type)}<{string.Join(", ", type.GetGenericArguments().Select(Short))}>"
             : Short(type);
     }
 
