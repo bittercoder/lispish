@@ -189,7 +189,7 @@
           (and (%server-typed? clause) (equals (first (drop 5 clause)) :when) (< (count clause) 8))
           (fail "a call clause with :when needs a test and a body"
                 "Write (call pattern state :returns type :when test body...).")
-          (and (> (count clause) 5) (equals (first (%server-tail clause)) :when) (equals (first (drop 5 clause)) :returns))
+          (and (%server-guarded? clause) (equals (first (drop 5 clause)) :returns))
           (fail "write :returns before :when: (call pattern state :returns type :when test body...)"
                 "Move :returns and its type in front of :when.")
           (%server-guarded? clause)
@@ -227,7 +227,7 @@
         args (gensym "args")
         server (%server-definition (str name) (cons 'defserver (cons name clauses)))
         types (map (fn [clause] (nth 4 (%assume List clause)))
-                   (filter (fn [clause] (%server-typed? (%assume List clause))) (%server-clauses clauses "call")))
+                   (filter (fn [clause] (%server-typed? (%assume List clause))) clauses))
         arms (fn [of]
                (apply concat (map (fn [clause] (%server-arm name (%assume List clause) state)) (%server-clauses clauses of))))
         otherwise (fn [of]

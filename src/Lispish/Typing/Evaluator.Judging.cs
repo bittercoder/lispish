@@ -320,7 +320,7 @@ public sealed partial class Evaluator
             ? MayBeNil(raised, function, declared, given, from)
             : raised == Question.OtherChoice
                 ? OtherChoice(function, declared, given, from)
-                : raised == Question.UnknownValue && declared.Type is NamedType { Name: "Pid" }
+                : raised == Question.UnknownServer
                     ? UnknownServer(function, declared, given)
                     : WrongKnown(function, declared, given, from);
 

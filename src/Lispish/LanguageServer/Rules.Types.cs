@@ -131,11 +131,7 @@ internal sealed partial class Server
             var named = Context.Named(File, Lists, quiet: true);
             if (named(name).Equals(TypeExpr.Any) && NoSuchType(name.Name, new TextRange(node.Start, node.End)))
             {
-                Emit(new Diagnostic("Unknown server")
-                {
-                    Primary = new Label(name.Position, "no server has this name"),
-                    Hint = "Write the name of a server that defserver defines, as in (Pid counter)."
-                }, name.Position, $"no server is named {name.Name}", "unknown-type");
+                Say(TypeSyntax.NoServer(name));
                 return;
             }
 
@@ -145,8 +141,10 @@ internal sealed partial class Server
             }
             catch (EvalException error)
             {
-                Emit(error.Diagnostic, error.Position, error.Detail, "unknown-type");
+                Say(error);
             }
+
+            void Say(EvalException error) => Emit(error.Diagnostic, error.Position, error.Detail, "unknown-type");
         }
 
         private void CatchPattern(SExprBase pattern, TextRange at)

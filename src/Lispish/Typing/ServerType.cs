@@ -3,6 +3,14 @@ namespace Lispish;
 // A call clause of a server, with the type that it says it replies with, or null where it says nothing.
 internal sealed record ReplyClause(SExprBase Pattern, bool Guarded, TypeExpr? Replies, List Written)
 {
+    private static bool SaysType(List clause) => clause is [_, _, _, KeywordValue { Name: "returns" }, _, ..];
+
+    // The type that is written after :returns, or null where there is none.
+    public SExprBase? TypeWritten => SaysType(Written) ? Written[4] : null;
+
+    // What follows the state and the type, which is the :when and its test, where there is one, and the body.
+    public IEnumerable<SExprBase> Body => Written.Skip(SaysType(Written) ? 5 : 3);
+
     // The call clauses of a (defserver name clause...) as it is written. A type that cannot be read says nothing here, as
     // the check of the form says what is wrong with it.
     public static IReadOnlyList<ReplyClause> In(List server, Func<Symbol, TypeExpr> named, Func<string, Constraint?> constraints)
@@ -11,7 +19,7 @@ internal sealed record ReplyClause(SExprBase Pattern, bool Guarded, TypeExpr? Re
         foreach (var clause in server.Skip(2).OfType<List>())
         {
             if (clause is not { Count: >= 3, First: Symbol { Name: "call" } }) continue;
-            var typed = clause.Count > 4 && clause[3] is KeywordValue { Name: "returns" };
+            var typed = SaysType(clause);
             var after = typed ? 5 : 3;
             TypeExpr? replies = null;
             if (typed)
@@ -54,11 +62,11 @@ internal sealed record ReplyClause(SExprBase Pattern, bool Guarded, TypeExpr? Re
 // defined again is another server. One that was only read is told apart by name and module. Read gives the call clauses,
 // which a check of later code needs of either.
 [System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
-internal sealed record ServerDefinition(string Name, string Module = "", Func<IReadOnlyList<ReplyClause>>? Read = null,
+internal sealed record ServerDefinition(string Name, string Module, Func<IReadOnlyList<ReplyClause>> Read,
     bool Ran = false)
     : AtomBase
 {
-    private readonly Lazy<IReadOnlyList<ReplyClause>> _calls = new(Read ?? (static () => []));
+    private readonly Lazy<IReadOnlyList<ReplyClause>> _calls = new(Read);
 
     public IReadOnlyList<ReplyClause> Calls => _calls.Value;
 

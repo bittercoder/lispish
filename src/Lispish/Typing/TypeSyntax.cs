@@ -121,20 +121,24 @@ internal static class TypeSyntax
         }
     }
 
+    private const string ServerExample = "Write the name of a server that defserver defines, as in (Pid counter).";
+
+    internal static EvalException NoServer(Symbol name) =>
+        Bad($"no server is named {name.Name}", name.Position, "no server has this name", ServerExample);
+
     // (Pid name), where the name is a server's.
     private static NamedType Served(List list, SExprBase[] rest, Naming naming)
     {
-        const string Example = "Write the name of a server that defserver defines, as in (Pid counter).";
-        if (rest is not [Symbol name]) throw Wrong(list, Example);
+        if (rest is not [Symbol name]) throw Wrong(list, ServerExample);
         // With no place of its own, so that a reader does not report it as a type that is not there.
         var meant = Meant(name with { Position = default }, naming)
-            ?? throw Bad($"no server is named {name.Name}", name.Position, "no server has this name", Example);
+            ?? throw NoServer(name);
 
         // A name that nothing can tell of, as where the file that defines it is not read, says nothing of the pid. A
         // reader that looks no name up gives it back as it was written.
         return meant is ServerType || IsAsWritten(meant, name) ? new NamedType("Pid", meant)
             : meant.Equals(TypeExpr.Any) ? new NamedType("Pid")
-            : throw Bad($"{name.Name} is not a server", name.Position, "this is not a server", Example);
+            : throw Bad($"{name.Name} is not a server", name.Position, "this is not a server", ServerExample);
     }
 
     // What a name means, or null where it means nothing.
@@ -183,15 +187,7 @@ internal static class TypeSyntax
     // (Name T...), where the name is of a type with variables; null if it is not one.
     private static TypeExpr? AppliedTo(Symbol head, SExprBase[] rest, Naming naming)
     {
-        TypeExpr meant;
-        try
-        {
-            meant = naming.Named(head);
-        }
-        catch (EvalException)
-        {
-            return null;
-        }
+        if (Meant(head, naming) is not { } meant) return null;
 
         TypeExpr[] Arguments() => [.. rest.Select(r => Read(r, naming))];
         // The only case of a generic union, named as the union is, is held by its record, as check reads it. Applied to

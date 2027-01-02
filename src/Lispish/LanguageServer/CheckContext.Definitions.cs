@@ -143,11 +143,11 @@ internal sealed partial class Server
             foreach (var clause in ReplyClause.In(form, named, ConstraintNamed))
             {
                 if (clause.Replies is not { } replies) continue;
-                var written = clause.Written[4];
+                var written = clause.TypeWritten!;
                 var declared = new DeclaredParameter(Evaluator.TheResult, replies, TypeSyntax.Written(written, replies),
                     written.Position);
                 var closure = new ClosureValue($"{server}'s reply", [], [], new Environment()) { Returns = declared };
-                foreach (var value in clause.Written.Skip(5).SelectMany(ReplyClause.Replied))
+                foreach (var value in clause.Body.SelectMany(ReplyClause.Replied))
                     if (TypeSyntax.IsLiteral(value) && Evaluator.UnfitResult(closure, value) is { } wrong) Report(wrong);
                     else if (value is Symbol or List or VectorValue or SetValue or MapValue)
                         WrittenResults.Add((closure, clause.Written, value));

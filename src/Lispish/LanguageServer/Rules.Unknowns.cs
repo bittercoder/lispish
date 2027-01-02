@@ -260,11 +260,11 @@ internal sealed partial class Server
             if (code is not List call || Inference.CalledServer(call) is not var (server, clauses)
                 || clauses.FirstOrDefault(c => c.Replies is null) is not { } clause
                 // One that is written and cannot be read is reported where it is.
-                || clause.Written is [_, _, _, KeywordValue { Name: "returns" }, ..])
+                || clause.TypeWritten is not null)
                 return null;
 
             var fixes = new System.Collections.Generic.List<Fix>();
-            var values = clause.Written.Skip(3).SelectMany(ReplyClause.Replied).Select(v => Inference.TypeOf(v)?.Type).ToList();
+            var values = clause.Body.SelectMany(ReplyClause.Replied).Select(v => Inference.TypeOf(v)?.Type).ToList();
             if (IsHere(clause) && values.Count > 0
                 && values.All(t => t is not null && !t.Equals(TypeExpr.Any))
                 && TypeSubstitution.Union([.. values!]) is var type && Reads(type)
@@ -276,13 +276,10 @@ internal sealed partial class Server
                 fixes);
         }
 
-        private bool IsHere(ReplyClause clause)
-        {
-            if (!clause.Written.Position.IsKnown) return false;
-            var start = Index.Offset(clause.Written.Position);
-            return start < Text.Length && Parser.EndOfExpression(Text, start) is { } end
-                && Parser.ParseAll(Text[start..end]) is [List written] && written.ToSyntax() == clause.Written.ToSyntax();
-        }
+        private bool IsHere(ReplyClause clause) =>
+            clause.Written.Position.IsKnown
+            && Lists.At(Index.Offset(clause.Written.Position)) is { } written
+            && written.ToSyntax() == clause.Written.ToSyntax();
 
         // A union and the case of it that is wanted, where that is what is known of a value and asked of it. A union with
         // no type parameters has no type to judge by, only its declaration.

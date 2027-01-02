@@ -17,11 +17,13 @@ internal sealed partial class Inference
             : null;
 
     // What the task of a (call server request) of a known server gives, or null.
-    private Inferred? Replied(List code) =>
-        CalledServer(code) is var (server, clauses) && clauses.All(c => c.Replies is not null) && clauses.Count > 0
-            ? new(TypeSubstitution.Union([.. clauses.Select(c => c.Replies!)]),
-                $"{server.Name} replies {Unify.Show(TypeSubstitution.Union([.. clauses.Select(c => c.Replies!)]))} to this")
-            : null;
+    private Inferred? Replied(List code)
+    {
+        if (CalledServer(code) is not var (server, clauses) || clauses is [] || clauses.Any(c => c.Replies is null))
+            return null;
+        var replies = TypeSubstitution.Union([.. clauses.Select(c => c.Replies!)]);
+        return new(replies, $"{server.Name} replies {Unify.Show(replies)} to this");
+    }
 
     // The server that a call is of, and the clauses of it that the request may reach; null where it is no call of one.
     public (ServerDefinition Server, IReadOnlyList<ReplyClause> Clauses)? CalledServer(List code)
@@ -73,16 +75,9 @@ internal sealed partial class Inference
         var rest = Array.FindIndex(parts, p => p is Symbol { Name: "&" });
         var taken = rest < 0 ? parts.Length : rest;
         if (rest < 0 ? items.Length != taken : items.Length < taken) return Fit.Never;
-        var least = Fit.Always;
-        for (var i = 0; i < taken; i++)
-        {
-            var fit = Takes(parts[i], items[i]);
-            if (fit < least) least = fit;
-        }
-
+        var least = parts.Take(taken).Select((part, i) => Takes(part, items[i])).Append(Fit.Always).Min();
         // What follows & takes what is left, which may be refused unless it is only given a name.
-        var takesAnyRest = rest < 0 || parts.Skip(rest + 1).All(p => p is Symbol);
-        return takesAnyRest || least < Fit.May ? least : Fit.May;
+        return least == Fit.Never || parts.Skip(taken).All(p => p is Symbol) ? least : Fit.May;
     }
 
     // The items of a list or vector that is written out, or null.
