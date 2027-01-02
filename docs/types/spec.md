@@ -118,16 +118,7 @@ These are about every program, not only the ones in the tests.
 - Assumes that the types stated for built-in functions are right, as nothing checks them. A `LispishType` attribute on a
   C# method is checked when the method returns, but not for a method that returns a task, or for `out` and `ref`
   parameters.
-- Status: gap. See F2, F3, F4, F6, N2, N4, N6, N7 and N9, and the two below.
-- The run never checks a result declared as a type variable. The checker reports one that plainly isn't of the variable's
-  type, such as a literal, but misses others, such as an `Any`. This is strict-clean and fails:
-
-  ```lisp missed
-  (defn pick<A> [(a :type A) (b :type Any)] :returns A (if true b a))
-  (defn number [(n :type Integer)] :returns Integer 1)
-  (number (pick 1 "x"))
-  ```
-
+- Status: gap. See F2, F3, F4, F6, N2, N4, N6, N7 and N9, and the one below.
 - A type argument of something mutable can stop being true when the same object is
   changed through a broader type. This is also strict-clean and fails:
 
@@ -178,6 +169,13 @@ Exceptions, which strict mode doesn't report on purpose:
 | P3-c | What `(expect Any x)` gives | The program has said that it takes anything |
 
 Status: gap. The gaps in P1, N8 and C4 get past strict mode, and so do these:
+
+- The run never checks a result declared as a type variable. Only `check` does. Strict mode reports an `Any` or an
+  untyped parameter that is returned there. A value of unknown type gets through, as below.
+
+  ```lisp reported
+  (defn pick<A> [(a :type A) (b :type Any)] :returns A (if true b a))
+  ```
 
 - Strict mode has to report a value of unknown type that is returned where `:returns` declares a type, as it does for an
   argument. It doesn't:

@@ -1,0 +1,11 @@
+error: Wrong result
+  ┌─ main.lsp:1:63
+  │
+1 │ (defn pick<A> [(a :type A) (b :type Any)] :returns A (if true b a))
+  │                                                    - the result is declared here
+  │                                                               ^ this is an Any, not A
+
+A stands for whatever type the caller uses, so only a value that came in as A can be returned.
+
+Return a value of type A, or declare :returns Any.
+Checked 1 file: 1 error.

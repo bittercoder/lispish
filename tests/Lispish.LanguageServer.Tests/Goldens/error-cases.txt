@@ -195,6 +195,8 @@ both 3:16-3:28 error wrong-type: the test must be Boolean, but this is an Int64 
 strict 2:7-2:12 error strict: what greet returns is unknown | Write :returns and a type after its parameters.
 strict 3:7-3:11 hint strict: join returns String, as worked out | Write it, so that it is checked and stays so.
 both 4:8-4:12 error wrong-type: join takes 2 arguments | Give a function that takes 1 argument, or change the type of f.
+== tests/Lispish.Tests/ErrorCases/cli-check-generic-result-any/main.lsp
+strict 1:63-1:64 error wrong-type: this is an Any, not A | Return a value of type A, or declare :returns Any.
 == tests/Lispish.Tests/ErrorCases/cli-check-generic-result/main.lsp
 both 1:44-1:45 error wrong-type: this is an Integer, not A | Return a value of type A, or change :returns.
 == tests/Lispish.Tests/ErrorCases/cli-check-get-no-keys.lsp
