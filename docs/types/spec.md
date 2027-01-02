@@ -78,15 +78,18 @@ Status: holds. Test: `RelateAgreesWithAdmission`.
 
 **M4. What is reported.** The relation gives the same answer in every mode. The mode only picks which answers to
 report, in `Policy`. This table is about the parameters and results of Lispish functions. The checker doesn't compare a
-declared type with the parameter of an ordinary .NET method, in either mode (P3-b):
+declared type with the parameter of an ordinary .NET method, in either mode (P3-b), apart from the members of a typed
+dictionary:
 
 | Answer for a value given where `B` is wanted | Loose | Strict |
 |---|---|---|
 | No | reported | reported |
 | Maybe, as the items can never fit, so only an empty collection or a lazy sequence gets through | reported | reported |
+| Maybe, as a function takes or gives a type that can never fit, or takes another number of parameters | reported | reported |
 | Maybe, as the value may be `nil` | | reported |
 | Maybe, as some members of a *declared* `(or ...)` don't fit | | reported |
 | Maybe, as some members of an *inferred* `(or ...)` don't fit | | |
+| Maybe, as a union is given where one of its cases is wanted | | reported |
 | Maybe, as a `Pid` doesn't say which server it runs | | reported |
 | Maybe, for any other reason: a narrower number, a `where` test, a key that may be missing, a broader type | | |
 | The type is unknown, for an argument | | reported, except as in P3-c and P3-h |
@@ -101,7 +104,7 @@ These are about every program, not only the ones in the tests.
 - Assumes that the types stated for built-in functions are right, as nothing checks them. A `LispishType` attribute on a
   C# method is checked when the method returns, but not for a method that returns a task, or for `out` and `ref`
   parameters.
-- Status: gap. See F2, F3, F4, N2, N4, N6, N7 and N9, and the two below.
+- Status: gap. See F2, F3, F4, F6, N2, N4, N6, N7 and N9, and the two below.
 - The run never checks a result declared as a type variable. The checker reports one that plainly isn't of the variable's
   type, such as a literal, but misses others, such as an `Any`. This is strict-clean and fails:
 
@@ -128,7 +131,26 @@ From [ADR 0002](../adr/0002-types-are-optional-and-checked-as-the-program-runs.m
 - Exception P2-a: collections whose items can never fit are reported, although an empty one would be accepted. Giving a
   `(List String)` to a `(List Integer)` parameter is an example. A lazy sequence is reported too, although it's accepted
   whatever it holds, and fails only when an item is used. ADR 0002 doesn't mention this exception.
-- Status: gap, as P1's failures in N2, N4, N6, N7 and N9 each cause a false alarm in loose mode.
+- Status: gap. Every gap in P1 can cause a false alarm in loose mode, as a value is then judged by a type that it isn't of.
+
+Undecided. These are reported in both modes although the code runs, and ADR 0002 mentions neither. Each finds likely
+mistakes, so the answer may be to make them exceptions:
+
+| ID | Reported | Why it runs |
+|---|---|---|
+| P2-b | A function given for `(fn [A] B)`, if what it takes or gives can never fit, or it takes another number of parameters | The run accepts any function (M1) |
+| P2-c | A value of the wrong type put in a typed atom or mutable dictionary, with `reset!`, `put!` or `.Add`, or looked up in one with `.ContainsKey` | The run checks the container when it's given, and not what is put in it later |
+
+```lisp false-alarm
+(defn name-of [(n :type Integer)] :returns String "a")
+(defn show [(g :type (fn [Integer] Integer))] :returns String (str (g 1)))
+(show name-of)
+```
+
+```lisp false-alarm
+(defn f [(a :type (Atom Integer))] :returns Any (reset! a "x"))
+(f (atom 1))
+```
 
 **P3. Strict-clean means something.** If strict mode reports nothing, running the program never gives a declared
 parameter or result a value that doesn't fit.
@@ -138,18 +160,34 @@ Exceptions, which strict mode doesn't report on purpose:
 | ID | Not reported | Why |
 |---|---|---|
 | P3-a | A value that fails a `where` test | Only running the test can tell |
-| P3-b | An argument of a .NET call, even one that can never fit | .NET picks the overload and converts as the program runs |
+| P3-b | An argument of a .NET call, even one that can never fit, apart from the members of a typed dictionary | .NET picks the overload and converts as the program runs |
 | P3-c | What `(expect Any x)` gives | The program has said that it takes anything |
 
-Status: gap. Strict mode has to report a value of unknown type that is returned where `:returns` declares a type, as it
-does for an argument. It doesn't:
+Status: gap. The gaps in P1, N8 and C4 get past strict mode, and so do these:
 
-```lisp missed
-(defn g [x] :returns Integer x)
-(g "a")
-```
+- Strict mode has to report a value of unknown type that is returned where `:returns` declares a type, as it does for an
+  argument. It doesn't:
 
-The gaps in P1 and N8 get past strict mode too, and so does C4.
+  ```lisp missed
+  (defn g [x] :returns Integer x)
+  (g "a")
+  ```
+
+- A call written directly in `try`, `catch` or `doto` isn't judged, in either mode. Inside a `let` or `do` there, it is:
+
+  ```lisp missed
+  (defn text [(s :type String)] :returns Integer 1)
+  (defn f [] :returns Integer (try (text 1) (finally (println "done"))))
+  (f)
+  ```
+
+- A declared `(or ...)` is asked about when it's a parameter or a field, but not when it's an item that `first` gives:
+
+  ```lisp missed
+  (defn number [(n :type Integer)] :returns Integer 1)
+  (defn f [(v :type (Vector (or Integer String)))] :returns Integer (number (?? (first v) 1)))
+  (f ["a"])
+  ```
 
 Undecided. None of these is reported, and nothing records whether that's on purpose:
 
@@ -158,8 +196,9 @@ Undecided. None of these is reported, and nothing records whether that's on purp
 | P3-d | A number given where a narrower one is wanted, such as a `Double` for an `Integer` | Only `Int32` and ratios |
 | P3-e | A member of an inferred `(or ...)` that doesn't fit, as in `(if ready 1 "a")` | Yes |
 | P3-f | A key that may be missing: `Optional` in the type given, not mentioned by it, or the type given is a plain `Map` | No |
-| P3-g | Any other broader type, such as `Object` for a `String`, `(Seq Integer)` for a `(List Integer)`, or `Keyword` for an enum | No |
-| P3-h | An argument of unknown type for a `fn` or `Function` parameter | No |
+| P3-g | Any other broader type, apart from a union for one of its cases, such as `Object` for a `String`, `(Seq Integer)` for a `(List Integer)`, or `Keyword` for an enum | No |
+| P3-h | An argument of unknown type for a `fn`, `Function` or `Object` parameter. `Object` refuses `nil` | No |
+| P3-i | What a function is given when it's called by another, as in `(apply number (list "a"))`, `(map number x)` with a plain `List`, or a `Function` parameter | No |
 
 **P4. No silence.** Every piece of code has a type, or is unknown for a reason that the checker can give.
 
@@ -189,7 +228,9 @@ given: at every call, every return and every `set!`. From ADR 0002.
 How `Relate(A, B)` is worked out, in `Relations.cs`. M2 says when each answer is correct. These rules say which answer to
 expect, as a Maybe is always correct but may hide a mistake.
 
-**R1.** Yes, if the types are equal, `B` takes every value, or no value fits `A`.
+**R1.** Yes, if the types are equal, `B` takes every value, or no value fits `A`. No, if no kind of value can be of both,
+such as a `List` and a `Vector`, a record and a shape, or an `Integer` and a `System.Uri`. The rest is for types that share
+a kind of value.
 
 **R2. Choices.**
 
@@ -211,9 +252,11 @@ other way is Maybe.
 values of a `Map`, and any sequence for a `Seq`. If the items are No, the answer is Maybe with the reason that only an
 empty collection fits, which is reported as a No is (M4, P2-a).
 
-- An atom, a tref and a mutable dictionary are judged the same way, so an `(Atom Integer)` is Yes for
+- A queue has to match exactly, so a `(stm/Queue Integer)` is No for a `(stm/Queue Number)`. From
+  [ADR 0012](../adr/0012-a-queue-keeps-the-type-it-was-made-with.md).
+- An atom, a tref and a mutable dictionary are judged by their items, so an `(Atom Integer)` is Yes for
   `(Atom (or Integer String))`. That's true when it's asked, but the function that takes it may put a `String` in.
-  Undecided: they could be required to match exactly, which would close one of P1's gaps.
+  Undecided: they could be required to match exactly, as a queue is, which would close one of P1's gaps.
 
 **R6. Tuples.** No if the lengths differ or any place is No. Yes if every place is Yes.
 
@@ -228,10 +271,12 @@ takes, and both ways where a field can be written to.
 |---|---|
 | Has a type that is No for `B`'s | No, unless the key is `Optional` in both |
 | Is `Optional`, and `B` requires it | Maybe |
-| Isn't mentioned | Maybe, as the map may still have it. Yes, if it's `Optional` in `B` with the type `Any` |
+| Isn't mentioned, and `A` is a `(Map K V)` | No, if the key is required and `K` can't be a keyword or `V` is No for `B`'s type. Maybe otherwise |
+| Isn't mentioned, and `A` is a shape or a plain `Map` | Maybe, as the map may still have it. Yes, if it's `Optional` in `B` with the type `Any` |
 
 **R9. Functions.** `(fn [A] B)` is Yes for `(fn [C] D)` if they take the same number of parameters, `C` is Yes for `A`, and
-`B` is Yes for `D`. Otherwise it's Maybe and never No, as the run accepts any function (M1).
+`B` is Yes for `D`. Otherwise it's Maybe and never No, as the run accepts any function (M1). Some of these are still
+reported (P2-b).
 
 **R10. .NET types.** Yes if .NET can assign one to the other. No if both are sealed and neither converts to the other.
 Otherwise Maybe, as a subclass or an interface could fit both.
@@ -304,8 +349,8 @@ Status of R1 to R10: holds, apart from what R5 leaves undecided. Tests: `RelateT
 
 What the table shows:
 
-- **Branches join.** Equal types stay as they are, different numbers become `Integer` or `Number`, and anything else
-  becomes an `(or ...)`. A branch that isn't written gives `nil`, and one that only throws adds nothing. If a branch is
+- **Branches join.** Equal types stay as they are, different numbers become `Integer` or `Number`, collections of one kind
+  join their items, and anything else becomes an `(or ...)`. A branch that isn't written gives `nil`, and one that only throws adds nothing. If a branch is
   unknown, so is the whole. More than three members become unknown.
 - **A name widens.** `(let [c (circle 1)] ...)` shows `c` as a `Shape`.
 - **A lookup adds `nil`** unless the key is known to be there, or a default is given.
@@ -313,7 +358,7 @@ What the table shows:
   `Number` otherwise, as is every division.
 - **A call** gives what `:returns` says, or else what the body gives.
 
-Status: holds, apart from F2 to F4. Tests: `TypeSpecTests`, `TypeInferenceTests`, `EverydayInferenceTests`.
+Status: holds, apart from F2 to F4 and F6. Tests: `TypeSpecTests`, `TypeInferenceTests`, `EverydayInferenceTests`.
 
 **F2. `reduce` with no start can give `nil`.** With an empty collection it gives `nil`, so its type has to include it.
 Status: gap.
@@ -355,6 +400,17 @@ it's a `List`. It may be another sequence, or `nil` if nothing is left. Status: 
 Also, calling a parameter declared as `(fn [A] B)` is unknown. M1 says that what it gives isn't checked, so giving it the
 type `B` would break P1 unless the run checked it too. Undecided.
 
+**F6. Queues of different items don't join.** A queue has to match its item type exactly (R5), so `(if t a b)` with a
+`(stm/Queue Integer)` and a `(stm/Queue String)` has to be an `(or ...)` of the two. It's a queue of both items, which
+neither value fits. Status: gap.
+
+```lisp false-alarm
+(require lispish.stm :as stm)
+(defn taken [(q :type (stm/Queue Integer))] :returns Integer 1)
+(defn f [(a :type (stm/Queue Integer)) (b :type (stm/Queue String))] :returns Integer (taken (if true a b)))
+(f (stm/queue-of Integer) (stm/queue-of String))
+```
+
 ## Narrowing
 
 Narrowing gives a name a more exact type in code that runs only if a test passed or failed. The code is in
@@ -394,21 +450,21 @@ The list `("a")` fits `(Seq String)`, and it's a list, but `(Seq String)` was dr
 
 ### What each test says
 
-`x` is a name. `k` is `(:key x)` or `(get x :key)`.
+`x` is a name. `k` is `(:key x)`, `(get x :key)` or `(get x "key")`.
 
 | ID | Test | Passed | Failed | Status |
 |---|---|---|---|---|
 | N3 | `(some? x)`, `(some? k)` | not `nil` | `nil` | holds |
 | | `(nil? x)`, `(nil? k)`, and `(= x nil)`, `(= k nil)` | `nil` | not `nil` | holds |
-| N4 | `(matches? Q x)` | fits `Q` | doesn't fit `Q` | gap: N2, N7 |
-| | a built-in predicate, such as `(string? x)` | fits its type | doesn't | gap: N2 |
-| | `(Order? x)`, for a record or a case | is an `Order` | isn't | gap: N6 |
-| | `(= x literal)` | can equal the literal | isn't that literal | gap: see below |
+| N4 | `(matches? Q x)`, `(matches? Q k)` | fits `Q` | doesn't fit `Q` | gap: N2, N7 |
+| | a built-in predicate, such as `(string? x)` or `(string? k)` | fits its type | doesn't | gap: N2 |
+| | `(Order? x)`, `(Order? k)`, for a record or a case | is an `Order` | isn't | gap: N6 |
+| | `(= x literal)`, `(= k literal)` | can equal the literal | isn't that literal | gap: see below |
 | | `(has? x :key)` | `(:key x)` is there | nothing | holds |
 | N5 | `(not t)` | what `t` says if it failed | what `t` says if it passed | holds |
 | | `(and t u)` | both | what `t` and `u` both say on failing, as an `or` | holds |
 | | `(or t u)` | what both say on passing, as an `or` | both failed | holds |
-| | `(f x)`, where `f` is one function of one parameter and its body is one test | what the body says | the same | holds |
+| | `(f x)`, `(f k)`, where `f` is one function of one parameter and its body is one test | what the body says | the same | holds |
 | | anything else | nothing | nothing | |
 
 `/=`, `!=` and `not=` are `=` with the columns swapped. Numbers of different types can be equal, so `(= x 1)` has to keep a
@@ -508,7 +564,6 @@ These are safe, as they only make the checker know less. Each can make strict mo
 
 - `x` after a type pattern: `(match x (String s) (text x) _ (number x))`. `s` does get its type. The message for this
   mistake suggests `match`, so it's the one most likely to matter.
-- What a key holds, by a type test: `(string? (:v p))` or `(matches? String (:v p))`. `some?` and `nil?` do work on a key.
 - `x` after a call to a function that is declared `:returns Nothing`, or after a `cond` with a clause that throws.
 - A test that was given a name: `(let [ok (some? x)] (if ok ...))`.
 - Another name for the same value: `(let [y x] (if (some? x) (text y) 0))`.
@@ -530,7 +585,8 @@ These are safe, as they only make the checker know less. Each can make strict mo
 | A `defenum` or `one-of` | | every value |
 | A .NET enum | | every value, and `:else`, as it can hold a number with no name |
 | `(or A B)` | | every member, `nil` included |
-| What a field or item holds | the same rules, one level in | the same |
+| A field of a union's case, or an item of a list whose clauses are judged | every value, even if only one clause looks at it | |
+| A field of a record | | every value, if a clause looks at it |
 
 What loose mode requires is an error as soon as the `match` runs, even if the value would fit. What only strict mode
 requires is an error when a value arrives that no clause takes.
@@ -547,8 +603,16 @@ cover. A literal covers itself. `(or ...)` covers what any part does. These cove
 - a type pattern with properties, such as `(String s :Length 1)`
 - `?`, `not`, `app`, `==`, and an `and` of more than one test
 
-**C3. Clauses that never run.** A clause is reported as a warning, in both modes, if earlier clauses with no `:when` take
-all that it does, or no value of the matched type fits it.
+**C3. Clauses that never run.** Here, an earlier clause is one with no `:when`.
+
+| Clause | Reported as |
+|---|---|
+| An earlier clause covers the same whole case or type, such as a second `(circle q)` | an error in both modes, which also stops the program |
+| Earlier clauses take all that it does in any other way, such as `1` after `_` | a warning in both modes |
+| It's for another type than the union whose cases the other clauses name | an error in both modes, which also stops the program |
+| No value of the matched type fits it, and that type is an `(or ...)`, a record or `Boolean` | a warning in strict mode |
+| The same, for any other type, such as a `String` matched with `(Integer i)` | nothing. Undecided |
+| `_` or `:else` after every case is covered | nothing |
 
 Status of C1 to C3: holds. Tests: `MatchCoveragePropertyTests`, `MatchCoverageTests`.
 
@@ -563,4 +627,4 @@ take whatever fits. Status: gap.
 ```
 
 **C5. Types with too many values to list.** `(match n 1 "one")` with an `Integer` isn't reported in strict mode, although
-any other number fails. Undecided.
+any other number fails. In a field, it is (C1). Undecided.
