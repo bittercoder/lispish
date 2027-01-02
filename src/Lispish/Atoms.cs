@@ -130,21 +130,20 @@ public sealed partial class Evaluator
             if (args.Count != 2) throw EvalException.Misused("reset! takes an atom or a tref, and a value");
             if (args[0] is TRefCell tref)
             {
-                ChangeInTransaction("reset!", tref, args[1], at);
-                return args[1];
+                return ChangeInTransaction("reset!", tref, args[1], 1, at);
             }
 
             var cell = Cell("reset!", args[0], 0);
             RefuseInTransaction("reset! of an atom", at);
             var state = cell.State;
-            var value = Written("reset!", AtomCell.KeptIn(state), args[1], 1, at);
+            var value = Written("reset!", "Atom", AtomCell.KeptIn(state), args[1], 1, at);
             Validate("reset!", cell.Watching, value, at);
             while (!cell.Replace(state, value))
             {
                 // Claimed since the value was admitted.
                 var next = cell.State;
                 if (AtomCell.KeptIn(next) != AtomCell.KeptIn(state))
-                    value = Written("reset!", AtomCell.KeptIn(next), args[1], 1, at);
+                    value = Written("reset!", "Atom", AtomCell.KeptIn(next), args[1], 1, at);
                 state = next;
             }
 
@@ -158,7 +157,7 @@ public sealed partial class Evaluator
             if (args[0] is TRefCell tref)
             {
                 if (!CurrentTransaction("compare-and-set!", at).Read(tref).Equals(args[1])) return Boolean(false);
-                ChangeInTransaction("compare-and-set!", tref, args[2], at);
+                ChangeInTransaction("compare-and-set!", tref, args[2], 2, at);
                 return Boolean(true);
             }
 
@@ -170,7 +169,7 @@ public sealed partial class Evaluator
             {
                 var state = cell.State;
                 if (!ReferenceEquals(AtomCell.ValueIn(state), current)) return Boolean(false);
-                var value = Written("compare-and-set!", AtomCell.KeptIn(state), args[2], 2, at);
+                var value = Written("compare-and-set!", "Atom", AtomCell.KeptIn(state), args[2], 2, at);
                 Validate("compare-and-set!", cell.Watching, value, at);
                 // Only a claim can stop this while the value stays, and then the new value is admitted again.
                 if (!cell.Replace(state, value)) continue;
@@ -194,8 +193,7 @@ public sealed partial class Evaluator
             {
                 var seen = CurrentTransaction("swap!", at).Read(tref);
                 var changed = Invoke(args[1], [seen, .. args.Skip(2)], at);
-                ChangeInTransaction("swap!", tref, changed, at);
-                return changed;
+                return ChangeInTransaction("swap!", tref, changed, 1, at);
             }
 
             RefuseInTransaction("swap! of an atom", at);
@@ -206,7 +204,7 @@ public sealed partial class Evaluator
                 var call = new SExprBase[args.Count - 1];
                 call[0] = old;
                 for (var i = 2; i < args.Count; i++) call[i - 1] = args[i];
-                var value = Written("swap!", AtomCell.KeptIn(state), Invoke(args[1], call, at), 1, at);
+                var value = Written("swap!", "Atom", AtomCell.KeptIn(state), Invoke(args[1], call, at), 1, at);
                 Validate("swap!", cell.Watching, value, at);
                 if (!cell.Replace(state, value)) continue;
                 Notify(cell, cell.Watching, old, value, at);
@@ -232,7 +230,7 @@ public sealed partial class Evaluator
             {
                 var changed = Invoke(function, [value, .. rest], at);
                 RequireTransactional("commute!", changed, at);
-                return changed;
+                return Written("commute!", "TRef", KeptOf(tref), changed, 1, at);
             });
             return NilValue.Instance;
         },

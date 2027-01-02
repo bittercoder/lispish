@@ -16,7 +16,7 @@ public sealed partial class Evaluator
     // Whether a value of the type may hold a container that the type says the contents of.
     private static bool HoldsCell(TypeExpr type) => type switch
     {
-        NamedType { Name: "Atom", Arguments.Count: > 0 } => true,
+        NamedType { Name: "Atom" or "TRef", Arguments.Count: > 0 } => true,
         NamedType named => AnyHoldsCell(named.Arguments),
         RunType declared => AnyHoldsCell(declared.Arguments),
         UnionType union => AnyHoldsCell(union.Choices),
@@ -60,6 +60,11 @@ public sealed partial class Evaluator
                 return (!KeptType.Asks(item)
                         || atom.Claim(new(item, scope, declared.Name, declared.At), held => Fits(held, item, scope, at)))
                        && Of(atom.Value, item);
+            case (TRefCell tref, NamedType { Name: "TRef", Arguments: [var item] }):
+                return (!KeptType.Asks(item)
+                        || ClaimTRef(tref, new(item, scope, declared.Name, declared.At), held => Fits(held, item, scope, at)))
+                       // Reading it makes a transaction depend on it, so only where there is more to claim inside.
+                       && (!HoldsCell(item) || Of(Transaction.Current?.Read(tref) ?? tref.Value, item));
             case (_, UnionType union):
                 // A choice that claims nothing is taken before one that does.
                 var chosen = union.Choices.FirstOrDefault(c => !HoldsCell(c) && Fits(value, c, scope, at))
@@ -106,25 +111,35 @@ public sealed partial class Evaluator
         }
     }
 
-    // A value written to an atom, as the atom is to hold it. Argument is the one of the call that the value comes from.
-    private SExprBase Written(string name, KeptType? kept, SExprBase value, int argument, SourcePosition at)
+    private static bool ClaimTRef(TRefCell cell, KeptType kept, Func<SExprBase, bool> admits) =>
+        Transaction.Current is { } transaction
+            ? transaction.Claim(cell, kept, admits)
+            : Transaction.ClaimNow(cell, kept, admits);
+
+    internal static KeptType? KeptOf(TRefCell cell) =>
+        Transaction.Current is { } transaction ? transaction.KeptOf(cell) : Transaction.Settled(cell).Kept;
+
+    // A value written to an atom or a tref, as it is to hold it. Argument is the one of the call that the value comes from.
+    private SExprBase Written(string name, string container, KeptType? kept, SExprBase value, int argument,
+        SourcePosition at)
     {
         if (kept is null) return value;
         if (TryWrite(name, kept.Type, value, kept.Scope, at, out var held)) return held;
-        throw WrongWrite(name, kept, value, argument);
+        throw WrongWrite(name, container, kept, value, argument);
     }
 
-    private static EvalException WrongWrite(string name, KeptType kept, SExprBase given, int argument)
+    private static EvalException WrongWrite(string name, string container, KeptType kept, SExprBase given, int argument)
     {
+        var it = container == "Atom" ? "atom" : "tref";
         var declared = new DeclaredParameter("item", kept.Type, kept.Type.ToString(), kept.At);
         var (shown, kind, expected, _) = Said(declared, given);
-        return EvalException.Blaming($"{name}: this atom holds {kept.Type}, but was given {shown}, {kind}",
+        return EvalException.Blaming($"{name}: this {it} holds {kept.Type}, but was given {shown}, {kind}",
             new Blame(argument, name, expected, given)
             {
                 Fault = ("Wrong type", $"this gives {kind}"),
-                Wanted = ($"{name} expects the atom's new value to be:", WithDefinition(kept.Type, expected), shown),
-                Hint = $"The atom has held {kept.Type} since it was passed as {kept.Name}, which is declared (Atom {kept.Type}). "
-                    + "Write a value of that type, or use another atom."
+                Wanted = ($"{name} expects the {it}'s new value to be:", WithDefinition(kept.Type, expected), shown),
+                Hint = $"The {it} has held {kept.Type} since it was passed as {kept.Name}, which is declared ({container} {kept.Type}). "
+                    + $"Write a value of that type, or use another {it}."
             });
     }
 }

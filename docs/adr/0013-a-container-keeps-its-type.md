@@ -16,7 +16,10 @@ Claiming was chosen over asking for the type where the container is made, so tha
 `(Atom Integer)`. The cost is that what a container takes can depend on which declaration saw it first.
 
 `(Atom Any)` is read as a plain `Atom`: it claims nothing and takes any atom, as every write is checked against the kept
-type in any case. A type with variables, such as `(Atom A)`, claims nothing either.
+type in any case. A type with variables, such as `(Atom A)`, claims nothing either. Trefs are the same.
 
-This is being built in stages. Queues and atoms already work this way, when the program runs. Trefs, mutable
-dictionaries and `lispish check` do not yet.
+Inside `dosync`, a tref is claimed when the transaction commits. The transaction checks its own writes against the claim
+before then. One that does not commit claims nothing.
+
+This is being built in stages. Queues, atoms and trefs already work this way, when the program runs. Mutable dictionaries
+and `lispish check` do not yet.

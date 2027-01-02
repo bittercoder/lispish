@@ -78,8 +78,8 @@ An atom keeps the type that you first declare for it. Here that happens when you
 The type has to match exactly. An atom that keeps `Integer` can't be passed as an `(Atom Number)`. A parameter declared
 `Atom` or `(Atom Any)` takes any atom, and doesn't give it a type. Neither does `matches?`.
 
-A tref is only checked when it's passed to a function. Later writes to it aren't checked while the program runs.
-`lispish check` reports a write of the wrong type.
+A [tref](transactions.md) keeps its type in the same way, and `(TRef Any)` takes any tref. Inside `dosync`, the tref gets
+the type when the transaction commits. The transaction's own writes are checked before that.
 
 `(Task T)` is a .NET task whose result is a `T`, so `await` returns a `T`. The result isn't checked when the program
 runs, because the task may not have finished.

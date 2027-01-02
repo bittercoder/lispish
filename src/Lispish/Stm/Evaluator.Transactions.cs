@@ -211,10 +211,14 @@ public sealed partial class Evaluator
         "A tref used in a commute", "this function may only use what it is given",
         "Pass what else it needs as an argument, as in (commute! log conj @user), and change other trefs in the dosync.");
 
-    private void ChangeInTransaction(string name, TRefCell cell, SExprBase value, SourcePosition at)
+    // Gives the value as the tref is to hold it, which is converted as its type asks.
+    private SExprBase ChangeInTransaction(string name, TRefCell cell, SExprBase value, int argument, SourcePosition at)
     {
         RequireTransactional(name, value, at);
-        CurrentTransaction(name, at).Write(cell, value);
+        var transaction = CurrentTransaction(name, at);
+        var held = Written(name, "TRef", transaction.KeptOf(cell), value, argument, at);
+        transaction.Write(cell, held);
+        return held;
     }
 
     private static Transaction RequireTransaction(string message, SourcePosition at, string hint) =>
