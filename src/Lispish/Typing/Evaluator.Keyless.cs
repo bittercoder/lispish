@@ -46,9 +46,10 @@ public sealed partial class Evaluator
     private static bool? KeylessSet(Type type) => Keyless.GetValue(type, static type =>
     {
         var all = type.GetInterfaces().Prepend(type).ToList();
-        if (all.Any(t => t == typeof(IDictionary) || t.GetMethods().Any(m => m.Name == "ContainsKey"))) return new(null);
+        bool Has(string method) => all.Any(t => t.GetMethods().Any(m => m.Name == method));
+        if (all.Contains(typeof(IDictionary)) || Has("ContainsKey")) return new(null);
         if (all.Contains(typeof(IList))) return new(false);
         // A set need not be an ISet<>, as an IReadOnlySet<> is not.
-        return new(all.Any(t => t.GetMethods().Any(m => m.Name == "IsSubsetOf")) ? true : null);
+        return new(Has("IsSubsetOf") ? true : null);
     }).Value;
 }

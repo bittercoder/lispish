@@ -94,8 +94,7 @@ internal static partial class DotNet
         return Expression.Lambda<Func<object?, object?[], object?>>(body, receiver, args).Compile();
     }
 
-    private static object? InvokeStub(
-        MethodBase method, object? receiver, object?[] arguments, string name, Type? asked)
+    private static object? InvokeStub(MethodBase method, object? receiver, object?[] arguments, string name)
     {
         // Compiled code has no notion of an argument left to its default.
         var parameters = ProfileOf(method).Parameters;
@@ -104,7 +103,7 @@ internal static partial class DotNet
                 arguments[i] = parameters[i].DefaultValue;
 
         var stub = Guard(name, () => MayUnload(method) ? Compile(method) : Stubs.GetOrAdd(method, Compile));
-        return Guard((stub, receiver, arguments, name, asked), static call => call.name, static call =>
+        return Guard((stub, method, receiver, arguments, name), static call => call.name, static call =>
         {
             try
             {
@@ -114,6 +113,6 @@ internal static partial class DotNet
             {
                 throw new TargetInvocationException(e);
             }
-        }, static call => call.asked);
+        }, static call => AskedType(call.method, call.arguments));
     }
 }

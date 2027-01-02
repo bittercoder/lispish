@@ -311,7 +311,7 @@ internal static partial class DotNet
     {
         CheckArguments(chosen, args, skipped, name);
         var result = chosen.Profile.UsesSpans
-            ? InvokeStub(chosen.Method, receiver, chosen.Arguments, name, AskedType(chosen.Method, chosen.Arguments))
+            ? InvokeStub(chosen.Method, receiver, chosen.Arguments, name)
             : Guard((chosen, receiver, name), static call => call.name, static call =>
                 call.chosen.Method is ConstructorInfo constructor
                     ? constructor.Invoke(BindingFlags.OptionalParamBinding, null, call.chosen.Arguments, null)
