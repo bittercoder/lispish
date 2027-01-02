@@ -34,6 +34,8 @@ public sealed class CheckNotDotNetTests : IDisposable
     [InlineData("(require geo :as g)\n(cast g/Box 1)")]
     [InlineData("(require geo :refer (Box))\n(typeof Box)")]
     [InlineData("(defrecord R [v])\n(as R 1)")]
+    // Nothing calls f, and every call of it would fail.
+    [InlineData("(defrecord R [v])\n(defn f [x] (as R x))")]
     public void A_type_of_the_programs_is_not_a_dotnet_type(string source) =>
         Assert.Contains("Not a .NET type", Check(source));
 

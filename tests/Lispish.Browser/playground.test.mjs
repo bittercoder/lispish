@@ -628,14 +628,17 @@ describe('the Playground', { timeout: 300_000 }, () => {
         await ends(')) ;');
         assert.equal(await marks.filter({ hasText: '"a"' }).getAttribute('data-severity'), 'error');
 
-        // The page may still be scrolling to the cursor, which closes the card, so it is pointed at until it stays.
-        for (let tries = 0; tries < 20 && !await card.isVisible(); tries++) {
+        // The page may still be scrolling to the cursor, which closes the card, so it is pointed at until it stays. A card
+        // opened before the program is checked again has no links, and is closed and opened again.
+        const link = card.getByRole('button', { name: /is declared here, line 1/ });
+        for (let tries = 0; tries < 20 && !await link.isVisible(); tries++) {
             await page.mouse.move(0, 0);
+            await card.waitFor({ state: 'hidden' });
             await pointAt('"a"');
             await page.waitForTimeout(500);
         }
         await shows(card, 'n must be');
-        await card.getByRole('button', { name: /is declared here, line 1/ }).click();
+        await link.click();
         assert.equal(await program.evaluate(e => e.selectionStart < e.value.indexOf('\n')), true);
         for (let tries = 0; tries < 20 && !await card.isVisible(); tries++) {
             await page.mouse.move(0, 0);
