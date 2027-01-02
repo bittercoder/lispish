@@ -1,0 +1,18 @@
+# A container keeps its type and checks each write
+
+An atom, a tref and a mutable dictionary can be changed by any code that holds them. Judging one by its contents when it
+is passed as an `(Atom Integer)` says nothing of what it holds later, as code that sees it as a plain `Atom` can put
+anything in it. [ADR 0002](0002-types-are-optional-and-checked-as-the-program-runs.md) asks that a declared type can be
+trusted. So a container keeps its type, as a [queue](0012-a-queue-keeps-the-type-it-was-made-with.md) does, and every
+write is admitted as an argument of a parameter is: checked, and converted where a parameter would convert.
+
+- Types match exactly. An `(Atom Integer)` is not an `(Atom Number)`.
+- Only a declared type argument asks for this. A plain `Atom`, `TRef` or `MutableDictionary` takes any, and claims
+  nothing.
+- A container with no kept type is claimed by the first declaration that admits it, for good. A second, different
+  declaration is an error. `matches?`, `match` and `receive` only ask, so they never claim.
+
+Claiming was chosen over asking for the type where the container is made, so that `(atom 0)` can still be passed as an
+`(Atom Integer)`. The cost is that what a container takes can depend on which declaration saw it first.
+
+This is being built in stages. Queues already work this way. Atoms, trefs and mutable dictionaries do not yet.

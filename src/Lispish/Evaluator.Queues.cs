@@ -16,10 +16,13 @@ public sealed partial class Evaluator
         DefineBuiltin("%queue-items", args => ((QueueValue)args[0]).Items);
         DefineBuiltin("%queue-limit", args => ((QueueValue)args[0]).Limit);
         DefineBuiltin("%queue-item-type", args => new StringValue(((QueueValue)args[0]).Item.ToString()!));
-        DefineBuiltin("%queue-admits?", (IReadOnlyList<SExprBase> args, SourcePosition at) =>
+        // The item as the queue holds it, in a vector, or nil where the queue does not take it.
+        DefineBuiltin("%queue-admit", (IReadOnlyList<SExprBase> args, SourcePosition at) =>
         {
             var queue = (QueueValue)args[0];
-            return Boolean(Fits(args[1], queue.Item, queue.Scope ?? _global, at));
+            return TryWrite("put!", queue.Item, args[1], queue.Scope ?? _global, at, out var held)
+                ? VectorValue.Of([held])
+                : NilValue.Instance;
         });
     }
 }

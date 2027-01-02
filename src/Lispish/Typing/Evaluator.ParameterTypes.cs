@@ -674,6 +674,11 @@ public sealed partial class Evaluator
         return fits;
     }
 
+    // A write to something that keeps a type, which is admitted as an argument of a parameter is (ADR 0013).
+    private bool TryWrite(string name, TypeExpr type, SExprBase value, Environment scope, SourcePosition at,
+        out SExprBase held) =>
+        TryAdmit(name, new DeclaredParameter("item", type, type.ToString(), default), value, scope, at, out held);
+
     // The arguments that are given by their place, as they are to be bound, which is a copy where any is converted. Named
     // ones are checked as they are matched to their names.
     private SExprBase[] CheckArguments(ClosureValue closure, ParameterTypes types, SExprBase[] args, List? call, SourcePosition at)

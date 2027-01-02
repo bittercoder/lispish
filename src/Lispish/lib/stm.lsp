@@ -45,10 +45,14 @@
   [queue item] :returns nil
   (check-arg queue (%queue? queue) "a queue, made by queue"
              :hint "Make one first, as in (def jobs (queue)), and pass that.")
-  (when (not (expect Boolean (%queue-admits? queue item)))
-    (raise-error (str "put!: this queue holds " (%queue-item-type queue) ", but was given " (pr-str item))
-                 :title "Wrong item" :label "the queue does not take this"
-                 :hint "Put a value of the queue's type, or make the queue for another type with queue-of."))
+  (let [held (expect (or (Vector Any) nil) (%queue-admit queue item))]
+    (when (nil? held)
+      (raise-error (str "put!: this queue holds " (%queue-item-type queue) ", but was given " (pr-str item))
+                   :title "Wrong item" :label "the queue does not take this"
+                   :hint "Put a value of the queue's type, or make the queue for another type with queue-of."))
+    (%put queue (first held))))
+
+(defn %put [queue item] :returns nil
   (dosync
     (let [items (expect %Items (%queue-items queue))
           limit (expect (or Integer nil) (%queue-limit queue))

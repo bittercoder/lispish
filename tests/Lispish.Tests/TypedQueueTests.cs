@@ -66,6 +66,22 @@ public sealed class TypedQueueTests
     public void A_value_of_another_type_is_refused_when_put(string source) => Assert.Contains("put!", Fails(source).Message);
 
     [Fact]
+    public void A_keyword_put_into_a_queue_of_an_enum_is_converted_as_an_argument_is() =>
+        Assert.Equal("Color", Run("(defenum Color :red :green)\n(def q (stm/queue-of Color))\n(stm/put! q :red)\n(type-of (stm/take! q))"));
+
+    [Fact]
+    public void A_keyword_put_into_a_queue_of_an_enum_is_clean_in_strict_mode() =>
+        Assert.Empty(Errors("(defenum Color :red :green)\n(def q (stm/queue-of Color))\n(defn f [] :returns nil (stm/put! q :red))"));
+
+    [Fact]
+    public void A_lazy_item_of_a_queued_sequence_is_checked_as_it_is_used()
+    {
+        const string source = "(def q (stm/queue-of (Seq Integer)))\n(stm/put! q (map (fn [x] \"a\") [1]))\n";
+        Assert.Equal("1", Run(source + "(stm/size q)"));
+        Assert.Contains("put!", Fails(source + "(first (stm/take! q))").Message);
+    }
+
+    [Fact]
     public void A_refused_item_is_not_in_the_queue() =>
         Assert.Equal("0", Run("(try (stm/put! words (first [5])) (catch System.Exception _ nil))\n(stm/size words)"));
 
