@@ -57,4 +57,19 @@ public class StackDepthTests
 
         Assert.Equal(["Macro expansion of forever does not end"], said);
     }
+
+    // A level of this is three evaluations deep, so a stack this small holds few expansions, as one with the larger
+    // frames of another platform does at the sizes above.
+    [Theory]
+    [InlineData("(defmacro forever [] `(+ 1 (+ 2 (forever)))) (forever)")]
+    [InlineData("(defmacro forever [] `(+ 1 (+ 2 (+ 3 (+ 4 (forever)))))) (forever)")]
+    public void MacroThatExpandsWithoutEnd_IsSaidNotToEndOnAVerySmallStack(string source)
+    {
+        var said = Enumerable.Range(0, 32)
+            .Select(pages => ErrorOnSmallStack(source, (384 + 4 * pages) * 1024))
+            .Select(message => message.Split(" (")[0])
+            .Distinct();
+
+        Assert.Equal(["Macro expansion of forever does not end"], said);
+    }
 }

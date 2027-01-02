@@ -22,9 +22,10 @@ public sealed partial class Evaluator
     [ThreadStatic] private static int _depth; // calls nest on a thread, and .NET may call from any
 
     // How many evaluations nested since a function was last entered are of a macro's expansion. Recursion starts this
-    // again at every call, so when it is large it is the expanding that does not end.
+    // again at every call, so when it is large it is the expanding that does not end. A small stack with large frames
+    // is full after a few dozen expansions, so large is no more than that.
     [ThreadStatic] private static int _nestedExpansions;
-    private const int RunawayExpansions = 100;
+    private const int RunawayExpansions = 20;
     // The latest macro call of a long run of expansions, for a stack check that has no call of its own to name. Only its
     // name and position are kept, so the thread does not keep the macro loaded.
     [ThreadStatic] private static string? _lastMacro;
