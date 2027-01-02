@@ -101,7 +101,7 @@ strict 808:7-808:16 hint strict: %frun-sum returns Number, as worked out | Write
 strict 811:7-811:22 hint strict: %frun-edge-view returns Map, as worked out | Write it, so that it is checked and stays so.
 strict 819:7-819:26 hint strict: %frun-node-state-of returns Keyword, as worked out | Write it, so that it is checked and stays so.
 strict 830:7-830:26 hint strict: %frun-node-stats-of returns Map, as worked out | Write it, so that it is checked and stays so.
-strict 848:7-848:23 hint strict: flow/%node-stats returns (Map Any Any), as worked out | Write it, so that it is checked and stays so.
+strict 848:7-848:23 hint strict: flow/%node-stats returns (Map Any Map), as worked out | Write it, so that it is checked and stays so.
 == src/Lispish/lib/core/flow-transform.lsp
 strict 45:7-45:22 hint strict: %ft-index-where returns (or Number nil), as worked out | Write it, so that it is checked and stays so.
 strict 54:7-54:20 hint strict: %ft-edge-text returns String, as worked out | Write it, so that it is checked and stays so.

@@ -788,8 +788,9 @@ internal sealed partial class Inference(ITypeSource source)
             type_ = TypeSubstitution.Union(type_, TypeExpr.Nil);
         // The signature reads what an empty start holds, and not what the function puts in it.
         if (name == "reduce" && arguments.Length == 3 && TypeOf(arguments[1]) is { } start
-            && !Starting(arguments[1], start.Type).Equals(start.Type) && Accumulated(call, 0) is { } filled)
-            type_ = filled.Type;
+            && !Starting(arguments[1], start.Type).Equals(start.Type)
+            && (Accumulated(call, 0)?.Type ?? AccumulatorOf(arguments[0])) is { } filled)
+            type_ = filled;
         var from = OriginIn(result, bindings);
         // What is taken from a union that the program declared is still the program's, unless a predicate chose it,
         // which may have left only one of the choices.
@@ -799,6 +800,13 @@ internal sealed partial class Inference(ITypeSource source)
             Branched = from?.Branched == true
         };
     }
+
+    // The type that a written fn says its first parameter is of, which for reduce is what it has so far.
+    private TypeExpr? AccumulatorOf(SExprBase function) =>
+        function is List { Count: >= 3, First: Symbol { Name: "fn" or "lambda" } } lambda
+        && BindingList.Items(lambda[1]) is [List first, ..] && TypeSyntax.IsAnnotated(first)
+            ? source.ReadType(TypeSyntax.Split(first).Type, [])
+            : null;
 
     private static Inferred? OriginIn(TypeExpr type, Bindings bindings) => type switch
     {
