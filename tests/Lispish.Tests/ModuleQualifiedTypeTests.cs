@@ -134,4 +134,14 @@ public sealed class ModuleQualifiedTypeTests : IDisposable
         Assert.Equal((0, ""), (code, errors));
         Assert.Contains(said, log);
     }
+
+    [Fact]
+    public void Meta_is_read_by_the_modules_name()
+    {
+        _folder.Write("acme/tagged.lsp", "(module acme.tagged (export Item))\n(defmeta table [(name :type String)] :on #{:record})\n"
+            + "(defrecord Item (:meta (table \"items\")) [x])");
+        var (code, log, errors) = Run("(require acme.tagged)\n(say (meta acme.tagged/Item))");
+        Assert.Equal((0, ""), (code, errors));
+        Assert.Contains("items", log);
+    }
 }

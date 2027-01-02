@@ -204,14 +204,13 @@ public sealed class Environment(Environment? parent = null)
         var slash = name.IndexOf('/');
         if (slash <= 0 || slash == name.Length - 1) return false;
 
+        string? prefix = null;
         for (var scope = this; scope is not null; scope = scope.Parent)
         {
-            if (scope._rare?.Required is not { } required) continue;
-            var prefix = name[..slash];
-            if (TryLookupModuleAlias(prefix, out _)) return false;
-            if (!required.TryGetValue(prefix, out module!)) continue;
+            if (scope._rare?.Required is not { } required
+                || !required.TryGetValue(prefix ??= name[..slash], out module!)) continue;
             member = name[(slash + 1)..];
-            return true;
+            return !TryLookupModuleAlias(prefix, out _);
         }
 
         return false;

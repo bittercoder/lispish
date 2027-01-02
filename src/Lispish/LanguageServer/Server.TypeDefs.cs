@@ -67,12 +67,9 @@ internal sealed partial class Server
         Declared(source);
         result.Own.UnionWith(types.Keys);
         members?.UnionWith(result.Members);
-        var qualified = new List<(string Name, TypeExpr Type)>();
         foreach (var require in file.Requires)
             if (_workspace.Resolve(file, require) is { } required)
                 Require(require, required);
-        // After every require, as an alias of the same spelling wins.
-        foreach (var (name, type) in qualified) types.TryAdd(name, type);
         // Followed through every file that this one reaches, so asked once.
         if (isRoot)
             foreach (var (alias, full) in _crossFile.ImportedAliases(file))
@@ -85,6 +82,7 @@ internal sealed partial class Server
             var theirs = TypesOf(required, Parsed(required), null, constraints, isRoot: false, seen,
                 require.IsLoad && required.ModuleName is null ? types : null);
             if (isRoot && !required.IsBuiltIn) members?.UnionWith(theirs.Members);
+            var full = CrossFile.QualifierOf(file, require, required);
             foreach (var exported in required.Exports)
             {
                 var name = exported.TrimEnd('?');
@@ -92,7 +90,7 @@ internal sealed partial class Server
                 foreach (var referred in require.Refer)
                     if (referred.Name == exported) types.TryAdd(referred.Local.TrimEnd('?'), type);
                 if (require.Alias is { } alias) types.TryAdd($"{alias}/{name}", type);
-                if (CrossFile.QualifierOf(file, require, required) is { } full) qualified.Add(($"{full}/{name}", type));
+                if (full is not null) types.TryAdd($"{full}/{name}", type);
             }
 
             // What a file that is no module declares is shared with the file that loads it.

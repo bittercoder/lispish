@@ -279,6 +279,7 @@ public sealed partial class Evaluator
     {
         if (name.IndexOf('/') is var slash and > 0 && env.TryLookupModuleAlias(name[..slash], out var module))
             return NamedMeta(name[(slash + 1)..], module.Scope);
+        if (env.TryLookupQualifiedModule(name, out var required, out var member)) return NamedMeta(member, required.Scope);
         for (var scope = env; scope is not null; scope = scope.Parent)
         {
             if (_namedMeta.TryGetValue(scope, out var names) && names.TryGetValue(name, out var set)) return set;

@@ -32,9 +32,9 @@ internal sealed class CrossFile(Workspace workspace)
                 if (next == file && require.Alias is { } prefix) prefixes.Add(prefix);
                 names.UnionWith(require.Refer.Select(r => r.Local));
                 var target = workspace.Resolve(next, require);
-                if (next == file && target is not null && QualifierOf(file, require, target) is { } module)
-                    prefixes.Add(module);
-                if (target is not null && reached.Add(target)) pending.Enqueue(target);
+                if (target is null) continue;
+                if (next == file && QualifierOf(file, require, target) is { } module) prefixes.Add(module);
+                if (reached.Add(target)) pending.Enqueue(target);
             }
 
             foreach (var definition in next.Definitions)
@@ -65,7 +65,7 @@ internal sealed class CrossFile(Workspace workspace)
 
     // What a module's own name does not give. A record's constructor is spelt as its type, so it is not one of these.
     private static bool IsValue(Origin origin) =>
-        origin.File.Named(origin.Name).Any(d => d.Form is "def" or "defn" or "defn-async" or "defmacro");
+        origin.File.Named(origin.Name).Any(d => d.SymbolKind is Definitions.Function or Definitions.Variable);
 
     // A module may export a name that it imported, so the file that exports a name is not always the one that defines it.
     private Origin Follow(Origin origin, int depth)
@@ -82,12 +82,10 @@ internal sealed class CrossFile(Workspace workspace)
         if (slash > 0 && name.Length > 1)
         {
             var (alias, member) = (name[..slash], name[(slash + 1)..]);
-            foreach (var require in file.Requires.Where(r => r.Alias == alias))
-                if (workspace.Resolve(file, require) is { } target && target.Exports.Contains(member))
-                    return new Origin(target, member);
             foreach (var require in file.Requires)
-                if (workspace.Resolve(file, require) is { } target && QualifierOf(file, require, target) == alias
-                    && target.Exports.Contains(member) && !IsValue(Follow(new Origin(target, member), 0)))
+                if (workspace.Resolve(file, require) is { } target && target.Exports.Contains(member)
+                    && (require.Alias == alias
+                        || QualifierOf(file, require, target) == alias && !IsValue(Follow(new Origin(target, member), 0))))
                     return new Origin(target, member);
             return null;
         }
@@ -144,6 +142,8 @@ internal sealed class CrossFile(Workspace workspace)
             if (seen.Add((file.Uri, range))) sites.Add(new Site(file, range, declaration, editable));
         }
 
+        var isValue = IsValue(origin);
+
         // Past a :rename on the way, the name is the importer's own and is not changed by renaming the original.
         void Visit(FileInfo exporter, string name, bool editable)
         {
@@ -169,7 +169,7 @@ internal sealed class CrossFile(Workspace workspace)
                 // A name a loaded file defines is global, so it is also there for whatever loads the file that loads it.
                 if (require.IsLoad) Visit(file, name, editable);
 
-                var qualifier = IsValue(origin) ? null : QualifierOf(file, require, exporter);
+                var qualifier = isValue ? null : QualifierOf(file, require, exporter);
                 foreach (var prefix in new[] { require.Alias, qualifier })
                     if (prefix is not null)
                         foreach (var o in resolver.Globals($"{prefix}/{name}"))
