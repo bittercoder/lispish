@@ -16,10 +16,16 @@ export function mountCarousel(carousel, { interval = 6000 } = {}) {
     let pointed = false;
     let focused = false;
     let timer = null;
+    // Where a scroll that is still under way is going, so that a second press goes on from there.
+    let target = null;
+    let arriving = null;
 
     const move = direction => {
         const step = track.children[1].offsetLeft - track.children[0].offsetLeft;
-        const left = nextPosition(track.scrollLeft, step, track.scrollWidth - track.clientWidth, direction);
+        const left = nextPosition(target ?? track.scrollLeft, step, track.scrollWidth - track.clientWidth, direction);
+        target = left;
+        clearTimeout(arriving);
+        arriving = setTimeout(() => target = null, 600);
         track.scrollTo({ left, behavior: reduced.matches ? 'auto' : 'smooth' });
     };
 
@@ -46,15 +52,26 @@ export function mountCarousel(carousel, { interval = 6000 } = {}) {
 
     track.addEventListener('pointerenter', event => set(() => pointed = event.pointerType === 'mouse'));
     track.addEventListener('pointerleave', () => set(() => pointed = false));
-    // A finger has no way to point without touching, so a touch stops the cards until they are played again.
-    track.addEventListener('pointerdown', event => {
-        if (event.pointerType !== 'mouse') set(() => playing = false);
-    });
+    // A finger has no way to point without touching. One that swipes the row stops the cards until they are played again,
+    // and one that scrolls the page only keeps them waiting while it is down.
+    let from = 0;
+    track.addEventListener('touchstart', () => set(() => {
+        from = track.scrollLeft;
+        target = null;
+        pointed = true;
+    }), { passive: true });
+    for (const name of ['touchend', 'touchcancel']) {
+        track.addEventListener(name, () => set(() => {
+            pointed = false;
+            if (Math.abs(track.scrollLeft - from) > 2) playing = false;
+        }));
+    }
 
-    // The pause button's own focus does not count, or pressing play would do nothing until the focus left it.
-    const holds = element => element !== null && element !== play && carousel.contains(element);
-    carousel.addEventListener('focusin', event => set(() => focused = holds(event.target)));
-    carousel.addEventListener('focusout', event => set(() => focused = holds(event.relatedTarget)));
+    // Only the keyboard's focus counts, as a click would otherwise stop the cards until something else was clicked. Nor
+    // does the pause button's, or pressing play would do nothing until the focus left it.
+    carousel.addEventListener('focusin', event =>
+        set(() => focused = event.target !== play && event.target.matches(':focus-visible')));
+    carousel.addEventListener('focusout', () => set(() => focused = false));
 
     document.addEventListener('visibilitychange', update);
     reduced.addEventListener('change', update);

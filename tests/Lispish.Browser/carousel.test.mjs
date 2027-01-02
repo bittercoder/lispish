@@ -1,22 +1,9 @@
 // The home page's cards, used as a person uses them, in the Chrome that is installed. It needs the built site:
 //   pnpm site:build && npm ci --prefix tests/Lispish.Browser && node --test "tests/Lispish.Browser/*.test.mjs"
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import { once } from 'node:events';
-import { createServer } from 'node:net';
-import { resolve } from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { chromium } from 'playwright-core';
-
-const root = resolve(import.meta.dirname, '../..');
-
-async function freePort() {
-    const server = createServer().listen(0, '127.0.0.1');
-    await once(server, 'listening');
-    const { port } = server.address();
-    server.close();
-    return port;
-}
+import { serveSite } from './server.mjs';
 
 describe('the home page\'s cards', { timeout: 120_000 }, () => {
     let server;
@@ -24,10 +11,9 @@ describe('the home page\'s cards', { timeout: 120_000 }, () => {
     let address;
 
     before(async () => {
-        const port = await freePort();
-        server = spawn(process.execPath, [`${root}/scripts/serve.mjs`, '--port', String(port)], { stdio: ['ignore', 'pipe', 'inherit'] });
-        await once(server.stdout, 'data');
-        address = `http://localhost:${port}/lispish/index.html`;
+        const served = await serveSite();
+        server = served.server;
+        address = `${served.site}index.html`;
         browser = await chromium.launch({ channel: 'chrome' });
     });
 
@@ -97,6 +83,47 @@ describe('the home page\'s cards', { timeout: 120_000 }, () => {
         await moves(page, 0);
         await button(page, 'Previous card').click();
         await page.waitForFunction(() => document.querySelector('.courses').scrollLeft < 2, null, { polling: 100 });
+        await page.close();
+    });
+
+    test('move along again after a button is clicked and the mouse moves away', async () => {
+        const page = await open();
+        await button(page, 'Next card').click();
+        await moves(page, 0);
+        await page.mouse.move(0, 0);
+        await new Promise(done => setTimeout(done, 1000));
+        const after = await position(page);
+        await page.clock.runFor(6_500);
+        await moves(page, after);
+        await page.close();
+    });
+
+    test('go two cards on for two quick presses', async () => {
+        const page = await open();
+        await button(page, 'Next card').click();
+        await button(page, 'Next card').click();
+        const two = await page.locator('.courses > li').evaluateAll(
+            cards => Math.round(cards[2].offsetLeft - cards[0].offsetLeft));
+        await page.waitForFunction(
+            two => Math.abs(document.querySelector('.courses').scrollLeft - two) < 2, two, { polling: 100 });
+        await page.close();
+    });
+
+    test('stop for a finger that swipes them, and not for one that scrolls the page', async () => {
+        const page = await open({ viewport: { width: 375, height: 760 }, hasTouch: true, isMobile: true });
+        const session = await page.context().newCDPSession(page);
+        const swipe = async (xDistance, yDistance) => {
+            await page.locator('.courses').scrollIntoViewIfNeeded();
+            const box = await page.locator('.courses').boundingBox();
+            await session.send('Input.synthesizeScrollGesture', {
+                x: box.x + box.width / 2, y: box.y + box.height / 2, xDistance, yDistance, gestureSourceType: 'touch'
+            });
+        };
+
+        await swipe(0, -100);
+        await button(page, 'Pause the cards').waitFor();
+        await swipe(-200, 0);
+        await button(page, 'Play the cards').waitFor();
         await page.close();
     });
 
