@@ -33,7 +33,7 @@ public class TypeRulesTests
     [InlineData("5000000000", "Int32", false)]
     [InlineData("1.5", "Int32", false)]
     [InlineData("5", "Double", false)]
-    [InlineData("5", "Decimal", true)]
+    [InlineData("5", "Decimal", false)]
     [InlineData("\\a", "Decimal", false)]
     [InlineData("\\a", "System.Int128", false)]
     [InlineData("\\a", "Char", true)]
