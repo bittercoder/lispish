@@ -15,6 +15,12 @@ internal sealed record Inferred(TypeExpr Type, string? Why = null, SourcePositio
     public (MapValue Map, TypeExpr Type)? Literal { get; init; }
 
     public MapValue? Written => Literal is var (map, type) && ReferenceEquals(type, Type) ? map : null;
+
+    // The declaration that the type was read from, which a copy of the declared name keeps.
+    public DeclaredParameter? Declaration { get; init; }
+
+    // Only for as long as the type is the declared one: a test or a call that changes it leaves the declaration behind.
+    public DeclaredParameter? StillDeclared => ReferenceEquals(Declaration?.Type, Type) ? Declaration : null;
 }
 
 // What a name calls, as far as the types of a call are worked out from it.
@@ -444,6 +450,9 @@ internal sealed partial class Inference(ITypeSource source)
                 return Nth(arguments);
             case "get" when arguments.Length >= 2:
                 if (TypeOf(arguments[0]) is not { } target) return null;
+                if (arguments is [_, KeywordValue or StringValue, var fallback] && target.Written is { } map
+                    && Lacks(map, arguments[1]))
+                    return Absent(map, arguments[1], fallback);
                 if (Entry(target, arguments[1]) is { } entry) return entry;
                 if (arguments is [_, KeywordValue key, ..] && arguments.Length <= 3
                     && Intersection.ShapeIn(TypeSubstitution.WithoutNil(target.Type)) is not null)
@@ -461,12 +470,21 @@ internal sealed partial class Inference(ITypeSource source)
         }
     }
 
-    // What a written map holds under a key that is written too.
-    private Inferred? Entry(Inferred target, SExprBase key) =>
-        key is KeywordValue or StringValue && target.Written is { } map && map.Items.TryGetValue(key, out var held)
-            && TypeOf(held) is { } found
+    // What a written map holds under a key that is written too, which is nil where it lacks the key.
+    private Inferred? Entry(Inferred target, SExprBase key)
+    {
+        if (key is not (KeywordValue or StringValue) || target.Written is not { } map) return null;
+        if (Lacks(map, key)) return Absent(map, key, null);
+        return map.Items.TryGetValue(key, out var held) && TypeOf(held) is { } found
             ? found with { Type = SumTypes.Widened(found.Type) }
             : null;
+    }
+
+    // What stands for a key that a map lacks: the default, or else nil.
+    private Inferred? Absent(MapValue map, SExprBase key, SExprBase? fallback) =>
+        fallback is null ? new(TypeExpr.Nil, $"this map has no {key.ToSyntax()} key", map.Position) : TypeOf(fallback);
+
+    private static bool Lacks(MapValue map, SExprBase key) => !map.Items.ContainsKey(key) && !Admit.HasWorkedOutKey(map);
 
     // (get m :k) of a shape is (:k m), or with a default one or the other.
     private Inferred? Got(KeywordValue key, Inferred target, SExprBase[] arguments)
@@ -573,6 +591,8 @@ internal sealed partial class Inference(ITypeSource source)
                         : origin with { Type = given };
                     break;
                 case UnionType union:
+                    // A nil that the union allows for says nothing of the variables.
+                    if (given.Equals(TypeExpr.Nil) && union.Choices.Contains(TypeExpr.Nil)) return;
                     foreach (var choice in union.Choices.Where(c => !c.Equals(TypeExpr.Nil)))
                         Match(choice, TypeSubstitution.WithoutNil(given), origin);
                     break;

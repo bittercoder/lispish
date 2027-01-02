@@ -132,7 +132,10 @@ internal sealed partial class Server
         public DeclaredParameter? KnownAs(SExprBase given) => (Inference.Narrows(given) ? null : DeclaredAs(given))
             ?? (Inference.TypeOf(given) is not { } found ? null
                 : found.Matched ? new DeclaredParameter("it", found.Type, found.Type.ToString(), default) { Matched = true }
-                : new DeclaredParameter("it", found.Type, Unify.Show(found.Type), found.At) { Why = found.Why ?? "it is this", Lookup = found.Lookup });
+                : new DeclaredParameter("it", found.Type, Unify.Show(found.Type), found.At)
+                {
+                    Why = found.Why ?? "it is this", Lookup = found.Lookup, CopyOf = found.StillDeclared
+                });
 
         // What a call gives, as far as its arguments pick it.
         private static DeclaredParameter? ResultOf(ClosureValue function, List call) =>

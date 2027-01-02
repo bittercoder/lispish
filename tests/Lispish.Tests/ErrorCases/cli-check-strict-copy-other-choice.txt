@@ -1,0 +1,12 @@
+error: May be another type
+  ┌─ main.lsp:2:85
+  │
+2 │ (defn label [(id :type (or String Integer))] :returns String (let [shown id] (greet shown)))
+  │                        ------------------- id is declared (or String Integer)
+  │                                                                                     ^^^^^ this may be another type, as it is (or String Integer)
+
+greet: name must be String, but shown may be another type
+
+Test which it is first, with match or matches?, or declare name as (or String Integer).
+Checked 1 file: 1 error.
+To turn strict mode off, write (language :types :loose) at the top of a file.
