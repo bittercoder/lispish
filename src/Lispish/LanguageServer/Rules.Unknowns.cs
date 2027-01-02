@@ -287,6 +287,9 @@ internal sealed partial class Server
         {
             switch (TypeSource.CalleeOf(head))
             {
+                case null:
+                    Held(head, call, threaded);
+                    break;
                 case Callable.Program { Closure: { Types: { } declared } closure }:
                     foreach (var (at, argument) in Evaluator.Placed(closure, call))
                         if (declared.Each[at] is { } wanted)
@@ -307,17 +310,12 @@ internal sealed partial class Server
             else Linked(head, call, threaded);
         }
 
-        // A call of a parameter whose declared type says what it takes.
-        private void Held(Symbol head, List call)
+        // A call of a name whose declared type says what it takes.
+        private void Held(Symbol head, List call, SExprBase? threaded = null)
         {
-            if (KnownAs(head)?.Type is not FunctionType function) return;
-            var arguments = call.Rest.ToArray();
-            for (var i = 0; i < arguments.Length && i < function.Parameters.Count; i++)
-            {
-                // What such a parameter gives is declared, though a run does not check it.
-                if (arguments[i] is List { First: Symbol given } && KnownAs(given)?.Type is FunctionType) continue;
-                Unknown(head, $"argument {i + 1}", function.Parameters[i], arguments[i], null);
-            }
+            if ((Context.Inference.HeldAs(head) ?? KnownAs(head)?.Type as FunctionType) is not { } function) return;
+            foreach (var (place, wanted, argument) in Evaluator.HeldArguments(function, call.Rest.ToArray()))
+                Unknown(head, place, wanted, argument, threaded);
         }
 
         // A signature that names one type variable for the items of a collection and for what a function takes says that

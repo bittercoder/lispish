@@ -447,8 +447,24 @@ only a sequence of its length, so its names are the items.
 **F4. What `&` takes in a binding is a sequence or `nil`.** If the type of what's taken apart is unknown, that is
 `(or (Seq Any) nil)`.
 
-**F5. Calling a function-typed parameter.** What calling a parameter declared as `(fn [A] B)` gives is unknown to the
-checker. The run checks it is `B` (P6), so the checker may give it that type. It does not yet. Status: gap.
+**F5. Calling a function-typed name.** A call of a name that is itself declared `(fn [A] B)`, or `(or (fn [A] B) nil)`,
+gives `B`, as the run holds the function to it (P6). The checker judges the arguments and their number against `A`.
+Nothing is converted, as the run converts nothing for a held function. A function that calls the name with items, such
+as `map`, has the items judged, and not their number.
+
+- A function from a collection, a `deref` or a `match` isn't held, so what it gives is unknown.
+- `B` that is `Any` or has a type variable is unknown.
+- A copy of the name, as in `(let [h g] ...)`, is treated as unknown too.
+
+```lisp reported
+(defn f [(g :type (fn [Integer] Integer))] :returns Integer (g "a"))
+```
+
+```lisp clean
+(defn f [(g :type (fn [Integer] Integer))] :returns Integer (g 1))
+```
+
+Status: holds. Tests: `HeldFunctionCheckTests`.
 
 ## Narrowing
 

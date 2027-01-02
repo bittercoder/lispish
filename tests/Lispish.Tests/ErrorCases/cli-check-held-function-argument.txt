@@ -1,0 +1,18 @@
+error: Wrong type
+  ┌─ cli-check-held-function-argument.lsp:2:10
+  │
+1 │ (defn total [(price :type (fn [Integer] Integer))] :returns Integer
+  │                           ---------------------- argument 1 is declared here
+2 │   (price "tea"))
+  │          ^^^^^ this is a String
+
+price expects argument 1 to be:
+
+    Integer
+
+But it was given:
+
+    "tea"
+
+Give argument 1 a value that fits, or change its declared type.
+Checked 1 file: 1 error.

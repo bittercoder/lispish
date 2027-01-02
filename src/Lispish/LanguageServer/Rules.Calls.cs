@@ -19,7 +19,9 @@ internal sealed partial class Server
 
             foreach (var (form, headIsLocal, isStep, span) in Judged)
             {
-                if (headIsLocal || isStep || Skipped.Holds(span)) continue;
+                if (isStep || Skipped.Holds(span)) continue;
+                if (form.First is Symbol called) JudgeHeld(called, form, span);
+                if (headIsLocal) continue;
                 if (form is { Count: > 2, First: Symbol thread } && IsThread(thread.Name)
                     && TypeSource.IsLanguage(thread))
                     JudgeSteps(form);
@@ -36,9 +38,40 @@ internal sealed partial class Server
                 var start = Index.Offset(function.Position);
                 var span = new TextRange(start, start + function.Name.Length);
                 JudgeRequest(call, span);
+                JudgeHeld(function, call, span);
                 if (ByStart.TryGetValue(start, out var use) && !use.IsLocal && !Context.IsAssigned(function))
                     JudgeCall(use.Name, call, span);
             }
+        }
+
+        // A call of a name declared as a fn type, which the run checks against that type without converting anything.
+        private void JudgeHeld(Symbol head, List call, TextRange span)
+        {
+            if (!head.Position.IsKnown || Thrown.Holds(span) || TypeSource.CalleeOf(head) is not null
+                || Context.Inference.HeldAs(head) is not { } type)
+                return;
+            var arguments = call.Rest.ToArray();
+            var at = Context.DeclaredAs(head)?.At ?? default;
+            var least = type.Parameters.Count;
+            var most = type.Rest is null && type.Keys is null ? least : int.MaxValue;
+            if (arguments.Length < least || arguments.Length > most)
+            {
+                var wanted = Evaluator.CountOfArguments(Evaluator.ArgumentRange(least, most));
+                var message = $"{head.Name} takes {wanted}, but is called with {arguments.Length}";
+                Emit(new Diagnostic("Wrong number of arguments")
+                {
+                    Primary = new Label(head.Position, $"{Evaluator.Arguments(arguments.Length)} given"),
+                    Secondary = at.IsKnown ? [new Label(at, $"{head.Name} is declared here")] : [],
+                    Text = message,
+                    Hint = $"Call {head.Name} with {wanted}, or change its declared type."
+                }, head.Position, message, "arity");
+                return;
+            }
+
+            foreach (var (place, wanted, argument) in Evaluator.HeldArguments(type, arguments))
+                if (KeptType.Asks(wanted))
+                    Judge(head.Name, new DeclaredParameter(place, wanted, wanted.ToString(), at),
+                        argument, call);
         }
 
         // A request or a message that no clause takes crashes the server.

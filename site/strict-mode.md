@@ -90,6 +90,18 @@ that has a function type, such as `(h (first xs))`:
   (each double xs))   ; error: the type of each item of xs is unknown until it runs
 ```
 
+A function type also says what a call gives, and `check` reads it. Here `(price 2)` is an `Integer`, and `(price "tea")`
+is reported:
+
+```lisp no-run
+(defn total [(price :type (fn [Integer] Integer))] :returns Integer
+  (+ (price 2) (price "tea")))   ; error: this is a String
+```
+
+This works where the name you call is declared with the function type, or with that type `or` `nil`. A function that
+you take out of a collection isn't checked in this way, so what it gives is unknown. Check that result with
+[`expect`](checking-values.md).
+
 A parameter of type `Object` takes anything but `nil`, so it can't be given a value of unknown type either.
 
 To fix it, declare the parameter, as in `(n :type Integer)`. For a value from outside your program, check it with
