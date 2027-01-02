@@ -921,6 +921,15 @@ html[data-nav] .courses > li {
     scroll-snap-align: start;
 }
 
+/* Keeps the scrollbar's space, so that showing it moves nothing. */
+html[data-nav] .courses {
+    scrollbar-color: transparent transparent;
+}
+
+html[data-nav] .courses:is(:hover, :active, :focus-within) {
+    scrollbar-color: var(--line) transparent;
+}
+
 .courses:focus-visible {
     outline: 2px solid var(--accent);
     border-radius: var(--radius);
