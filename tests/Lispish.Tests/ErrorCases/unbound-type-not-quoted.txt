@@ -1,0 +1,7 @@
+error: Unbound symbol
+  ┌─ unbound-type-not-quoted.lsp:1:13
+  │
+1 │ (type-name? System.Guid)
+  │             ^^^^^^^^^^^ nothing is named System.Guid
+
+System.Guid is a .NET type. type-name? takes its name, so quote it: (type-name? 'System.Guid)
