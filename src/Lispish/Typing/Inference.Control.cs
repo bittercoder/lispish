@@ -247,6 +247,14 @@ internal sealed partial class Inference
                 // (dosync :isolation :snapshot body...) has an option before its body.
                 result = Last([.. parts.Skip(parts[1] is KeywordValue { Name: "isolation" } ? 3 : 1)]);
                 return true;
+            case "dosync-async" when parts.Length > 1:
+                var committed = Last([.. parts.Skip(parts[1] is KeywordValue { Name: "isolation" } ? 3 : 1)]);
+                result = new(new NamedType(TypeNames.Task, committed?.Type ?? TypeExpr.Any), "dosync-async gives a task");
+                return true;
+            // A value of the one interface or class that it is written as.
+            case "reify" when parts.Length > 1:
+                result = Reified(parts);
+                return result is not null;
             case "let" when parts.Length > 2:
                 result = TypeOf(parts[^1]);
                 return true;
@@ -345,6 +353,15 @@ internal sealed partial class Inference
             default:
                 return false;
         }
+    }
+
+    private Inferred? Reified(SExprBase[] parts)
+    {
+        var bases = parts.Skip(1).OfType<List>()
+            .Where(c => c is { Count: > 0, First: KeywordValue { Name: "implements" or "extends" } }).ToList();
+        return bases is [{ Count: > 1 } only] && only[1] is Symbol written && source.ReadType(written, []) is { } type
+            ? new(type, $"reify makes a {written.Name}")
+            : null;
     }
 
     private NamedType MadeDictionary(SExprBase[] parts)

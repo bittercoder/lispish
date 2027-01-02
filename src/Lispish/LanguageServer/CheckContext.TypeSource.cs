@@ -138,6 +138,7 @@ internal sealed partial class Server
             _typeSource.ResultOf = head =>
             {
                 if (Defined(head) is not { } called) return null;
+                if (!byName[called].Any() && ProtocolCall(called) is { } declared) return declared;
                 if (byName[called].Any()) SolveCycle(called);
                 if (recursing.Contains(head)) return new(new NamedType("Nothing"));
                 if (results.TryGetValue(called, out var known)) return known;
@@ -306,6 +307,18 @@ internal sealed partial class Server
                 return new(result, $"{head.ToSyntax()} returns {Unify.Show(result)}");
             };
         }
+
+        // What a protocol says that its function of a name returns, which every call of it is held to.
+        private Inferred? ProtocolCall(string function)
+        {
+            _protocolResults ??= server.ProtocolResults(file, lists);
+            if (!_protocolResults.TryGetValue(function, out var written)
+                || _typeSource.ReadType(written, []) is not { } type || Unify.HasVariables(type))
+                return null;
+            return new(type, $"{function} returns {Unify.Show(type)}");
+        }
+
+        private Dictionary<string, SExprBase>? _protocolResults;
 
         // The .NET type of a name that is not one of Lispish's own.
         private static Type? OfDotNet(string name) =>

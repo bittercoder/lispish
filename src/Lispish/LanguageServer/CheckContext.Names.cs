@@ -22,9 +22,10 @@ internal sealed partial class Server
 
         // Where a name is declared, without reading anything for it.
         private int? Resolved(Symbol symbol) =>
-            symbol.Position.IsKnown && !_reassigned.Contains(symbol.Name)
+            symbol.Position.IsKnown
             && ResolutionOf(symbol) is { } resolution
             && resolution.Occurrences.Count(o => o.IsDeclaration) == 1
+            && (!_reassigned.Contains(symbol.Name) || _setLocals.ContainsKey(resolution.Declaration!.Range.Start))
                 ? resolution.Declaration!.Range.Start
                 : null;
 

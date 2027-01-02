@@ -14,6 +14,9 @@ internal sealed partial class Server
         public HashSet<List> BaseCalls { get; } = new(ReferenceEqualityComparer.Instance);
         private readonly Dictionary<int, (Symbol Name, SExprBase Start, bool IsAgent)> _cells = [];
         private readonly HashSet<int> _boundCells = [];
+        // The locals of a let that set! writes to, by where each is declared.
+        private readonly Dictionary<int, (Symbol Name, SExprBase Start)> _setLocals = [];
+        private readonly HashSet<int> _boundSetLocals = [];
 
 
         private static readonly HashSet<string> CellUses =
@@ -26,6 +29,7 @@ internal sealed partial class Server
             Judged.AddRange(found);
             BindNames(found);
             BindCells();
+            BindSetLocals();
             NarrowNames(found);
         }
 
@@ -306,7 +310,10 @@ internal sealed partial class Server
                 BindParameters(form, head);
                 if (head.Name == "let" && form.Count > 1 && BindingList.Items(form[1]) is { } bindings)
                     for (var i = 0; i + 1 < bindings.Count; i += 2)
+                    {
                         BindEach(bindings[i], bindings[i + 1]);
+                        SetLocal(bindings[i], bindings[i + 1]);
+                    }
                 else if (language && head.Name == "loop" && form.Count > 2 && BindingList.Items(form[1]) is { } looped)
                     BindLoop(form, [.. looped]);
                 else if (language && head.Name is "flow" or "pipeline" && form.Count > 1 && form[1] is Symbol flow)
@@ -518,6 +525,39 @@ internal sealed partial class Server
                 if (resolver.Resolve(at) is { } resolution
                     && resolution.Occurrences.Count(o => !o.IsDeclaration) == uses.GetValueOrDefault(at))
                     Inference.BindCell(at, name, start, isAgent ? "an agent" : "an atom", writes[at]);
+        }
+
+        private void SetLocal(SExprBase name, SExprBase value)
+        {
+            if (name is Symbol { Position.IsKnown: true } symbol && _reassigned.Contains(symbol.Name)
+                && ResolutionOf(symbol) is { } resolution
+                && resolution.Occurrences.Count(o => o.IsDeclaration) == 1)
+                _setLocals[resolution.Declaration!.Range.Start] = (symbol, value);
+        }
+
+        // A local that only set! writes to holds what it starts as or what is written.
+        private void BindSetLocals()
+        {
+            var locals = _setLocals.Where(l => _boundSetLocals.Add(l.Key)).ToArray();
+            if (locals.Length == 0) return;
+            var written = locals.ToDictionary(l => l.Key, _ => new System.Collections.Generic.List<SExprBase>());
+            var hidden = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var (form, headIsLocal, _, _) in Judged)
+            {
+                if (headIsLocal || form.First is not Symbol head) continue;
+                if (_typeSource.IsLanguage(head))
+                {
+                    if (form is { Count: 3 } && head.Name == "set!" && form[1] is Symbol target
+                        && Resolved(target) is { } at && written.TryGetValue(at, out var values))
+                        values.Add(form[2]);
+                }
+                // A macro of the program's may set! a name that it is given.
+                else if (_typeSource.IsMacro(head)) hidden.UnionWith(form.Rest.SelectMany(SymbolsIn));
+            }
+
+            foreach (var (at, (name, start)) in locals)
+                if (!hidden.Contains(name.Name))
+                    Inference.BindSetLocal(at, name, start, written[at]);
         }
 
         private void BindValue(SExprBase name, SExprBase value)

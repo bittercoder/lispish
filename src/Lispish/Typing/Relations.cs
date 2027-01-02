@@ -226,7 +226,9 @@ internal static class Relations
         if (each.All(c => c.Verdict.Answer == Answer.No)) return No(union, wanted, refused.Verdict.Why);
         if (each.All(c => c.Verdict.IsRefusal))
             return Maybe(ReasonKind.ItemsNeverFit, union, wanted, refused.Verdict.Why);
-        var nil = each.All(c => c.Verdict.Answer == Answer.Yes || c.Choice.Equals(TypeExpr.Nil));
+        // A number that may not be whole is not reported by itself, so the nil beside it is all there is to report.
+        var nil = each.All(c => c.Verdict.Answer == Answer.Yes || c.Choice.Equals(TypeExpr.Nil)
+            || c.Verdict is { IsRefusal: false, Why.Kind: ReasonKind.NarrowerNumber });
         return Maybe(nil ? ReasonKind.MayBeNil : ReasonKind.SomeChoicesDoNot, union, wanted, refused.Verdict.Why);
     }
 
