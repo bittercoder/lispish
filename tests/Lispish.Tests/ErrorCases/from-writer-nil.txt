@@ -1,15 +1,15 @@
-error: Wrong type
+error: Bad argument
   ┌─ from-writer-nil.lsp:1:14
   │
 1 │ (from-writer nil)
   │              ^^^ this is nil
 
-from-writer expects writer to be:
+The from-writer function expects this argument to be:
 
-    Object
+    a ChannelWriter
 
-But it was given:
+But this argument has this value:
 
     nil
 
-To let writer be nil, declare it as (or Object nil).
+Pass the Writer of a channel that .NET made.

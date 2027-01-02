@@ -20,9 +20,9 @@ public sealed class InferredResultTests
 
     [Theory]
     [InlineData("(defn f [(n :type Integer)] (case n 0 0 1))")]
-    [InlineData("(defn f [(n :type Integer)] (case n 0 \"a\"))")]
+    [InlineData("(defn f [(n :type Integer)] (case n 0 \"a\" (raise-error \"no\")))")]
     [InlineData("(defn f [(n :type Integer)] :returns String (need (case n 0 \"a\" (1 2) \"b\" \"c\")))")]
-    [InlineData("(defn f [(n :type Integer)] :returns String (need (case n 0 \"a\")))")]
+    [InlineData("(defn f [(n :type Integer)] :returns String (need (case n 0 \"a\" (raise-error \"no\"))))")]
     public void A_case_has_a_known_result(string source) => Assert.Empty(Found(source));
 
     [Theory]

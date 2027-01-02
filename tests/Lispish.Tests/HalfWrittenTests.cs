@@ -20,7 +20,7 @@ public class HalfWrittenTests
         var (text, cursor) = At(source);
         var evaluator = new Evaluator();
         Assert.Equal("(good x y)", new SignatureHelper(evaluator).At(text, cursor)?.Label);
-        Assert.Equal("(good x y)", new Completer(evaluator).Help("good", text, cursor)?.Signature?.Replace("defn good [x y] x", "good x y"));
+        Assert.Equal("(good x y)", new Completer(evaluator).Help("good", text, cursor)?.Signature?.Replace("defn good [x y]", "good x y)"));
     }
 
     [Theory]
