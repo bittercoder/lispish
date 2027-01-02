@@ -101,7 +101,8 @@ knows what `apply` returns when it knows what the function returns. In a [`recei
 [union](unions.md) case, its variables get the types of that case's fields.
 
 A .NET method has a known type when it returns a string, a character, a Boolean, an integer, a `Double` or a `Decimal`.
-So does a method that returns an array, an `IEnumerable<T>` or a .NET collection such as `List<T>` of those. A generic
+So does a method that returns an array, an `IEnumerable<T>` of those. So does one that returns a collection from `System.Collections.Generic`, such as
+`List<T>`. A generic
 method doesn't. For a type that Lispish doesn't know, say what it is with [`expect`](checking-values.md), as
 [text and files](text-and-files.md#strict-mode-and-arrays) shows.
 

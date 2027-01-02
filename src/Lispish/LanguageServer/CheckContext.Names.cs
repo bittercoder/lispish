@@ -97,7 +97,8 @@ internal sealed partial class Server
         private SExprBase? MadeBy(FileInfo defining, SourceLists source, Symbol head, List call)
         {
             if (head.Name == "new") return call.Count > 1 && call[1] is Symbol made && !made.Name.Contains('<') ? made : null;
-            if (defining.Named(head.Name).Where(d => d.SymbolKind != 6).Take(2).ToList() is not [var definition]
+            if (server._workspace.Files.Any(f => Sets(f.Text, head.Name))
+                || defining.Named(head.Name).Where(d => d.SymbolKind != 6).Take(2).ToList() is not [var definition]
                 || FormAt(source, definition.Start) is not { } form
                 || MetaClause.TakeDef(form).Left is not { First: Symbol defines } left)
                 return null;

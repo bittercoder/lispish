@@ -114,9 +114,9 @@ internal sealed partial class Server
             }
             else if (name is "=" or "/=" or "!=" or "not=")
             {
-                for (var i = 2; i < call.Count; i++)
+                foreach (var (left, right) in ComparedPairs(name, call.Count))
                 {
-                    var (at, other) = ArrayType(call[i - 1]) is not null ? (call[i - 1], call[i]) : (call[i], call[i - 1]);
+                    var (at, other) = ArrayType(call[left]) is not null ? (call[left], call[right]) : (call[right], call[left]);
                     if (ArrayType(at) is not { } array || KindOther(other) is not { } kind) continue;
                     var inSequence = kind is "Vector" or "List" or "LazySeq";
                     ReportArray(at, array, "Values of different kinds",
@@ -126,6 +126,13 @@ internal sealed partial class Server
                 }
             }
         }
+
+        // = compares each argument with the next. The others ask that all differ, so they compare every two.
+        private static IEnumerable<(int Left, int Right)> ComparedPairs(string name, int count) =>
+            from right in Enumerable.Range(2, Math.Max(0, count - 2))
+            from left in Enumerable.Range(1, right - 1)
+            where name != "=" || left == right - 1
+            select (left, right);
 
         private TypeExpr? ArrayType(SExprBase given) =>
             KnownAs(given)?.Type is { } type && TypeSubstitution.WithoutNil(type) is NamedType { Name: "Array" } array

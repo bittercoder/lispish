@@ -17,6 +17,7 @@ public class CheckArrayUseTests
     [InlineData("(= xs [\"a\" \"b\"])")]
     [InlineData("(not= (list \"a\") xs)")]
     [InlineData("(= xs \"a\")")]
+    [InlineData("(/= xs nil [\"a\"])")]
     public void A_use_of_an_array_that_fails_when_run_is_reported(string source) =>
         Assert.Single(Errors(Array + source));
 

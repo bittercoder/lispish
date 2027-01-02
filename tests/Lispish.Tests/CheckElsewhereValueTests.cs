@@ -64,6 +64,11 @@ public sealed class CheckElsewhereValueTests
     public void Such_a_value_used_as_what_it_is_is_not_reported(string body) =>
         Assert.DoesNotContain("error", UsedMade(body));
 
+    [Fact]
+    public void A_value_from_a_function_that_set_replaces_is_not_given_a_type() => Assert.DoesNotContain("error", Checked(
+        ("main.lsp", "(require \"m.lsp\" :refer (n))\n(inc n)\n"),
+        ("m.lsp", "(module m (export n))\n(defn mk [] :returns String \"a\")\n(set! mk (fn [] 1))\n(def n (mk))\n")));
+
     private static List<Finding> Found(string source) =>
     [
         .. Server.ForCheck(() => new Evaluator()).CheckText("file:///check.lsp", source).Where(f => f.Severity <= 2)

@@ -272,14 +272,16 @@ internal static class TypeSyntax
     private static EvalException Capitalised(Symbol head, List list)
     {
         const string Label = "a function type is written with a lowercase fn";
-        var corrected = new List([new Symbol("fn"), .. list.Rest]).ToSyntax();
+        var whole = list.Count == 3 && BindingList.Items(list[1]) is not null;
+        var corrected = whole ? new List([new Symbol("fn"), .. list.Rest]).ToSyntax() : "(fn [Integer] Integer)";
         return new EvalException($"{list.ToSyntax()} is not a type: {Label}", head.Position)
         {
             Explain = _ => new Diagnostic("Bad type")
             {
                 Primary = new Label(default, Label),
-                Hint = $"Write {corrected}.",
-                Fixes = [.. FixEdits.Renames(head.Position, head.Name, ["fn"])]
+                Hint = whole ? $"Write {corrected}."
+                    : $"Write the parameter types in square brackets and then the result, as in {corrected}.",
+                Fixes = whole ? [.. FixEdits.Renames(head.Position, head.Name, ["fn"])] : []
             }
         };
     }
