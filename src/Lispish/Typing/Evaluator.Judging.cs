@@ -339,7 +339,7 @@ public sealed partial class Evaluator
 
     // A call with no Why is typed by what the function is declared to return.
     private static bool IsDeclared(DeclaredParameter known) =>
-        known.CopyOf is not null || known.OwnChoices || known is { Why: null, Matched: false };
+        known.CopyOf is not null || known.OwnChoices || known is { Why: null, FoundBy: null };
 
     private static EvalException Said(Question raised, string function, DeclaredParameter declared, SExprBase given,
         DeclaredParameter from) =>
@@ -597,7 +597,7 @@ public sealed partial class Evaluator
         var expected = Description(declared.Type) ?? declared.Written;
         var source = from.Type.Spelling.Because is { } because
             ? $"which gives {from.Type}, as {because}"
-            : $"which {(from.Matched ? "matches? has found to be" : "is declared")} {from.Written}";
+            : $"which {(from.FoundBy is { } found ? $"{found} has found to be" : "is declared")} {from.Written}";
         var message = $"{function}: {declared.Name} must be {expected}, but was given {Blame.ShownWithin(given, 60)}, {source}"
             + Differs(from.Type, declared.Type);
         return new EvalException(message, given.Position)
@@ -608,11 +608,11 @@ public sealed partial class Evaluator
                     ? null : Headlines.MustBe(declared.Name, declared.Type, Description(declared.Type)),
                 Primary = new Label(default, from.Type.Spelling.Because is { } why
                     ? $"{why}, so this gives {from.Type}, not {expected}"
-                    : from.Matched ? $"matches? has found this to be {from.Written}" : $"this is declared {from.Written}"),
+                    : from.FoundBy is { } finder ? $"{finder} has found this to be {from.Written}" : $"this is declared {from.Written}"),
                 Secondary = declared.At.IsKnown ? [new Label(declared.At, $"{declared.Name} is declared here")] : [],
                 Text = message,
-                Hint = from.Matched
-                    ? $"Give {declared.Name} a value that fits, or change the test."
+                Hint = from.FoundBy is { } test
+                    ? $"Give {declared.Name} a value that fits, or change the {(test == "matches?" ? "test" : "pattern")}."
                     : ConvertingNumber(declared.Type, from.Type, given.Position)?.Hint
                         ?? $"Give {declared.Name} a value that fits, or change one of the declared types.",
                 Fixes = ConvertingNumber(declared.Type, from.Type, given.Position)?.Fixes ?? []

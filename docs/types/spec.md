@@ -527,9 +527,10 @@ earlier clause that didn't match:
 | A record or case, such as `(circle r)` | is a `circle` | isn't, if every field is a plain name and there is no guard |
 | `nil` or a literal | nothing | isn't that value, if there is no guard |
 | Any pattern with `:when g` | what `g` says on passing | nothing |
-| A type pattern, such as `(String s)` | nothing (N11) | nothing (N11) |
+| A type pattern, such as `(String s)` | is a `String` | isn't, if the pattern is only a type and a name, and there is no guard |
 
-Status: holds.
+A type pattern of a class or an interface of the program's says nothing. `(or (String v) (Integer v))` says what each
+alternative says, joined. Status: holds. Tests: `TypePatternNarrowingTests`.
 
 ### What isn't narrowed
 
@@ -537,8 +538,6 @@ These are safe, as they only make the checker know less. Each can make strict mo
 
 **N11. Undecided.** Nothing says whether these should narrow:
 
-- `x` after a type pattern: `(match x (String s) (text x) _ (number x))`. `s` does get its type. The message for this
-  mistake suggests `match`, so it's the one most likely to matter.
 - `x` after a call to a function that is declared `:returns Nothing`, or after a `cond` with a clause that throws.
 - A test that was given a name: `(let [ok (some? x)] (if ok ...))`.
 - Another name for the same value: `(let [y x] (if (some? x) (text y) 0))`.
@@ -560,6 +559,7 @@ These are safe, as they only make the checker know less. Each can make strict mo
 | A `defenum` or `one-of` | | every value |
 | A .NET enum | | every value, and `:else`, as it can hold a number with no name |
 | `(or A B)` | | every member, `nil` included |
+| Any other known type but `Any` | | every value (C5), in `case` too |
 | A field of a union's case, or an item of a list whose clauses are judged | every value, even if only one clause looks at it | |
 | A field of a record | | every value, if a clause looks at it |
 
@@ -585,8 +585,7 @@ cover. A literal covers itself. `(or ...)` covers what any part does. These cove
 | An earlier clause covers the same whole case or type, such as a second `(circle q)` | an error in both modes, which also stops the program |
 | Earlier clauses take all that it does in any other way, such as `1` after `_` | a warning in both modes |
 | It's for another type than the union whose cases the other clauses name | an error in both modes, which also stops the program |
-| No value of the matched type fits it, and that type is an `(or ...)`, a record or `Boolean` | a warning in strict mode |
-| The same, for any other type, such as a `String` matched with `(Integer i)` | nothing. Undecided |
+| No value of the matched type fits it, and the type is known and isn't `Any` | a warning in strict mode |
 | `_` or `:else` after every case is covered | nothing |
 
 Status of C1 to C3: holds. Tests: `MatchCoveragePropertyTests`, `MatchCoverageTests`.
@@ -601,5 +600,20 @@ wins. Status: holds.
 (f System.DateTime.Now)
 ```
 
-**C5. Types with too many values to list.** `(match n 1 "one")` with an `Integer` isn't reported in strict mode, although
-any other number fails. In a field, it is (C1). Undecided.
+**C5. Every known type has to be covered in strict mode.** This goes for any type but `Any`, whether it's declared or
+worked out. Where the values of a type can't be listed, as with an `Integer` or a `String`, only a name, `_`, `:else` or
+a type pattern that takes the whole type covers it. `case` needs a default in the same way, unless it lists every value
+of a `Boolean`, an enum or a `one-of`.
+
+Some things aren't judged:
+
+- A value written out in the `match` or `case`, such as `(match 3 1 :one)`. More is known of it than its type.
+- A shape that is matched with a `dict` pattern.
+- A list, vector or tuple that has both list patterns and type patterns counts as covered by the type patterns.
+
+Status: holds. Tests: `StrictCoverageTests`.
+
+```lisp reported
+(defn word [(n :type Integer)] :returns String (match n 1 "one"))
+```
+

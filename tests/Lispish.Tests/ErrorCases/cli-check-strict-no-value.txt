@@ -1,0 +1,10 @@
+warning: Unreachable clause
+  ┌─ main.lsp:3:12
+  │
+3 │   (match s (Integer i) i _ 0))
+  │            ^^^^^^^^^^^ no value of String fits (Integer i)
+
+match: no value of String fits (Integer i)
+
+Remove it, or move it before the clause that takes its values.
+Checked 1 file: 1 warning.

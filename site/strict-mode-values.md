@@ -20,6 +20,25 @@ about a clause that can never match.
   (match c :red "R"))   ; error: missing :green
 ```
 
+Strict mode asks this of every type it knows, except `Any`. No list of clauses can name every `Integer` or `String`.
+Add `:else`, or a [type pattern](pattern-matching.md#constants-and-types) that takes the whole type. A `case` on such a
+value needs a default.
+
+```lisp no-run
+(defn word [(n :type Integer)] :returns String
+  (match n 1 "one"))   ; error: missing Integer
+```
+
+Inside a clause with a type pattern, strict mode also knows the type of the value you matched. A later clause knows
+what it isn't.
+
+```lisp
+(defn size [(x :type (or String Integer))] :returns Integer
+  (match x
+    (String _) (count x)
+    :else (+ x 1)))
+```
+
 You can only read a key from a union if every possible case has it. Otherwise, use `match`, or test for the case
 first:
 

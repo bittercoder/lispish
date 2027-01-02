@@ -20,7 +20,7 @@ internal sealed partial class Inference
         Either
     }
 
-    private sealed record Fact(Holds Kind, TypeExpr? Type = null, bool Matched = false, SExprBase? Value = null,
+    private sealed record Fact(Holds Kind, TypeExpr? Type = null, string? FoundBy = null, SExprBase? Value = null,
         IReadOnlyList<IReadOnlyList<Fact>>? Ways = null)
     {
         // Where what is tested is what a name holds by this key, rather than the name itself.
@@ -75,7 +75,7 @@ internal sealed partial class Inference
             case "matches?" when arguments is [var type, var asked] && Tested(asked) is var (name, key):
                 if (source.ReadType(type, []) is { } read)
                     yield return (name,
-                        (passed ? new Fact(Holds.Is, read, Matched: true) : new(Holds.IsNot, read)) with { Key = key });
+                        (passed ? new Fact(Holds.Is, read, FoundBy: "matches?") : new(Holds.IsNot, read)) with { Key = key });
                 break;
             case "=" or "/=" or "!=" or "not=" when arguments is [var one, var other]:
                 var (tested, value) = Tested(one) is { } first && TypeSyntax.IsLiteral(other) ? (first, other)
@@ -430,12 +430,12 @@ internal sealed partial class Inference
                 // The members that are of the type say more than it does, such as what a union is applied to. One that may
                 // be of it is kept: as the type that was tested for, where the test names one.
                 if (found is not null && Passing(found.Type, fact, out var passing))
-                    return found with { Type = passing, Matched = fact.Matched };
+                    return found with { Type = passing, FoundBy = fact.FoundBy };
                 // What is known to pass already may say more than the test. A predicate such as list? holds of values of
                 // more than one type, so it says no type at all.
                 if (found is not null && Members(found.Type).All(m => Within(m, fact.Type)) || fact.Value is not null)
                     return found;
-                return new(Keeping(fact.Type, found?.Type), found?.Why, found?.At ?? default) { Matched = fact.Matched };
+                return new(Keeping(fact.Type, found?.Type), found?.Why, found?.At ?? default) { FoundBy = fact.FoundBy };
             case Holds.IsNot:
                 return found is not null && Kept(found.Type, m => !Within(m, fact.Type!), out var others)
                     ? found with { Type = others }
@@ -573,15 +573,47 @@ internal sealed partial class Inference
 
     // What a later clause of a match is given: what no clause before it takes all of.
     public Inferred? LeftFor(Inferred? matched, IEnumerable<MatchClause> earlier) =>
-        Given(earlier.Select(Taken).OfType<Fact>(), matched);
+        Given(earlier.SelectMany(Taken), matched);
 
-    // What holds of a value that a clause did not take, or null where its pattern does not say.
-    private Fact? Taken(MatchClause clause)
+    // What holds of a value that a clause did not take, as far as its pattern says.
+    private IEnumerable<Fact> Taken(MatchClause clause)
     {
-        if (clause.Guard is not null) return null;
-        if (clause.Pattern is NilValue) return new(Holds.Some);
+        if (clause.Guard is not null) return [];
+        if (clause.Pattern is NilValue) return [new(Holds.Some)];
         if (RecordOf(clause.Pattern) is { } record)
-            return ((List)clause.Pattern).Rest.All(p => p is Symbol) ? new(Holds.IsNot, record) : null;
-        return TypeSyntax.IsLiteral(clause.Pattern) ? new(Holds.Differ, Value: clause.Pattern) : null;
+            return ((List)clause.Pattern).Rest.All(p => p is Symbol) ? [new(Holds.IsNot, record)] : [];
+        if (TypeSyntax.IsLiteral(clause.Pattern)) return [new(Holds.Differ, Value: clause.Pattern)];
+        // A type pattern that looks no further, such as (String s), takes every value of its type.
+        return Alternatives(clause.Pattern)
+            .Where(p => p is List { Count: 2 } typed && typed[1] is Symbol)
+            .Select(p => TypeOfPattern(p) is { } type ? new Fact(Holds.IsNot, type) : null)
+            .OfType<Fact>();
+    }
+
+    // What holds of a value that a clause has taken, as far as its pattern says.
+    private Fact? Fitted(SExprBase pattern)
+    {
+        if (RecordOf(pattern) is { } record) return new(Holds.Is, record);
+        var ways = Alternatives(pattern)
+            .Select(p => TypeOfPattern(p) is { } type ? new Fact(Holds.Is, type, FoundBy: "the pattern") : null)
+            .ToList();
+        if (ways.Count == 0 || ways.Contains(null)) return null;
+        return ways.Count == 1 ? ways[0] : new(Holds.Either, Ways: [.. ways.Select(way => (IReadOnlyList<Fact>)[way!])]);
+    }
+
+    private IEnumerable<SExprBase> Alternatives(SExprBase pattern) =>
+        pattern is List { IsEmpty: false, First: Symbol { Name: "or" } } any ? any.Rest.SelectMany(Alternatives) : [pattern];
+
+    // The type that a type pattern names. A class or an interface of the program's is read as Any, which says nothing.
+    private TypeExpr? TypeOfPattern(SExprBase pattern)
+    {
+        if (pattern is not List { Count: >= 2, First: Symbol head } typed || typed.Count % 2 != 0
+            || head.Name is "and" or "not" or "?" or "app" or "==" or "quote" or "dict" or "list" or "cons"
+            || source.CalleeOf(head) is Callable.Constructor)
+            return null;
+        var type = PatternType(head) is var (name, _)
+            ? new NamedType(name)
+            : source.ReadType(head, []);
+        return type is null || type.Equals(TypeExpr.Any) ? null : type;
     }
 }

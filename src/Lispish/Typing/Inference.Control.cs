@@ -100,8 +100,8 @@ internal sealed partial class Inference
             var facts = new System.Collections.Generic.List<(Symbol, Fact)>();
             if (tested is not null)
             {
-                facts.AddRange(clauses.Take(i).Select(Taken).OfType<Fact>().Select(f => (tested, f)));
-                if (RecordOf(clause.Pattern) is { } record) facts.Add((tested, new(Holds.Is, record)));
+                facts.AddRange(clauses.Take(i).SelectMany(Taken).Select(f => (tested, f)));
+                if (Fitted(clause.Pattern) is { } fitted) facts.Add((tested, fitted));
             }
 
             if (clause.Guard is null) Say(facts, null, clause.Result);
