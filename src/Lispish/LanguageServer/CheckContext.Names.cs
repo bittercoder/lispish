@@ -216,7 +216,7 @@ internal sealed partial class Server
                     { FoundBy = found.FoundBy, OwnChoices = found.OwnChoices, Branched = found.Branched }
                 : new DeclaredParameter("it", found.Type, Unify.Show(found.Type), found.At)
                 {
-                    Why = found.Why ?? "it is this", Lookup = found.Lookup, CopyOf = found.StillDeclared,
+                    Exact = found.Exact, Why = found.Why ?? "it is this", Lookup = found.Lookup, CopyOf = found.StillDeclared,
                     OwnChoices = found.OwnChoices, Branched = found.Branched
                 });
 

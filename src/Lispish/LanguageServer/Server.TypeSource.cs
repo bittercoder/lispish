@@ -7,6 +7,8 @@ internal sealed partial class Server
     {
         public Func<Symbol, Inferred?> Declared { get; set; } = static _ => null;
 
+        public Func<Symbol, DeclaredParameter?> DeclaredAs { get; set; } = static _ => null;
+
         public Func<Symbol, int?> BindingOf { get; set; } = static _ => null;
 
         public Func<Symbol, bool> IsMacro { get; set; } = static _ => false;
@@ -50,6 +52,8 @@ internal sealed partial class Server
         public Action<string, SourcePosition, string, Inferred, string> MayLackKey { get; set; } = static (_, _, _, _, _) => { };
 
         Inferred? ITypeSource.Declared(Symbol name) => Declared(name);
+
+        DeclaredParameter? ITypeSource.DeclaredAs(Symbol name) => DeclaredAs(name);
 
         int? ITypeSource.BindingOf(Symbol name) => BindingOf(name);
 

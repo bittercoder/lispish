@@ -9,6 +9,11 @@ internal sealed record Inferred(TypeExpr Type, string? Why = null, SourcePositio
     // What found the type where none was declared, as a matches? or the pattern of a match, or null.
     public string? FoundBy { get; init; }
 
+    // The type of what new made here, which is of that class itself. A copy with another type may not be.
+    public TypeExpr? Made { get; init; }
+
+    public bool Exact => ReferenceEquals(Made, Type);
+
     // The type that first, get or the like gave. A copy with another type has nil from elsewhere too, or none.
     public TypeExpr? LookedUp { get; init; }
 
@@ -61,6 +66,9 @@ internal abstract record Callable
 internal interface ITypeSource
 {
     Inferred? Declared(Symbol name);
+
+    // The declaration that a name is itself declared by, or null.
+    DeclaredParameter? DeclaredAs(Symbol name);
 
     // Where the one local or definition that a name means is declared, or null.
     int? BindingOf(Symbol name);
@@ -302,6 +310,8 @@ internal sealed partial class Inference(ITypeSource source)
         _calls[call] = null;
         // What a call gives is not the map that any part of it wrote.
         var worked = Worked(call);
+        // Only the call of new is sure of the class: what another call hands on may have been changed on the way.
+        if (worked?.Made is not null && call is not { First: Symbol { Package: null, Name: "new" } }) worked = worked with { Made = null };
         if (worked?.Literal is not null) worked = worked with { Literal = null };
         // A shape says what each of its keys holds, so get of one is judged as the keyword is.
         if (worked is not null && call.First is Symbol { Name: "first" or "second" or "last" or "nth" or "get" } lookup
@@ -336,7 +346,7 @@ internal sealed partial class Inference(ITypeSource source)
         if (source.DotNetCall(call) is { Signature: { Result: { } given } dotNet })
             return new(given, $"{dotNet.Name} returns {Unify.Show(given)}");
         if (head is { Package: null, Name: "new" } && arguments is [Symbol written, ..] && source.IsLanguage(head))
-            return source.Constructed(written);
+            return source.Constructed(written) is { } made ? made with { Made = made.Type } : null;
         if (head.Package is not null && source.StaticResult(call) is { } stated) return stated;
         if (head.Name is ['.', .. var member] && arguments is [Symbol self] && source.Property(self, member) is { } property)
             return property;
@@ -353,7 +363,8 @@ internal sealed partial class Inference(ITypeSource source)
         if (source.QueueOf(call) is { } queue) return new(queue, $"it is made by {head.ToSyntax()}");
 
         if (source.CalleeOf(head) is not { } callee)
-            return source.ResultOf(head)
+            return HeldResult(head, HeldAs(head))
+                ?? source.ResultOf(head)
                 ?? (DeclaredPredicate(head) is null ? null : new(new NamedType("Boolean")));
         switch (callee)
         {
@@ -903,12 +914,28 @@ internal sealed partial class Inference(ITypeSource source)
                 return TakesWhatIsGiven(caller, lambda, given, origin, items) ? TypeOf(lambda.Last()) : null;
             case Symbol symbol when source.CalleeOf(symbol) is { } callee:
                 return ResultOfNamed(caller, symbol, callee, given, origin, call, items);
+            case Symbol symbol when HeldAs(symbol) is { } held:
+                for (var i = 0; Calls(caller, given, call) && i < given.Count; i++)
+                    if ((i < held.Parameters.Count ? held.Parameters[i] : held.Rest) is { } type)
+                        ReportGiven(caller, symbol.Name, symbol, type, given[i], origin, PositionOf(symbol, call), items,
+                            converts: false);
+                return HeldResult(symbol, held);
             case Symbol symbol:
                 return source.ResultOf(symbol);
             default:
                 return null;
         }
     }
+
+    // The fn type that a run holds what a name means to, which is the one that the name is itself declared with. What
+    // comes from a collection is not held to one (ADR 0014).
+    public FunctionType? HeldAs(Symbol name) =>
+        source.DeclaredAs(name) is { } declared ? Mismatch.Held(declared.Type) as FunctionType : null;
+
+    private static Inferred? HeldResult(Symbol name, FunctionType? held) =>
+        held is { Result: var result } && KeptType.Asks(result)
+            ? new(result, $"{name.Name} is declared to give {Unify.Show(result)}") { OwnChoices = true }
+            : null;
 
     // A function written in place is judged as a named one is.
     private bool TakesWhatIsGiven(string caller, List lambda, List<TypeExpr> given, Inferred? origin, bool items)
@@ -929,10 +956,10 @@ internal sealed partial class Inference(ITypeSource source)
 
     // False where what is given does not fit.
     private bool ReportGiven(string caller, string called, SExprBase site, TypeExpr type, TypeExpr given, Inferred? origin, SourcePosition at,
-        bool items)
+        bool items, bool converts = true)
     {
         if (Unify.HasVariables(type)
-            || Raises(site, ImplicitConversion.Arriving(given, type), type, declared: origin?.Stated == true) is not { } raised)
+            || Raises(site, converts ? ImplicitConversion.Arriving(given, type) : given, type, declared: origin?.Stated == true) is not { } raised)
             return true;
         Report(
             $"{caller}: {called} takes {Article(Unify.Show(type))}, but is given {Article(Unify.Show(given))}",

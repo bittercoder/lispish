@@ -12,7 +12,21 @@ internal static class TypeSyntax
 
     /// <summary>Whether this is written as (... :type T), or stops at the :type.</summary>
     public static bool IsAnnotated(SExprBase parameter) => parameter is List { Count: >= 2 } list
-        && (list.Count >= 3 && IsTypeKeyword(list[list.Count - 2]) || IsTypeKeyword(list[list.Count - 1]));
+        && (IsTypeKeyword(list[list.Count - 1]) || OptionsEnd(list) is var end && end >= 3 && IsTypeKeyword(list[end - 2]));
+
+    // Where (name :type T option value...) stops being the name and its type.
+    private static int OptionsEnd(List list)
+    {
+        var end = list.Count;
+        while (end > 3)
+            if (Admission.IsOption(list[end - 1])) end--;
+            else if (Admission.IsOption(list[end - 2])) end -= 2;
+            else break;
+        return end;
+    }
+
+    /// <summary>Where the :type of an annotated parameter is.</summary>
+    internal static int TypeAt(SExprBase[] annotated) => OptionsEnd(new List(annotated)) - 2;
 
     /// <summary>Whether this is the typed name of (def (name :type T) value), which only looks like a signature.</summary>
     public static bool IsTypedDef(string head, SExprBase target) =>
@@ -26,6 +40,7 @@ internal static class TypeSyntax
     public static (SExprBase Parameter, SExprBase Type) Split(List annotated)
     {
         var items = annotated.ToArray();
+        if (!IsTypeKeyword(items[^1])) items = items[..OptionsEnd(annotated)];
         if (IsTypeKeyword(items[^1]))
             throw Bad($"expected a type after :type, in {annotated.ToSyntax()}", items[^1].Position,
                 "no type follows this", "Write the type after it, as in (name :type String).");
@@ -396,6 +411,9 @@ internal static class TypeSyntax
             }
         }
 
+        if (bounds.Count(b => ClassConstraints.IsOne(b.Name)) > 1)
+            throw Bad("no value is both exact and derived", list.Position, ":exact and :derived leave nothing between them",
+                "Write one of :exact and :derived, or neither to take both.");
         return bounds.Count == 0 ? type : new BoundedType(type, [.. bounds]);
     }
 
@@ -415,6 +433,13 @@ internal static class TypeSyntax
         if (!unknown && !constraint.Suits(type, head))
             throw Unsuited(constraint, keyword, head);
         if (values.Length < constraint.Parameters.Count) throw Miscounted(constraint, list);
+        if (constraint.IsBuiltIn && ClassConstraints.IsOne(constraint.Name))
+        {
+            var under = ClassConstraints.Beneath(type);
+            if (ClassConstraints.Fault(constraint.Name, under, head) is var (message, label, hint))
+                throw Bad(message, keyword.Position, label, hint);
+            constraint = ClassConstraints.On(constraint, under);
+        }
 
         for (var i = 0; i < values.Length; i++)
         {
@@ -469,6 +494,8 @@ internal static class TypeSyntax
                 $"Bound a length with :min-length or :max-length, or write {name} on Integer or Number."),
             "min-length" or "max-length" when constraint.IsBuiltIn => ($"{name} bounds a length, and {head} has none",
                 $"Write {name} on String, List, Vector, Set, Map, Array or Seq, or use where."),
+            "exact" or "derived" when constraint.IsBuiltIn => ($"{name} is for a class, and {head} is not one",
+                $"Write {name} after the name of a class, or take it out."),
             "matches" when constraint.IsBuiltIn => ($"{name} is a pattern for a string, and {head} is not one",
                 $"Write {name} on String, or use where."),
             _ => ($"{name} is a constraint on {Suggest.Join(constraint.On.Select(o => o.ToString()).ToList(), "or")}, and {head} is not one",

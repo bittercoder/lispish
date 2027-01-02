@@ -1,0 +1,11 @@
+error: Type refused
+  ┌─ filter-exact-refused.lsp:2:8
+  │
+1 │ (defn whole [(s :type System.IO.MemoryStream :filter [:derived :converted])] s)
+  │                       ---------------------- s is declared here
+2 │ (whole (new System.IO.MemoryStream))
+  │        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ #<System.IO.MemoryStream> is exactly a System.IO.MemoryStream, and s takes only what derives from it
+
+whole: s must be System.IO.MemoryStream, but #<System.IO.MemoryStream> is exactly a System.IO.MemoryStream, and s takes only what derives from it
+
+Give a value of a derived type, or let :exact in.

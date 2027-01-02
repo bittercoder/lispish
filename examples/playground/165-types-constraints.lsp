@@ -13,3 +13,6 @@
 ; The call is wrong on purpose, and (expect Any ...) tells check not to report it
 (try (boxes (expect Any 8))
   (catch System.Exception e (println (.Message e))))
+(defclass Vehicle)
+(defclass Car (:extends Vehicle))
+(println (matches? (Vehicle :derived) (new Car)))

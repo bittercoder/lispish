@@ -1,0 +1,7 @@
+error: Bad filter
+  ┌─ filter-converter-impure.lsp:1:70
+  │
+1 │ (defn f [(n :type Integer :accepts (:type String :converter (fn [s] (println s))))] n)
+  │                                                                      ^^^^^^^ a converter cannot do this
+
+Take the call out. A converter only makes a value from the one it is given.

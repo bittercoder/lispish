@@ -1,0 +1,7 @@
+error: Bad type
+  ┌─ types-class-exact-abstract.lsp:1:40
+  │
+1 │ (defn copy [(s :type (System.IO.Stream :exact))] s)
+  │                                        ^^^^^^ no object is exactly an abstract class
+
+Write System.IO.Stream to take the classes that derive from it.

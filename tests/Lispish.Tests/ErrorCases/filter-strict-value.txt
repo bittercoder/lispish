@@ -1,0 +1,7 @@
+error: Bad filter
+  ┌─ filter-strict-value.lsp:1:37
+  │
+1 │ (defn area [(w :type Double :strict 1)] w)
+  │                                     ^ this is not true or false
+
+Write :strict true to take no converted arguments.

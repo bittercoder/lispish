@@ -57,7 +57,7 @@ public sealed class FixedPointTests
     [InlineData("(defn-async f [(n :type Integer)] (if (= n 0) 0 (f (- n 1))))", "as f is async, so this call gives a task")]
     [InlineData("(defn f [x] (let [y x] (need y)))", "as nothing says what x holds")]
     [InlineData("(defn any [] :returns Any 1)\n(defn f [] (need (if true (any) \"a\")))", "as any returns Any")]
-    [InlineData("(defn f [(g :type (fn [Integer] Integer))] (g 1))", "as what g gives is only known when it runs")]
+    [InlineData("(defn f [(g :type (fn [Integer] Integer))] (let [h g] (h 1)))", "as what h gives is only known when it runs")]
     [InlineData("(defn f [xs] (need (first xs)))", "as nothing says what xs holds")]
     [InlineData("(defn f [x] (try x (catch System.Exception e 0)))", "as nothing says what x holds")]
     public void An_unknown_type_has_a_reason(string source, string reason) =>

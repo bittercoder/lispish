@@ -1,0 +1,7 @@
+error: Bad filter
+  ┌─ filter-rejects-not-type.lsp:1:38
+  │
+1 │ (defn area [(w :type Number :rejects "x")] w)
+  │                                      ^^^ this is not a type or a vector of types
+
+Write the types to refuse, as in :rejects Integer.

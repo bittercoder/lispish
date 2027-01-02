@@ -1,0 +1,9 @@
+error: Filter failed
+  ┌─ filter-failed.lsp:2:1
+  │
+2 │ (area 1.0)
+  │ ^^^^^^^^^^ this argument was being filtered
+
+The filter of w failed: Division by zero (filter-failed.lsp, line 1, column 56)
+
+Make the filter of w answer for every type and way.

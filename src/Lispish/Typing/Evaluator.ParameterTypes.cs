@@ -7,8 +7,13 @@ namespace Lispish;
 // The type declared for one parameter, or for a name that def binds.
 internal sealed record DeclaredParameter(string Name, TypeExpr Type, string Written, SourcePosition At)
 {
+    // Whether the value was made by new just there, so that it is of the class itself.
+    public bool Exact { get; init; }
+
     // What found the type where none was declared, as a matches? or the pattern of a match, or null.
     public string? FoundBy { get; init; }
+
+    public Admission? Admission { get; init; }
 
     // The declaration of the name that this is a copy of, as a let or a match makes.
     public DeclaredParameter? CopyOf { get; init; }
@@ -258,8 +263,10 @@ public sealed partial class Evaluator
             _ => type
         };
         SExprBase Field(SExprBase field) => field is List annotated && TypeSyntax.IsAnnotated(annotated)
-            ? BindingList.Build([annotated.First, new KeywordValue("type"), Erased(TypeSyntax.Split(annotated).Type)], annotated.Position)
+            ? WithType(annotated, TypeSyntax.TypeAt([.. annotated]) + 1)
             : field;
+        SExprBase WithType(List annotated, int at) =>
+            BindingList.Build([.. annotated.Select((item, i) => i == at ? Erased(item) : item)], annotated.Position);
         SExprBase Case(SExprBase each) => each is List { IsEmpty: false, First: Symbol } list
             ? BindingList.Build([list.First, .. list.Rest.Select(Field)], list.Position)
             : each;
@@ -315,7 +322,7 @@ public sealed partial class Evaluator
                         : TypeNamedBy(symbol, env), name => ConstraintNamedBy(name, env));
     }
 
-    private static SExprBase TypeOf(SExprBase value) => value switch
+    internal static SExprBase TypeOf(SExprBase value) => value switch
     {
         NilValue => value,
         ByteValue => new Symbol("Byte"),
@@ -551,11 +558,46 @@ public sealed partial class Evaluator
             written.Position.IsKnown ? written.Position : whole.Position);
     }
 
-    // The declared types of a macro's parameters, in step with them.
-    internal ParameterTypes DeclaredTypes(List parameters, SExprBase?[] written, Environment env, bool running)
+    // With the ways in that are written after its type.
+    // env is null where the program is only read, which leaves a filter function and a type's other names alone.
+    private DeclaredParameter Admitting(DeclaredParameter declared, SExprBase? annotated, Environment? env)
     {
+        if (annotated is null || Admission.Of(annotated) is not { } admission) return declared;
+        admission.RequirePassable(declared.Type, annotated);
+        if (env is not null)
+        {
+            var rejected = admission.Rejects.Select(name => ReadType(name, env)).ToList();
+            foreach (var (type, name) in rejected.Zip(admission.Rejects)) Admission.RequireArgumentType(type, name);
+            admission = admission with
+            {
+                Rejected = rejected,
+                Accepts =
+                [
+                    .. admission.Accepts.Select(a => a with
+                    {
+                        Type = ReadType(a.Written, env), Function = ConverterFunction(declared.Name, a.Converter, env)
+                    })
+                ],
+                Function = admission.Written is { } written ? FilterFunction(declared.Name, written, env) : null
+            };
+        }
+        return declared with { Admission = admission };
+    }
+
+    // For what has no arguments to let in.
+    internal static void RefuseAdmission(SExprBase annotated, string where)
+    {
+        if (annotated is List list && list.FirstOrDefault(Admission.IsOption) is KeywordValue option)
+            throw Admission.Bad($":{option.Name} is written only on a parameter or a record field, not on {where}", option,
+                "this cannot be used here", "Remove it.");
+    }
+
+    // The declared types of a macro's parameters, in step with them.
+    internal ParameterTypes DeclaredTypes(List parameters, SExprBase?[] written, List annotated, Environment env, bool running)
+    {
+        var originals = annotated.ToArray();
         var each = parameters.Select((parameter, i) => written[i] is { } type
-            ? ReadDeclared(parameter.ToSyntax(), type, parameter, env, running)
+            ? Admitting(ReadDeclared(parameter.ToSyntax(), type, parameter, env, running), originals[i], running ? env : null)
             : null);
         return new ParameterTypes([.. each], env);
     }
@@ -570,6 +612,7 @@ public sealed partial class Evaluator
         {
             Each = types.Each.SetItem(rest, declared with
             {
+                Admission = null,
                 Type = new UnionType(new NamedType("Seq", declared.Type), TypeExpr.Nil), Written = $"(Seq {declared.Written})"
             })
         };
@@ -682,14 +725,7 @@ public sealed partial class Evaluator
     {
         tried = null;
         _justRefused = null;
-        var fits = fitted || Fits(value, declared.Type, scope, at);
-        // Only a value that does not fit is looked at for a conversion, so that one that does costs nothing more.
-        if (!fits && converts && (tried = ImplicitConversion.Of(value, declared.Type)) is ImplicitConversion.Made made)
-        {
-            value = made.Value;
-            _justRefused = null;
-            fits = Fits(value, declared.Type, scope, at);
-        }
+        var fits = fitted || Arrives(declared, ref value, scope, at, converts, out tried);
 
         // A type that a matches? or a pattern found only asked, so it claims nothing.
         fits = fits && (declared.FoundBy is not null || Claim(value, declared.Type, declared, scope, at));
@@ -725,17 +761,46 @@ public sealed partial class Evaluator
         return bound;
     }
 
-    // Whether a value fits, or does once converted, and then the converted value takes its place.
-    private bool FitsConverted(ref SExprBase value, TypeExpr type, Environment scope, SourcePosition at,
-        out ImplicitConversion.Outcome? tried)
+    // Whether a value fits what is declared, as it is or once converted, and then the converted value takes its place.
+    // tried is what converting came to, and converted values are offered only where converts says so.
+    private bool Arrives(DeclaredParameter declared, ref SExprBase value, Environment scope, SourcePosition at,
+        bool converts, out ImplicitConversion.Outcome? tried)
     {
         tried = null;
-        if (Fits(value, type, scope, at)) return true;
-        if ((tried = ImplicitConversion.Of(value, type)) is not ImplicitConversion.Made made) return false;
+        var fits = Fits(value, declared.Type, scope, at);
+        if (!converts) return fits;
+        var accepted = declared.Admission?.Accepting(value);
+        var refused = declared.Admission is { } admission
+            ? Refusal(admission, declared.Name, value, declared.Type, fits, at)
+            : null;
+        // What :accepts lists gets past a filter, as the parameter asked for it by name.
+        if (accepted is not null)
+        {
+            if (fits && refused is null) return true;
+            value = Accepted(declared.Name, accepted, value, at);
+            tried = new ImplicitConversion.Made(value);
+        }
+        else if (refused is not null)
+        {
+            tried = refused;
+            return false;
+        }
+        else if (fits)
+        {
+            // Only a value that does not fit is looked at for a conversion, so that one that does costs nothing more.
+            return true;
+        }
+        else if ((tried = ImplicitConversion.Of(value, declared.Type)) is ImplicitConversion.Made made)
+        {
+            value = made.Value;
+        }
+        else
+        {
+            return false;
+        }
+
         _justRefused = null;
-        if (!Fits(made.Value, type, scope, at)) return false;
-        value = made.Value;
-        return true;
+        return Fits(value, declared.Type, scope, at);
     }
 
     // The type of the argument in a place, where those past positional have the type of the one at rest, if there is one.
@@ -754,14 +819,17 @@ public sealed partial class Evaluator
         for (var i = 0; i < args.Length; i++)
         {
             _justRefused = null;
-            if (TypeAt(each, i, positional, rest) is { } asked
-                && !FitsConverted(ref args[i], asked.Type, scope, at, out var tried))
+            if (TypeAt(each, i, positional, rest) is not { } asked) continue;
+            var arrived = args[i];
+            if (!Arrives(asked, ref arrived, scope, at, converts: true, out var tried))
             {
                 var called = name ?? CalledName(closure!, call);
                 throw Unconverted(called, asked.Name, asked, args[i], tried, ExpressionAt(call, args.Length, i), at)
                       ?? WrongArgument(called, asked, AsChecked(args[i], tried), scope,
                           ExpressionAt(call, args.Length, i), at);
             }
+
+            args[i] = arrived;
         }
 
         return true;

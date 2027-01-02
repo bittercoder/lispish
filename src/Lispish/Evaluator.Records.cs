@@ -126,7 +126,8 @@ public sealed partial class Evaluator
             ClassOf = DeclarationClass
         };
         type.Check = values => CheckFields(type, values);
-        type.Types = [.. written.Select((w, i) => w is null ? null : FieldType(type, fields[i], w, form, env))];
+        var annotated = WrittenFields(form).ToArray();
+        type.Types = [.. written.Select((w, i) => w is null ? null : Admitting(FieldType(type, fields[i], w, form, env), annotated[i], env))];
         type.Numbers = [.. type.Types.Select(d => d is null ? null : FractionalCarrier(d.Type))];
         var (bare, clauses) = WithoutMeta(undocumented);
         var vector = bare[isStruct ? 3 : 2];
@@ -442,7 +443,8 @@ public sealed partial class Evaluator
             (values[field], from[field]) = (args[i + 1], i + 1);
         }
 
-        return new RecordValue(type, CheckFields(type, values, i => from[i])) { Position = at };
+        // A field that is kept was let in when it was given, and may have been converted since.
+        return new RecordValue(type, CheckFields(type, values, i => from[i], i => from[i] == 0)) { Position = at };
     }
 
     // The .NET type of a field whose numbers are not whole, or null.
@@ -453,20 +455,29 @@ public sealed partial class Evaluator
         return number == typeof(float) || number == typeof(double) || number == typeof(decimal) ? number : null;
     }
 
-    private bool? FieldsFit(RecordType type, SExprBase[] values)
+    private bool? FieldsFit(RecordType type, SExprBase[] values, Func<int, bool>? isKept)
     {
         var holds = false;
         for (var i = 0; i < type.Types.Length && !holds; i++)
             holds = type.Types[i] is { } holder && HoldsCell(holder.Type);
         if (!holds) return null;
+        // A copy, as a field that is refused is looked at again as it was given.
+        var arrived = values.ToArray();
         for (var i = 0; i < type.Types.Length; i++)
-            if (type.Types[i] is { } asked && !FitsConverted(ref values[i], asked.Type, type.Scope!, default, out _))
+            if (type.Types[i] is { } declared
+                && !Arrives(Asked(declared, i, isKept), ref arrived[i], type.Scope!, default, converts: true, out _))
                 return false;
+        arrived.CopyTo(values, 0);
         return true;
     }
 
+    // A field that with keeps was let in when it was given, so it is not asked again how it arrived.
+    private static DeclaredParameter Asked(DeclaredParameter field, int i, Func<int, bool>? isKept) =>
+        field.Admission is not null && isKept?.Invoke(i) == true ? field with { Admission = null } : field;
+
     // The arguments as the fields of a new record, once each has been checked against its declared type.
-    private ImmutableArray<SExprBase> CheckFields(RecordType type, IReadOnlyList<SExprBase> args, Func<int, int>? argumentOf = null)
+    private ImmutableArray<SExprBase> CheckFields(RecordType type, IReadOnlyList<SExprBase> args, Func<int, int>? argumentOf = null,
+        Func<int, bool>? isKept = null)
     {
         if (type.MembersFailed)
             throw new EvalException(
@@ -481,19 +492,14 @@ public sealed partial class Evaluator
         var values = args.ToArray();
         // As for the arguments of a call, no field's container is claimed until every field is known to fit.
         // Null where no field holds a container. Otherwise whether every field fits, as only then is any claimed.
-        var allFit = FieldsFit(type, values);
+        var allFit = FieldsFit(type, values, isKept);
         for (var i = 0; i < type.Types.Length; i++)
         {
             if (type.Types[i] is not { } declared) continue;
             var given = values[i];
-            var fits = allFit == true || Fits(given, declared.Type, type.Scope!, default);
-            var tried = fits ? null : ImplicitConversion.Of(given, declared.Type);
-            if (tried is ImplicitConversion.Made made)
-            {
-                values[i] = made.Value;
-                fits = Fits(values[i], declared.Type, type.Scope!, default);
-            }
-
+            var fits = allFit == true;
+            ImplicitConversion.Outcome? tried = null;
+            if (!fits) fits = Arrives(Asked(declared, i, isKept), ref values[i], type.Scope!, default, converts: true, out tried);
             if (fits && allFit != false) fits = Claim(values[i], declared.Type, declared, type.Scope!, default);
 
             if (!fits)
