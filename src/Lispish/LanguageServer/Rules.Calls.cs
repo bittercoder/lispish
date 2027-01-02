@@ -96,6 +96,7 @@ internal sealed partial class Server
                 {
                     JudgeArray(head.Name, written);
                     JudgeKinds(head.Name, written);
+                    JudgeDecimals(head.Name, written);
                 }
                 var library = made ?? Context.LibraryOnce(name);
                 if (library is null) return;
@@ -186,6 +187,55 @@ internal sealed partial class Server
                 return;
             }
         }
+
+        // No comparison mixes a Decimal with a floating point number.
+        private void JudgeDecimals(string name, List call)
+        {
+            var pairs = name switch
+            {
+                "=" or "/=" or "!=" or "not=" => ComparedPairs(name, call.Count),
+                "<" or "<=" or ">" or ">=" => ComparedPairs("<", call.Count),
+                // What max and min compare after the first two depends on the values.
+                "max" or "min" when call.Count == 3 => ComparedPairs("<", call.Count),
+                _ => []
+            };
+            foreach (var (left, right) in pairs)
+            {
+                var (first, second) = (NumberName(call[left]), NumberName(call[right]));
+                var decimalAt = first == "Decimal" && second is "Double" or "Single" ? left
+                    : second == "Decimal" && first is "Double" or "Single" ? right
+                    : 0;
+                if (decimalAt == 0) continue;
+                var position = call[right].Position.IsKnown ? call[right].Position : call.First!.Position;
+                if (!position.IsKnown) return;
+                var other = call[decimalAt == left ? right : left];
+                var message = $"{name} can't compare {Blame.ShownWithin(call[left], 60)}, a {first}, with "
+                              + $"{Blame.ShownWithin(call[right], 60)}, a {second}";
+                Emit(new Diagnostic(name is "=" or "/=" or "!=" or "not="
+                    ? Evaluator.DifferentKindsTitle : "Values that cannot be compared")
+                {
+                    Primary = new Label(position, $"this is a {second}"),
+                    Secondary = call[left].Position.IsKnown ? [new Label(call[left].Position, $"this is a {first}")] : [],
+                    Text = $"{message}.",
+                    Hint = "Convert one first, with (double x) or (decimal x).",
+                    Fixes = Conversions((call[decimalAt], "double"), (other, "decimal"))
+                }, position, message, "wrong-type");
+                return;
+            }
+        }
+
+        private static System.Collections.Generic.List<Fix> Conversions(params (SExprBase Value, string To)[] offered) =>
+        [
+            .. offered
+                .Where(o => o.Value is Symbol && o.Value.Position.IsKnown)
+                .Select(o => Fix.Replace(o.Value.Position, $"({o.To} {o.Value.ToSyntax()})", null, Confidence.Suggestion))
+                .OfType<Fix>()
+        ];
+
+        private string? NumberName(SExprBase given) =>
+            (KnownAs(given)?.Type ?? Inference.TypeOf(given)?.Type) is NamedType { Arguments.Count: 0, Name: var name }
+                ? name
+                : null;
 
         // The type of a value with the kinds that = tells apart in it, or null where it may be compared with anything.
         private (TypeExpr Type, HashSet<string> Kinds)? KindsOf(SExprBase given)

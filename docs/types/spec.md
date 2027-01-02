@@ -191,12 +191,6 @@ Status: gap. The gaps in P1 get past strict mode, and so do these:
   (defn pick<A> [(a :type A) (b :type Any)] :returns A (if true b a))
   ```
 
-- The items that a built-in function is given aren't judged when it is passed to `reduce`, `some` or the like:
-
-  ```lisp missed
-  (reduce + 0 ["a"])
-  ```
-
 - `=` between a .NET collection and a vector isn't reported where the collection is only known as a `Seq`, such as a
   parameter declared `Seq`.
 

@@ -713,6 +713,10 @@ internal sealed partial class Inference(ITypeSource source)
         NamedType { Name: "String" } when container == "Seq" => new NamedType("Char"),
         NamedType { Arguments: [var item], Name: var name } when container == "Seq" || name == container => item,
         UnionType union when TypeSubstitution.WithoutNil(union) is var one && one != union => ItemsOf(one, container),
+        // A loop that walks a list holds the list and then what rest gives.
+        UnionType union when union.Choices.All(c => c is NamedType { Name: "List" or "Vector" or "Seq" or "LazySeq" }) =>
+            union.Choices.Select(c => ItemsOf(c, container)).Aggregate(
+                (all, item) => all is null || item is null ? null : Unify.Join(all, item)),
         _ => null
     };
 
@@ -946,7 +950,7 @@ internal sealed partial class Inference(ITypeSource source)
             if (parameter?.Type is not { } type) continue;
             var from = new Inferred(given[i], origin?.Why, origin?.At ?? default) 
                 { OwnChoices = origin?.OwnChoices == true, Branched = origin?.Branched == true };
-            if (callee is Callable.Program)
+            if (callee is Callable.Program || callee is Callable.Library && Calls(caller, given, call))
                 ReportGiven(caller, name.Name, name, type, given[i], origin, PositionOf(name, call), items);
             bindings.Match(type, given[i], from);
         }
@@ -956,6 +960,11 @@ internal sealed partial class Inference(ITypeSource source)
         var gives = bindings.Apply(result);
         return gives.Equals(TypeExpr.Any) ? null : new(gives, $"{name.Name} returns {Unify.Show(gives)}");
     }
+
+    // With no start, reduce gives back the only item of a collection without calling the function.
+    private static bool Calls(string caller, List<TypeExpr> given, List call) =>
+        caller != "reduce" || given.Count != 2 || call.Count != 3
+        || call[2] is not (VectorValue { Items.Length: 1 } or List { Count: 2, First: Symbol { Name: "list" } });
 
     private Inferred? Field(KeywordValue key, Inferred target, SExprBase written, SourcePosition at)
     {

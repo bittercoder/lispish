@@ -1,0 +1,16 @@
+error: Values that cannot be compared
+  ┌─ main.lsp:2:12
+  │
+2 │   (< price limit))
+  │      ----- this is a Decimal
+  │            ^^^^^ this is a Double
+
+< can't compare price, a Decimal, with limit, a Double.
+
+Convert one first, with (double x) or (decimal x).
+
+    (defn cheaper? [(price :type Decimal) (limit :type Double)] :returns Boolean
+      (< (double price) limit))
+    (defn cheaper? [(price :type Decimal) (limit :type Double)] :returns Boolean
+      (< price (decimal limit)))
+Checked 1 file: 1 error.

@@ -360,7 +360,8 @@ internal sealed partial class Server
             {
                 // A type brings no extension methods. What is not loaded here may be a namespace that the run loads.
                 if (DotNet.Children(space).Count > 0) imported.Add(space);
-                else if (!DotNet.TryFindType(space, out _)) return;
+                else if (!DotNet.TryFindType(space, out _) && !DotNet.TryFindType(space + "`1", out _)
+                                                         && !DotNet.TryFindType(space + "`2", out _)) return;
             }
 
             if (!imported.All(n => n == "System" || n.StartsWith("System.", StringComparison.Ordinal))) return;
@@ -371,8 +372,9 @@ internal sealed partial class Server
                 if (call.First is not Symbol head || IsAssigned(head)) return null;
                 var result = !DotNet.IsMemberName(head.Name) ? WalkChain(head, call.Count - 1)
                     : call.Count > 1 && Inference.TypeOf(call[1]) is { } target
-                      && DotNet.ExactTypes(target.Type) is { } types
-                        ? DotNet.MemberResult(types, head.Name[1..], call.Count - 2, namespaces)
+                        ? DotNet.ExactTypes(target.Type) is { } types
+                            ? DotNet.MemberResult(types, head.Name[1..], call.Count - 2, namespaces)
+                            : call.Count == 2 ? DotNet.FixedPropertyResult(target.Type, head.Name[1..]) : null
                         : null;
                 return result is null ? null
                     : new(result, $"{head.Name} returns {Unify.Show(result)}") { DotNetHeld = IsSequenceOfDotNet(result) };
@@ -402,7 +404,12 @@ internal sealed partial class Server
 
             for (var i = first; i < parts.Count && type is not null; i++)
             {
-                if (DotNet.ExactTypes(type) is not { } types) return null;
+                if (DotNet.ExactTypes(type) is not { } types)
+                {
+                    type = i == parts.Count - 1 && arguments > 0 ? null : DotNet.FixedPropertyResult(type, parts[i].Text);
+                    continue;
+                }
+
                 mayBeNil |= (symbol.Name[0] == '?' || parts[i - 1].Safe) && TypeSubstitution.WithoutNil(type) != type;
                 var count = i == parts.Count - 1 ? arguments : 0;
                 if (DotNet.Refuses(types, parts[i].Text, count, imports) is { } why)
