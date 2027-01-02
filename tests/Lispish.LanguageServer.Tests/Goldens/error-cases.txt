@@ -2284,7 +2284,7 @@ strict 1:7-1:8 hint strict: f returns Integer, as worked out | Write it, so that
 both 3:10-3:15 error wrong-type: this is a String | Give a value that fits, or change the declared type.
 == tests/Lispish.Tests/ErrorCases/types-bad-bound.lsp
 strict 1:7-1:11 hint strict: wait returns Integer, as worked out | Write it, so that it is checked and stays so.
-both 1:26-1:44 error wrong-type: this is not a type | A bound is one of :min, :max, :min-length, :max-length and :matches and then its value, as in (Integer :min 0), or a constraint that defconstraint declares.
+both 1:26-1:44 error wrong-type: this is not a type | A bound is one of :min, :max, :min-length, :max-length, :matches, :exact and :derived and then its value, as in (Integer :min 0), or a constraint that defconstraint declares.
 == tests/Lispish.Tests/ErrorCases/types-bad-map.lsp
 both 1:31-1:43 warning bad-form: this is not a type | Map takes a key type and a value type, as in (Map Keyword String).
 == tests/Lispish.Tests/ErrorCases/types-bad-or.lsp
@@ -2292,7 +2292,7 @@ both 1:26-1:37 warning bad-form: this is not a type | or takes two types or more
 == tests/Lispish.Tests/ErrorCases/types-bad-where.lsp
 both 1:26-1:40 warning bad-form: this is not a type | where takes a type, a test and a description, as in (where Integer even? "an even number").
 == tests/Lispish.Tests/ErrorCases/types-bound-no-keyword.lsp
-both 1:26-1:44 warning bad-form: this is not a type | A bound is one of :min, :max, :min-length, :max-length and :matches and then its value, as in (Integer :min 0), or a constraint that defconstraint declares.
+both 1:26-1:44 warning bad-form: this is not a type | A bound is one of :min, :max, :min-length, :max-length, :matches, :exact and :derived and then its value, as in (Integer :min 0), or a constraint that defconstraint declares.
 == tests/Lispish.Tests/ErrorCases/types-bound-no-length.lsp
 both 1:35-1:46 warning bad-form: this does not suit the type | Write :min-length on String, List, Vector, Set, Map, Array or Seq, or use where.
 == tests/Lispish.Tests/ErrorCases/types-bound-not-a-length.lsp
@@ -2305,6 +2305,17 @@ both 1:42-1:45 warning bad-form: this pattern cannot be read | Invalid pattern '
 both 1:39-1:47 warning bad-form: this does not suit the type | Write :matches on String, or use where.
 == tests/Lispish.Tests/ErrorCases/types-bound-wrong-type.lsp
 both 1:33-1:37 warning bad-form: this does not suit the type | Bound a length with :min-length or :max-length, or write :max on Integer or Number.
+== tests/Lispish.Tests/ErrorCases/types-class-both.lsp
+both 2:19-2:43 warning bad-form: :exact and :derived leave nothing between them | Write one of :exact and :derived, or neither to take both.
+== tests/Lispish.Tests/ErrorCases/types-class-exact-abstract.lsp
+both 1:40-1:46 warning bad-form: no object is exactly an abstract class | Write System.IO.Stream to take the classes that derive from it.
+== tests/Lispish.Tests/ErrorCases/types-class-exact-given-derived.lsp
+both 4:7-4:16 error wrong-type: this is a Dog | Give a a value that fits, or change the declared type.
+== tests/Lispish.Tests/ErrorCases/types-class-new-base.lsp
+strict 3:7-3:11 error strict: what walk returns is unknown | Write :returns and a type after its parameters.
+both 4:7-4:19 error wrong-type: this is an Animal | Give dog a value that fits, or change the declared type.
+== tests/Lispish.Tests/ErrorCases/types-class-not-a-class.lsp
+both 1:28-1:34 warning bad-form: this does not suit the type | Write :exact after the name of a class, or take it out.
 == tests/Lispish.Tests/ErrorCases/types-conversion-ambiguous.lsp
 strict 1:7-1:12 hint strict: price returns (or Decimal Double), as worked out | Write it, so that it is checked and stays so.
 both 2:8-2:9 error wrong-type: 1 could become a Double or a Decimal | Convert it yourself to the one you mean, as with double, decimal or cast.

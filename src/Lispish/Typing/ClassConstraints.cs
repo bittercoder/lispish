@@ -131,9 +131,7 @@ internal static class ClassConstraints
         if (tested is not BoundedType { Bounds: [var bound] } bounded || !IsOne(bound.Name)) return null;
         var other = bound.Name == Exact ? Derived : Exact;
         var left = (type is UnionType union ? union.Choices : [type])
-            .Select(member => member.Equals(bounded.Type)
-                ? new BoundedType(member, new Bound(other) { Constraint = On(Constraint.BuiltIn(other)!, member) })
-                : member)
+            .Select(member => member.Equals(bounded.Type) ? new BoundedType(member, new Bound(other)) : member)
             .ToArray();
         return left.Contains(type) || type is UnionType before && left.SequenceEqual(before.Choices)
             ? null
