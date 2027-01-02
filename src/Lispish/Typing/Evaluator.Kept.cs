@@ -46,10 +46,13 @@ public sealed partial class Evaluator
 
     // Gives each container in a value that has been admitted its type, if it has none yet. False where one keeps another
     // type, as where one atom is in two places that are declared differently.
-    private bool Claim(SExprBase value, TypeExpr type, DeclaredParameter declared, Environment scope, SourcePosition at)
-    {
-        if (!HoldsCell(type)) return true;
+    private bool Claim(SExprBase value, TypeExpr type, DeclaredParameter declared, Environment scope, SourcePosition at) =>
+        !HoldsCell(type) || ClaimWithin(value, type, declared, scope, at);
 
+    // Apart, as what the local function reads is allocated on entry to the method that declares it.
+    private bool ClaimWithin(SExprBase value, TypeExpr type, DeclaredParameter declared, Environment scope,
+        SourcePosition at)
+    {
         bool Of(SExprBase held, TypeExpr asked) => Claim(held, asked, declared, scope, at);
         switch (value, type)
         {
