@@ -13,7 +13,7 @@ internal sealed class CrossFile(Workspace workspace)
 {
     /// <summary>Where a name written in a file comes from, or null if the file does not define it or import it.</summary>
     public Origin? OriginOf(FileInfo file, string name, int? at = null) =>
-        Direct(file, name, at, 0) is { } found ? Follow(found, 0) : null;
+        Direct(file, name, at, null) is { } found ? Follow(found, 0) : null;
 
     /// <summary>The type aliases that a file has from what it requires, by the name it writes, with what each stands for.</summary>
     public IReadOnlyDictionary<string, string> ImportedAliases(FileInfo file)
@@ -93,16 +93,23 @@ internal sealed class CrossFile(Workspace workspace)
         return definitions.Count > 0 && definitions.All(test);
     }
 
+    /// <summary>The method of a protocol that a file writes, or null if the protocol has no method by the name.</summary>
+    public Origin? ProtocolMethod(FileInfo file, string protocol, string method) =>
+        OriginOf(file, protocol) is { } declared
+        && ProtocolText.All(declared.File.Text, Syntax.Of(declared.File.Text)).GetValueOrDefault(method)?.Protocol == declared.Name
+            ? new Origin(declared.File, method)
+            : null;
+
     // A module may export a name that it imported, so the file that exports a name is not always the one that defines it.
     private Origin Follow(Origin origin, int depth)
     {
         if (depth > 16 || Defines(origin.File, origin.Name)) return origin;
-        return Direct(origin.File, origin.Name, null, 0) is { } next && next != origin ? Follow(next, depth + 1) : origin;
+        return Direct(origin.File, origin.Name, null, null) is { } next && next != origin ? Follow(next, depth + 1) : origin;
     }
 
     private static bool Defines(FileInfo file, string name) => file.Named(name).Any(d => d.SymbolKind != 6);
 
-    private Origin? Direct(FileInfo file, string name, int? at, int depth)
+    private Origin? Direct(FileInfo file, string name, int? at, HashSet<FileInfo>? visited)
     {
         var slash = name.IndexOf('/');
         if (slash > 0 && name.Length > 1)
@@ -128,8 +135,9 @@ internal sealed class CrossFile(Workspace workspace)
         {
             if (!MakesGlobal(require) || workspace.Resolve(file, require) is not { ModuleName: null } target) continue;
             if (target.Exports.Contains(name)) return new Origin(target, name);
-            // Whatever such a file loads or requires so is global as well.
-            if (depth < 16 && Direct(target, name, null, depth + 1) is { } deeper) return deeper;
+            // Whatever such a file loads or requires so is global as well. Each file is asked once, as they may require
+            // one another.
+            if ((visited ??= [file]).Add(target) && Direct(target, name, null, visited) is { } deeper) return deeper;
         }
 
         return null;
@@ -195,12 +203,14 @@ internal sealed class CrossFile(Workspace workspace)
                 if (global && !Defines(file, name))
                     foreach (var o in resolver.Globals(name)) Add(file, o.Range, false, editable);
 
-                if (exporter.ModuleName is not null)
-                    foreach (var o in resolver.Globals(name).Where(o => resolver.IsExtendMember(o.Range.Start)))
+                // A method in an extend is the protocol's, whether or not its name is in scope.
+                foreach (var o in resolver.Globals(name))
+                    if (resolver.ExtendedProtocol(o.Range.Start) is { } protocol
+                        && ProtocolMethod(file, protocol, name)?.File == origin.File)
                         Add(file, o.Range, false, editable);
 
                 // A global name is also there for whatever loads or requires the file that made it so.
-                if (global) Visit(file, name, editable);
+                if (global && !Defines(file, name)) Visit(file, name, editable);
 
                 var qualifier = isValue ? null : QualifierOf(file, require, exporter);
                 foreach (var prefix in new[] { require.Alias, qualifier })

@@ -56,13 +56,13 @@ internal sealed class SymbolResolver
     /// <summary>Whether the name starting at an offset is the head of a pattern, such as long or a defpattern.</summary>
     public bool IsPatternHead(int start) => _patternHeads.Contains(start);
 
-    private readonly HashSet<int> _extendMembers = [];
+    private readonly Dictionary<int, string> _extendMembers = [];
 
     /// <summary>
-    /// Whether the name at an offset names a method in an extend, which is found through the protocol and need not be in
-    /// scope.
+    /// For the name of a method in an extend, which need not be in scope, the protocol as the extend writes it; null for
+    /// any other offset.
     /// </summary>
-    public bool IsExtendMember(int start) => _extendMembers.Contains(start);
+    public string? ExtendedProtocol(int start) => _extendMembers.GetValueOrDefault(start);
 
     private readonly HashSet<int> _typeOperands = [];
 
@@ -210,7 +210,7 @@ internal sealed class SymbolResolver
         HashSet<string> aliases,
         HashSet<string> values,
         HashSet<string> types,
-        HashSet<int> extendMembers)
+        Dictionary<int, string> extendMembers)
     {
         // Definitions made in a body ahead of where they are written, so that the body can use them earlier.
         private readonly HashSet<int> _hoisted = [];
@@ -883,7 +883,8 @@ internal sealed class SymbolResolver
                     foreach (var item in items.Skip(3))
                     {
                         if (item is not List { Count: >= 2 } method) continue;
-                        if (method.First is Symbol name && RangeOf(name) is { } range) extendMembers.Add(range.Start);
+                        if (items[2] is Symbol protocol && method.First is Symbol name && RangeOf(name) is { } range)
+                            extendMembers[range.Start] = protocol.Name;
                         MethodBody(method.ToArray(), 0, 1, 2, scope, headKind: UseKind.Code);
                     }
 

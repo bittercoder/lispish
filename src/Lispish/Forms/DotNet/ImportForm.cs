@@ -18,11 +18,13 @@ internal sealed class ImportForm() : BuiltInForm("import")
     // The shapes that Evaluate reads, so that check reports any other.
     private static void Check(List form)
     {
+        if (form.Count == 2 && form[1] is List { Count: >= 2, First: Symbol { Package: null } } names
+            && names.Rest.FirstOrDefault(n => !IsPlainName(n)) is { } bad)
+            throw Evaluator.Misshapen(Usage, form, bad, "this is not a type's own name");
+
         var fits = form.Count switch
         {
-            2 => form[1] is Symbol { Package: null }
-                || form[1] is List { Count: >= 2, First: Symbol { Package: null } } group
-                && group.Rest.All(IsPlainName),
+            2 => form[1] is Symbol { Package: null } or List { Count: >= 2, First: Symbol { Package: null } },
             4 => form[1] is Symbol { Package: null } && form[2] is KeywordValue { Name: "as" } && IsPlainName(form[3]),
             _ => false
         };

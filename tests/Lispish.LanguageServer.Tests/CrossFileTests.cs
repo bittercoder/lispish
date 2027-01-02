@@ -69,6 +69,37 @@ public class CrossFileTests
         Assert.DoesNotContain("user.lsp", client.Request("textDocument/rename", rename).ToJsonString());
     }
 
+    private const string Protocols = "(module pr (export Named label))\n(defprotocol Named (label [t] :returns Any))\n";
+
+    [Fact]
+    public void AMethodOfExtendCanBeRenamedWithoutBeingInScope()
+    {
+        const string user = "(require \"pr.lsp\")\n(defrecord R [x])\n(extend R pr/Named (label [t] 1))\n";
+        using var ws = new TempWorkspace(("pr.lsp", Protocols), ("user.lsp", user));
+        using var client = Start(ws, "user.lsp");
+
+        var rename = At(ws, "user.lsp", 2, 20);
+        rename["newName"] = "title";
+        var changes = client.Request("textDocument/rename", rename)["result"]!["changes"]!;
+
+        Assert.Single(changes[ws.UriOf("user.lsp")]!.AsArray());
+        Assert.NotNull(changes[ws.UriOf("pr.lsp")]);
+    }
+
+    [Fact]
+    public void RenamingAProtocolMethodLeavesTheExtendOfAnotherProtocol()
+    {
+        const string user = "(require \"pr.lsp\" :as p)\n(defprotocol Other (label [t] :returns Any))\n"
+            + "(defrecord R [x])\n(extend R Other (label [t] 1))\n";
+        using var ws = new TempWorkspace(("pr.lsp", Protocols), ("user.lsp", user));
+        using var client = Start(ws, "pr.lsp", "user.lsp");
+
+        var rename = At(ws, "pr.lsp", 1, 20);
+        rename["newName"] = "title";
+
+        Assert.DoesNotContain("user.lsp", client.Request("textDocument/rename", rename).ToJsonString());
+    }
+
     [Fact]
     public void ABuiltInModuleIsNotTakenFromAFile()
     {
