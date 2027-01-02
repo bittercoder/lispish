@@ -1,0 +1,7 @@
+error: Unbound symbol
+  ┌─ unbound-type-as-value.lsp:1:10
+  │
+1 │ (println System.Guid)
+  │          ^^^^^^^^^^^ nothing is named System.Guid
+
+System.Guid is a .NET type. Write (new System.Guid ...) to make one, System.Guid:Member for a static member, or 'System.Guid to pass its name.

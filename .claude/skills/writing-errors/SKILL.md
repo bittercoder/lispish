@@ -189,6 +189,9 @@ write `name expects (name a b)` with the real signature, and say in `Explain` wh
 
 ### Unknown name, key, option or clause
 
+A function that takes a name quoted or as a string also gets it bare, which is an unbound symbol before the function
+runs. See "A name that has to be quoted" in the `writing-forms` skill.
+
 Point at the word. Suggest a near one. List the valid ones when there are few. Check **every** place your form reads a
 keyword or clause name: an unknown one must never be ignored.
 

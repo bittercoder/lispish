@@ -162,8 +162,7 @@ public sealed partial class Evaluator
 
         if (RequireHint(name, at) is { } required) return required;
         if (DotNet.TryFindType(ExpandAliases(name, env), out _))
-            return ($"{name} is a .NET type. Write (new {name} ...) to make one, or {name}:Member for a static member.",
-                []);
+            return TypeNameHint(name, at);
 
         // (Type.) is how Clojure makes an object.
         if (name is [.., not '.', '.'] && DotNet.TryFindType(ExpandAliases(name[..^1], env), out _))
@@ -184,6 +183,13 @@ public sealed partial class Evaluator
             env.Bindings().Select(b => b.Name).Concat(env.TypeNames()).Concat(env.AliasNames()));
         return (Suggest.DidYouMean(near), FixEdits.Renames(at, name, near));
     }
+
+    private (string Hint, IReadOnlyList<Fix> Fixes) TypeNameHint(string name, SourcePosition at) =>
+        EnclosingForms(at) is [var form, ..] && form.First is Symbol { Package: null, Name: "type-name?" }
+            ? ($"{name} is a .NET type. type-name? takes its name, so quote it: (type-name? '{name})",
+                FixEdits.Renames(at, name, [$"'{name}"]))
+            : ($"{name} is a .NET type. Write (new {name} ...) to make one, {name}:Member for a static member, "
+                + $"or '{name} to pass its name.", []);
 
     internal static string ConstructorDotHint(string name) =>
         $"To make an object, write (new {name[..^1]}) with the constructor's arguments after the type.";
