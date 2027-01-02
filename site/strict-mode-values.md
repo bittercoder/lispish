@@ -61,6 +61,18 @@ A key marked `Optional`, such as `:nick`, may be missing, so `(:nick p)` may be 
 `(has? p :nick)`. You can also stop early. After `(when (nil? x) (raise-error "no name"))`, strict mode knows that `x` is not `nil`. This
 works inside a function and at the top level of a file.
 
+Strict mode knows every key of a map that you write out, such as `{:host "localhost"}`. Reading a key that the map
+doesn't have gives `nil`. A default that you give to `get` takes its place:
+
+```lisp
+(def defaults {:host "localhost"})
+
+(defn port [] :returns Integer
+  (get defaults :port 80))
+```
+
+This doesn't apply where one of the keys is a name or a call, because it could be the key that you ask for.
+
 These errors have the code `may-be-nil`. Where the fix is to declare a type that takes `nil`, your editor offers it as a
 quick fix.
 
@@ -88,4 +100,5 @@ Test which type it is first, with [`match`](pattern-matching.md) or `matches?`:
   (if (matches? String id) id (str "#" id)))
 ```
 
-These errors have the code `other-case`. This is only reported for a name whose type you declared.
+These errors have the code `other-case`. This is only reported for a name whose type you declared, and for a copy of that name. `(let [shown id] ...)` makes
+a copy, and so does the `match` pattern `shown`.

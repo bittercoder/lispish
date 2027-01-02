@@ -295,6 +295,8 @@ both 4:37-4:40 error wrong-type: this is declared Row | Give person a value that
 == tests/Lispish.Tests/ErrorCases/cli-check-shape-key-inferred.lsp
 strict 2:7-2:12 hint strict: greet returns Person, as worked out | Write it, so that it is checked and stays so.
 both 4:8-4:11 error wrong-type: this is (Map Keyword String) | Give person a value that fits, or change the declared type.
+== tests/Lispish.Tests/ErrorCases/cli-check-strict-copy-other-choice/main.lsp
+strict 2:85-2:90 error other-case: this may be another type, as it is (or Integer String) | Test which it is first, with match or matches?, or declare name as (or Integer String).
 == tests/Lispish.Tests/ErrorCases/cli-check-strict-delegate-parameter/main.lsp
 both 3:35-3:39 error wrong-type: this is a String | Pass a value of type Number in its place.
 == tests/Lispish.Tests/ErrorCases/cli-check-strict-delegate-result/main.lsp
@@ -311,6 +313,8 @@ both 4:24-4:25 hint unused: 'r' is never used
 both 3:70-3:75 error may-be-nil: this may be nil, as it is (or String nil) | Give a value for nil, as in (?? label fallback), test it with some? or if-let, or declare text as (or String nil).
 == tests/Lispish.Tests/ErrorCases/cli-check-strict-may-hold-nil/main.lsp
 both 3:78-3:84 error may-be-nil: this may hold nil, as it is (List (or String nil)) | Give a value for each nil with ?? where labels is made, or declare words to take nil.
+== tests/Lispish.Tests/ErrorCases/cli-check-strict-missing-key/main.lsp
+both 3:39-3:56 error wrong-type: this is nil | Give name a value that fits, or change the declared type.
 == tests/Lispish.Tests/ErrorCases/cli-check-strict-new/main.lsp
 both 4:8-4:16 error wrong-type: this is a System.Text.StringBuilder | Give text a value that fits, or change the declared type.
 == tests/Lispish.Tests/ErrorCases/cli-check-strict-nil-condition/main.lsp
@@ -2061,7 +2065,7 @@ both 1:4-1:27 error wrong-type: this is a Pid | Pass a value of type Number in i
 == tests/Lispish.Tests/ErrorCases/type-names-set.lsp
 both 1:4-1:8 error wrong-type: this is a Set | Pass a value of type Number in its place.
 == tests/Lispish.Tests/ErrorCases/type-nil-plus.lsp
-strict 2:4-2:14 error nil-lookup: this may be nil, as it is (or Integer nil) | Give a value for nil, as in (?? (get m :b) fallback), or test it with some? or if-let.
+both 2:4-2:14 error wrong-type: this is nil | Pass a value of type Number in its place.
 == tests/Lispish.Tests/ErrorCases/type-plus.lsp
 both 1:6-1:9 error wrong-type: this is a String | Pass a value of type Number in its place.
 == tests/Lispish.Tests/ErrorCases/type-str-count.lsp
