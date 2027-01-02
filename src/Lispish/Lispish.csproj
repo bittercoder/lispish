@@ -44,6 +44,18 @@
     <EmbeddedResource Include="Typing\FormTypes.lsp" LogicalName="Lispish.FormTypes.lsp" />
   </ItemGroup>
 
+  <!-- The pages of the documentation, for lispish doc. -->
+  <Target Name="ZipDocs" BeforeTargets="AssignTargetPaths">
+    <MakeDir Directories="$(IntermediateOutputPath)" />
+    <ZipDirectory SourceDirectory="$(MSBuildThisFileDirectory)..\..\site"
+                  DestinationFile="$(IntermediateOutputPath)docs.zip" Overwrite="true" />
+    <ItemGroup>
+      <EmbeddedResource Include="$(IntermediateOutputPath)docs.zip" LogicalName="Lispish.docs.zip" Type="Non-Resx"
+                        WithCulture="false" />
+      <FileWrites Include="$(IntermediateOutputPath)docs.zip" />
+    </ItemGroup>
+  </Target>
+
   <ItemGroup>
     <None Include="README.md" Pack="true" PackagePath="\" />
   </ItemGroup>
