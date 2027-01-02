@@ -657,8 +657,14 @@ both 1:1-1:23 warning bad-form: this does not declare a key | Give its name, its
 both 1:19-1:23 warning bad-form: this is not an option of defmeta | After the parameters write :on with a set of targets, and :repeats true if it can be written twice.
 == tests/Lispish.Tests/ErrorCases/defmeta-unknown-target.lsp
 both 1:25-1:33 warning bad-form: metadata cannot go on this | A target is one of :function, :macro, :value, :record, :union, :case, :enum, :enum-value, :class, :field and 2 more.
+== tests/Lispish.Tests/ErrorCases/defn-returns-in-parameters-no-type.lsp
+both 1:16-1:24 warning bad-form: this is inside the [ ] | Write :returns and its type after the ], as in [a b] :returns Integer.
+== tests/Lispish.Tests/ErrorCases/defn-returns-in-parameters.lsp
+both 1:16-1:24 warning bad-form: this is inside the [ ] | Write it after the ]: [...] :returns Integer.
 == tests/Lispish.Tests/ErrorCases/defn-typed-parameter.lsp
 both 1:32-1:45 warning bad-form: this has no :type | Write it as (name :type String).
+== tests/Lispish.Tests/ErrorCases/defprotocol-returns-in-parameters.lsp
+both 2:16-2:24 warning bad-form: this is inside the [ ] | Write it after the ]: [...] :returns Number.
 == tests/Lispish.Tests/ErrorCases/defprotocol-same-name.lsp
 both 1:20-1:24 warning bad-form: this is the protocol's name too | Name the function for what it does, as in (defprotocol Shown (show [x])).
 == tests/Lispish.Tests/ErrorCases/defrecord-type-variables.lsp

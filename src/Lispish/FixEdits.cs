@@ -118,6 +118,29 @@ internal static class FixEdits
             : Made(form.Position, source, start, changes, title, Confidence.Certain);
     }
 
+    /// <summary>
+    /// A fix that moves what is written from one position to the end of the expression at another out of the list that
+    /// starts at <paramref name="list"/>, to just after it. Null if that is not how it is written.
+    /// </summary>
+    public static Fix? MoveOut(SourcePosition list, SourcePosition first, SourcePosition last, string title, Confidence confidence)
+    {
+        if (!list.IsKnown || !first.IsKnown || !last.IsKnown || SourceStore.TextFrom(list) is not var (source, start)
+            || !SourceReading.TakesFixes(source, start) || Parser.EndOfExpression(source, start) is not { } end)
+            return null;
+
+        var text = source.Text[start..end];
+        var reader = SourceReading.At(source, start);
+        if (Fix.OffsetOf(source.Text, first) is not { } from || Fix.OffsetOf(source.Text, last) is not { } at
+            || from <= start || at <= from || reader.EndOfExpression(source.Text, at) is not { } upTo || upTo >= end)
+            return null;
+
+        var moved = source.Text[from..upTo];
+        // A comment between them would take the rest of the line with it.
+        if (moved.Contains(';')) return null;
+        return Made(list, source, start, [Removal(text, from - start, upTo - start), (end - start, 0, " " + moved)], title,
+            confidence);
+    }
+
     // The text of the form written at a position, if it reads as the expected one, so that editing it is safe.
     private static (SourceText Source, int Start, string Text, ILispReader Reader, SExprBase Read)? WrittenAt(
         SourcePosition at, SExprBase expected)
@@ -291,7 +314,7 @@ internal static class FixEdits
         var next = end;
         while (next < text.Length && text[next] is ' ' or '\t') next++;
         // With more on its line, it is taken from in front of that, which leaves the line indented as it was.
-        if (next < text.Length && text[next] is not ('\n' or '\r' or ')' or ';')) return (start, next - start, "");
+        if (next < text.Length && text[next] is not ('\n' or '\r' or ')' or ']' or ';')) return (start, next - start, "");
 
         var from = start;
         while (from > 0 && text[from - 1] is ' ' or '\t') from--;

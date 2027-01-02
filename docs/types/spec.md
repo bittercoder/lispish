@@ -403,7 +403,10 @@ exactly (R5), so they become an `(or ...)` too. A branch that isn't written give
 - **A local of `let` that `set!` writes to** holds what it starts as or any value written to it. It is unknown if it
   may be `nil`, or if one of those values is unknown.
 - **`cast` to a number type** gives that type.
-- **`dosync-async`** gives a task, and **`reify`** a value of the one interface or class that it's written with.
+- **`dosync-async`** gives a task, and **`reify`** a value of the one interface or class that it's written with. An interface or class that the program declares makes a value of that name, which is no value of the
+  language's own types.
+- **An accumulator of `loop` or `reduce` that starts as `[]` or `{}`** holds what is put in it.
+- **`assoc`** keeps the type of a map or vector if what it adds is of the types held.
 - **Recursion.** What functions that call themselves or each other give is assumed and then checked against their bodies,
   until the two agree. If they never do, it's unknown.
 
