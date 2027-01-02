@@ -182,15 +182,6 @@ Status: gap. The gaps in P1 get past strict mode, and so do these:
   (defn pick<A> [(a :type A) (b :type Any)] :returns A (if true b a))
   ```
 
-- An inferred `(or ...)` that may be `nil` isn't reported if another member only may fit, such as a `Number` where an
-  `Integer` is wanted:
-
-  ```lisp missed
-  (defn number [(n :type Integer)] :returns Integer 1)
-  (defn f [(xs :type (List Number))] :returns Integer (number (reduce + xs)))
-  (f (list))
-  ```
-
 - A declared `(or ...)` is asked about when it's a parameter or a field, but not when it's an item that `first` gives:
 
   ```lisp missed
@@ -374,7 +365,12 @@ exactly (R5), so they become an `(or ...)` too. A branch that isn't written give
 - **A lookup adds `nil`** unless the key is known to be there, or a default is given.
 - **Arithmetic** keeps the type if every argument is an `Integer`, a `Decimal` or a `Double`, and all are the same. It's a
   `Number` otherwise, as is every division.
-- **A call** gives what `:returns` says, or else what the body gives.
+- **A call** gives what `:returns` says, or else what the body gives. A call of a protocol's function gives the
+  `:returns` that the protocol declares. A static .NET method that returns `void` gives `nil`.
+- **A local of `let` that `set!` writes to** holds what it starts as or any value written to it. It is unknown if it
+  may be `nil`, or if one of those values is unknown.
+- **`cast` to a number type** gives that type.
+- **`dosync-async`** gives a task, and **`reify`** a value of the one interface or class that it's written with.
 - **Recursion.** What functions that call themselves or each other give is assumed and then checked against their bodies,
   until the two agree. If they never do, it's unknown.
 
@@ -492,7 +488,7 @@ Status: holds.
 
 **N8. A name that `set!` changes isn't narrowed.** This goes by the binding, so a `set!` of one `x` says nothing of
 another. The name is still judged by its declared type. With no declared type, nothing is known of it, and strict mode
-doesn't report it as unknown. Status: holds.
+doesn't report it as unknown, apart from a local of `let` whose type F1 gives. Status: holds.
 
 ### Where a narrowing applies
 

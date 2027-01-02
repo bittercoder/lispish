@@ -111,7 +111,7 @@ internal sealed partial class Server
             Inference = new Inference(_typeSource)
             {
                 IsAssigned = IsAssigned,
-                IsAssignedAt = at => Assignments.Declarations.Contains(at),
+                IsAssignedAt = at => Assignments.Declarations.Contains(at) && !_typedSetLocals.Contains(at),
                 TakesExpectedAny = Policy.Asks(Question.UnknownValue)
             };
             var calls = asking ? SetFunctionsAside() : resolver.Calls;

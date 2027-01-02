@@ -11,7 +11,7 @@
     (doseq [p pids] (send p (list :done me)))
     (dotimes [i processes]
       (set! sum (+ sum (expect Integer (receive n n)))))
-    (expect Integer sum)))
+    sum))
 
 ; The one who asks has to be a process too, so it is spawned, and main waits for what it puts on a channel.
 (defn main [] :returns Integer
