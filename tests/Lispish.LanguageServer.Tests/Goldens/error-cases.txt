@@ -569,11 +569,13 @@ both 1:16-1:19 warning bad-form: this is a built-in constraint | Give yours anot
 strict 2:7-2:8 hint strict: f returns (Integer :c), as worked out | Write it, so that it is checked and stays so.
 both 3:4-3:5 error wrong-type: this is an Integer | Give x a value that fits, or change its declared type.
 == tests/Lispish.Tests/ErrorCases/defconstraint-no-check.lsp
-both 1:16-1:17 warning bad-form: this is not complete | Write what it is on, its parameters and its check, as in (defconstraint even :on Integer [] :check (fn [n] (even? n))).
+both 1:16-1:17 warning bad-form: this is not complete | Write what it is on, its parameters, its check and what to say when the check fails, as in (defconstraint even :on Integer [] :check (fn [n] (even? n)) :error (fn [n] "must be even")).
+== tests/Lispish.Tests/ErrorCases/defconstraint-no-error.lsp
+both 1:16-1:17 warning bad-form: this is not complete | Write what it is on, its parameters, its check and what to say when the check fails, as in (defconstraint even :on Integer [] :check (fn [n] (even? n)) :error (fn [n] "must be even")).
 == tests/Lispish.Tests/ErrorCases/defconstraint-shape.lsp
-both 1:1-1:46 warning bad-form: this does not declare a constraint | Write what it is on, its parameters and its check, as in (defconstraint even :on Integer [] :check (fn [n] (even? n))).
+both 1:1-1:46 warning bad-form: this does not declare a constraint | Write what it is on, its parameters, its check and what to say when the check fails, as in (defconstraint even :on Integer [] :check (fn [n] (even? n)) :error (fn [n] "must be even")).
 == tests/Lispish.Tests/ErrorCases/defconstraint-unknown-part.lsp
-both 1:33-1:38 warning bad-form: this is not a part of defconstraint | Write what it is on, its parameters and its check, as in (defconstraint even :on Integer [] :check (fn [n] (even? n))).
+both 1:33-1:38 warning bad-form: this is not a part of defconstraint | Write what it is on, its parameters, its check and what to say when the check fails, as in (defconstraint even :on Integer [] :check (fn [n] (even? n)) :error (fn [n] "must be even")).
 == tests/Lispish.Tests/ErrorCases/defenum-bad-name.lsp
 both 1:16-1:20 warning bad-form: this cannot name a member | Start the keyword with a letter, and use letters, digits and - only.
 == tests/Lispish.Tests/ErrorCases/defenum-no-values.lsp

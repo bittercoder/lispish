@@ -108,9 +108,7 @@ public sealed partial class Evaluator
         return constraint with
         {
             Proven = (value, args) => Ran(source.Check, value, args) is not BooleanValue { Value: false },
-            ProvenSays = source.Error is not { } error
-                ? null
-                : (value, args) => (Ran(error, value, args) as StringValue)?.Value
+            ProvenSays = (value, args) => (Ran(source.Error, value, args) as StringValue)?.Value
         };
     }
 

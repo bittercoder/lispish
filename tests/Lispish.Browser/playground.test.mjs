@@ -634,7 +634,7 @@ describe('the Playground', { timeout: 300_000 }, () => {
             await pointAt('"a"');
             await page.waitForTimeout(500);
         }
-        await shows(card, 'f expects n to be');
+        await shows(card, 'f: n must be');
         await page.mouse.move(0, 0);
         await card.waitFor({ state: 'hidden' });
 

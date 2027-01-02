@@ -25,6 +25,11 @@ internal sealed record Finding(TextRange Range, int Severity, string? Code, stri
     /// <summary>All that was said, where it was more than a message and a hint, for a terminal to show.</summary>
     public Diagnostic? Whole { get; init; }
 
+    /// <summary>The one line that says it without the source, where <see cref="Message"/> is only what is under the mark.</summary>
+    public string? Detail { get; init; }
+
+    public string? Headline => Whole?.Headline;
+
     /// <summary>What the parser raised, if the document does not parse.</summary>
     public ParseException? Parse { get; init; }
 
@@ -93,6 +98,7 @@ internal static class Diagnostics
         return new Finding(new TextRange(start, end), severity, code, label.Text ?? detail)
         {
             Whole = diagnostic with { Primary = label },
+            Detail = detail,
             Hint = HintOf(diagnostic),
             Related = Related(index, text, diagnostic),
             Fixes = [.. diagnostic.Fixes.Select(f => new DocumentFix(f.Title, f.Confidence,
