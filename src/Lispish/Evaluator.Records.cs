@@ -495,6 +495,7 @@ public sealed partial class Evaluator
             }
 
             if (fits && allFit != false) fits = Claim(values[i], declared.Type, declared, type.Scope!, default);
+            if (fits && values[i] is IntValue or ByteValue) values[i] = Sizes.Declared(values[i], declared.Type);
 
             if (!fits)
             {

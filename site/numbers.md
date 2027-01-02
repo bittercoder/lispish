@@ -40,7 +40,7 @@ with real numbers. `number?` returns `false` for one.
 
 ## Integers and ratios
 
-Integers never overflow. A result too big for a `long` becomes a big integer. Dividing integers is exact, and returns
+An integer with no [size](#sized-integers) never overflows. A result too big for a `long` becomes a big integer. Dividing integers is exact, and returns
 a ratio when the answer isn't whole.
 
 ```lisp
@@ -56,6 +56,49 @@ a ratio when the answer isn't whole.
 
 Dividing an integer or decimal by zero throws `Division by zero`. Dividing a double by zero returns `##Inf`, `##-Inf`
 or `##NaN`, as in C#.
+
+## Sized integers
+
+A column in a database or a field in a file often holds only so many bits. An integer that has to fit one can be given a
+size: `Byte`, `Int16`, `Int32` or `Int64`, or .NET's `System.SByte`, `System.UInt16` or `System.UInt32`. A size comes from `cast`, or from a declared
+type, such as a parameter, a record field, a `def` or a result. A `byte` has one from the start.
+
+Arithmetic on two sized integers gives a sized integer. If the result doesn't fit, that's an error:
+
+```lisp
+(defn add [(a :type Int32) (b :type Int32)]
+  (+ a b))
+
+(type-of (add 2 3))
+;=> Int32
+(add 2000000000 2000000000)
+;error> +: 4000000000 does not fit in an Int32
+```
+
+A plain integer, such as `2`, has no size. Mixing the two gives a plain integer, so `(* count 2)` can grow without
+limit. It gets a size again where it is passed or returned as an `Int32`, if it fits:
+
+```lisp
+(defn double-it [(count :type Int32)] :returns Int32
+  (* count 2))
+
+(double-it 21)
+;=> 42
+(double-it 2000000000)
+;error> double-it: the result must be Int32
+```
+
+The rules for two sizes are:
+
+- The larger size wins, so an `Int16` and an `Int32` give an `Int32`.
+- If neither size holds the other, as with `Int32` and `System.UInt32`, the result has no size.
+- Division gives a ratio when the answer isn't whole.
+- A sized integer equals the plain one, and prints the same way.
+
+Two bytes give a byte, so adding up a list of bytes fails past 255. Start from a plain integer instead, as in
+`(reduce + 0 bytes)`.
+
+`System.UInt64` has no size yet. A value declared as one is only checked to be in its range.
 
 ## Mixing types
 

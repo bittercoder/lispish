@@ -123,14 +123,14 @@ enough is a `System.Int64`. A record is a .NET class and `defenum` makes a .NET 
 [.NET types](dotnet-types.md) in a signature too.
 
 `Integer` is a whole number of any size. You can also use .NET's names, such as `Int32`, which accept only numbers in
-that type's range. The value isn't converted:
+that type's range. The value gets that [size](numbers.md#sized-integers):
 
 ```lisp
 (defn seats [(n :type Int32)]
   (str (.GetType n)))
 
 (seats 4)
-;=> "System.Int64"
+;=> "System.Int64"   ; .NET still sees a long
 (seats 9999999999)
 ;error> n must be Int32
 ```

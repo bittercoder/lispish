@@ -5,10 +5,22 @@ using System.Text;
 
 namespace Lispish;
 
+// A whole number that stays in the range of a type, such as Int32. None is an Integer, which has no range.
+internal enum IntSize : byte { None, SByte, Byte, Int16, UInt16, Int32, UInt32, Int64 }
+
 [System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 public sealed record IntValue(long Value) : AtomBase
 {
     internal override string KindName => KindNames.Integer;
+
+    // The size that a cast or a declared type gave it. It is no part of the value: an Int32 of 30 equals 30.
+    internal IntSize Size { get; init; }
+
+    /// <summary>Whether the two are the same number, whatever size either has.</summary>
+    public bool Equals(IntValue? other) => other is not null && Value == other.Value;
+
+    /// <inheritdoc/>
+    public override int GetHashCode() => Value.GetHashCode();
 
     public override string ToSyntax() => Value.ToString(CultureInfo.InvariantCulture);
 }
