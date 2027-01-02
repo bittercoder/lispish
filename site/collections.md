@@ -104,6 +104,9 @@ anything it doesn't find.
 ;=> :none
 ```
 
+A list has no keys, so `get` fails on one, and on a .NET `List` too. Read an item of a list by its position with `nth`:
+`(nth (list 10 20) 1)` returns `20`.
+
 `hash-map` builds a map from keys and values. `set` makes a set of the items of one collection. A key can be any value. Writing a key twice in `{...}`, or an item
 twice in `#{...}`, is an error.
 
@@ -188,7 +191,8 @@ declaration, it says nothing when you `put!` the wrong thing into a dictionary.
 ;=> 1
 ```
 
-`lispish check` now reports `(put! visits name "once")`, because the value isn't an `Integer`. It also knows that
+`lispish check` now reports `(put! visits name "once")`, because the value isn't an `Integer`. It holds the .NET
+members to the same types: `.Item`, `.Add`, `.TryAdd` and `set!` of an `.Item`. It also knows that
 `get` returns an `Integer` here, or `nil` if you give no default and the key is missing.
 
 When the program runs, the dictionary is checked as it is passed in. Every entry that it holds at that moment has to fit.

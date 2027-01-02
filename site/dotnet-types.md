@@ -14,6 +14,9 @@ Type arguments go in angle brackets, with no spaces. An indexer is called `.Item
 ;=> 36
 ```
 
+A .NET dictionary's key and value types are part of its type. So `lispish check` reports `(.Add ages "Alan" "41")`,
+because `"41"` isn't an `int`.
+
 A generic method takes type arguments the same way. Usually you can leave them out, because they're worked out from
 the arguments.
 
