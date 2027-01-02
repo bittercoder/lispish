@@ -16,6 +16,10 @@ usage: lispish                                     run the project here, or star
        lispish pack [-o folder] [folder]           check and test a library, and make its .nupkg
        lispish check [folder|project.lsp|file.lsp] report problems without running the program
        lispish test [folder|project.lsp|file.lsp]  run a project's or a library's tests, or a file's
+       lispish doc [name | page.md | --search words]
+                                                   read the documentation, with no network
+       lispish [--errors=json|text] check [folder|project.lsp|file.lsp]
+                                                   report problems as JSON, for a program to read
        lispish fmt [--width columns] [--check] [file or folder ...]
                                                    format files, or standard input
        lispish lsp                                 start the language server, which an editor runs

@@ -1,4 +1,3 @@
-using Lispish.Site;
 namespace Lispish.Tests;
 
 /// <summary><c>lispish new</c>: a project that works as it is made.</summary>
@@ -30,7 +29,7 @@ public sealed class NewTests : IDisposable
         Assert.Equal((0, ""), (code, errors));
         Assert.StartsWith($"Made a {kind} project in shop.", output);
         Assert.Equal(
-            [".dockerignore", ".gitignore", "Dockerfile", "README.md", "project.lsp", "src/app.lsp",
+            [".dockerignore", ".gitignore", "AGENTS.md", "Dockerfile", "README.md", "project.lsp", "src/app.lsp",
                 "src/greeting.lsp", "tests/greeting.lsp"],
             Directory.GetFiles(At("shop"), "*", SearchOption.AllDirectories)
                 .Select(f => Path.GetRelativePath(At("shop"), f).Replace('\\', '/')).Order(StringComparer.Ordinal));
@@ -39,6 +38,7 @@ public sealed class NewTests : IDisposable
         Assert.Contains($"ghcr.io/bittercoder/lispish:{ImageTag}", dockerfile);
         Assert.Equal(kind == "web", dockerfile.Contains($"ghcr.io/bittercoder/lispish-web:{ImageTag}"));
         Assert.Contains($"{tool} check", File.ReadAllText(At("shop/README.md")));
+        Assert.Contains($"{tool} doc agents", File.ReadAllText(At("shop/AGENTS.md")));
     }
 
     [Theory]
@@ -160,7 +160,7 @@ public sealed class NewTests : IDisposable
         Assert.StartsWith($"Made a library in {name}.", output);
         Assert.Contains("lispish pack", output);
         Assert.Equal(
-            new[] { ".gitignore", "README.md", $"{name}.csproj", test }.Concat(sources.Split(','))
+            new[] { ".gitignore", "AGENTS.md", "README.md", $"{name}.csproj", test }.Concat(sources.Split(','))
                 .Order(StringComparer.Ordinal),
             Directory.GetFiles(At(name), "*", SearchOption.AllDirectories)
                 .Select(f => Path.GetRelativePath(At(name), f).Replace('\\', '/')).Order(StringComparer.Ordinal));

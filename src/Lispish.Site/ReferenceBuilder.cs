@@ -35,6 +35,24 @@ public static class ReferenceBuilder
         return pages;
     }
 
+    /// <summary>
+    /// Every name on a line of its own, with its kind, how a call is written, what it does and where its entry is, for
+    /// a program to search.
+    /// </summary>
+    public static string NameList(string layout, IReadOnlyList<ReferenceEntry> entries)
+    {
+        var chapters = ReadChapters(layout);
+        var placed = Place(chapters, entries);
+        var lines = chapters.SelectMany(c => placed[c].Select(p => (Chapter: c, Placed: p)))
+            .OrderBy(x => x.Placed.Entry.Name, StringComparer.Ordinal).ThenBy(x => x.Placed.Id, StringComparer.Ordinal)
+            .Select(x => string.Join(" | ",
+                x.Placed.Entry.Name, KindLabel(x.Placed.Entry.Kind), OneLine(x.Placed.Entry.Signature),
+                OneLine(Summary(x.Placed.Entry.Doc)), $"{x.Chapter.Slug}.md#{x.Placed.Id}"));
+        return "name | kind | call | what it does | entry\n" + string.Join('\n', lines) + "\n";
+
+        static string OneLine(string? text) => Regex.Replace(text ?? "", @"\s+", " ").Trim();
+    }
+
     private static List<Chapter> ReadChapters(string layout)
     {
         var chapters = new List<Chapter>();

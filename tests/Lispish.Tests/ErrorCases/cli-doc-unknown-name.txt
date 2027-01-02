@@ -1,0 +1,5 @@
+error: Nothing by that name
+
+doc: there is no name or page called swapp!
+
+Did you mean swap!?

@@ -1,5 +1,4 @@
 using System.Text.RegularExpressions;
-using Lispish.Site;
 
 namespace Lispish.Tests;
 
@@ -13,6 +12,7 @@ public sealed class StrictCleanDocsTests
     // The blocks that are there to show a strict error, or cannot be checked here, by a text that each holds.
     private static readonly (string Page, string Holds)[] Reported =
     [
+        ("agent-mistakes.md", "; error:"),
         ("strict-mode.md", "; error:"),
         ("strict-mode-values.md", "; error:"),
         ("strict-mode.md", "(strict-check)"),

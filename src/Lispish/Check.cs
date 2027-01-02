@@ -16,12 +16,14 @@ internal static class Check
     /// does not count, as it still works.
     /// </summary>
     /// <param name="make">What makes an evaluator, which a host that adds forms of its own gives.</param>
+    /// <param name="json">Whether each finding is written as <see cref="DiagnosticJson"/>, one to a line.</param>
     public static int Run(
-        string path, TextWriter output, TextWriter errors, bool color = false, Func<Evaluator>? make = null)
+        string path, TextWriter output, TextWriter errors, bool color = false, Func<Evaluator>? make = null,
+        bool json = false)
     {
         try
         {
-            var (files, wrong, doubtful, deprecated, _, note) = Look(path, errors, color, make);
+            var (files, wrong, doubtful, deprecated, _, note) = Look(path, errors, color, make, json: json);
             var found = string.Join(", ", new[]
             {
                 wrong > 0 ? Suggest.Plural(wrong, "error") : null,
@@ -35,7 +37,7 @@ internal static class Check
         }
         catch (Exception e) when (e is EvalException or IOException or UnauthorizedAccessException)
         {
-            errors.WriteLine(DiagnosticRenderer.Render(e, color));
+            errors.WriteLine(json ? DiagnosticJson.Render(e) : DiagnosticRenderer.Render(e, color));
             return 1;
         }
     }
@@ -53,8 +55,11 @@ internal static class Check
     /// <param name="built">The library that the folder holds, where it has been built already.</param>
     public static Found Look(
         string path, TextWriter errors, bool color = false, Func<Evaluator>? make = null, bool libraries = true,
-        Library.Opened? built = null)
+        Library.Opened? built = null, bool json = false)
     {
+        void Report(Diagnostic diagnostic, string? message = null) => errors.WriteLine(
+            json ? DiagnosticJson.Finding(diagnostic, message) : DiagnosticRenderer.Render(diagnostic, color));
+
         // It is given the packages' extensions, so that what they add is known.
         var evaluator = (make ?? (() => new Evaluator()))();
         var (folder, files, alone, project) = Files(path, evaluator);
@@ -86,14 +91,15 @@ internal static class Check
                 if (finding.Parse is { } unparsed)
                 {
                     unparsed.Code = new SourceText(file, text);
-                    errors.WriteLine(DiagnosticRenderer.Render(unparsed, color));
+                    errors.WriteLine(
+                        json ? DiagnosticJson.Render(unparsed, "check") : DiagnosticRenderer.Render(unparsed, color));
                 }
                 else
                 {
                     var shown = finding.Whole is { } whole
                         ? Here(whole) with { IsWarning = finding.Severity == Warning, Source = new SourceText(file, text) }
                         : Shown(finding, file, text, index);
-                    errors.WriteLine(DiagnosticRenderer.Render(shown, color));
+                    Report(shown, finding.Message);
                 }
             }
         }
@@ -108,7 +114,7 @@ internal static class Check
             };
             doubtful++;
             said.Add((Path.GetFileName(several[0]), warning.Title));
-            errors.WriteLine(DiagnosticRenderer.Render(warning, color));
+            Report(warning);
         }
 
         // A library's module names are judged where it is made, as far as its .csproj tells.
@@ -117,7 +123,7 @@ internal static class Check
             {
                 doubtful++;
                 said.Add((Path.GetRelativePath(folder, file), diagnostic.Title));
-                errors.WriteLine(DiagnosticRenderer.Render(diagnostic, color));
+                Report(diagnostic);
             }
 
         return new Found(files.Count, wrong, doubtful, deprecated, said,

@@ -195,7 +195,14 @@ public static partial class SiteBuilder
             var counterpart = released is null ? null
                 : File.Exists(Path.Combine(released, page.HtmlPath)) ? page.HtmlPath : pages[0].HtmlPath;
             File.WriteAllText(path, Html(page, pages, version, counterpart));
+            File.WriteAllText(Path.Combine(output, page.Path), DocPages.Plain(page.Source));
         }
+
+        File.WriteAllText(Path.Combine(output, "llms.txt"), LlmsIndex(pages));
+        var layout = Path.Combine(source, "reference.txt");
+        if (File.Exists(layout))
+            File.WriteAllText(Path.Combine(output, "reference", "names.txt"),
+                ReferenceBuilder.NameList(File.ReadAllText(layout), new Lispish.Evaluator().Reference()));
     }
 
     /// <summary>What the search box looks through: the pages, and the headings of each with their text and code.</summary>
@@ -212,6 +219,43 @@ public static partial class SiteBuilder
         {
             Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
         });
+
+    /// <summary>What an agent reads first: how to look things up, and every page with its first sentence.</summary>
+    public static string LlmsIndex(IReadOnlyList<Page> pages)
+    {
+        var text = new StringBuilder("""
+            # Lispish
+
+            > A Lisp on .NET, with Clojure-style syntax and strict types by default. Code that works in Clojure, Common Lisp or
+            > C# often does not work here, so read the primer before writing any.
+
+            - Writing Lispish? Read [the primer](agents.md), then [common mistakes](agent-mistakes.md).
+            - Looking up a name? Search [names.txt](reference/names.txt), a line for each one.
+            - With Lispish installed, `lispish doc <name>` and `lispish doc --search <words>` match the installed version.
+            - Each page below is Markdown. The same address ending in .html is for people.
+
+            """);
+        var heading = "";
+        foreach (var page in pages.Where(p => p.Path != "index.md"))
+        {
+            var under = page.Area.Length == 0 ? "Start here"
+                : page.Chapter.Length == 0 ? page.Area : $"{page.Area}: {page.Chapter}";
+            if (under != heading) text.Append($"\n## {under}\n\n");
+            heading = under;
+            var about = FirstSentence(page.Entries.FirstOrDefault()?.Text ?? "");
+            text.Append($"- [{page.Title}]({page.Path}){(about.Length > 0 ? ": " + about : "")}\n");
+        }
+
+        return text.ToString();
+    }
+
+    // A full stop that ends a sentence is followed by a space and a capital.
+    private static string FirstSentence(string text)
+    {
+        var end = Regex.Match(text, @"[.!?](?=\s+[A-Z`(]|$)");
+        var sentence = end.Success ? text[..(end.Index + 1)] : text;
+        return sentence.Length <= 160 ? sentence : sentence[..sentence.LastIndexOf(' ', 157)] + "...";
+    }
 
     private static Stream Resource(string name) => typeof(SiteBuilder).Assembly.GetManifestResourceStream(name)!;
 
@@ -352,6 +396,7 @@ public static partial class SiteBuilder
             <title>{Encode(page.Title)} - Lispish</title>
             {unlisted}            <script>{ApplyTheme}</script>
             <link rel="icon" href="{root}favicon.svg" type="image/svg+xml">
+            <link rel="alternate" type="text/markdown" href="{System.IO.Path.GetFileName(page.Path)}">
             <link rel="stylesheet" href="{root}site.css{stamp}">
             {styles}</head>
             <body>
