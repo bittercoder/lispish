@@ -26,7 +26,7 @@ At the cursor, about the name being typed.
 | Name | What it is | In the code |
 |---|---|---|
 | Suggestion list | The dropdown of names | `.lispish-suggestions` |
-| Suggestion row | One entry in the list | `.lispish-suggestions li` |
+| Suggestion row | One entry in the list: the name and how it is written. The doc card says what it does | `.lispish-suggestions li` |
 | Kind mark | The letter at the start of a row | `.lispish-kind-mark` |
 | Doc card | The panel beside the list, about the chosen name | `.lispish-doc-card`, `doc-card.js` |
 | Kind badge | The label at the top of the card, such as "macro", and its note | `.lispish-kind-badge` |
@@ -40,7 +40,7 @@ In the Playground's program editor. The program is checked when typing pauses.
 
 | Name | What it is | In the code |
 |---|---|---|
-| Problem mark | The wavy line under what is wrong, red for an error and olive or yellow for a warning | `.lispish-problem-mark`, `code-check.js` |
+| Problem mark | The wavy line under what is wrong, red for an error and olive or yellow for a warning. A name being typed is not marked as not defined while the suggestion list is open | `.lispish-problem-mark`, `code-check.js` |
 | Hover card | The box over the line that the pointer is on, or under it where there is no room: the problems there, then what the name there is. It leaves out the name while the suggestion list is open, while the signature card is about the same name, or where a problem says how the name is called. F1 opens it at the cursor with all of it | `.lispish-hover-card` |
 | Problem | One problem in the hover card, top to bottom: the rows below, then its place links and Apply fix buttons | `.lispish-problem` |
 | Problem badge | "error" or "warning", and beside it the kind of problem | `.lispish-problem-head` |

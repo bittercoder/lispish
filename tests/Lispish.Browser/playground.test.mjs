@@ -836,4 +836,37 @@ describe('the Playground', { timeout: 300_000 }, () => {
         await page.waitForFunction(() => document.querySelector('.lispish-playground textarea').value.includes('(println total)'));
         assert.deepEqual(errors, []);
     });
+
+    test('a hover card opened before the program is checked again gains its place link', async () => {
+        const program = page.getByLabel('Lispish program');
+        await setProgram('(defn f [(n :type Integer)] n)\n(f "a")\n');
+        await page.locator('.lispish-problem-mark').filter({ hasText: '"a"' }).waitFor();
+        await program.press('ControlOrMeta+End');
+        await program.pressSequentially(' ');
+        await program.evaluate(e => {
+            const at = e.value.indexOf('"a"');
+            e.setSelectionRange(at, at);
+        });
+        await program.press('F1');
+        await page.locator('.lispish-hover-card').getByRole('button', { name: /is declared here, line 1/ }).waitFor();
+        assert.deepEqual(errors, []);
+    });
+
+    test('a name being typed is not marked as unknown while names are offered for it', async () => {
+        const program = page.getByLabel('Lispish program');
+        const mark = page.locator('.lispish-problem-mark').filter({ hasText: 'printl' });
+        await setProgram('(nope)');
+        await page.locator('.lispish-problem-mark').first().waitFor(); // the runtime has loaded
+        await setProgram('');
+        await program.pressSequentially('(printl');
+        await page.locator('.lispish-suggestions:visible').waitFor();
+        const row = page.locator('.lispish-suggestion-detail').first();
+        assert.equal((await row.textContent()).includes(' - '), false);
+        await page.waitForTimeout(2000); // past the pause before the program is checked
+        assert.equal(await mark.count(), 0);
+
+        await program.press('Escape');
+        await mark.waitFor();
+        assert.deepEqual(errors, []);
+    });
 });

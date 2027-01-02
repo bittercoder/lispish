@@ -28,9 +28,15 @@ export function createCodeCheck(runtime, editor) {
     let answer; // what the card was last asked of and told, until it is closed
     let drawn; // which parts of the answer are in the card
 
+    // A name that is still being typed, with names offered for it, is not yet said to be unknown.
+    function reported() {
+        if (!editor.popups().listOpen) return problems;
+        return problems.filter(p => p.title !== 'Not defined' || endOf(p) !== input.selectionStart);
+    }
+
     function paint() {
         const spans = [];
-        const points = problems.map(p => [p.start, endOf(p), p.severity]);
+        const points = reported().map(p => [p.start, endOf(p), p.severity]);
         // Where marks cross, the worse one shows.
         const edges = [...new Set(points.flatMap(([from, to]) => [from, to]))].sort((a, b) => a - b);
         for (let i = 0; i + 1 < edges.length; i++) {
@@ -62,10 +68,13 @@ export function createCodeCheck(runtime, editor) {
 
             if (input.value === source) {
                 problems = found;
-                if (card.hidden) answer = undefined; // it has the problems that there were
                 text = source;
                 fresh = true;
                 paint();
+                // An open card takes them in, with the place links and fixes that only they have.
+                drawn = undefined;
+                if (card.hidden) answer = undefined;
+                else if (answer) render();
             }
         } while (input.value !== source);
         checking = false;
@@ -201,7 +210,6 @@ export function createCodeCheck(runtime, editor) {
     async function show(offset, x, full = false) {
         const mine = ++asked;
         const source = input.value;
-        const here = problems.filter(p => offset >= p.start && offset < endOf(p));
         let hover = null;
         try {
             hover = await runtime.hover(source, offset);
@@ -210,13 +218,13 @@ export function createCodeCheck(runtime, editor) {
         }
 
         if (mine !== asked || input.value !== source) return;
-        answer = { offset, x, full, here, hover };
+        answer = { offset, x, full, hover };
         drawn = undefined;
         render();
     }
 
     // Whether the card would repeat what the signature card or a problem says of the name, or get in the way of the list.
-    function isSaid({ here, hover }, { carded, listOpen }) {
+    function isSaid(hover, here, { carded, listOpen }) {
         if (listOpen) return true;
         const name = input.value.slice(hover.start, hover.start + hover.length);
         // The type worked out of a name is said nowhere else.
@@ -227,9 +235,10 @@ export function createCodeCheck(runtime, editor) {
 
     // Puts in the card what of the answer is not already on screen, and places it.
     function render() {
-        const { offset, x, full, here, hover } = answer;
+        const { offset, x, full, hover } = answer;
+        const here = reported().filter(p => offset >= p.start && offset < endOf(p));
         const popups = editor.popups();
-        const described = !!hover && (full || !isSaid(answer, popups));
+        const described = !!hover && (full || !isSaid(hover, here, popups));
         if (!here.length && !described) {
             card.hidden = true;
             drawn = undefined;
@@ -237,8 +246,9 @@ export function createCodeCheck(runtime, editor) {
         }
 
         // Rebuilt only when what it says changes, so that it is not scrolled back and its buttons stay.
-        if (described !== drawn) {
-            drawn = described;
+        const drawing = `${described} ${here.length}`;
+        if (drawing !== drawn) {
+            drawn = drawing;
             card.replaceChildren(
                 ...here.map(problemPart),
                 ...described ? [create('div', { class: 'lispish-hover-doc' }, ...prose(hover.markdown))] : []);
@@ -276,6 +286,7 @@ export function createCodeCheck(runtime, editor) {
 
     // A popup has opened, closed or moved. The card is left as it is while it is in use.
     function popupsChanged() {
+        paint();
         if (answer && !answer.full && !card.matches(':hover') && !card.contains(document.activeElement)) render();
     }
 
