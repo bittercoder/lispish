@@ -49,6 +49,7 @@ public sealed class TypedCollectionCheckTests
     [InlineData(Extensions + Scores + "(.GetValueOrDefault scores \"a\" \"zero\")")]
     [InlineData(Shared + "(.GetOrAdd shared 1 2)")]
     [InlineData(Shared + "(.TryUpdate shared \"a\" 1 \"x\")")]
+    [InlineData(Extensions + Made + "(.GetValueOrDefault made \"a\" nil)")]
     public void A_wrong_key_or_value_asked_about_is_reported(string source) => Assert.Single(Errors(source));
 
     [Theory]
@@ -57,6 +58,18 @@ public sealed class TypedCollectionCheckTests
     [InlineData(Shared + "(.GetOrAdd shared \"a\" 1)\n(.GetOrAdd shared \"a\" (fn [k] 1))\n(.TryRemove shared \"a\")")]
     [InlineData("(def d (mutable-dict))\n(.ContainsKey d 1)\n(.Remove d :a)")]
     public void A_right_key_asked_about_is_not_reported(string source) => Assert.Empty(Errors(source));
+
+    [Theory]
+    [InlineData("(.SetAt d 0 5 1)", "a key of type String")]
+    [InlineData("(.SetAt d 0 \"a\" \"x\")", "a value of type Int32")]
+    [InlineData("(.SetAt d 0 \"x\")", "a value of type Int32")]
+    public void An_overload_is_judged_by_its_own_parameters(string call, string wanted)
+    {
+        using var evaluator = new Evaluator();
+        var error = Assert.Throws<EvalException>(() => evaluator.EvalAll(
+            "(def d (new System.Collections.Generic.OrderedDictionary<string,int>))\n(put! d \"a\" 1)\n" + call));
+        Assert.Contains(wanted, error.Message);
+    }
 
     [Theory]
     [InlineData(Made + "(.Add made \"a\" \"x\")", "value", "Int32", "\"x\")")]

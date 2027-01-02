@@ -115,16 +115,20 @@ internal sealed partial class Server
                 return null;
             var arguments = DictionaryTypes.Arguments(DictionaryMethods(of, given), given);
             if (arguments.All(a => a is null)) return null;
-            return new CallSignature(name, arguments.Select((argument, i) => argument is var (parameter, isKey)
+            return new CallSignature(name, arguments.Select((argument, i) => argument is var (parameter, isKey, _)
                 ? (Parameter)parameter with
                 {
                     // A default may be nil, which is then what is given back.
                     Type = isKey ? key
-                        : of.Name == "GetValueOrDefault" ? TypeSubstitution.Union(value, TypeExpr.Nil)
+                        : of.Name == "GetValueOrDefault" && MayHoldNil(of.Type) ? TypeSubstitution.Union(value, TypeExpr.Nil)
                         : value
                 }
                 : $"arg{i}"));
         }
+
+        // Whether .NET's type of a dictionary's values takes a nil, which an int does not.
+        private static bool MayHoldNil(Type dictionary) =>
+            dictionary.GetGenericArguments() is not [_, { IsValueType: true } held] || Nullable.GetUnderlyingType(held) is not null;
 
         private static IEnumerable<MethodBase> DictionaryMethods(DotNetMember of, int given)
         {

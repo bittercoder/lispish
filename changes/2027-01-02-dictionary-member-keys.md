@@ -1,5 +1,5 @@
 ---
-bump: minor
+bump: patch
 type: fixed
 ---
 `lispish check` now reports a wrong key or value given to members such as `.ContainsKey`, `.Remove`, `.TryGetValue`

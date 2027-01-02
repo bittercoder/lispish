@@ -29,18 +29,21 @@ internal static class DictionaryTypes
             ?? (DotNet.TryFindArgument(name, out var type) ? BuiltInType.Holding(type) : null))
         is { } own && own != "Object" ? new NamedType(own) : TypeExpr.Any;
 
-    // For each argument of a member of a .NET dictionary, its name, and whether it is a key or a value, where every
-    // overload that takes this many declares it so; null elsewhere. An extension method's first parameter is the
-    // dictionary.
-    public static (string Name, bool Key)?[] Arguments(IEnumerable<MethodBase> methods, int count)
+    // For each argument of a member of a .NET dictionary, its name, whether it is a key or a value, and the .NET type
+    // that holds it, where every overload that takes this many declares it a key, or every one a value; null elsewhere.
+    // An extension method's first parameter is the dictionary.
+    public static (string Name, bool Key, Type Held)?[] Arguments(IEnumerable<MethodBase> methods, int count)
     {
-        var overloads = methods.Select(Open).OfType<MethodBase>()
-            .Select(m => m.GetParameters().Skip(m.IsStatic ? 1 : 0).Where(p => !(p.IsOut && !p.IsIn)).ToArray())
-            .Where(p => p.Length == count).ToList();
+        static ParameterInfo[] Taken(MethodBase method) =>
+            [.. method.GetParameters().Skip(method.IsStatic ? 1 : 0).Where(p => !(p.IsOut && !p.IsIn))];
+
+        var overloads = methods.Select(m => (Made: Taken(m), Declared: Open(m)))
+            .Where(m => m.Declared is not null && m.Made.Length == count)
+            .Select(m => (m.Made, Declared: Taken(m.Declared!))).ToList();
         return Enumerable.Range(0, count)
-            .Select(i => overloads.Select(p => IsKey(p[i].ParameterType)).Distinct().ToArray() is [{ } key]
-                ? (overloads[0][i].Name!, key)
-                : ((string, bool)?)null)
+            .Select(i => overloads.Select(m => IsKey(m.Declared[i].ParameterType)).Distinct().ToArray() is [{ } key]
+                ? (overloads[0].Declared[i].Name!, key, overloads[0].Made[i].ParameterType)
+                : ((string, bool, Type)?)null)
             .ToArray();
     }
 

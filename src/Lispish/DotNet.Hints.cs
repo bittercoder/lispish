@@ -113,8 +113,7 @@ internal static partial class DotNet
         var arguments = global::Lispish.DictionaryTypes.Arguments(methods, args.Count);
         for (var i = 0; i < args.Count; i++)
         {
-            if (arguments[i] is not var (_, isKey)) continue;
-            var held = ValueType(ProfileOf(methods[0]).Inputs[i]);
+            if (arguments[i] is not var (_, isKey, held)) continue;
             if (TryConvert(args[i], held, out _)) continue;
             var part = isKey ? "key" : "value";
             var wanted = $"a {part} of type {BuiltInType.Holding(held) ?? Blame.TypeName(held)}";
