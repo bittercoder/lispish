@@ -208,7 +208,7 @@ internal sealed partial class Server
         ShadowedForms(file, text, resolver, result, Add);
         TypeNamings(text, lists, syntax, result, Add);
         UndefinedNames(file, text, syntax, resolver, uses, unjudged, Add, names);
-        DotNetNames(file, uses, resolver, unjudged, Add);
+        DotNetNames(file, uses, resolver, unjudged, names, Add);
         DeprecatedNames(file, text, uses, unjudged, Add);
         WrongArity(file, text, lists, syntax, byStart, resolver, unjudged, Add);
         var worked = new Dictionary<int, TypeExpr>();
@@ -349,7 +349,7 @@ internal sealed partial class Server
         var names = NamesOf(file, expansion.Text, syntax, uses, expansion);
         var unjudged = Unjudged(file, expansion.Text, syntax, byStart, names, name => IsOpaque(file, name));
         UndefinedNames(file, expansion.Text, syntax, resolver, uses, unjudged, Mapped, names);
-        DotNetNames(file, uses, resolver, unjudged, Mapped);
+        DotNetNames(file, uses, resolver, unjudged, names, Mapped);
         var lists = new SourceLists(expansion.Text);
         WrongArity(file, expansion.Text, lists, syntax, byStart, resolver, unjudged, Mapped);
         var typed = new List<Finding>();

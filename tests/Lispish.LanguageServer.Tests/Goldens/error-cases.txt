@@ -284,6 +284,8 @@ both 3:10-3:22 warning undefined-symbol: 'shapes/Point' is not defined | The mod
 both 2:10-2:20 warning undefined-symbol: 'geo/origin' is not defined | The module geo exports origin: (require "geo.lsp" :as geo)
 == tests/Lispish.Tests/ErrorCases/cli-check-name-after-plain-require/main.lsp
 both 3:11-3:15 warning undefined-symbol: 'area' is not defined | The module shapes exports area: (require "shapes.lsp" :refer (area))
+== tests/Lispish.Tests/ErrorCases/cli-check-new-missing-type.lsp
+both 1:15-1:19 warning unknown-type: 'Nope' is not a .NET type
 == tests/Lispish.Tests/ErrorCases/cli-check-one-file-arity/main.lsp
 strict 2:7-2:11 hint strict: area returns Number, as worked out | Write it, so that it is checked and stays so.
 strict 2:30-2:35 error strict: the type of width is unknown until it runs | Declare what width takes, or check it with expect or matches? before the call.
@@ -469,6 +471,8 @@ both 3:6-3:7 error strict: the type of n is unknown until it runs | Declare what
 both 2:7-2:9 error strict: what id returns is unknown | Write :returns and a type after its parameters.
 == tests/Lispish.Tests/ErrorCases/cli-check-strict-unknown-value/main.lsp
 both 4:6-4:19 error strict: the type of (:size order) is unknown until it runs | Check it with expect, or ask with matches? before the call.
+== tests/Lispish.Tests/ErrorCases/cli-check-swap-count.lsp
+both 3:14-3:17 error wrong-type: this is called with 1 argument | Give swap! a function that takes 1 argument, or change the parameters of add.
 == tests/Lispish.Tests/ErrorCases/cli-check-type-argument-count/main.lsp
 both 1:6-1:50 error unknown-type: wrong number of types in < > | Map takes a key type and a value type, as in Map<String,Integer>.
 == tests/Lispish.Tests/ErrorCases/cli-check-type-as-value.lsp

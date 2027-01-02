@@ -97,9 +97,21 @@ The server checks argument counts for your functions, macros, generic and protoc
 constructors and static methods of your classes. It also checks many of the language's own functions, such as `first`
 and `count`. It doesn't check instance methods or calls that use `~@`.
 
+`swap!`, `commute!`, `send` and `send-off` call the function that you give them with the current value, followed by your
+other arguments. The server reports one of your functions, or a `fn`, that takes another number:
+
+```lisp no-run
+(defn add [(a :type Integer) (b :type Integer)] (+ a b))
+(def total (atom 0))
+(swap! total add)   ; error: add takes 2 arguments
+```
+
 For .NET, only types in the `System` namespaces are looked up, in the .NET that the server runs on. Other namespaces,
 short names such as `Math`, and generic types are left alone. Missing static members of your own classes are reported
 too.
+
+The class that `new` is given is checked even when it has no dot. `(new Nope)` is reported, and so is
+`(new StringBuilder)` in a file that doesn't import `System.Text.StringBuilder`.
 
 ```lisp no-run
 (System.Math:Cube 2)   ; warning: 'System.Math' has no public static member 'Cube'

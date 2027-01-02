@@ -398,6 +398,8 @@ internal sealed partial class Inference(ITypeSource source)
                 if (!signature.Accepts(arguments.Length)) return null;
                 if (head.Name == "sort-by" && arguments.Length > 1 && source.IsLanguage(head))
                     JudgeKey(arguments[0], arguments[^1], call);
+                if (head.Name is "send" or "send-off" && arguments.Length > 1 && source.IsLanguage(head))
+                    JudgeCellFunction(head.Name, call);
                 if (Special(head.Name, arguments) is { } special) return special;
                 if (head is { Package: "ch", Name: "split" } or { Package: null, Name: "ch/split" }
                     && SplitPorts(arguments) is { } ports) return ports;
@@ -975,6 +977,28 @@ internal sealed partial class Inference(ITypeSource source)
             $"Give {caller} a function that takes {passed}, or {otherwise}.",
             headline: $"`{called}` takes {wanted}, not {given}");
         return false;
+    }
+
+    // swap! and the like call their function with what the cell holds and then the rest of what they are given. send to
+    // a process takes a message and no function, so a send is judged only where its target is known to be an agent.
+    private void JudgeCellFunction(string caller, List call)
+    {
+        if (caller == "send" && !(TypeOf(call[1]) is { } target
+                && TypeSubstitution.WithoutNil(target.Type) is NamedType { Name: "Agent" }))
+            return;
+        var given = call.Count - 2;
+        switch (call[2])
+        {
+            case List { Count: >= 3, First: Symbol { Name: "fn" or "lambda" } } lambda:
+                TakesHowMany(caller, lambda, given, call);
+                break;
+            case Symbol name when source.CalleeOf(name) is Callable.Program { Closure: var own }:
+                TakesHowMany(caller, name, own, given, call);
+                break;
+            case Symbol name when source.CalleeOf(name) is null && HeldAs(name) is null:
+                TakesAsWritten(caller, name, given, call);
+                break;
+        }
     }
 
     private bool TakesHowMany(string caller, Symbol name, ClosureValue closure, int given, List call) =>
