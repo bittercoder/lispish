@@ -770,7 +770,8 @@ internal sealed partial class Inference(ITypeSource source)
         {
             if (wanted[i]?.Type is not { } type || FunctionOf(type) is not { } function) continue;
             var (given, origin) = GivenTo(name, function, bindings, arguments, i);
-            if (ResultOf(name, arguments[i], given, origin, call, items) is not { } gave)
+            if (ResultOf(name, arguments[i], given, origin, call, items,
+                    counted: function.Rest is null && function.Keys is null) is not { } gave)
             {
                 // What it gives may be anything, so what else is bound to the variable says too little.
                 bindings.Forget(function.Result);
@@ -897,8 +898,9 @@ internal sealed partial class Inference(ITypeSource source)
         return target is Symbol name ? CellOf(name) : null;
     }
 
+    // counted says whether given holds every argument of the call, and not only those before "&" or "&key".
     private Inferred? ResultOf(string caller, SExprBase written, List<TypeExpr> given, Inferred? origin, List call,
-        bool items)
+        bool items, bool counted)
     {
         switch (written)
         {
@@ -912,8 +914,8 @@ internal sealed partial class Inference(ITypeSource source)
             case Symbol symbol when HeldAs(symbol) is { } held:
                 if (Calls(caller, given, call))
                 {
-                    if (given.Count < held.Parameters.Count
-                        || held.Rest is null && held.Keys is null && given.Count > held.Parameters.Count)
+                    if (counted && (given.Count < held.Parameters.Count
+                        || held.Rest is null && held.Keys is null && given.Count > held.Parameters.Count))
                         ReportCount(caller, symbol, held, given.Count, PositionOf(symbol, call));
                     else
                         for (var i = 0; i < given.Count; i++)

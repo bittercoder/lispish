@@ -101,6 +101,24 @@ public sealed class HeldFunctionTests
         (via name-of)
         """));
 
+    // A handler was added while held, which is no reason to check what is passed as it is.
+    [Fact]
+    public void An_event_handler_and_an_argument_do_not_share_a_delegate() => Assert.Equal("1", Run("""
+        (defclass door (event Opened System.Func<System.Int64,System.Object>))
+        (def d (new door))
+        (defn held [(g :type (fn [Integer] Integer))] :returns Any (add! (.Opened d) g))
+        (held name-of)
+        (count (System.Linq.Enumerable:ToList (System.Linq.Enumerable:Select [1] name-of)))
+        """));
+
+    [Fact]
+    public void A_type_held_again_is_checked_last() => Assert.Contains("must give an Integer", Fails("""
+        (defn third [(g :type (fn [] Integer))] :returns Any (g))
+        (defn second [(g :type (fn [] Double))] :returns Any (third g))
+        (defn first-one [(g :type (fn [] Integer))] :returns Any (second g))
+        (first-one (fn [] 1))
+        """));
+
     // The where test of a fn type that something keeps reads the names where it was declared.
     [Fact]
     public void A_kept_fn_type_keeps_the_scope_of_its_test() => Assert.Contains("big", Fails("""

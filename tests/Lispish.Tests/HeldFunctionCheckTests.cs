@@ -28,6 +28,7 @@ public sealed class HeldFunctionCheckTests
     [InlineData("(defn f [(g :type (fn [Integer] String))] :returns Integer (text (first (conj (map g [1]) \"a\"))))\n")]
     [InlineData("(defn f [(g :type (fn [Double] Double))] :returns Double (g 1))")]
     [InlineData("(defn f [(g :type (fn [Double] Double))] :returns Any (map g [1]))")]
+    [InlineData("(defn use-it [(f :type (fn [& Integer] Integer))] :returns Integer (f 1))\n(defn g [(h :type (fn [Integer] Integer))] :returns Integer (use-it h))")]
     public void A_call_gives_what_the_type_says(string source) =>
         Assert.DoesNotContain(Found(source), f => f.Code == "strict");
 

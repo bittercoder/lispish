@@ -28,6 +28,10 @@ internal sealed class Contract(
     // What the function was held to before it arrived here.
     public Contract? Earlier => earlier;
 
+    // The same check, made after other ones.
+    public Contract After(Contract? earlier) =>
+        new(evaluator, type, holder, declared, scope, original, callee, earlier) { Written = Written };
+
     // Where the function was passed in, if that was written.
     public SourcePosition Written { get; set; }
 
@@ -70,16 +74,21 @@ public sealed partial class Evaluator
     };
 
     // What tells one way that a function is held from another, which is empty for one that is not. A where test reads
-    // where its type was declared, so that counts too.
-    internal static string HeldKey(SExprBase value)
+    // where its type was declared, so the first such scope is given too, and any others count by their identity.
+    internal static string HeldKey(SExprBase value, out Environment? scope)
     {
+        scope = null;
         var key = "";
         for (var held = HeldOf(value); held is not null; held = held.Earlier)
         {
-            var scope = CallSignature.IsTested(held.Type)
-                ? System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(held.Scope)
-                : 0;
-            key += $"{held.Holder}\n{held.Subject}\n{held.Type}\n{scope}\n";
+            var other = 0;
+            if (CallSignature.IsTested(held.Type))
+            {
+                if (scope is null) scope = held.Scope;
+                else other = System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(held.Scope);
+            }
+
+            key += $"{held.Type}\n{other}\n";
         }
 
         return key;
@@ -100,7 +109,12 @@ public sealed partial class Evaluator
         var earlier = HeldOf(value);
         for (var other = earlier; other is not null; other = other.Earlier)
             if (other.Type.Equals(type) && (!tested || ReferenceEquals(other.Scope, scope)))
-                return value;
+            {
+                if (ReferenceEquals(other, earlier)) return value;
+                // What the caller knows is checked last, as a result that was converted since may no longer be one.
+                earlier = Without(earlier!, other);
+                break;
+            }
 
         // A keyword, map, set or vector has nowhere to keep the type, so it becomes a function that looks up as it does.
         var original = earlier?.Original ?? value;
@@ -116,6 +130,10 @@ public sealed partial class Evaluator
             _ => value
         };
     }
+
+    private static Contract? Without(Contract from, Contract dropped) => ReferenceEquals(from, dropped)
+        ? from.Earlier
+        : from.After(Without(from.Earlier!, dropped));
 
     private BuiltinFunction LookupFunction(SExprBase lookup) =>
         // A collection is not written out, as that would be done each time that one is passed.

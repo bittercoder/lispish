@@ -32,7 +32,7 @@ internal static partial class DotNet
     {
         var type = found.EventHandlerType!;
         var subscriber = Evaluator.IsCallable(handler) && CanBeDelegate(handler, type, out _)
-            ? DelegateFor(handler, type, "")
+            ? DelegateFor(handler, type, null)
             : TryConvert(handler, type, out var converted) && converted.Value is Delegate made
                 ? made
                 : throw new EvalException($"{name} cannot be given {handler.ToSyntax()}", default);
