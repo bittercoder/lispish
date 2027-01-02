@@ -21,8 +21,11 @@ internal static class DictionaryTypes
     };
 
     // Only a name that Lispish has a type for says anything.
-    private static TypeExpr Argument(string name) => BuiltInType.Named(TypeSyntax.Canonical(name)) is { Name: var own }
-        && own != "Object" ? new NamedType(own) : TypeExpr.Any;
+    private static TypeExpr Argument(string name) =>
+        (BuiltInType.Named(TypeSyntax.Canonical(name))?.Name
+            // A dictionary that new made is named with .NET's own names, such as System.Int32.
+            ?? (DotNet.TryFindArgument(name, out var type) ? BuiltInType.Holding(type) : null))
+        is { } own && own != "Object" ? new NamedType(own) : TypeExpr.Any;
 
     // Whether a value of the type is also a value of what is wanted, which is a .NET type or one of the language's.
     public static bool Is(NamedType wanted) => wanted.Arguments.Count == 0

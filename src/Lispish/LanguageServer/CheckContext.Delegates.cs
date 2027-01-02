@@ -22,11 +22,11 @@ internal sealed partial class Server
                         ? [new(1, "value", shape)]
                         : [];
 
-            if (MemberTarget(head, call) is not var (type, member, instance, taken, item)) return [];
+            if (MemberOf(head, call) is not { } of) return [];
             var found = new System.Collections.Generic.List<DelegateArgument>();
-            foreach (var at in functions.Where(i => i >= taken))
-                if (DotNet.DelegateTaken(type, member, instance, call.Count - 1 - taken, at - taken, Arity(call[at + 1]),
-                        Imports, item) is var (name, function))
+            foreach (var at in functions.Where(i => i >= of.Taken))
+                if (DotNet.DelegateTaken(of.Type, of.Name, of.Instance, call.Count - 1 - of.Taken, at - of.Taken,
+                        Arity(call[at + 1]), Imports, of.Item) is var (name, function))
                     found.Add(new(at, name, function));
             return found;
         }
@@ -45,57 +45,6 @@ internal sealed partial class Server
                 return null;
             var required = parameters.TakeWhile(p => !Evaluator.IsMarker(p)).Count();
             return (required, parameters.Any(Evaluator.IsRestMarker) ? int.MaxValue : Evaluator.ByPlace(parameters).Count());
-        }
-
-        private Type? DotNetNamed(SExprBase written) =>
-            written is Symbol name && Named(file, lists, quiet: true)(name) is NamedType { Name: var typeName }
-            && (BuiltInType.Converted(typeName) ?? (BuiltInType.All.ContainsKey(typeName) ? null : DotNet.FindTypeOrNull(typeName)))
-                is { } type
-                ? type
-                : null;
-
-        // The type whose member a call is of, how many of its parts say which, and the type of the items of a receiver that
-        // is a collection of Lispish's.
-        private (Type Type, string Member, bool Instance, int Taken, TypeExpr? Item)? MemberTarget(Symbol head, List call)
-        {
-            if (head.Package is { } package)
-                return DotNetNamed(new Symbol(package) { Position = head.Position }) is { } owner
-                    ? (owner, head.Name, false, 0, null)
-                    : null;
-            if (head.Name == "new" && _typeSource.IsLanguage(head))
-                return call.Count > 1 && DotNetNamed(call[1]) is { } made ? (made, "new", false, 1, null) : null;
-
-            TypeExpr? receiver;
-            string member;
-            int taken;
-            if (DotNet.IsMemberName(head.Name))
-            {
-                if (call.Count < 2) return null;
-                if (call[1] is List { Count: > 1, First: Symbol { Name: "new" } } constructed)
-                    return DotNetNamed(constructed[1]) is { } built ? (built, head.Name[1..], true, 1, null) : null;
-                (receiver, member, taken) = (Inference.TypeOf(call[1])?.Type, head.Name[1..], 1);
-            }
-            else if (Evaluator.MayBeChain(head) && !file.Named(head.Name).Any()
-                     && Evaluator.DotParts(head.Name.TrimStart('?')) is { Count: > 1 } parts
-                     && !_reassigned.Contains(parts[0].Text)
-                     && !(head.Position.IsKnown && resolver.Resolve(_index.Offset(head.Position)) is { Declaration: not null }))
-            {
-                var owner = new Symbol(string.Join('.', parts.Take(parts.Count - 1).Select(p => p.Text))) { Position = head.Position };
-                (receiver, member, taken) = (parts.Count == 2 ? KnownAs(owner)?.Type : WalkChain(owner, 0), parts[^1].Text, 0);
-            }
-            else return null;
-
-            if (receiver is null) return null;
-            switch (TypeSubstitution.WithoutNil(receiver))
-            {
-                case NamedType { Name: "List" or "Vector" or "Set" or "Seq" or "LazySeq" or "Array", Arguments: [var item] }:
-                    return (typeof(IEnumerable<DotNet.Item>), member, true, taken, item);
-                case NamedType { Arguments.Count: 0, Name: var typeName }
-                    when DotNetNamed(new Symbol(typeName) { Position = head.Position }) is { } type:
-                    return (type, member, true, taken, null);
-                default:
-                    return null;
-            }
         }
     }
 }

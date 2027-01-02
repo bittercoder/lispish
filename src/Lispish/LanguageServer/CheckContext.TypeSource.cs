@@ -138,34 +138,11 @@ internal sealed partial class Server
                   && Evaluator.TypeWithoutRunning(head, session) is ServerType ran ? ran.Definition
                 : null;
             _typeSource.TestOf = head => GlobalName(head) is { } name ? TestOnce(name) : null;
-            _typeSource.DotNetCall = call =>
-            {
-                if (call.First is not Symbol head || _reassigned.Contains(head.Name)) return null;
-                var instance = head.Package is null && DotNet.IsMemberName(head.Name);
-                var made = head is { Package: null, Name: "new" } && _typeSource.IsLanguage(head);
-                if (head.Package is null && !instance && !made) return null;
-                var taken = made || instance ? 1 : 0;
-                if (call.Count <= taken) return null;
-                var written = head.Package is { } package ? new Symbol(package) { Position = head.Position }
-                    : made ? call[1] as Symbol
-                    // The receiver's type is what is declared of it, or the class that it is made of on the spot.
-                    : call[1] is List { Count: > 1, First: Symbol { Name: "new" } } constructed ? constructed[1] as Symbol
-                    : Inference.TypeOf(call[1])?.Type is NamedType { Arguments.Count: 0 } of ? new Symbol(of.Name)
-                    : null;
-                if (written is null || Named(file, lists, quiet: true)(written) is not NamedType { Name: var typeName })
-                    return null;
-                if ((made ? MadeBy(typeName) : OfDotNet(typeName)) is not { } type) return null;
-                var name = made ? $"new {DotNet.NameOf(type)}" : head.ToSyntax();
-                var member = made ? "new" : instance ? head.Name[1..] : head.Name;
-                return DotNet.DeclaredSignature(type, member, instance, call.Count - 1 - taken, name) is { } signature
-                    ? (signature, BindingList.Build([head, .. call.Skip(1 + taken)], call.Position))
-                    : null;
-            };
-            var aliasScope = new Lazy<Environment>(ImportedAliases);
+            _typeSource.DotNetCall = DotNetSignature;
             _typeSource.Constructed = written =>
             {
                 // As to the run, an alias of the file's comes first, then a type of the program's, then the language's.
-                var expanded = Evaluator.ExpandAliases(written.Name, aliasScope.Value);
+                var expanded = Evaluator.ExpandAliases(written.Name, _aliases.Value);
                 var read = expanded == written.Name ? Named(file, lists, quiet: true)(written) : TypeExpr.Any;
                 var type = read switch
                 {
@@ -186,16 +163,6 @@ internal sealed partial class Server
                     return null;
                 return new(result, $"{head.ToSyntax()} returns {Unify.Show(result)}");
             };
-        }
-
-        // What the file's top-level imports name a .NET type as.
-        private Environment ImportedAliases()
-        {
-            var scope = new Environment();
-            foreach (var form in lists.Forms.OfType<List>())
-                foreach (var (written, type) in TypeAliases.In(form))
-                    TypeAliases.Define(scope, written.Name, type);
-            return scope;
         }
 
         // The .NET type of a name that is not one of Lispish's own.
