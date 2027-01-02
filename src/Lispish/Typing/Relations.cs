@@ -22,6 +22,8 @@ internal static class Relations
                 return OfAll(all.All.Select(t => Relate(given, t)), given, wanted);
             case (_, UnionType union):
                 return IntoChoices(given, union);
+            case var _ when ClassConstraints.Relate(given, wanted) is { } answer:
+                return ByClass(answer, given, wanted);
             case (IntersectionType all, _):
                 var parts = all.All.Select(t => Relate(t, wanted)).ToList();
                 return parts.Any(p => p.Answer == Answer.Yes) ? Verdict.Yes
@@ -65,6 +67,13 @@ internal static class Relations
             _ => Maybe(Partly(given, have, want), given, wanted)
         };
     }
+
+    private static Verdict ByClass(Answer answer, TypeExpr given, TypeExpr wanted) => answer switch
+    {
+        Answer.Yes => Verdict.Yes,
+        Answer.No => No(given, wanted),
+        _ => Maybe(ReasonKind.NotAll, given, wanted)
+    };
 
     public static bool Fits(TypeExpr given, TypeExpr wanted) => Relate(given, wanted).Answer == Answer.Yes;
 

@@ -1,0 +1,7 @@
+error: Bad type
+  ┌─ types-class-both.lsp:2:19
+  │
+2 │ (defn f [(a :type (Animal :exact :derived))] a)
+  │                   ^^^^^^^^^^^^^^^^^^^^^^^^ :exact and :derived leave nothing between them
+
+Write one of :exact and :derived, or neither to take both.

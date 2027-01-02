@@ -1,0 +1,7 @@
+error: Bad type
+  ┌─ types-class-not-a-class.lsp:1:28
+  │
+1 │ (defn f [(n :type (Integer :exact))] n)
+  │                            ^^^^^^ this does not suit the type
+
+Write :exact after the name of a class, or take it out.

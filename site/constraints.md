@@ -110,9 +110,43 @@ you see the error when the program runs.
 
 While you type a constraint, your editor suggests the ones that fit the type. It also shows which values each one takes.
 
+## Only one class, or only what derives from it
+
+A [class](classes.md) as a type takes its own objects and those of every class that derives from it. Two constraints
+narrow that. `:exact` takes only the class itself. `:derived` takes only classes that derive from it, at any depth.
+
+```lisp
+(defclass Animal)
+(defclass Dog (:extends Animal))
+
+(list (matches? (Animal :exact) (new Dog))
+      (matches? (Animal :derived) (new Dog)))
+;=> (false true)
+```
+
+They take no value. You can use them wherever you write a type, such as a parameter, a `deftype` or `(List (Animal :derived))`.
+
+Use them with care. Code that takes only the exact class refuses test doubles and proxies that derive from it.
+
+A type that takes no value, or that a constraint adds nothing to, is an error. For example, no value is exactly an
+abstract class, and nothing derives from a sealed class or a record.
+
+Your editor and `lispish check` know that `(new Animal)` is exactly an `Animal`. They report it when you give it where
+a `Dog` is wanted, before the program runs:
+
+```lisp no-run
+(defclass Animal)
+(defclass Dog (:extends Animal))
+(defn walk [(dog :type Dog)] dog)
+
+(walk (new Animal))   ; reported by lispish check
+```
+
+For your own classes, this works when `new` is written as the argument itself.
+
 ## Built-in constraints
 
-Each built-in constraint takes one value.
+Apart from `:exact` and `:derived`, each built-in constraint takes one value.
 
 | Constraint | Accepts | Use it on |
 | --- | --- | --- |

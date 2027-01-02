@@ -26,6 +26,9 @@ internal sealed partial class Server
         private readonly Dictionary<int, (DeclaredParameter Declared, bool TakesNil)> _assignedAt = [];
         private readonly Dictionary<int, TypeExpr> _parametersAt = [];
         // The properties and fields of each class of the file, as set! holds them.
+        // The class that each defclass of the file extends, or null for none.
+        private readonly Dictionary<string, string?> _extends = new(StringComparer.Ordinal);
+
         private readonly Dictionary<string, Dictionary<string, (DeclaredParameter Declared, bool TakesNil)>> _classes =
             new(StringComparer.Ordinal);
         // The classes of the names that are an object of one, by where each is declared.

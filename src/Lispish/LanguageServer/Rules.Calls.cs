@@ -66,6 +66,15 @@ internal sealed partial class Server
             }, at, $"{kind}: {problem}", "wrong-type");
         }
 
+        // (new Animal) is exactly an Animal, so it is wrong where a class that derives from Animal is wanted.
+        private void JudgeClasses(string name, ClosureValue closure, List written)
+        {
+            if (closure.Types is not { } types) return;
+            foreach (var (place, argument) in Evaluator.Placed(closure, written))
+                if (types.Each[place] is { } declared && Context.NeverMade(declared, argument))
+                    Report(Evaluator.WrongClass(name, declared, (List)argument));
+        }
+
         private void JudgeCall(string name, List written, TextRange span)
         {
             if (Thrown.Holds(span)) return;
@@ -88,6 +97,7 @@ internal sealed partial class Server
                 if (!macro)
                 {
                     JudgeArities(closure, written);
+                    JudgeClasses(name, closure, written);
                     if (closure.Types is { } types)
                         foreach (var (place, argument) in Evaluator.Placed(closure, written))
                             if (types.Each[place] is { } declared)
