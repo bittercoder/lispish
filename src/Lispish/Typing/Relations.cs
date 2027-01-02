@@ -349,17 +349,14 @@ internal static class Relations
         var kind = Partly(given, have, Some(wanted));
         if (DotNetNamed(given.Name) is not { } from || DotNetNamed(wanted.Name) is not { } to)
             return Maybe(kind, given, wanted);
-        // What converts to the one need not convert to the other, whatever .NET says of the two.
+        // What fits the one need not fit the other, as a list or a number may fit either.
         if (to.IsAssignableFrom(from) && (have & ~ValueClasses.Held & ~Every(wanted)) == ValueClasses.None)
             return Verdict.Yes;
         var shared = have & Some(wanted);
         return (shared & ~ValueClasses.Held) == ValueClasses.None && from.IsSealed && to.IsSealed
-            && !from.IsAssignableFrom(to) && !to.IsAssignableFrom(from) && !Converts(from, to) && !Converts(to, from)
+            && !from.IsAssignableFrom(to) && !to.IsAssignableFrom(from)
             ? No(given, wanted)
             : Maybe(kind, given, wanted);
-
-        static bool Converts(Type one, Type other) => one.GetMethods().Any(m =>
-            m is { IsStatic: true, Name: "op_Implicit" } && (m.ReturnType == other || m.GetParameters()[0].ParameterType == other));
     }
 
     // What is known of a type that only records are of: the name of one, the union it belongs to, or both.
