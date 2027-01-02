@@ -6,7 +6,7 @@ error: Integer overflow
 
 An Int32 holds -2147483648 to 2147483647, and so does what two of them give.
 
-An Integer has no range. Make one of them an Integer first, as in (+ a 0).
+An Integer has no range. Start a total from one, as in (reduce + 0 xs), or make one number an Integer first, as in (+ a 0).
 
 Called from:
 

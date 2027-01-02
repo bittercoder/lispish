@@ -96,6 +96,31 @@ The rules for two sizes are:
 - Division gives a ratio when the answer isn't whole.
 - A sized integer equals the plain one, and prints the same way.
 
+## Sizes in collections
+
+A declared type also sizes what a collection holds. `[1 2]` is accepted as a `(Vector Int32)`, and the function gets a
+copy whose items are `Int32`. Your own vector isn't changed:
+
+```lisp
+(defn first-type [(xs :type (Vector Int32))]
+  (type-of (first xs)))
+
+(first-type [1 2])
+;=> Int32
+
+(defn total [(xs :type (List Int32))]
+  (reduce + xs))
+
+(total (list 2000000000 2000000000))
+;error> +: 4000000000 does not fit in an Int32
+```
+
+To total many items, start from a plain integer, as in `(reduce + 0 xs)`.
+
+The same goes for lists, sets, maps, tuples, shapes and generic records. A value that is copied once isn't copied
+again. What you add with `conj` has no size until the collection is passed again. A .NET array or collection is never
+copied, so what you read from it is a plain integer.
+
 Two bytes give a byte, so adding up a list of bytes fails past 255. Start from a plain integer instead, as in
 `(reduce + 0 bytes)`.
 

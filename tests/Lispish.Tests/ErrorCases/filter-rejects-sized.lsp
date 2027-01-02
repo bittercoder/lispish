@@ -1,1 +1,1 @@
-(defn area [(w :type Integer :rejects Int16)] w)
+(defn area [(w :type Integer :rejects System.UInt64)] w)
