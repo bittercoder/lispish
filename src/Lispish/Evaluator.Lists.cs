@@ -68,23 +68,15 @@ public sealed partial class Evaluator
         || value is ISequence && Sequences.IsSequence(value);
 
     // How many items one of Lispish's own collections holds, without copying it; null for anything else.
-    internal static int? Size(SExprBase value)
+    internal static int? Size(SExprBase value) => value switch
     {
-        var passed = 0;
-        for (; value is ConsSequence cons; passed++) value = (SExprBase)cons.Tail;
-        switch (value)
-        {
-            case List list: return passed + list.Count;
-            case VectorValue vector: return passed + vector.Count;
-            case VectorTail tail: return passed + tail.Count;
-            case MapValue map: return passed + map.Count;
-            case SetValue set: return passed + set.Count;
-            case LazySeq lazy when passed > 0:
-                for (ISequence rest = lazy; rest.TryUncons(out _, out var next); rest = next) passed++;
-                return passed;
-            default: return null;
-        }
-    }
+        List list => list.Count,
+        VectorValue vector => vector.Count,
+        VectorTail tail => tail.Count,
+        MapValue map => map.Count,
+        SetValue set => set.Count,
+        _ => null
+    };
 
     // A .NET collection read as a lazy sequence. It is enumerated afresh every time one is made, and only as far as
     // it is read, so an endless one is no trouble.

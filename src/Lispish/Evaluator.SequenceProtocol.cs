@@ -16,7 +16,7 @@ public sealed partial class Evaluator : ISequenceProtocol
     {
         // A map or set is asked itself, as reading it as a sequence copies every item.
         _empty = DefineSequenceAccessor("empty?", "True if coll is nil or has no items. A type of your own is a sequence when it has this, first and rest.", sequence => Boolean(!sequence.TryUncons(out _, out _)),
-            unordered: value => value switch { MapValue map => Boolean(map.Count == 0), SetValue set => Boolean(set.Count == 0), _ => null });
+            unordered: value => value is MapValue or SetValue ? Boolean(Size(value) == 0) : null);
         _first = DefineSequenceAccessor("first", "The first item of coll, or nil if there is none.", sequence =>
             sequence.TryUncons(out var first, out _) ? first : NilValue.Instance,
             unordered: FirstUnordered);
@@ -24,19 +24,13 @@ public sealed partial class Evaluator : ISequenceProtocol
             sequence.TryUncons(out _, out var rest) ? (SExprBase)rest : List.Empty);
     }
 
-    private static SExprBase? FirstUnordered(SExprBase value)
+    // The first item of a map or set, and null for anything else.
+    private static SExprBase? FirstUnordered(SExprBase value) => value switch
     {
-        switch (value)
-        {
-            case MapValue map:
-                foreach (var entry in map.Items) return VectorValue.Of([entry.Key, entry.Value]);
-                return NilValue.Instance;
-            case SetValue set:
-                foreach (var item in set.Items) return item;
-                return NilValue.Instance;
-            default: return null;
-        }
-    }
+        MapValue map => map.Items.Select(MapValue.Entry).FirstOrDefault() ?? NilValue.Instance,
+        SetValue set => set.Items.FirstOrDefault() ?? NilValue.Instance,
+        _ => null
+    };
 
     private GenericFunction DefineSequenceAccessor(
         string name, string doc, Func<ISequence, SExprBase> body, Func<SExprBase, SExprBase?>? unordered = null)
