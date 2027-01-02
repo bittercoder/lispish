@@ -1,0 +1,8 @@
+warning: 'geo/origin' is not defined
+  ┌─ main.lsp:2:10
+  │
+2 │ (println geo/origin)
+  │          ^^^^^^^^^^
+
+The module geo exports origin: (require "geo.lsp" :as geo)
+Checked 2 files: 1 warning.

@@ -411,7 +411,8 @@ internal sealed class SymbolResolver
             {
                 // A name is checked as any other is, but for the one type word that names nothing else.
                 case Symbol symbol:
-                    Reference(type, scope, symbol.Name == "object" ? UseKind.Type : UseKind.Code);
+                    // A name with a slash may be a type's by its module's name, which is not so written as a value.
+                    Reference(type, scope, symbol.Name == "object" || symbol.Name.Contains('/') ? UseKind.Type : UseKind.Code);
                     break;
                 case VectorValue vector:
                     foreach (var item in vector.Items) TypeOperand(item, scope);
@@ -420,7 +421,8 @@ internal sealed class SymbolResolver
                     foreach (var pair in map.Items) TypeOperand(pair.Value, scope);
                     break;
                 case List { IsEmpty: false, First: Symbol head } list:
-                    if (!TypeSyntax.Operators.Contains(head.Name)) Reference(head, scope);
+                    if (!TypeSyntax.Operators.Contains(head.Name))
+                        Reference(head, scope, head.Name.Contains('/') ? UseKind.Type : UseKind.Code);
                     var parts = list.Rest.ToArray();
                     for (var i = 0; i < parts.Length; i++)
                         if (head.Name == "where" && i == 1) Walk(parts[i], scope, top: false);
@@ -646,6 +648,9 @@ internal sealed class SymbolResolver
                 }
         }
 
+        private static bool IsType(Symbol name) =>
+            BuiltInType.Named(TypeSyntax.Canonical(name.Name)) is not null || DotNet.TryFindArgument(name.Name, out _);
+
         // Walks a form that makes bindings or is not code, returning false for one that is not special after all.
         private bool Special(string head, SExprBase[] items, Scope scope, bool top)
         {
@@ -660,6 +665,13 @@ internal sealed class SymbolResolver
                     TypeOperand(items[1], scope);
                     if (head == "fits?") TypeOperand(items[2], scope);
                     else WalkAll(items.Skip(2), scope);
+                    return true;
+                // The types written first in (mutable-dict (long object) ...) are type names; anything else there is an entry.
+                case "mutable-dict" when DictionaryTypes.Written(items) is var (key, value) && IsType(key) && IsType(value):
+                    Reference(items[0], scope);
+                    Reference(key, scope, UseKind.Type);
+                    Reference(value, scope, UseKind.Type);
+                    WalkAll(items.Skip(2), scope);
                     return true;
                 // (typeof long) names a type as C# spells it, which is no value.
                 case "typeof" when count == 2 && items[1] is Symbol:
