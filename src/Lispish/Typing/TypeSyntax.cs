@@ -132,43 +132,30 @@ internal static class TypeSyntax
 
     private static bool IsHolder(string head) => head is "Atom" or "TRef" or "Task";
 
-    private static bool IsQueue(Func<Symbol, TypeExpr> named, Symbol head)
-    {
-        try
-        {
-            return named(head) is NamedType { Name: QueueValue.TypeName, Arguments.Count: 0, Declared: null };
-        }
-        catch (EvalException)
-        {
-            return false;
-        }
-    }
+    private static bool IsQueue(Func<Symbol, TypeExpr> named, Symbol head) =>
+        Meant(named, head) is NamedType { Name: QueueValue.TypeName, Arguments.Count: 0, Declared: null };
 
     // A program's own type may have one of these names, and then the name is that.
-    private static bool IsBuiltInHolder(Func<Symbol, TypeExpr> named, Symbol head)
+    private static bool IsBuiltInHolder(Func<Symbol, TypeExpr> named, Symbol head) =>
+        Meant(named, head) is NamedType { Arguments.Count: 0 } meant && (meant.Name == head.Name || meant.Name == TypeNames.Task);
+
+    // What a name is of as a type, if it is of any.
+    private static TypeExpr? Meant(Func<Symbol, TypeExpr> named, Symbol head)
     {
         try
         {
-            return named(head) is NamedType { Arguments.Count: 0 } meant && (meant.Name == head.Name || meant.Name == TypeNames.Task);
+            return named(head);
         }
         catch (EvalException)
         {
-            return false;
+            return null;
         }
     }
 
     // (Name T...), where the name is of a type with variables; null if it is not one.
     private static TypeExpr? AppliedTo(Symbol head, SExprBase[] rest, Naming naming)
     {
-        TypeExpr meant;
-        try
-        {
-            meant = naming.Named(head);
-        }
-        catch (EvalException)
-        {
-            return null;
-        }
+        if (Meant(naming.Named, head) is not { } meant) return null;
 
         TypeExpr[] Arguments() => [.. rest.Select(r => Read(r, naming))];
         // The only case of a generic union, named as the union is, is held by its record, as check reads it. Applied to

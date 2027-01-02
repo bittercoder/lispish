@@ -70,7 +70,8 @@ internal sealed partial class Server
                         name => server.Session is null ? null : Evaluator.LibraryNameIn(server.Session, name));
             _typeSource.QueueOf = call =>
             {
-                if (call is not { Count: 2 or 3, First: Symbol head } || GlobalName(head) is not { } name
+                if (call is not { Count: 2 or 3, First: Symbol head } || !head.Name.EndsWith("queue-of", StringComparison.Ordinal)
+                    || GlobalName(head) is not { } name
                     || server._crossFile.OriginOf(file, name) is not
                         { Name: "queue-of", File: { IsBuiltIn: true, ModuleName: "lispish.stm" } })
                     return null;

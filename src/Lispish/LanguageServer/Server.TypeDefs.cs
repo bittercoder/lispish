@@ -114,9 +114,8 @@ internal sealed partial class Server
         }
 
         // A private type of the language's own, which its shipped modules name.
-        TypeExpr? Shared(string name) => Evaluator.IsPrivateShape(name)
-            && file.ModuleName is { } own && Libraries.IsReserved(own)
-            && Evaluator.ValueWithoutRunning(name) is TypeAliasValue shared ? shared.Type : null;
+        TypeExpr? Shared(string name) =>
+            file.ModuleName is { } own && Libraries.IsReserved(own) ? Evaluator.SharedShape(name) : null;
 
         // What a name means within a declaration, asked once every declaration has been read.
         TypeExpr Meaning(Symbol symbol) => Known(symbol.Name) switch

@@ -60,6 +60,10 @@ public sealed partial class Evaluator
     /// <summary>Whether a type's name says that it stays inside the library that declares it.</summary>
     internal static bool IsPrivateShape(string name) => name.StartsWith('%');
 
+    // A private type of the language's core, as a file of the language's own sees it.
+    internal TypeExpr? SharedShape(string name) =>
+        IsPrivateShape(name) && ValueWithoutRunning(name) is TypeAliasValue shared ? shared.Type : null;
+
     // Whether code written in a scope may name what a scope found: a private type of the language's own is only its code's.
     private bool MayName(string name, SExprBase found, Environment from)
     {

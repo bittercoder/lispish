@@ -330,17 +330,17 @@ internal sealed partial class Inference(ITypeSource source)
 
         TypeExpr Filled(TypeExpr said) =>
             Variables(said).All(v => !unknown.Contains(v) && bindings[v] is not null) ? bindings.Apply(said) : TypeExpr.Any;
+    }
 
-        static IReadOnlyList<string> Variables(TypeExpr type)
+    private static IReadOnlyList<string> Variables(TypeExpr type)
+    {
+        var found = new System.Collections.Generic.List<string>();
+        TypeSubstitution.Of(type, v =>
         {
-            var found = new System.Collections.Generic.List<string>();
-            TypeSubstitution.Of(type, v =>
-            {
-                found.Add(v.Name);
-                return null;
-            });
-            return found;
-        }
+            found.Add(v.Name);
+            return null;
+        });
+        return found;
     }
 
     // What a sum is applied to where a value is of it, perhaps or nil.
@@ -491,16 +491,8 @@ internal sealed partial class Inference(ITypeSource source)
         public Inferred? this[string variable] => _found.GetValueOrDefault(variable);
 
         // Whether a type has a variable that a queue has said what it is.
-        public bool MentionsFixed(TypeExpr type)
-        {
-            var found = false;
-            TypeSubstitution.Of(type, v =>
-            {
-                found |= _fixed.Contains(v.Name) && !_found[v.Name].Type.Equals(TypeExpr.Any);
-                return null;
-            });
-            return found;
-        }
+        public bool MentionsFixed(TypeExpr type) =>
+            _fixed.Count > 0 && Variables(type).Any(v => _fixed.Contains(v) && !_found[v].Type.Equals(TypeExpr.Any));
 
         public TypeExpr Apply(TypeExpr type) =>
             TypeSubstitution.Of(type, v => _found.GetValueOrDefault(v.Name)?.Type ?? TypeExpr.Any);

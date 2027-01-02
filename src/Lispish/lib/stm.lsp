@@ -5,6 +5,7 @@
 ; The items are those to take next, then those put since, the newest first.
 (deftype QueueState {:front (Seq Any) :back (Seq Any) :n Integer})
 (deftype Queue %Queue)
+(deftype %Items (TRef QueueState))
 (defrecord counting-semaphore [(free :type (TRef Integer)) (limit :type Integer)])
 
 (defn %count? [x] :returns Boolean
@@ -49,7 +50,7 @@
                  :title "Wrong item" :label "the queue does not take this"
                  :hint "Put a value of the queue's type, or make the queue for another type with queue-of."))
   (dosync
-    (let [items (expect (TRef QueueState) (%queue-items queue))
+    (let [items (expect %Items (%queue-items queue))
           limit (expect (or Integer nil) (%queue-limit queue))
           {:keys [front back n]} (expect QueueState @items)]
       (when (and (some? limit) (>= n limit))
@@ -64,7 +65,7 @@
   (check-arg queue (%queue? queue) "a queue, made by queue"
              :hint "Make one first, as in (def jobs (queue)), and pass that.")
   (dosync
-    (let [items (expect (TRef QueueState) (%queue-items queue))
+    (let [items (expect %Items (%queue-items queue))
           {:keys [front back n]} (expect QueueState @items)]
       (when (= n 0)
         (retry))
@@ -80,7 +81,7 @@
   [queue] :returns Integer
   (check-arg queue (%queue? queue) "a queue, made by queue"
              :hint "Make one first, as in (def jobs (queue)), and pass that.")
-  (:n (expect QueueState @(expect (TRef QueueState) (%queue-items queue)))))
+  (:n (expect QueueState @(expect %Items (%queue-items queue)))))
 
 (defn semaphore
   "Makes a semaphore with that many permits, to limit how much runs at once."

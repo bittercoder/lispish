@@ -1936,6 +1936,8 @@ both 2:15-2:20 error unknown-type: no type has this name | Did you mean String?
 both 2:11-2:13 error wrong-type: this is a Vector | Pass a value of type Queue in its place.
 == tests/Lispish.Tests/ErrorCases/stm-queue-take.lsp
 both 3:12-3:16 error wrong-type: this is a TRef | Pass a value of type Queue in its place.
+== tests/Lispish.Tests/ErrorCases/stm-queue-type-count.lsp
+strict 2:7-2:8 hint strict: f returns nil, as worked out | Write it, so that it is checked and stays so.
 == tests/Lispish.Tests/ErrorCases/stm-queue-untyped.lsp
 both 2:7-2:12 warning shadowed-form: 'names' hides the built-in form 'names' here; lisp/names is still the built-in one
 both 3:8-3:19 error wrong-type: this is (Queue Any) | Give q a value that fits, or change the declared type.
