@@ -114,14 +114,14 @@ internal sealed partial class Server
             }
             else if (name is "=" or "/=" or "!=" or "not=")
             {
+                var arrays = call.Rest.Select(ArrayType).ToList();
                 foreach (var (left, right) in ComparedPairs(name, call.Count))
                 {
-                    var (at, other) = ArrayType(call[left]) is not null ? (call[left], call[right]) : (call[right], call[left]);
-                    if (ArrayType(at) is not { } array || KindOther(other) is not { } kind) continue;
-                    var inSequence = kind is "Vector" or "List" or "LazySeq";
-                    ReportArray(at, array, "Values of different kinds",
-                        $"{name} can't compare the array {at.ToSyntax()} with a {kind}", $"this is an {array}",
-                        inSequence ? null : $"(equals a b) is false for two kinds, and never an error.");
+                    var (at, other) = arrays[left - 1] is not null ? (left, right) : (right, left);
+                    if (arrays[at - 1] is not { } array || KindOther(call[other]) is not { } kind) continue;
+                    ReportArray(call[at], array, Evaluator.DifferentKindsTitle,
+                        $"{name} can't compare the array {call[at].ToSyntax()} with a {kind}", $"this is an {array}",
+                        offersCopy: kind is "Vector" or "List" or "LazySeq");
                     return;
                 }
             }
@@ -140,20 +140,13 @@ internal sealed partial class Server
                 : null;
 
         // The kind of a value that = refuses to compare with an array, or null where it may not.
-        private string? KindOther(SExprBase given) => given switch
-        {
-            VectorValue => "Vector",
-            SetValue => "Set",
-            MapValue => "Map",
-            StringValue => "String",
-            KeywordValue => "Keyword",
-            IntValue => "Integer",
-            _ => KnownAs(given)?.Type is NamedType { Name: "Vector" or "List" or "LazySeq" or "Set" or "Map" or "String" or "Integer" } known
+        private string? KindOther(SExprBase given) => given is KeywordValue
+            ? "Keyword"
+            : KnownAs(given)?.Type is NamedType { Name: "Vector" or "List" or "LazySeq" or "Set" or "Map" or "String" or "Integer" or "Keyword" } known
                 ? known.Name
-                : null
-        };
+                : null;
 
-        private void ReportArray(SExprBase at, TypeExpr array, string title, string message, string label, string? hint = null)
+        private void ReportArray(SExprBase at, TypeExpr array, string title, string message, string label, bool offersCopy = true)
         {
             var position = at.Position;
             if (!position.IsKnown) return;
@@ -162,8 +155,8 @@ internal sealed partial class Server
             {
                 Primary = new Label(position, label),
                 Text = $"{message}. Its type is {array}.",
-                Hint = hint ?? $"Make a vector of its items, with {copy}.",
-                Fixes = hint is null && at is Symbol && Fix.Replace(position, copy, null, Confidence.Suggestion) is { } fix ? [fix] : []
+                Hint = offersCopy ? $"Make a vector of its items, with {copy}." : Evaluator.DifferentKindsHint,
+                Fixes = offersCopy && at is Symbol && Fix.Replace(position, copy, null, Confidence.Suggestion) is { } fix ? [fix] : []
             }, position, message, "wrong-type");
         }
 

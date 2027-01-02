@@ -97,10 +97,10 @@ internal sealed partial class Server
         private SExprBase? MadeBy(FileInfo defining, SourceLists source, Symbol head, List call)
         {
             if (head.Name == "new") return call.Count > 1 && call[1] is Symbol made && !made.Name.Contains('<') ? made : null;
-            if (server._workspace.Files.Any(f => Sets(f.Text, head.Name))
-                || defining.Named(head.Name).Where(d => d.SymbolKind != 6).Take(2).ToList() is not [var definition]
+            if (defining.Named(head.Name).Where(d => d.SymbolKind != 6).Take(2).ToList() is not [var definition]
                 || FormAt(source, definition.Start) is not { } form
-                || MetaClause.TakeDef(form).Left is not { First: Symbol defines } left)
+                || MetaClause.TakeDef(form).Left is not { First: Symbol defines } left
+                || server._workspace.Files.Any(f => Sets(f.Text, head.Name)))
                 return null;
             var word = Evaluator.Unprefixed(defines.Name);
             if (word == "defrecord") return left[1] is Symbol record && record.Name == head.Name ? head : null;
@@ -108,9 +108,7 @@ internal sealed partial class Server
             if (word != "defn" || left.Count <= DefnLayout.ParametersAt(left) || left[1] is not Symbol plain
                 || plain.Name.Contains('<'))
                 return null;
-            var header = left.Take(DefnLayout.BodyAt(left)).ToList();
-            var returns = header.FindIndex(part => part is KeywordValue { Name: "returns" });
-            return returns >= 0 && returns + 1 < header.Count ? header[returns + 1] : null;
+            return ResultIn(word, left);
         }
 
         private TypeExpr? ReadWritten(FileInfo defining, SourceLists source, SExprBase written)
