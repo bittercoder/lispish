@@ -31,7 +31,10 @@ internal sealed class CrossFile(Workspace workspace)
             {
                 if (next == file && require.Alias is { } prefix) prefixes.Add(prefix);
                 names.UnionWith(require.Refer.Select(r => r.Local));
-                if (workspace.Resolve(next, require) is { } target && reached.Add(target)) pending.Enqueue(target);
+                var target = workspace.Resolve(next, require);
+                if (next == file && target is not null && QualifierOf(file, require, target) is { } module)
+                    prefixes.Add(module);
+                if (target is not null && reached.Add(target)) pending.Enqueue(target);
             }
 
             foreach (var definition in next.Definitions)
@@ -53,6 +56,13 @@ internal sealed class CrossFile(Workspace workspace)
         return found;
     }
 
+    /// <summary>
+    /// The module's own name, where a require gives the file module/Type for it: not for a load, nor where an alias of the
+    /// file is spelt the same, which wins.
+    /// </summary>
+    public static string? QualifierOf(FileInfo file, RequireInfo require, FileInfo target) =>
+        !require.IsLoad && target.ModuleName is { } module && file.Requires.All(r => r.Alias != module) ? module : null;
+
     // A module may export a name that it imported, so the file that exports a name is not always the one that defines it.
     private Origin Follow(Origin origin, int depth)
     {
@@ -70,6 +80,10 @@ internal sealed class CrossFile(Workspace workspace)
             var (alias, member) = (name[..slash], name[(slash + 1)..]);
             foreach (var require in file.Requires.Where(r => r.Alias == alias))
                 if (workspace.Resolve(file, require) is { } target && target.Exports.Contains(member))
+                    return new Origin(target, member);
+            foreach (var require in file.Requires)
+                if (workspace.Resolve(file, require) is { } target && QualifierOf(file, require, target) == alias
+                    && target.Exports.Contains(member))
                     return new Origin(target, member);
             return null;
         }
@@ -151,9 +165,10 @@ internal sealed class CrossFile(Workspace workspace)
                 // A name a loaded file defines is global, so it is also there for whatever loads the file that loads it.
                 if (require.IsLoad) Visit(file, name, editable);
 
-                if (require.Alias is { } alias)
-                    foreach (var o in resolver.Globals($"{alias}/{name}"))
-                        Add(file, new TextRange(o.Range.Start + alias.Length + 1, o.Range.End), false, editable);
+                foreach (var prefix in new[] { require.Alias, QualifierOf(file, require, exporter) })
+                    if (prefix is not null)
+                        foreach (var o in resolver.Globals($"{prefix}/{name}"))
+                            Add(file, new TextRange(o.Range.Start + prefix.Length + 1, o.Range.End), false, editable);
             }
         }
 
