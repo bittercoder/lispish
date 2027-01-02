@@ -8,6 +8,17 @@ internal sealed partial class Server
         string Text, TextIndex Index, List Form, IReadOnlyDictionary<string, TypeExpr> Types, TypeExpr? Subject,
         TypeExpr? Declared, Func<string, HashSet<string>?> Extended, Func<string, bool> SeesTest, Policy Policy);
 
+    private static bool IsHeaded(SExprBase pattern, string head) =>
+        pattern is List { IsEmpty: false, First: Symbol first } && first.Name == head;
+
+    // The fix that writes something before the bracket that closes a form.
+    private static Fix[] AddedAtEnd(string text, TextIndex index, List form, string title, string added)
+    {
+        if (Parser.EndOfExpression(text, index.Offset(form.Position)) is not { } end) return [];
+        var (line, character) = index.PositionOf(end - 1);
+        return [new(title, [new Edit(new SourcePosition(line + 1, character + 1), 0, added)], Confidence.Suggestion)];
+    }
+
     // The type of a subject whose values cannot be listed, if something is known of it. Of a literal more is known than
     // its type, which is not what to judge it by.
     private static TypeExpr? Listless(SExprBase matched, TypeExpr? subject) =>
@@ -37,24 +48,13 @@ internal sealed partial class Server
         if (missing.Count == 0 || SeverityOf("strict", Error) is not (> 0 and var shown)) return;
 
         var names = Suggest.Join([.. missing.Select(m => m.Said).Distinct()], "and");
-        Fix[] fixes = [];
-        if (Parser.EndOfExpression(text, index.Offset(form.Position)) is { } end)
-        {
-            var (line, character) = index.PositionOf(end - 1);
-            fixes =
-            [
-                new("Add a default",
-                    [new Edit(new SourcePosition(line + 1, character + 1), 0, " nil")], Confidence.Suggestion)
-            ];
-        }
-
         var keyword = form.First.Position;
         var diagnostic = new Diagnostic("Case does not cover every value")
         {
             Primary = new Label(keyword, $"nothing here matches {names}"),
             Text = $"case: not exhaustive, missing {names}",
             Hint = "Add a last form with no value before it, which is the result for any other value.",
-            Fixes = fixes
+            Fixes = AddedAtEnd(text, index, form, "Add a default", " nil")
         };
         var found = Diagnostics.From(text, diagnostic, keyword, diagnostic.Text, shown, "strict");
         if (seen.Add((found.Range, found.Message, "strict"))) findings.Add(found);
@@ -128,13 +128,12 @@ internal sealed partial class Server
         var known = byInferred ? CoverType.Of(subject) : CoverType.Unknown;
         if (byInferred && Listless(form[1], subject) is { } whole)
         {
-            var apart = written.Any(c => c.Pattern is VectorValue or List { IsEmpty: false, First: Symbol { Name: "list" or "cons" } });
+            var apart = written.Any(c => c.Pattern is VectorValue || IsHeaded(c.Pattern, "list") || IsHeaded(c.Pattern, "cons"));
             // The patterns of lists do not say what a type pattern can take, so a sequence is judged as one thing there.
             var typed = !apart && whole is TupleType or NamedType { Name: "List" or "Vector" }
                 && clauses.Any(c => c.Pattern.Alternated.Any(p => p is CoverPattern.OfType of && Relations.Never(whole, of.Type)));
             // A dict pattern fits a shape that has its keys, which the patterns here do not say.
-            var keyed = Intersection.ShapeIn(whole) is not null
-                && written.Any(c => c.Pattern is List { IsEmpty: false, First: Symbol { Name: "dict" } });
+            var keyed = Intersection.ShapeIn(whole) is not null && written.Any(c => IsHeaded(c.Pattern, "dict"));
             // A list pattern takes apart any sequence but a string, which a sequence of unknown items may be.
             var sequence = apart && whole is NamedType { Name: "Seq" or "LazySeq", Arguments: [var item] }
                 && Relations.Never(new NamedType("Char"), item) ? new NamedType("List", item) : null;
@@ -177,23 +176,14 @@ internal sealed partial class Server
         {
             var names = Suggest.Join([.. missing.Select(m => m.Said).Distinct()], "and");
             var patterns = missing.Select(m => m.Pattern).Distinct().ToList();
-            var start = index.Offset(form.Position);
             Fix[] fixes = [];
             // A clause for a type, or for a case of another union, cannot stand beside the cases that are written.
             var family = clauses.SelectMany(c => c.Pattern.Alternated).OfType<CoverPattern.Con>()
                 .FirstOrDefault(c => c.Ctor.Kind == CoverKind.Sum)?.Ctor.Family!.Id;
             var writable = missing.All(m => m.Writable && (family is null || m.Ctor is not ({ Kind: CoverKind.Type }
                 or { Kind: CoverKind.Sum }) || m.Ctor.Family?.Id == family));
-            if (writable && Parser.EndOfExpression(text, start) is { } end)
-            {
-                var (line, character) = index.PositionOf(end - 1);
-                fixes =
-                [
-                    new("Add the missing cases",
-                        [new Edit(new SourcePosition(line + 1, character + 1), 0, string.Concat(patterns.Select(p => $" {p} nil")))],
-                        Confidence.Suggestion)
-                ];
-            }
+            if (writable)
+                fixes = AddedAtEnd(text, index, form, "Add the missing cases", string.Concat(patterns.Select(p => $" {p} nil")));
 
             var one = subject is not null && TypeDefs.Of(subject) is { CaseName: { } only } ? only : null;
             Add(new Diagnostic("Match does not cover every case")
