@@ -50,6 +50,7 @@ internal sealed record BuiltInType(string Name, Type? Carrier, BuiltinType?[]? K
         new("Ref", null, [BuiltinType.Ref]),
         new("Chan", null),
         new("Agent", null),
+        new(DictionaryTypes.Name, null),
         new("Frame", null),
         new("GroupedFrame", null),
         new("Plan", null)
@@ -63,7 +64,7 @@ internal sealed record BuiltInType(string Name, Type? Carrier, BuiltinType?[]? K
     // How many types a name is applied to, as in Map<String,Integer>.
     public static int ArgumentCount(string name) => name switch
     {
-        "Map" => 2,
+        "Map" or DictionaryTypes.Name => 2,
         "List" or "Vector" or "Set" or "LazySeq" or "Array" or "Seq" or "Atom" or "TRef" => 1,
         _ => 0
     };

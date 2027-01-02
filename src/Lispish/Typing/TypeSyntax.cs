@@ -5,7 +5,7 @@ namespace Lispish;
 // Reads a type as a program writes it, and the ":type T" that ends an annotated parameter.
 internal static class TypeSyntax
 {
-    internal static readonly string[] Operators = ["or", "and", "one-of", "suggest", "where", "Integer", "Number", "String", "List", "Vector", "Set", "LazySeq", "Array", "Seq", "Map", "Atom", "TRef", "Task", "Tuple", "fn", "Optional",
+    internal static readonly string[] Operators = ["or", "and", "one-of", "suggest", "where", "Integer", "Number", "String", "List", "Vector", "Set", "LazySeq", "Array", "Seq", "Map", "MutableDictionary", "Atom", "TRef", "Task", "Tuple", "fn", "Optional",
         .. ComputedTypes.Operators, MatchType.Word, MatchArg.Word];
 
     public static bool IsTypeKeyword(SExprBase item) => item is KeywordValue { Name: "type" };
@@ -98,7 +98,7 @@ internal static class TypeSyntax
                     return Bounded(named(head), list, rest, naming);
                 if (head.Name is "List" or "Vector" or "Set" or "LazySeq" or "Array" or "Seq" or "Map")
                     return Applied(head, list, rest, naming);
-                if (IsHolder(head.Name) && rest is not [] && IsBuiltInHolder(naming.Named, head))
+                if ((IsHolder(head.Name) || head.Name == DictionaryTypes.Name) && rest is not [] && IsBuiltInHolder(naming.Named, head))
                     return Applied(head, list, rest, naming);
                 // A constraint of the program's own may narrow any other type.
                 if (rest is [KeywordValue, ..] && (char.IsUpper(head.Name[0]) || head.Name.Contains('.')))
@@ -296,9 +296,9 @@ internal static class TypeSyntax
     {
         var named = naming.Named;
         var count = rest.TakeWhile(r => r is not KeywordValue).Count();
-        var wanted = head.Name == "Map" ? 2 : 1;
+        var wanted = head.Name is "Map" or DictionaryTypes.Name ? 2 : 1;
         if (count != wanted && !(count == 0 && rest.Length > 0))
-            throw Wrong(list, wanted == 2 ? "Map takes a key type and a value type, as in (Map Keyword String)."
+            throw Wrong(list, wanted == 2 ? $"{head.Name} takes a key type and a value type, as in ({head.Name} Keyword String)."
                 : $"{head.Name} takes the type of its items, as in ({head.Name} String).");
         var type = named(head) is NamedType plain && count > 0
             ? new NamedType(plain.Name, [.. rest.Take(count).Select(r => Read(r, naming))])

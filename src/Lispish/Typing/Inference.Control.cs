@@ -195,6 +195,10 @@ internal sealed partial class Inference
                 var decided = parts.Skip(1).Select(TypeOf).ToList();
                 result = decided.All(d => d is not null && (d.Type.Equals(Never) || d.Type.Equals(new NamedType("Boolean")))) ? new(new NamedType("Boolean")) : null;
                 return true;
+            // Only the types that are written say what it holds: what it starts with may change.
+            case "mutable-dict":
+                result = new(MadeDictionary(parts), "mutable-dict makes a dictionary");
+                return true;
             case "quote" when parts.Length == 2:
                 result = Quoted(parts[1]);
                 return true;
@@ -290,6 +294,20 @@ internal sealed partial class Inference
             default:
                 return false;
         }
+    }
+
+    private NamedType MadeDictionary(SExprBase[] parts)
+    {
+        if (parts.Length > 1 && parts[1] is List { Count: 2, First: Symbol key } types && types[1] is Symbol value
+            && TypeWritten(key) is { } keys && TypeWritten(value) is { } values)
+            return new(DictionaryTypes.Name, keys, values);
+        return new(DictionaryTypes.Name);
+
+        // A name that the program binds is an entry's key or value, not a type.
+        TypeExpr? TypeWritten(Symbol written) => source.BindingOf(written) is not null ? null
+            : source.ReadType(written, []) is not { } type ? null
+            : type is NamedType { Name: "Object" or "object" or "System.Object" } ? TypeExpr.Any
+            : type;
     }
 
     // An agent is given back by a send to it, and the message by one to a process.

@@ -399,7 +399,7 @@ internal sealed partial class Inference(ITypeSource source)
                 if (arguments is [_, KeywordValue key, ..] && arguments.Length <= 3
                     && Intersection.ShapeIn(TypeSubstitution.WithoutNil(target.Type)) is not null)
                     return Got(key, target, arguments);
-                var under = target.Type switch
+                var under = DictionaryTypes.Of(target.Type) is { Value: var stored } ? stored : target.Type switch
                 {
                     NamedType { Name: "Map", Arguments: [_, var value] } => value,
                     NamedType { Name: "Vector", Arguments: [var element] } when arguments.Length == 3 => element,
@@ -516,8 +516,8 @@ internal sealed partial class Inference(ITypeSource source)
                 case NamedType { Arguments: [var item] } container:
                     if (ItemsOf(given, container.Name) is { } items) Match(item, items, origin);
                     break;
-                case NamedType { Name: "Map", Arguments: [var key, var value] }:
-                    if (given is NamedType { Name: "Map", Arguments: [var k, var v] })
+                case NamedType { Name: "Map" or DictionaryTypes.Name, Arguments: [var key, var value] } map:
+                    if (given is NamedType { Arguments: [var k, var v] } same && same.Name == map.Name)
                     {
                         Match(key, k, origin);
                         Match(value, v, origin);

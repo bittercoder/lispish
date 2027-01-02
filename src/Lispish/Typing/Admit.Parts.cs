@@ -67,6 +67,11 @@ internal static partial class Admit
                 when isLanguage(head) && wanted is NamedType { Name: "Atom" or "TRef", Arguments: [var held] } holder
                      && holder.Name.Equals(head.Name, StringComparison.OrdinalIgnoreCase):
                 return [new(new(-1) { IntoCell = true }, cell[1], held)];
+            // The entries written in a mutable-dict, after its types if it has them.
+            case List { Count: > 1, First: Symbol { Name: "mutable-dict" } head } dict
+                when isLanguage(head) && wanted is NamedType { Name: DictionaryTypes.Name, Arguments: [var key, var value] }:
+                return EntryParts(dict.Rest.OfType<List>().Where(e => e is { Count: 2 } && !(e[0] is Symbol && e[1] is Symbol))
+                    .Select(e => (e[0], e[1])), key, value);
             case List { Count: > 1, First: Symbol head } call:
                 var made = head.Name switch
                 {

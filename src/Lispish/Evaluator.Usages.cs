@@ -173,7 +173,7 @@ public sealed partial class Evaluator
             """,
         ["mutable-dict"] = """
             (mutable-dict ("a" 1) ("b" 2))
-            (mutable-dict (string object) ("a" 1))
+            (mutable-dict (String Object) ("a" 1))
             """,
         ["defexception"] = """
             (defexception Lost [])  ; derives from System.Exception

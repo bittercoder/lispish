@@ -8,7 +8,7 @@ namespace Lispish;
 /// </summary>
 internal sealed class MutableDictForm() : WaitingForm("mutable-dict")
 {
-    protected override Evaluator.SpecialForm Describe() => new("(mutable-dict [(KeyType ValueType)] (key value)...)", "Makes a .NET Dictionary. With no types written, they are those the keys and values share, or else object.", "KeyType", "ValueType")
+    protected override Evaluator.SpecialForm Describe() => new("(mutable-dict [(KeyType ValueType)] (key value)...)", "Makes a .NET Dictionary. With no types written, they are those the keys and values share, or else object. check holds put! to types that are written.", "KeyType", "ValueType")
     {
         Parts = [P.Group("[entry...]", P.Value("key"), P.Value("value"))],
         Arity = Evaluator.Arity.Unchecked

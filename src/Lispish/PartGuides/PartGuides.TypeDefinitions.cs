@@ -36,7 +36,7 @@ internal sealed partial class PartGuides
             ("defmeta", new("#{:function ...}",
                 $"A set of targets: {string.Join(' ', Evaluator.MetaTargets.Select(t => ":" + t))}.")),
             ("mutable-dict", new("[(KeyType ValueType)]",
-                "The types of the keys and values, as in (string int), written before the entries. Leave it out to have them worked out.",
+                "The types of the keys and values, as in (String Int64), written before the entries. Leave it out to have them worked out.",
                 new CallShape("(KeyType ValueType)", "The types of the keys and values; without them, this is the first (key value) entry."))),
             ("mutable-dict", new("(key value)...",
                 "An entry for each key, as in (:a 1) (:b 2).",

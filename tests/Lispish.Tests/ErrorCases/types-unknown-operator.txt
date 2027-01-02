@@ -4,4 +4,4 @@ error: Bad type
 1 │ (defn greet [(name :type (on String nil))] name)
   │                           ^^ this is not a type operator
 
-A type in brackets starts with one of or, and, one-of, suggest, where, Integer, Number, String, List, Vector and 19 more.
+A type in brackets starts with one of or, and, one-of, suggest, where, Integer, Number, String, List, Vector and 20 more.

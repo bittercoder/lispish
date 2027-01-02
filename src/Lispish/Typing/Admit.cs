@@ -148,6 +148,7 @@ internal static partial class Admit
         "Ref" => value is RefValue,
         "Chan" => value is ChanValue,
         "Agent" => value is AgentCell,
+        DictionaryTypes.Name => DictionaryTypes.IsHeld(value, out var dictionary) && AcceptsDictionary(dictionary, type, passes),
         "Frame" => value is FrameValue frame && (type.Arguments is not [var columns] || FrameSchema.Columns(columns) is not { } wanted
             || FrameSchema.Find(frame, wanted, type, passes) is null),
         "GroupedFrame" => value is GroupedFrameValue,
@@ -168,6 +169,12 @@ internal static partial class Admit
         Remembered.Mark(set.Items, set.Count, type, passes);
         return true;
     }
+
+    // The entries change, so what was found of them is not kept.
+    private static bool AcceptsDictionary(System.Collections.IDictionary held, NamedType type,
+        Func<SExprBase, SExprBase, bool>? passes) => type.Arguments is not [var key, var value]
+        || DictionaryTypes.Guarantees(held, key, value)
+        || DictionaryTypes.Entries(held).All(e => Accepts(e.Key, key, passes) && Accepts(e.Value, value, passes));
 
     private static bool AcceptsMap(MapValue map, NamedType type, TypeExpr key, TypeExpr held,
         Func<SExprBase, SExprBase, bool>? passes)

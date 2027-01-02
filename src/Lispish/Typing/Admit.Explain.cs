@@ -93,6 +93,11 @@ internal static partial class Admit
                     .Select(e => (e.Key, e.Value));
                 foreach (var wrong in EntryParts(ordered, key, of).SelectMany(Of)) yield return wrong;
                 break;
+            case (DotNetObject, NamedType { Name: DictionaryTypes.Name, Arguments: [var key, var of] })
+                when DictionaryTypes.IsHeld(value, out var dictionary):
+                foreach (var wrong in EntryParts(DictionaryTypes.Entries(dictionary).OrderBy(e => e.Key.ToSyntax(), StringComparer.Ordinal), key, of)
+                    .SelectMany(Of)) yield return wrong;
+                break;
             case (List or VectorValue or DotNetObject, TupleType tuple) when TypeRules.Items(value) is { } items:
                 var all = items.ToList();
                 if (all.Count != tuple.Items.Count) yield return new(Trouble.Count, [], value, tuple);
