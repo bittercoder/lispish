@@ -266,6 +266,13 @@ internal sealed partial class Inference(ITypeSource source)
         return _calls[call] = RefineLookup(call, worked);
     }
 
+    // What a keyword reads of a map that says what its values are: one of them, or nil where the key is not there.
+    private static Inferred? Keyed(Inferred target) =>
+        TypeSubstitution.WithoutNil(target.Type) is NamedType { Name: "Map", Arguments: [_, var value] }
+        && !value.Equals(TypeExpr.Any)
+            ? LookedUpNil(new(Unify.Join(value, TypeExpr.Nil)) { OwnChoices = target.OwnChoices })
+            : null;
+
     private bool ReadsShapeKey(List call) =>
         call is { Count: 3 or 4, First: Symbol { Name: "get" } } && call[2] is KeywordValue
         && TypeOf(call[1]) is { } target && Intersection.ShapeIn(TypeSubstitution.WithoutNil(target.Type)) is not null;
@@ -275,7 +282,7 @@ internal sealed partial class Inference(ITypeSource source)
         var arguments = call.Rest.ToArray();
         if (call.First is KeywordValue key)
             return arguments is [var target] && TypeOf(target) is { } record
-                ? Entry(record, key) ?? Field(key, record, target, call.Position)
+                ? Entry(record, key) ?? Keyed(record) ?? Field(key, record, target, call.Position)
                 : null;
         if (call.First is not Symbol head) return null;
         if (Spawned(head, arguments) is { } spawned) return spawned;
@@ -518,8 +525,16 @@ internal sealed partial class Inference(ITypeSource source)
     private Inferred? SameNumber(SExprBase[] arguments)
     {
         Inferred? one = null;
+        var never = 0;
         foreach (var argument in arguments)
         {
+            // A call that never returns gives no number of another kind.
+            if (TypeOf(argument) is { } none && none.Type.Equals(Never))
+            {
+                never++;
+                continue;
+            }
+
             if (TypeOf(argument) is not { } bounded || Unbounded(bounded.Type) is not NamedType { Name: "Integer" or "Decimal" or "Double" } named)
                 return null;
             var found = bounded with { Type = named };
@@ -527,7 +542,7 @@ internal sealed partial class Inference(ITypeSource source)
             one ??= found;
         }
 
-        return one;
+        return never > 0 && never == arguments.Length ? new(Never) : one;
     }
 
     // A result of arithmetic need not be within the bounds of what it was worked out from.

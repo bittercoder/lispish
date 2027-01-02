@@ -237,6 +237,16 @@ internal sealed partial class Inference
                 // (dosync :isolation :snapshot body...) has an option before its body.
                 result = Last([.. parts.Skip(parts[1] is KeywordValue { Name: "isolation" } ? 3 : 1)]);
                 return true;
+            // Gives what its body ends in, and then disposes of what it bound.
+            case "using" when parts.Length > 1:
+                result = Last(parts[2..]);
+                return true;
+            case "fstr":
+                result = new(new NamedType("String"), "fstr gives a String");
+                return true;
+            case "fn" or "lambda" when parts.Length > 2:
+                result = new(Fn(parts), "fn makes a function");
+                return true;
             case "let" when parts.Length > 2:
                 result = TypeOf(parts[^1]);
                 return true;
@@ -324,6 +334,25 @@ internal sealed partial class Inference
             default:
                 return false;
         }
+    }
+
+    // What a fn takes and gives, as far as it is written or can be worked out of its last expression.
+    private TypeExpr Fn(SExprBase[] parts)
+    {
+        var function = new NamedType("Function");
+        if (BindingList.Items(parts[1]) is not { } written) return function;
+        var parameters = written.ToList();
+        // Only parameters that are given by their place are counted by a (fn [...] ...) type.
+        if (parameters.Any(p => p is Symbol { Name: ['&', ..] })) return function;
+        var takes = parameters.Select(p => p is List annotated && TypeSyntax.IsAnnotated(annotated)
+            ? source.ReadType(TypeSyntax.Split(annotated).Type, []) ?? TypeExpr.Any
+            : TypeExpr.Any).ToList();
+        var returns = Array.FindIndex(parts, 2, p => p is KeywordValue { Name: "returns" });
+        var gives = returns >= 0 && returns + 1 < parts.Length
+            ? source.ReadType(parts[returns + 1], [])
+            : TypeOf(parts[^1])?.Type;
+        if (gives is null || gives.Equals(Never) || Unify.HasVariables(gives)) gives = TypeExpr.Any;
+        return new FunctionType(takes, SumTypes.Widened(gives));
     }
 
     private NamedType MadeDictionary(SExprBase[] parts)

@@ -362,6 +362,10 @@ Status of R1 to R10: holds, apart from what R5 leaves undecided. Tests: `RelateT
 (swap! cell inc)                                   => Integer
 (expect String maybe)                              => String
 (case 1 0 0 1)                                     => Integer
+(:a names)                                         => (or String nil)
+(using [z (new System.IO.MemoryStream)] 1)         => Integer
+(fstr "a")                                         => String
+(fn [(x :type Integer)] :returns String "a")       => (fn [Integer] String)
 ```
 
 What the table shows:
@@ -404,17 +408,8 @@ it's a `List`. It may be another sequence, or `nil` if nothing is left. Status: 
 (f [1 2])
 ```
 
-**F5. Forms with no rule.** These are unknown, although their parts are known. Status: gap.
-
-```text types
-(:a names)                                         => unknown
-(using [z (new System.IO.MemoryStream)] 1)         => unknown
-(fstr "a")                                         => unknown
-(fn [(x :type Integer)] :returns String "a")       => unknown
-```
-
-Also, calling a parameter declared as `(fn [A] B)` is unknown. M1 says that what it gives isn't checked, so giving it the
-type `B` would break P1 unless the run checked it too. Undecided.
+**F5. Calling a function-typed parameter.** What calling a parameter declared as `(fn [A] B)` gives is unknown. M1 says
+that it isn't checked, so giving it the type `B` would break P1 unless the run checked it too. Undecided.
 
 **F6. Queues of different items don't join.** A queue has to match its item type exactly (R5), so `(if t a b)` with a
 `(stm/Queue Integer)` and a `(stm/Queue String)` has to be an `(or ...)` of the two. It's a queue of both items, which
