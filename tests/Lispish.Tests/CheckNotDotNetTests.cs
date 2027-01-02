@@ -45,4 +45,22 @@ public sealed class CheckNotDotNetTests : IDisposable
     [InlineData("(defunion Either long System.String)\n(typeof Either)")]
     [InlineData("(require geo)\n(matches? geo/Box 1)")]
     public void A_dotnet_type_is_not_reported(string source) => Assert.DoesNotContain("Not a .NET type", Check(source));
+
+    [Theory]
+    [InlineData("(require geo :refer (Shape Box))\n(mutable-dict (long Shape))")]
+    [InlineData("(require geo :refer (Shape))\n(mutable-dict (Shape long))")]
+    [InlineData("(require geo)\n(mutable-dict (long geo/Shape))")]
+    [InlineData("(defunion-types Value long System.String)\n(mutable-dict (long Value))")]
+    [InlineData("(defunion-types Value long System.String)\n(mutable-dict (Value object))")]
+    [InlineData("(deftype Id Integer)\n(mutable-dict (long Id))")]
+    public void Long_is_a_type_beside_a_type_from_elsewhere(string source)
+    {
+        var said = Check(source);
+        Assert.DoesNotContain("'long'", said);
+        Assert.DoesNotContain("'object'", said);
+    }
+
+    [Fact]
+    public void A_misspelt_type_beside_long_is_still_reported() =>
+        Assert.Contains("'shpe' is not defined", Check("(mutable-dict (long shpe))"));
 }
