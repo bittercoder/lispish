@@ -195,6 +195,51 @@ public class DefconversionTests
         Assert.Contains("does not convert", Assert.Throws<EvalException>(() => Eval(Source)).Message);
     }
 
+    [Theory]
+    [InlineData("(defmacro m [] `(defconversion :explicit)) (m)")]
+    [InlineData("(defmacro m [] `(defconversion)) (m)")]
+    public void Check_survives_a_conversion_with_parts_missing(string source) => Assert.NotNull(Check(source).ToList());
+
+    private const string Wrapper =
+        "(defrecord M [(a :type Integer)]) (defconversion [(n :type Integer)] :returns M (M n)) ";
+
+    [Theory]
+    [InlineData("(defn f [(x :type (or M Integer) :strict true)] x) (f 5)")]
+    [InlineData("(defn f [(x :type (or M Integer) :filter [:exact])] x) (f 5)")]
+    public void A_literal_that_fits_is_not_taken_to_be_converted(string source)
+    {
+        Assert.Equal("5", Eval(Wrapper + source));
+        Assert.DoesNotContain(Check(Wrapper + source), f => f.Severity == 1);
+    }
+
+    [Fact]
+    public void A_literal_that_only_converts_is_still_reported_where_nothing_is_converted()
+    {
+        const string Source = Wrapper + "(defn f [(x :type (or M String) :strict true)] x) (f 5)";
+        Assert.Contains(Check(Source), f => f.Severity == 1);
+        Assert.Contains("does not convert", Assert.Throws<EvalException>(() => Eval(Source)).Message);
+    }
+
+    [Theory]
+    [InlineData("(or Decimal M)")]
+    [InlineData("(or M Decimal)")]
+    public void A_conversion_of_your_own_comes_before_a_cast_to_another_choice(string type)
+    {
+        var source = "(defrecord M [(a :type Double)]) (defconversion :explicit [(n :type Double)] :returns M (M n)) "
+            + $"(defn f [(x :type {type} :accepts Double)] (type-of x)) (f 1.5)";
+        Assert.Equal("M", Eval(source));
+        Assert.DoesNotContain(Check(source), f => f.Severity <= 2);
+    }
+
+    [Fact]
+    public void Accepts_reads_a_type_with_items_as_one_type()
+    {
+        const string Source = "(defn f [(x :type Double :accepts (Vector Integer))] x)";
+        const string Said = "has no conversion from (Vector Integer) to Double";
+        Assert.Contains(Check(Source), f => f.Severity == 1 && f.Detail?.Contains(Said) == true);
+        Assert.Contains(Said, Assert.Throws<EvalException>(() => Eval(Source)).Message);
+    }
+
     private static IEnumerable<Finding> Check(string source) =>
         new Checker(() => new Evaluator()).CheckText("(language :types :strict)\n" + source);
 }

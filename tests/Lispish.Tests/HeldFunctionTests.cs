@@ -3,6 +3,24 @@ namespace Lispish.Tests;
 /// <summary>A function is held to the fn type it arrives at.</summary>
 public sealed class HeldFunctionTests
 {
+    [Fact]
+    public void A_collection_passed_to_a_local_function_does_not_gather_a_record_of_each_call()
+    {
+        using var evaluator = new Evaluator();
+        const string Type = "(Vector (or Integer (fn [Integer] Integer)))";
+        evaluator.EvalAll($"(def xs [1 2]) (defn once [] (let [g (fn [(v :type {Type})] 1)] (g xs)))");
+        for (var i = 0; i < 100; i++) evaluator.EvalAll("(once)");
+
+        var held = (System.Collections.IEnumerable)typeof(Evaluator)
+            .GetField("_heldInside", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+            .GetValue(evaluator)!;
+        foreach (var entry in held)
+        {
+            var records = (System.Collections.ICollection)entry.GetType().GetProperty("Value")!.GetValue(entry)!;
+            Assert.InRange(records.Count, 1, 8);
+        }
+    }
+
     private const string Functions = """
         (defn one [(g :type (fn [Integer] Integer)) (x :type Any)] :returns Any (g x))
         (defn name-of [x] "a")

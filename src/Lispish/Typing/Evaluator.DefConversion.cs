@@ -253,7 +253,10 @@ public sealed partial class Evaluator
                 if (!choices.All(Known)) return null;
                 foreach (var acceptance in admission.Accepts)
                 {
-                    if (acceptance.Converter is not null || !Known(acceptance.Type)) continue;
+                    // No conversion is from a collection of one kind of item, whatever the text declares.
+                    var collection = acceptance.Type is NamedType
+                        { Arguments.Count: > 0, Name: "List" or "Vector" or "Set" or "LazySeq" or "Array" or "Seq" or "Map" };
+                    if (acceptance.Converter is not null || !collection && !Known(acceptance.Type)) continue;
                     var from = Conversions.KeyOf(acceptance.Type);
                     var exists = choices.Any(to =>
                         conversions.Declares((ImplicitConversion.NameOf(acceptance.Type), null),

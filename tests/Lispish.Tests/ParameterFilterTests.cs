@@ -196,6 +196,16 @@ public class RejectsEdgeTests
 
 public class FilterToolingTests
 {
+    [Fact]
+    public void Rejects_does_not_read_a_type_with_items_as_two_types()
+    {
+        const string Source = "(defn f [(x :type Any :rejects (Vector Integer))] x)";
+        const string Said = ":rejects takes a type, or a vector of types, got (Vector Integer)";
+        Assert.Contains(Said, Assert.ThrowsAny<EvalException>(() => Interop.Eval(Source)).Message);
+        Assert.Contains(Lispish.LanguageServer.Server.ForCheck(() => new Evaluator()).CheckText("file:///check.lsp", Source),
+            f => f.Detail?.Contains(Said) == true);
+    }
+
     [Theory]
     [InlineData("(defn not-whole [g w] true)\n(defn f [(w :type Double :filter not-whole)] w)\n(f 1.0)")]
     [InlineData("(defn parse-it [s] 1)\n(defn f [(w :type Integer :accepts (:type String :converter parse-it))] w)\n(f 1)")]

@@ -237,6 +237,7 @@ internal sealed partial class Server
             if (word == "defconversion")
             {
                 var at = form[1] is KeywordValue ? 2 : 1;
+                if (form.Count <= at) return null;
                 form = BindingList.Build([new Symbol("fn") { Position = head.Position }, .. form.Skip(at)], form.Position);
                 word = "fn";
             }

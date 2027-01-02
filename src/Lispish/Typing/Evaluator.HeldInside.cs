@@ -9,7 +9,10 @@ namespace Lispish;
 public sealed partial class Evaluator
 {
     // The types that what a collection holds has been held to, so that one passed on in recursion is walked once. Keyed by
-    // what holds the items, which the rest of a vector shares with the whole.
+    // what holds the items, which the rest of a vector shares with the whole. Only the latest are kept, as a function made
+    // in another has a scope of its own at each call.
+    private const int KeptPerCollection = 8;
+
     private readonly ConditionalWeakTable<object, System.Collections.Generic.List<(int Start, TypeExpr Type, Environment Scope)>> _heldInside = new();
 
     // Whether a value of the type may hold a function that the type says something of.
@@ -212,7 +215,11 @@ public sealed partial class Evaluator
         void Remember(object held, int at, TypeExpr of)
         {
             var seen = _heldInside.GetValue(held, _ => []);
-            lock (seen) seen.Add((at, of, scope));
+            lock (seen)
+            {
+                if (seen.Count == KeptPerCollection) seen.RemoveAt(0);
+                seen.Add((at, of, scope));
+            }
         }
     }
 
