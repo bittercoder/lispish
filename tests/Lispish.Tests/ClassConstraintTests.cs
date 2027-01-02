@@ -9,6 +9,8 @@ public sealed class ClassConstraintTests
     private const string Classes =
         "(defclass Animal)\n(defclass Dog (:extends Animal))\n(defclass Puppy (:extends Dog))\n";
 
+    private const string Strict = "(language :types :strict)\n";
+
     private static string Value(string code)
     {
         using var evaluator = new Evaluator();
@@ -64,6 +66,9 @@ public sealed class ClassConstraintTests
     [InlineData("(defn f [(d :type (System.Exception :derived))] d) (f (new System.Exception))")]
     [InlineData("(defn f [(d :type System.ArgumentException)] d) (let [e (new System.Exception)] (f e))")]
     [InlineData("(defn f [(d :type (System.Exception :exact))] d)\n(defn g [(e :type System.ArgumentException)] (f e))")]
+    // Through a name that def or let binds to new.
+    [InlineData("(defn a-dog [(d :type Dog)] d)\n(def pet (new Animal))\n(a-dog pet)")]
+    [InlineData("(defn clone [(a :type (Animal :exact))] a)\n(defn g [] :returns Any (let [pet (new Dog)] (clone pet)))")]
     public void What_cannot_be_of_the_class_is_reported(string source) =>
         Assert.Equal("wrong-type", Assert.Single(Found(Classes + source)).Code);
 
@@ -78,4 +83,33 @@ public sealed class ClassConstraintTests
     [InlineData("(defn f [(d :type (System.Exception :exact))] d)\n(defn g [(o :type System.Exception)] (if (matches? (System.Exception :derived) o) nil (f o)))")]
     public void What_may_be_of_the_class_is_not_said_to_be_wrong(string source) =>
         Assert.DoesNotContain(Found(Classes + source), f => f.Code == "wrong-type");
+
+    // The checker reads the file's own classes as Any, so has nothing to hold these to.
+    [Theory]
+    [InlineData("(defn clone [(a :type (Animal :exact))] :returns Any a)\n(defn g [(d :type Dog)] :returns Any (clone d))")]
+    [InlineData("(defn g [(d :type Dog)] :returns (Animal :derived) d)")]
+    [InlineData("(defn a-dog [(d :type Dog)] :returns Any d)\n(defn g [] :returns Any (let [(mutable pet) (new Animal)] (set! pet (new Dog)) (a-dog pet)))")]
+    public void What_is_not_told_of_a_class_of_the_files_is_not_reported(string source) => Assert.Empty(Found(Strict + Classes + source));
+
+    [Theory]
+    [InlineData("Animal")]
+    [InlineData("System.IO.MemoryStream")]
+    public void A_match_of_the_exact_class_and_what_derives_from_it_covers_the_class(string name)
+    {
+        var source = $"""
+            (deftype Only ({name} :exact))
+            (deftype Under ({name} :derived))
+            (defn f [(a :type (or {name} String))] :returns Any
+              (match a (Only m) "a" (Under m) "b" (String s) "c"))
+            """;
+        Assert.DoesNotContain(Found(Strict + Classes + source), f => f.Code is "incomplete-match" or "strict");
+    }
+
+    [Theory]
+    [InlineData("(Only m) 1 (String s) 2")]
+    [InlineData("(Under m) 1 (String s) 2")]
+    public void A_match_of_only_one_of_the_two_leaves_the_class_out(string clauses) => Assert.Contains(
+        Found(Strict + "(deftype Only (System.IO.MemoryStream :exact))\n(deftype Under (System.IO.MemoryStream :derived))\n"
+              + $"(defn f [(a :type (or System.IO.MemoryStream String))] :returns Any (match a {clauses}))"),
+        f => f.Message.Contains("System.IO.MemoryStream"));
 }

@@ -328,9 +328,13 @@ What `new` makes is `(A :exact)` where it is passed on as it is, through a name 
 a collection or joined with another branch. A type that no value fits, or that the constraint adds nothing to, is an
 error where it is written. A test for one of the two that fails leaves the other, if the type was `A`.
 
+A `match` with a type pattern for `(A :exact)` and one for `(A :derived)` covers `A`.
+
 Gaps: the checker reads a class that the file declares with `defclass` as `Any`, so it relates .NET classes only. For a
-file's own class it reports just a `new` written as the argument to a function's parameter, and a `:exact` or
-`:derived` that a `defclass` makes useless is found when the program runs. `match` coverage does not combine the two.
+file's own class it reports just a `new` that is the argument to a function's parameter, written there or bound by `def`
+or `let` to a name that nothing else writes. Its results, fields and containers are not judged, nor what is declared of
+such a class. A `:exact` or `:derived` that a `defclass` makes useless is found when the program runs. Where a subject's
+type has such a class and the `match` has a pattern for one, the checker does not judge which types are left.
 Tests: `ClassConstraintTests`.
 
 Status of R1 to R10: holds, apart from what R5 leaves undecided. Tests: `RelateTests`, `TypeIdentityTests`,

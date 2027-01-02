@@ -1,0 +1,5 @@
+(defclass Animal)
+(defclass Dog (:extends Animal))
+(defn walk [(dog :type Dog)] :returns Any dog)
+(def pet (new Animal))
+(walk pet)

@@ -126,6 +126,11 @@ internal sealed partial class Server
         var missing = MatchCoverage.Missing(clauses, declared ?? CoverType.Unknown);
         var code = "incomplete-match";
         var known = byInferred ? CoverType.Of(subject) : CoverType.Unknown;
+        // A pattern for a class of the file's reads as one for Any, so says nothing of which members are left.
+        if (byInferred && clauses.SelectMany(c => c.Pattern.Alternated).OfType<CoverPattern.OfType>()
+                .Any(p => types.GetValueOrDefault(p.Name) is { } read && ClassConstraints.Beneath(read).Equals(TypeExpr.Any))
+            && subject is UnionType { Choices: var members } && members.Any(m => m.Equals(TypeExpr.Any)))
+            (byInferred, known) = (false, CoverType.Unknown);
         if (byInferred && Listless(form[1], subject) is { } whole)
         {
             var apart = written.Any(c => c.Pattern is VectorValue || IsHeaded(c.Pattern, "list") || IsHeaded(c.Pattern, "cons"));

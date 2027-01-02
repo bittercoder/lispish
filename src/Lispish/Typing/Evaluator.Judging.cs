@@ -392,9 +392,8 @@ public sealed partial class Evaluator
             : null;
     }
 
-    internal static EvalException WrongClass(string function, DeclaredParameter declared, List made)
+    internal static EvalException WrongClass(string function, DeclaredParameter declared, string name, SExprBase made)
     {
-        var name = made[1].ToSyntax();
         return WrongInferred(function, declared with { Type = new NamedType(declared.Written) }, made,
             new DeclaredParameter("it", new NamedType(name), name, default));
     }

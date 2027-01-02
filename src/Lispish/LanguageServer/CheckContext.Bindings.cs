@@ -190,30 +190,54 @@ internal sealed partial class Server
             return (new DeclaredParameter(name, meant, Unify.Show(meant), position), ofDotNet && !value);
         }
 
-        // Whether new of one of the file's classes, named as the parameter's type is written, cannot be of that type.
-        // The checker reads such a type as Any, so its written name is all that says which class it is.
-        public bool NeverMade(DeclaredParameter declared, SExprBase argument)
+        // The names that let or def binds to new of a class, by where each is declared.
+        private readonly Dictionary<int, Symbol> _madeAt = [];
+
+        private void NoteMade(SExprBase target, SExprBase value)
+        {
+            if (target is Symbol name && Made(value) is { } made && DeclarationOf(name) is { } at) _madeAt[at] = made;
+        }
+
+        private Symbol? Made(SExprBase value) =>
+            value is List { Count: >= 2, First: Symbol { Name: "new" } head } call && call[1] is Symbol made
+            && TypeSource.IsLanguage(head)
+                ? made
+                : null;
+
+        // The class that new is written to make, there or where the name is bound. A name bound more than once, or
+        // written by set!, may hold something else.
+        private Symbol? MadeIn(SExprBase value)
+        {
+            if (value is not Symbol { Position.IsKnown: true } name) return Made(value);
+            return !IsAssigned(name) && ResolutionOf(name) is { Declaration: { } declaration } resolution
+                   && resolution.Occurrences.Count(o => o.IsDeclaration) == 1
+                ? _madeAt.GetValueOrDefault(declaration.Range.Start)
+                : null;
+        }
+
+        // The class of the file's that the argument is made from, where it cannot be of the parameter's type. The checker
+        // reads such a type as Any, so its written name is all that says which class it is.
+        public string? NeverMade(DeclaredParameter declared, SExprBase argument)
         {
             var mode = ClassConstraints.ModeOf(declared.Type);
-            if (argument is not List { Count: >= 2, First: Symbol { Name: "new" } head } call || call[1] is not Symbol made
-                || !TypeSource.IsLanguage(head) || !_extends.ContainsKey(made.Name))
-                return false;
+            if (MadeIn(argument) is not { } made || !_extends.ContainsKey(made.Name)) return null;
             var wanted = mode is null ? declared.Written : declared.Written.TrimStart('(').Split(' ')[0];
-            if (!_extends.ContainsKey(wanted)) return false;
+            if (!_extends.ContainsKey(wanted)) return null;
             var seen = new HashSet<string>(StringComparer.Ordinal);
             var derives = false;
             for (var at = _extends[made.Name]; at is not null && seen.Add(at); at = _extends.GetValueOrDefault(at))
             {
                 derives |= at == wanted;
                 // A base from another file may derive from the class wanted. One of .NET's cannot.
-                if (!_extends.ContainsKey(at) && DotNet.FindTypeOrNull(at) is null) return false;
+                if (!_extends.ContainsKey(at) && DotNet.FindTypeOrNull(at) is null) return null;
             }
-            return mode switch
+            var never = mode switch
             {
                 ClassConstraints.Exact => made.Name != wanted,
                 ClassConstraints.Derived => !derives,
                 _ => made.Name != wanted && !derives
             };
+            return never ? made.Name : null;
         }
 
         // A union without cases of its own reads as Any, and still holds its values to the cases.
@@ -341,6 +365,7 @@ internal sealed partial class Server
                     for (var i = 0; i + 1 < bindings.Count; i += 2)
                     {
                         BindEach(bindings[i], bindings[i + 1]);
+                        NoteMade(bindings[i], bindings[i + 1]);
                         SetLocal(bindings[i], bindings[i + 1]);
                     }
                 else if (language && head.Name == "loop" && form.Count > 2 && BindingList.Items(form[1]) is { } looped)
@@ -352,9 +377,13 @@ internal sealed partial class Server
                 }
                 else if (form.Count == 3 && Evaluator.Unprefixed(head.Name) is var definer && DefinitionHeads.IsDefine(definer)
                          && !DefinitionHeads.IsAsync(definer))
-                    BindEach(form[1] is List annotated && TypeSyntax.IsAnnotated(annotated)
+                {
+                    var target = form[1] is List annotated && TypeSyntax.IsAnnotated(annotated)
                         ? TypeSyntax.Split(annotated).Parameter
-                        : form[1], form[2]);
+                        : form[1];
+                    BindEach(target, form[2]);
+                    NoteMade(target, form[2]);
+                }
                 else if (language && head.Name is "flow" or "pipeline" && form.Count > 2 && form[1] is Symbol graph)
                     BindValue(graph, form);
                 else if (language && head.Name == "match" && form.Count > 3)

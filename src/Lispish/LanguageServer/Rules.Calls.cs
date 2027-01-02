@@ -103,8 +103,8 @@ internal sealed partial class Server
         {
             if (closure.Types is not { } types) return;
             foreach (var (place, argument) in Evaluator.Placed(closure, written))
-                if (types.Each[place] is { } declared && Context.NeverMade(declared, argument))
-                    Report(Evaluator.WrongClass(name, declared, (List)argument));
+                if (types.Each[place] is { } declared && Context.NeverMade(declared, argument) is { } made)
+                    Report(Evaluator.WrongClass(name, declared, made, argument));
         }
 
         private void JudgeCall(string name, List written, TextRange span)
