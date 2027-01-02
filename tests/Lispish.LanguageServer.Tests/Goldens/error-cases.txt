@@ -1,5 +1,7 @@
 == tests/Lispish.Tests/ErrorCases/add-a-sequence.lsp
 both 1:6-1:18 error wrong-type: this is (Seq Integer) | Pass a value of type Number in its place.
+== tests/Lispish.Tests/ErrorCases/add-dotnet-dictionary-value.lsp
+both 2:18-2:22 error wrong-type: this is a String | Pass a value of type Int32 in its place.
 == tests/Lispish.Tests/ErrorCases/agent-action-fails.lsp
 both 2:22-2:27 error wrong-type: this is a String | Pass a value of type Number in its place.
 == tests/Lispish.Tests/ErrorCases/agent-error-mode.lsp
@@ -290,6 +292,8 @@ both 3:9-3:22 error wrong-type: this is a b/Order | Give o a value that fits, or
 strict 3:7-3:8 hint strict: g returns String, as worked out | Write it, so that it is checked and stays so.
 strict 4:7-4:8 hint strict: f returns String, as worked out | Write it, so that it is checked and stays so.
 both 4:32-4:52 error wrong-type: this is (or a/Order b/Order) | Give s a value that fits, or change the declared type.
+== tests/Lispish.Tests/ErrorCases/cli-check-server-message-no-clause.lsp
+both 7:11-7:16 error wrong-type: counter has no tell clause for this | Did you mean :reset? The tell clauses take :reset. Send one of those, or add a clause to counter for this one.
 == tests/Lispish.Tests/ErrorCases/cli-check-server-reply-untyped.lsp
 both 8:9-8:30 error strict: the type of (await (call c :get)) is unknown until it runs | Write :returns and a type after the state name of the counter clause that takes :get.
 == tests/Lispish.Tests/ErrorCases/cli-check-server-request-no-clause.lsp
@@ -535,6 +539,8 @@ both 2:13-2:23 warning bad-form: no rule has this name | Did you mean exactly-on
 both 2:33-2:38 warning bad-form: mode cannot be :fsat | Did you mean :fast?
 == tests/Lispish.Tests/ErrorCases/declare-when-no-part.lsp
 both 1:17-1:68 warning bad-form: no part named y has a type | Name a part written as (:expr name T), as in :when test.
+== tests/Lispish.Tests/ErrorCases/default-dotnet-dictionary-key.lsp
+both 3:26-3:30 error wrong-type: this is a Keyword | Pass a value of type String in its place.
 == tests/Lispish.Tests/ErrorCases/defclass-inherited-parameter-count.lsp
 both 4:4-4:9 warning wrong-arity: IShape has no Scale with these parameters | Scale of IShape takes 1 after the parameter for the object itself. Write as many.
 == tests/Lispish.Tests/ErrorCases/defclass-inherited-parameter-type.lsp
@@ -1846,6 +1852,8 @@ strict 3:13-3:16 hint strict: go- returns nil, as worked out | Write it, so that
 both 3:44-3:49 error wrong-type: counter has no call clause for this | Did you mean :get? The call clauses take :get. Send one of those, or add a clause to counter for this one.
 == tests/Lispish.Tests/ErrorCases/server-used-as-type.lsp
 strict 2:7-2:12 error strict: what total returns is unknown | Write :returns and a type after its parameters.
+== tests/Lispish.Tests/ErrorCases/set-dotnet-dictionary-key.lsp
+both 2:19-2:23 error wrong-type: this is a Keyword | Pass a value of type String in its place.
 == tests/Lispish.Tests/ErrorCases/set-parameter-wrong-type.lsp
 strict 1:7-1:12 error strict: what clear returns is unknown | Write :returns and a type after its parameters.
 both 2:15-2:18 error wrong-type: this is nil | To let count be nil, declare it as (or Integer nil).

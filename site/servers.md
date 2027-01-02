@@ -136,8 +136,9 @@ REPL, pids of the old one are not pids of the new one.
 A server crashes if a clause throws, or if no clause fits a call or a tell. A caller that's waiting then gets an error
 too.
 
-`lispish check` and your editor report a `call` that no `call` clause takes. They can only do this when they know which
-server the pid runs, from `spawn` or from a type such as `(Pid counter)`.
+`lispish check` and your editor report a `call` that no `call` clause takes. They also report a `tell` that no `tell`
+clause takes. They can only do this when they know which server the pid runs, from `spawn` or from a type such as
+`(Pid counter)`.
 
 A call that has no answer in 5 seconds throws `System.TimeoutException`. Pass a number of milliseconds as a last
 argument to `call` to change that.
