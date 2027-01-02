@@ -63,7 +63,8 @@ public class ProblemCardTests
     [Fact]
     public void A_headline_is_never_only_about_this()
     {
-        var found = Assert.Single(_checker.Check("(def q (queue-of Integer))\n(queue-put! q \"a\")"));
+        var found = Assert.Single(_checker.Check(
+            "(language :types :strict)\n(require lispish.stm :as stm)\n(def words (stm/queue-of String))\n(stm/put! words 5)"));
 
         Assert.False(found.Headline.StartsWith("this ", StringComparison.Ordinal), found.Headline);
     }
