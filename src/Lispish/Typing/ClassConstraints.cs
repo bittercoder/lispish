@@ -15,6 +15,14 @@ internal static class ClassConstraints
     // A built-in type of Lispish's own is no class, apart from Object.
     public static bool CanFollow(string head) => head == "Object" || !BuiltInType.All.ContainsKey(head);
 
+    // The type that a deftype's bounds or test are put on.
+    public static TypeExpr Beneath(TypeExpr type) => type switch
+    {
+        BoundedType bounded => Beneath(bounded.Type),
+        WhereType where => Beneath(where.Type),
+        _ => type
+    };
+
     // Held to the type that the bound is put on, which is looked up when a value is first asked where it is not yet there.
     public static Constraint On(Constraint constraint, TypeExpr type)
     {

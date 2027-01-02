@@ -420,9 +420,10 @@ internal static class TypeSyntax
         if (values.Length < constraint.Parameters.Count) throw Miscounted(constraint, list);
         if (constraint.IsBuiltIn && ClassConstraints.IsOne(constraint.Name))
         {
-            if (ClassConstraints.Fault(constraint.Name, type, head) is var (message, label, hint))
+            var under = ClassConstraints.Beneath(type);
+            if (ClassConstraints.Fault(constraint.Name, under, head) is var (message, label, hint))
                 throw Bad(message, keyword.Position, label, hint);
-            constraint = ClassConstraints.On(constraint, type);
+            constraint = ClassConstraints.On(constraint, under);
         }
 
         for (var i = 0; i < values.Length; i++)

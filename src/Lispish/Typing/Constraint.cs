@@ -53,7 +53,7 @@ internal sealed record Constraint(string name, string? doc, IReadOnlyList<TypeEx
     // A built-in one is held to the names it lists. A program's own also takes what always converts to one of them.
     public bool Narrows(TypeExpr type, string head) =>
         IsBuiltIn && ClassConstraints.IsOne(Name)
-            ? ClassConstraints.CanFollow(head)
+            ? ClassConstraints.CanFollow(ClassConstraints.Beneath(type) is NamedType under ? under.Name : head)
             : On.Any(o => o.Equals(TypeExpr.Any) || o.Equals(new NamedType(head))
             || !IsBuiltIn && (o.Equals(type) || Relations.Fits(type, o)));
 

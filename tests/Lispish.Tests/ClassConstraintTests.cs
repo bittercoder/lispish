@@ -51,6 +51,7 @@ public sealed class ClassConstraintTests
     [InlineData("(defrecord R [x]) (defn f [(a :type (R :derived))] a)", "nothing derives from R, which is a record")]
     [InlineData("(defunion U (a) (b)) (defn f [(x :type (U :exact))] x)", ":exact is for a class, and U is a union")]
     [InlineData("(defn f [(a :type (Integer :exact))] a)", ":exact is for a class, and Integer is not one")]
+    [InlineData("(deftype Small (Integer :max 3)) (defn f [(a :type (Small :exact))] a)", ":exact is for a class, and Small is not one")]
     [InlineData("(defn f [(a :type (Animal :exact :derived))] a)", "no value is both exact and derived")]
     public void A_type_that_says_nothing_or_takes_nothing_is_refused(string code, string message) =>
         Assert.Equal(message, Fails(code));

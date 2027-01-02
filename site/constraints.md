@@ -137,7 +137,7 @@ a `Dog` is wanted, before the program runs:
 ```lisp no-run
 (defclass Animal)
 (defclass Dog (:extends Animal))
-(defn walk [(dog :type Dog)] dog)
+(defn walk [(dog :type Dog)] :returns String "walking")
 
 (walk (new Animal))   ; reported by lispish check
 ```
