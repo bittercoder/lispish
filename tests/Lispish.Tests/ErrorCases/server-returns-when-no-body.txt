@@ -1,0 +1,7 @@
+error: Bad clause
+  ┌─ server-returns-when-no-body.lsp:3:3
+  │
+3 │   (call :get n :returns Integer :when (> n 0)))
+  │   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ a call clause with :when needs a test and a body
+
+Write (call pattern state :returns type :when test body...).

@@ -126,21 +126,27 @@ internal static class TypeSyntax
     {
         const string Example = "Write the name of a server that defserver defines, as in (Pid counter).";
         if (rest is not [Symbol name]) throw Wrong(list, Example);
-        TypeExpr meant;
-        try
-        {
-            meant = naming.Named(name);
-        }
-        catch (EvalException)
-        {
-            throw Bad($"no server is named {name.Name}", name.Position, "no server has this name", Example);
-        }
+        var meant = Meant(name, naming)
+            ?? throw Bad($"no server is named {name.Name}", name.Position, "no server has this name", Example);
 
         // A name that nothing can tell of, as where the file that defines it is not read, says nothing of the pid. A
         // reader that looks no name up gives it back as it was written.
         return meant is ServerType || IsAsWritten(meant, name) ? new NamedType("Pid", meant)
             : meant.Equals(TypeExpr.Any) ? new NamedType("Pid")
             : throw Bad($"{name.Name} is not a server", name.Position, "this is not a server", Example);
+    }
+
+    // What a name means, or null where it means nothing.
+    private static TypeExpr? Meant(Symbol name, Naming naming)
+    {
+        try
+        {
+            return naming.Named(name);
+        }
+        catch (EvalException)
+        {
+            return null;
+        }
     }
 
     private static bool IsAsWritten(TypeExpr meant, Symbol name) =>

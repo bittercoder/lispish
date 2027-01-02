@@ -98,6 +98,48 @@ A request can carry a [channel](channels.md) for its answer. The sender takes th
 ;=> (1 2)
 ```
 
+## Typed replies
+
+`call` can return any value, so [strict mode](strict-mode.md) doesn't know what you get back. Write `:returns` and a
+type after the state name of a `call` clause:
+
+```lisp
+(defserver counter
+  (init [start] start)
+  (call :get n :returns Integer (reply n n))
+  (call (list :add k) n :returns Keyword (reply :ok (+ n k))))
+
+(defn-async next-count [(c :type (Pid counter))] :returns Integer
+  (+ 1 (await (call c :get))))
+
+(await (next-count (spawn counter 10)))
+;=> 11
+```
+
+Lispish compares the request with the patterns of the clauses. The request `:get` can only reach the first clause, so
+the reply is an `Integer`. If a request can reach several clauses, such as a request that is a variable, the reply is
+one of their types. Each of those clauses needs `:returns`.
+
+`(Pid counter)` is the type of a process that runs `counter`. `(spawn counter 10)` returns one, and so does
+`spawn-link`. A plain `Pid`, such as the one `whereis` returns, doesn't say which server it runs. Check it with
+`(expect (Pid counter) p)`.
+
+The server checks the value before it sends it. A value of another type is an error in the clause, so the server
+crashes and the caller gets an error:
+
+```lisp
+(defserver counter
+  (init [] "none")
+  (call :get n :returns Integer (reply n n)))
+
+(await (call (spawn counter) :get))
+;error> the server ended before it answered
+```
+
+You only need `:returns` where a caller uses the reply. `tell`, `info` and `terminate` clauses don't reply, so they
+don't take it. Define a server above the functions that name it in `(Pid counter)`. If you define it again in the
+REPL, pids of the old one are not pids of the new one.
+
 ## When it goes wrong
 
 A server crashes if a clause throws, or if no clause fits a call or a tell. A caller that's waiting then gets an error

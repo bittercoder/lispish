@@ -1,0 +1,7 @@
+error: Bad clause
+  ┌─ server-returns-after-when.lsp:3:3
+  │
+3 │   (call :get n :when (> n 0) :returns Integer (reply n n)))
+  │   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ write :returns before :when: (call pattern state :returns type :when test body...)
+
+Move :returns and its type in front of :when.

@@ -1,0 +1,15 @@
+error: Wrong type
+  ┌─ pid-of-earlier-server.lsp:4:23
+  │
+4 │ (expect (Pid counter) old)
+  │                       ^^^ this is a pid of an earlier defserver counter
+
+expect was told to expect:
+
+    (Pid counter)
+
+But it was given:
+
+    #<pid N>
+
+Give a value that fits, or expect another type.
