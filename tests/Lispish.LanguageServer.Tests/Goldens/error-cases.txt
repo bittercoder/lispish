@@ -2236,6 +2236,8 @@ both 1:12-1:13 error wrong-type: this is an Integer | Pass a value of type Strin
 both 1:15-1:16 error wrong-type: this is an Integer | Pass a value of type String in its place.
 == tests/Lispish.Tests/ErrorCases/show-svg-not-string.lsp
 both 1:11-1:12 error wrong-type: this is an Integer | Pass a value of type String in its place.
+== tests/Lispish.Tests/ErrorCases/sized-integer-list-overflow.lsp
+strict 1:7-1:12 hint strict: total returns (or Number nil), as worked out | Write it, so that it is checked and stays so.
 == tests/Lispish.Tests/ErrorCases/sized-integer-overflow.lsp
 strict 1:7-1:10 hint strict: add returns Number, as worked out | Write it, so that it is checked and stays so.
 == tests/Lispish.Tests/ErrorCases/stm-alter.lsp
