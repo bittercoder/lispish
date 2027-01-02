@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Runtime.CompilerServices;
 
 namespace Lispish;
 
@@ -37,12 +38,17 @@ public sealed partial class Evaluator
         };
     }
 
-    // False for a .NET list or array and true for a set, where it is not read by key as well; otherwise null.
-    private static bool? KeylessSet(Type type)
+    // Weak, so that it does not keep a program's type loaded.
+    private static readonly ConditionalWeakTable<Type, StrongBox<bool?>> Keyless = new();
+
+    // False for a .NET list or array and true for a set, where it is not read by key as well; otherwise null. Both get
+    // and the check of a call of it ask this.
+    private static bool? KeylessSet(Type type) => Keyless.GetValue(type, static type =>
     {
         var all = type.GetInterfaces().Prepend(type).ToList();
-        if (all.Any(t => t == typeof(IDictionary) || t.GetMethod("ContainsKey") is not null)) return null;
-        if (all.Contains(typeof(IList))) return false;
-        return TypeRules.Is(type, typeof(ISet<>)) ? true : null;
-    }
+        if (all.Any(t => t == typeof(IDictionary) || t.GetMethods().Any(m => m.Name == "ContainsKey"))) return new(null);
+        if (all.Contains(typeof(IList))) return new(false);
+        // A set need not be an ISet<>, as an IReadOnlySet<> is not.
+        return new(all.Any(t => t.GetMethods().Any(m => m.Name == "IsSubsetOf")) ? true : null);
+    }).Value;
 }
