@@ -26,7 +26,7 @@
 </div>
 <div class="honest">
 <div><h3>Use C# for work.</h3><p>If other people will maintain or extend it, write C#. It is a wonderful language and your colleagues will thank you.</p></div>
-<div><h3>Use Lispish for you.</h3><p>For the side project, the tool, the game, the experiment: nobody to impress and nobody to hand it to. Just the joy of it.</p></div>
+<div><h3>Use Lispish for your own projects.</h3><p>Lispish is a fun language for building that side project, tool or game you've been putting off. It runs on .NET, a runtime you may already know, so your project can run anywhere .NET does.</p></div>
 </div>
 
 Lispish runs on .NET 10 and .NET 11. You can use it from a REPL or write `.lsp` files. Most examples on
