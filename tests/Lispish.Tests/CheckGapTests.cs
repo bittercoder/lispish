@@ -53,4 +53,19 @@ public sealed class CheckGapTests
     [Fact]
     public void A_pattern_of_a_case_without_its_test_is_still_reported() => Assert.Contains("Case read as a type",
         Checked(("main.lsp", "(require \"shapes.lsp\" :refer (Circle))\n(match 5 (Circle s) s _ 0)"), ("shapes.lsp", Shapes)));
+
+    [Fact]
+    public void A_loaded_file_can_use_what_its_loader_defines_and_requires() => Assert.DoesNotContain("is not defined",
+        Checked(
+            ("main.lsp", "(require \"u.lsp\" :refer (helper))\n(def limit 3)\n(load \"other.lsp\")\n(show)"),
+            ("u.lsp", "(module u (export helper))\n(defn helper [] 1)"),
+            ("other.lsp", "(defn show [] :returns nil (println limit (helper) (show)))\n(println limit)")));
+
+    [Fact]
+    public void A_name_that_no_loader_has_is_still_reported() => Assert.Contains("'nowhere' is not defined",
+        Checked(("main.lsp", "(def limit 3)\n(load \"other.lsp\")"), ("other.lsp", "(println nowhere limit)")));
+
+    [Fact]
+    public void A_modules_private_name_is_not_within_reach_of_what_it_loads() => Assert.Contains("'secret' is not defined",
+        Checked(("m.lsp", "(module m (export))\n(defn secret [] 1)\n(load \"inner.lsp\")"), ("inner.lsp", "(println (secret))")));
 }
