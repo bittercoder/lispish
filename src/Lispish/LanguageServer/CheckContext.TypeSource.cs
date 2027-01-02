@@ -360,8 +360,7 @@ internal sealed partial class Server
             {
                 // A type brings no extension methods. What is not loaded here may be a namespace that the run loads.
                 if (DotNet.Children(space).Count > 0) imported.Add(space);
-                else if (!DotNet.TryFindType(space, out _) && !DotNet.TryFindType(space + "`1", out _)
-                                                         && !DotNet.TryFindType(space + "`2", out _)) return;
+                else if (!IsType(space)) return;
             }
 
             if (!imported.All(n => n == "System" || n.StartsWith("System.", StringComparison.Ordinal))) return;
@@ -404,13 +403,13 @@ internal sealed partial class Server
 
             for (var i = first; i < parts.Count && type is not null; i++)
             {
+                mayBeNil |= (symbol.Name[0] == '?' || parts[i - 1].Safe) && TypeSubstitution.WithoutNil(type) != type;
                 if (DotNet.ExactTypes(type) is not { } types)
                 {
                     type = i == parts.Count - 1 && arguments > 0 ? null : DotNet.FixedPropertyResult(type, parts[i].Text);
                     continue;
                 }
 
-                mayBeNil |= (symbol.Name[0] == '?' || parts[i - 1].Safe) && TypeSubstitution.WithoutNil(type) != type;
                 var count = i == parts.Count - 1 ? arguments : 0;
                 if (DotNet.Refuses(types, parts[i].Text, count, imports) is { } why)
                 {
@@ -423,6 +422,10 @@ internal sealed partial class Server
 
             return type is not null && mayBeNil ? TypeSubstitution.Union(type, TypeExpr.Nil) : type;
         }
+
+        // A generic type is imported by its name alone, which .NET has with its count of type arguments.
+        private static bool IsType(string name) =>
+            DotNet.TryFindType(name, out _) || DotNet.TryFindType(name + "`1", out _) || DotNet.TryFindType(name + "`2", out _);
 
         // What each (import name) names, wherever it is written.
         private static IEnumerable<string> ImportedAlone(SExprBase code)

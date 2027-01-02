@@ -191,9 +191,10 @@ internal sealed partial class Server
         // No comparison mixes a Decimal with a floating point number.
         private void JudgeDecimals(string name, List call)
         {
+            var equality = name is "=" or "/=" or "!=" or "not=";
             var pairs = name switch
             {
-                "=" or "/=" or "!=" or "not=" => ComparedPairs(name, call.Count),
+                _ when equality => ComparedPairs(name, call.Count),
                 "<" or "<=" or ">" or ">=" => ComparedPairs("<", call.Count),
                 // What max and min compare after the first two depends on the values.
                 "max" or "min" when call.Count == 3 => ComparedPairs("<", call.Count),
@@ -211,8 +212,7 @@ internal sealed partial class Server
                 var other = call[decimalAt == left ? right : left];
                 var message = $"{name} can't compare {Blame.ShownWithin(call[left], 60)}, a {first}, with "
                               + $"{Blame.ShownWithin(call[right], 60)}, a {second}";
-                Emit(new Diagnostic(name is "=" or "/=" or "!=" or "not="
-                    ? Evaluator.DifferentKindsTitle : "Values that cannot be compared")
+                Emit(new Diagnostic(equality ? Evaluator.DifferentKindsTitle : "Values that cannot be compared")
                 {
                     Primary = new Label(position, $"this is a {second}"),
                     Secondary = call[left].Position.IsKnown ? [new Label(call[left].Position, $"this is a {first}")] : [],
