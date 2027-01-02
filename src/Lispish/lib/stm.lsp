@@ -21,13 +21,16 @@
   (expect (Queue Any) (%empty-queue limit nil)))
 
 (defn %queue-of [witness &optional limit] :returns Any
-  (check-arg limit (or (nil? limit) (%count? limit)) "a whole number above 0, or nothing for no limit"
-             :hint "Give the most it should hold, as in (queue-of String 10), or leave it out.")
+  (unless (or (nil? limit) (%count? limit))
+    (raise-error (str "queue-of: the limit must be a whole number above 0, but was " (pr-str limit)) :title "Bad limit"
+                 :label "this queue cannot be made"
+                 :hint "Give the most it should hold, as in (queue-of String 10), or leave it out."))
   (%empty-queue limit witness))
 
 (defmacro queue-of [type & limit]
   "Makes a first-in, first-out queue that holds only values of the type. With a limit, put! waits while it holds that
   many."
+  (declare (shape (:type type) &optional limit (:example (queue-of String 10))))
   `(%queue-of (fn [(item# :type ~type)] nil) ~@limit))
 
 (defn queue?
@@ -41,13 +44,13 @@
   [queue item] :returns nil
   (check-arg queue (%queue? queue) "a queue, made by queue"
              :hint "Make one first, as in (def jobs (queue)), and pass that.")
-  (when (not (%queue-admits? queue item))
+  (when (not (expect Boolean (%queue-admits? queue item)))
     (raise-error (str "put!: this queue holds " (%queue-item-type queue) ", but was given " (pr-str item))
                  :title "Wrong item" :label "the queue does not take this"
                  :hint "Put a value of the queue's type, or make the queue for another type with queue-of."))
   (dosync
-    (let [items (%queue-items queue)
-          limit (%queue-limit queue)
+    (let [items (expect (TRef QueueState) (%queue-items queue))
+          limit (expect (or Integer nil) (%queue-limit queue))
           {:keys [front back n]} (expect QueueState @items)]
       (when (and (some? limit) (>= n limit))
         (retry))
@@ -57,11 +60,11 @@
 (defn take!
   "Removes the oldest item from the queue and returns it, waiting while the queue is empty. Call it inside dosync to make
   it one with other changes."
-  [queue]
+  [queue] :returns Any
   (check-arg queue (%queue? queue) "a queue, made by queue"
              :hint "Make one first, as in (def jobs (queue)), and pass that.")
   (dosync
-    (let [items (%queue-items queue)
+    (let [items (expect (TRef QueueState) (%queue-items queue))
           {:keys [front back n]} (expect QueueState @items)]
       (when (= n 0)
         (retry))
@@ -77,7 +80,7 @@
   [queue] :returns Integer
   (check-arg queue (%queue? queue) "a queue, made by queue"
              :hint "Make one first, as in (def jobs (queue)), and pass that.")
-  (:n (expect QueueState @(%queue-items queue))))
+  (:n (expect QueueState @(expect (TRef QueueState) (%queue-items queue)))))
 
 (defn semaphore
   "Makes a semaphore with that many permits, to limit how much runs at once."

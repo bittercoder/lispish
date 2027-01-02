@@ -69,11 +69,22 @@ internal sealed partial class Server
                     : FrameVerbNames.Named(head.Name, file.Requires,
                         name => server.Session is null ? null : Evaluator.LibraryNameIn(server.Session, name));
             _typeSource.QueueOf = call =>
-                call is { Count: 2 or 3, First: Symbol head } && GlobalName(head) is { } name
-                && server._crossFile.OriginOf(file, name) is { Name: "queue-of", File: { IsBuiltIn: true, ModuleName: "lispish.stm" } }
-                && _typeSource.ReadType(call[1], []) is { } item
-                    ? new NamedType(QueueValue.TypeName, item)
-                    : null;
+            {
+                if (call is not { Count: 2 or 3, First: Symbol head } || GlobalName(head) is not { } name
+                    || server._crossFile.OriginOf(file, name) is not
+                        { Name: "queue-of", File: { IsBuiltIn: true, ModuleName: "lispish.stm" } })
+                    return null;
+                try
+                {
+                    return new NamedType(QueueValue.TypeName,
+                        TypeSyntax.Read(call[1], Named(file, lists, unknown: true), ConstraintNamed));
+                }
+                catch (EvalException)
+                {
+                    // Said when the queue is made.
+                    return null;
+                }
+            };
             _typeSource.UnknownColumn = (message, at, label, hint, name, near, origin) => Emit(new Diagnostic("Unknown column")
             {
                 Primary = new Label(at, label),

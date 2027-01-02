@@ -17,6 +17,7 @@ type accepts. [Types on parameters](typed-parameters.md) explains where types go
 | `{:street String}`, `(Tuple A B)`, `(fn [A] B)` | A [shape](shapes.md), a fixed list, or a function |
 | `Pid`, `Ref`, `Atom`, `TRef`, `Agent`, `Chan` | A process's id, a reference, an atom, a tref, an agent or a channel |
 | `(Atom T)`, `(TRef T)` | An atom or a tref that [holds a `T`](#atoms-trefs-and-tasks) |
+| `stm/Queue`, `(stm/Queue T)` | A queue of `lispish.stm`, and one that [only holds a `T`](transaction-queues.md#typed-queues) |
 | `Task`, `(Task T)` | A .NET task, and one whose result is a `T` |
 | `Frame`, `GroupedFrame`, `Plan` | A [data frame](data-frames.md), its groups, or a lazy plan. See [column types](frames-types.md) |
 | `Any`, `Object` | Anything, or anything but `nil` |

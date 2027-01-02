@@ -1,0 +1,9 @@
+error: Unknown type
+  ┌─ stm-queue-of-type.lsp:2:15
+  │
+2 │ (stm/queue-of Strin)
+  │               ^^^^^ no type has this name
+
+Did you mean String?
+
+    (stm/queue-of String)
