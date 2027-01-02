@@ -67,6 +67,27 @@ public sealed class ServerReplyTypeTests
     [InlineData("(defserver other (init [] 0))\n(defn f [(c :type (Pid counter))] :returns nil nil)\n(defn g [] :returns nil (f (spawn other)))")]
     public void A_reply_or_a_pid_that_does_not_fit_is_reported(string source) => Assert.Single(Errors(Counter + source));
 
+    [Theory]
+    [InlineData("(defn-async f [(c :type (Pid counter))] :returns Any (await (call c :rest)))")]
+    [InlineData("(defn-async f [(c :type (Pid counter))] :returns Any (await (call c (list :add 1 2))))")]
+    [InlineData("(def c (spawn counter 10))\n(defn-async f [] :returns Any (await (call c \"get\")))")]
+    [InlineData("(defn f [(c :type (Pid counter))] :returns Any (-> c (call :rest)))")]
+    [InlineData("(defserver silent (init [] 0) (tell :get n (noreply n)))\n(defn f [] :returns Any (call (spawn silent) :get))")]
+    public void A_request_that_no_call_clause_takes_is_reported(string source) =>
+        Assert.EndsWith(" has no call clause for this", Assert.Single(Errors(Counter + source)).Message);
+
+    [Fact]
+    public void A_request_near_a_clause_pattern_names_it() =>
+        Assert.Contains("Did you mean :get?", Assert.Single(Errors(
+            Counter + "(defn f [(c :type (Pid counter))] :returns Any (call c :gett))")).Whole!.Hint);
+
+    [Theory]
+    [InlineData("(defn f [(c :type (Pid counter)) r] :returns Any (call c (expect Any r)))")]
+    [InlineData("(defn f [(c :type (Pid counter)) (n :type Integer)] :returns Any (call c (list :add n)))")]
+    [InlineData("(defn f [(c :type Pid)] :returns Any (call c :rest))")]
+    [InlineData("(defserver any (init [] 0) (call m n :when (= m :a) (reply m n)))\n(defn f [] :returns Any (call (spawn any) :b))")]
+    public void A_request_that_a_clause_may_take_is_not_reported(string source) => Assert.Empty(Errors(Counter + source));
+
     [Fact]
     public void A_reply_written_out_is_checked_against_the_clause() =>
         Assert.Single(Errors("(defserver s (init [] 0) (call :get n :returns Integer (reply \"five\" n)))"));

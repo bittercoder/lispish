@@ -1,0 +1,10 @@
+error: No clause fits
+  ┌─ cli-check-server-request-no-clause.lsp:6:27
+  │
+6 │   (println (await (call c :reset))))
+  │                           ^^^^^^ counter has no call clause for this
+
+call: counter has no call clause that takes :reset
+
+The call clauses take :get. Send one of those, or add a clause to counter for this one.
+Checked 1 file: 1 error.

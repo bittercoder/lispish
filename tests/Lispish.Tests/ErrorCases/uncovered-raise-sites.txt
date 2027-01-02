@@ -38,7 +38,7 @@ src/Lispish/Core.cs | throw new InvalidOperationException($"Core file {file.Name
 src/Lispish/Core.cs | throw new InvalidOperationException($"Core files need each other: {string.Join(", ", cycle)}")
 src/Lispish/Core.cs | throw new InvalidOperationException($"{name}: needs expects names of files")
 src/Lispish/DotNet.Binding.cs | throw Failed(name, e)
-src/Lispish/DotNet.Binding.cs | throw Failed(name, inner)
+src/Lispish/DotNet.Binding.cs | throw Failed(name, inner, asked?.Invoke(state))
 src/Lispish/DotNet.Binding.cs | throw UnknownMember(type, symbol.Name, true, default, $"{symbol.Package} has no public static member named {symbol.Name}")
 src/Lispish/DotNet.Binding.cs | throw new EvalException($"Cannot use {dotted} on {args[0].ToSyntax()}", default) #2
 src/Lispish/DotNet.Binding.cs | throw new EvalException($"{NameOf(type)} cannot be constructed", default)
@@ -121,9 +121,10 @@ src/Lispish/Evaluator.Calls.cs | throw PlaceIn(e, call, at)
 src/Lispish/Evaluator.Calls.cs | throw PlaceIn(e, call, at) #2
 src/Lispish/Evaluator.Calls.cs | throw Unexpected(e, ((Symbol)call.First).Name, at)
 src/Lispish/Evaluator.Calls.cs | throw Unexpected(e, builtin.Name, at)
-src/Lispish/Evaluator.Calls.cs | throw expanded is { } macro && _nestedExpansions > RunawayExpansions ? EndlessExpansion(macro.Name, macro.At)
+src/Lispish/Evaluator.Calls.cs | throw endless
 src/Lispish/Evaluator.Calls.cs | throw new EvalException("Numeric overflow", at, e)
 src/Lispish/Evaluator.Calls.cs | throw new EvalException("Numeric overflow", at, e) #2
+src/Lispish/Evaluator.Calls.cs | throw new EvalException("The code is nested too deeply", at)
 src/Lispish/Evaluator.Calls.cs | throw new EvalException($"Call depth exceeded {MaxCallDepth}", at)
 src/Lispish/Evaluator.ChannelBlocking.cs | throw EvalException.Blaming($"{name}: cannot block here, and {whyItWaits}", new Blame(0, name, "", NilValue.Instance) { Fault = ("Cannot block here", whyItWaits
 src/Lispish/Evaluator.ChannelBlocking.cs | throw new ProcessExit(ended)
@@ -209,6 +210,7 @@ src/Lispish/Evaluator.Lists.cs | throw new EvalException($"Reading a .NET collec
 src/Lispish/Evaluator.Lists.cs | throw new EvalException($"{name}: expected a list, got {value.ToSyntax()}", default)
 src/Lispish/Evaluator.LoadContext.cs | throw new EvalException( $"{what}: expected (:assembly-load-context kind), with a kind of :collectible or :default", option.Position)
 src/Lispish/Evaluator.Macros.cs | throw WithNamesHint(error, macro, call, env)
+src/Lispish/Evaluator.Macros.cs | throw endless
 src/Lispish/Evaluator.Macros.cs | throw new EvalException("Macro expansion does not end", code.Position)
 src/Lispish/Evaluator.Macros.cs | throw new EvalException("Macro expansion does not end", code.Position) #2
 src/Lispish/Evaluator.Macros.cs | throw new EvalException("Macro expansion does not end", code.Position) #3

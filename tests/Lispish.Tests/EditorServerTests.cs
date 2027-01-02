@@ -69,7 +69,7 @@ public sealed class EditorServerTests : IDisposable
             (def bytes (.GetBytes System.Text.Encoding:UTF8 "from the stream\n"))
             (.Write output bytes 0 (.Length bytes))
             (.Flush output)
-            """);
+            """, "from a child", "from the stream");
 
         Assert.Equal("-1\n", said);
         Assert.Contains("from a child", errors);
@@ -118,8 +118,9 @@ public sealed class EditorServerTests : IDisposable
 
     /// <summary>
     /// Runs a program under lispish dap to its end. Gives what was sent as output, and what reached standard error.
+    /// Waits until standard error contains each of <paramref name="awaitedErrors"/>.
     /// </summary>
-    private (string Said, string Errors) Debug(string source)
+    private (string Said, string Errors) Debug(string source, params string[] awaitedErrors)
     {
         var program = _folder.Write("main.lsp", source);
         using var adapter = new ServerProcess("dap");
@@ -140,7 +141,7 @@ public sealed class EditorServerTests : IDisposable
         adapter.Until(m => (int?)m["request_seq"] == 4);
 
         Assert.Equal(0, adapter.ExitCode());
-        return (said.ToString().ReplaceLineEndings("\n"), string.Join('\n', adapter.Errors));
+        return (said.ToString().ReplaceLineEndings("\n"), adapter.Errors(awaitedErrors));
     }
 
     private sealed class ServerProcess : IDisposable
@@ -149,7 +150,18 @@ public sealed class EditorServerTests : IDisposable
         private readonly JsonRpc _rpc;
         private readonly ConcurrentQueue<string> _errors = new();
 
-        public IEnumerable<string> Errors => _errors;
+        // Standard error is read on another thread, which can lag behind the server's exit. Waiting for the end of the
+        // stream would not work, because a process that the server started may still hold it.
+        public string Errors(params string[] awaited)
+        {
+            var errors = "";
+            SpinWait.SpinUntil(() =>
+            {
+                errors = string.Join('\n', _errors);
+                return awaited.All(errors.Contains);
+            }, TimeSpan.FromSeconds(30));
+            return errors;
+        }
 
         /// <summary>Stops reading what the server writes, as a client that has gone does.</summary>
         public void StopReading() => _process.StandardOutput.Close();

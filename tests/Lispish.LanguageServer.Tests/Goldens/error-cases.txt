@@ -292,6 +292,9 @@ strict 4:7-4:8 hint strict: f returns String, as worked out | Write it, so that 
 both 4:32-4:52 error wrong-type: this is (or a/Order b/Order) | Give s a value that fits, or change the declared type.
 == tests/Lispish.Tests/ErrorCases/cli-check-server-reply-untyped.lsp
 both 8:9-8:30 error strict: the type of (await (call c :get)) is unknown until it runs | Write :returns and a type after the state name of the counter clause that takes :get.
+== tests/Lispish.Tests/ErrorCases/cli-check-server-request-no-clause.lsp
+strict 5:13-5:17 hint strict: show returns nil, as worked out | Write it, so that it is checked and stays so.
+both 6:27-6:33 error wrong-type: counter has no call clause for this | The call clauses take :get. Send one of those, or add a clause to counter for this one.
 == tests/Lispish.Tests/ErrorCases/cli-check-shape-key-differs.lsp
 strict 3:7-3:12 hint strict: greet returns Person, as worked out | Write it, so that it is checked and stays so.
 strict 4:7-4:11 hint strict: load returns Person, as worked out | Write it, so that it is checked and stays so.
@@ -1840,6 +1843,7 @@ both 3:3-3:47 warning bad-form: a call clause with :when needs a test and a body
 both 1:38-1:51 warning bad-form: a tell clause has no caller to reply to | Give (noreply state), or (stop-server reason state).
 == tests/Lispish.Tests/ErrorCases/server-unknown-msg.lsp
 strict 3:13-3:16 hint strict: go- returns nil, as worked out | Write it, so that it is checked and stays so.
+both 3:44-3:49 error wrong-type: counter has no call clause for this | Did you mean :get? The call clauses take :get. Send one of those, or add a clause to counter for this one.
 == tests/Lispish.Tests/ErrorCases/server-used-as-type.lsp
 strict 2:7-2:12 error strict: what total returns is unknown | Write :returns and a type after its parameters.
 == tests/Lispish.Tests/ErrorCases/set-parameter-wrong-type.lsp

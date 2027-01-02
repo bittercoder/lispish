@@ -20,6 +20,18 @@ public class JsonFieldTests
         return evaluator.EvalAll(Setup + source).ToSyntax();
     }
 
+    // A host or an editor has many evaluators in one process, which may each have a union of the same name.
+    [Fact]
+    public void AnUnknownCase_ListsTheCasesOfTheUnionThatTheCallNames()
+    {
+        using var other = new Evaluator();
+        other.EvalAll("(defunion shape (blob) (blot))");
+        var error = Assert.Throws<EvalException>(() => Eval(
+            """(System.Text.Json.JsonSerializer:Deserialize<shape> "{\"$type\":\"blob\"}")"""));
+        Assert.Equal("The cases of shape are \"circle\" and \"dot\". Write one of them as the value of \"$type\".",
+            error.Diagnostic!.Hint);
+    }
+
     [Theory]
     [InlineData("x", "1")]
     [InlineData("x", "\"a\"")]
