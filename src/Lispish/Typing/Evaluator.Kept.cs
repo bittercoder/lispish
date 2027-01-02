@@ -285,7 +285,8 @@ public sealed partial class Evaluator
 
     // The scope is kept only for a test, as it holds on to all that is bound where the type is declared.
     private KeptType Keeping(TypeExpr type, DeclaredParameter declared, Environment scope) =>
-        new(type, RunsNoTest(NilValue.Instance, type) ? _global : scope, declared.Name, declared.At);
+        new(type, RunsNoTest(NilValue.Instance, type) && !CallSignature.IsTested(type) ? _global : scope,
+            declared.Name, declared.At);
 
     // Apart, as what the test reads is allocated on entry to the method that declares it.
     private bool ClaimNew(SExprBase cell, TypeExpr item, DeclaredParameter declared, Environment scope, SourcePosition at)

@@ -28,6 +28,10 @@ internal sealed class Contract(
     // What the function was held to before it arrived here.
     public Contract? Earlier => earlier;
 
+    // The same check, made after other ones.
+    public Contract After(Contract? earlier) =>
+        new(evaluator, type, holder, declared, scope, original, callee, earlier) { Written = Written };
+
     // Where the function was passed in, if that was written.
     public SourcePosition Written { get; set; }
 
@@ -69,6 +73,27 @@ public sealed partial class Evaluator
         _ => null
     };
 
+    // What tells one way that a function is held from another, which is empty for one that is not. A where test reads
+    // where its type was declared, so the first such scope is given too, and any others count by their identity.
+    internal static string HeldKey(SExprBase value, out Environment? scope)
+    {
+        scope = null;
+        var key = "";
+        for (var held = HeldOf(value); held is not null; held = held.Earlier)
+        {
+            var other = 0;
+            if (CallSignature.IsTested(held.Type))
+            {
+                if (scope is null) scope = held.Scope;
+                else other = System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(held.Scope);
+            }
+
+            key += $"{held.Type}\n{other}\n";
+        }
+
+        return key;
+    }
+
     // The function itself, whatever it has been held to.
     internal static SExprBase Unheld(SExprBase value) => HeldOf(value)?.Original ?? value;
 
@@ -80,11 +105,16 @@ public sealed partial class Evaluator
             return value;
 
         // One that already has the type is not held to it again, so that recursion does not add up.
-        var tested = HasTest(type);
+        var tested = CallSignature.IsTested(type);
         var earlier = HeldOf(value);
         for (var other = earlier; other is not null; other = other.Earlier)
             if (other.Type.Equals(type) && (!tested || ReferenceEquals(other.Scope, scope)))
-                return value;
+            {
+                if (ReferenceEquals(other, earlier)) return value;
+                // What the caller knows is checked last, as a result that was converted since may no longer be one.
+                earlier = Without(earlier!, other);
+                break;
+            }
 
         // A keyword, map, set or vector has nowhere to keep the type, so it becomes a function that looks up as it does.
         var original = earlier?.Original ?? value;
@@ -100,6 +130,10 @@ public sealed partial class Evaluator
             _ => value
         };
     }
+
+    private static Contract? Without(Contract from, Contract dropped) => ReferenceEquals(from, dropped)
+        ? from.Earlier
+        : from.After(Without(from.Earlier!, dropped));
 
     private BuiltinFunction LookupFunction(SExprBase lookup) =>
         // A collection is not written out, as that would be done each time that one is passed.
@@ -147,16 +181,12 @@ public sealed partial class Evaluator
         return !DeclaresTheSame(type, value);
     }
 
-    private static bool HasTest(FunctionType type) => CallSignature.IsTested(type.Result)
-        || type.Rest is { } rest && CallSignature.IsTested(rest)
-        || type.Keys is { } keys && keys.Entries.Any(e => CallSignature.IsTested(e.Type)) || type.Parameters.Any(CallSignature.IsTested);
-
     // Whether the function declares the very types that it would be held to, and so checks them itself.
     private static bool DeclaresTheSame(FunctionType type, SExprBase value)
     {
         if (value is not ClosureValue { IsVariadic: false, OptionalCount: 0, KeyCount: 0, Rules: null } closure
             || type.Rest is not null || type.Keys is not null || closure.Parameters.Length != type.Parameters.Count
-            || HasTest(type))
+            || CallSignature.IsTested(type))
             return false;
 
         for (var i = 0; i < type.Parameters.Count; i++)
@@ -174,8 +204,8 @@ public sealed partial class Evaluator
         for (var contract = held; contract is not null; contract = contract.Earlier)
         {
             var type = contract.Type;
-            var count = type.Parameters.Count;
-            if (bound.Length < count || type.Rest is null && type.Keys is null && bound.Length > count)
+            var (count, atMost) = HeldCounts(type);
+            if (bound.Length < count || bound.Length > atMost)
                 throw WrongHeldCount(contract, bound.Length, at);
 
             var checkedTo = type.Rest is null ? count : bound.Length;
@@ -196,8 +226,13 @@ public sealed partial class Evaluator
 
         void Admit1(Contract contract, DeclaredParameter declared, int i, string place)
         {
-            if (!TryAdmit(contract.Holder, declared, bound[i], contract.Scope, at, out var converted))
-                throw WrongHeldArgument(contract, declared, place, bound[i], ExpressionAt(call, args.Length, i), at);
+            if (!TryAdmit(contract.Holder, declared, bound[i], contract.Scope, at, out var converted, converts: true,
+                    out var tried))
+            {
+                var written = ExpressionAt(call, args.Length, i);
+                throw Unconverted(contract.Holder, declared.Name, declared, bound[i], tried, written, at)
+                    ?? WrongHeldArgument(contract, declared, place, AsChecked(bound[i], tried), written, at);
+            }
             if (ReferenceEquals(converted, bound[i])) return;
             if (ReferenceEquals(bound, args)) bound = [.. args];
             bound[i] = converted;
@@ -215,6 +250,10 @@ public sealed partial class Evaluator
             if (args[i] is KeywordValue keyword && type.Keys!.Entries.FirstOrDefault(e => e.Key == keyword.Name) is { } entry)
                 yield return ($":{keyword.Name}", entry.Type, args[i + 1]);
     }
+
+    // How many arguments a fn type takes.
+    internal static (int Least, int Most) HeldCounts(FunctionType type) =>
+        (type.Parameters.Count, type.Rest is null && type.Keys is null ? type.Parameters.Count : int.MaxValue);
 
     // Where the pairs of a keyword and its value start, which the values of other parameters may come before.
     private static int FirstKey(FunctionType type, SExprBase[] args)
@@ -256,8 +295,9 @@ public sealed partial class Evaluator
 
     private SExprBase CheckHeldValue(Contract held, DeclaredParameter result, SExprBase value, SourcePosition at)
     {
-        if (!TryAdmit(held.Holder, result, value, held.Scope, at, out var bound))
-            throw WrongHeldResult(held, result, value, at);
+        if (!TryAdmit(held.Holder, result, value, held.Scope, at, out var bound, converts: true, out var tried))
+            throw Unconverted(held.Holder, $"the result of {held.Subject}", result, value, tried, null, AtFault(held, at))
+                ?? WrongHeldResult(held, result, AsChecked(value, tried), at);
         return bound;
     }
 
@@ -323,8 +363,7 @@ public sealed partial class Evaluator
 
     private static EvalException WrongHeldCount(Contract held, int count, SourcePosition at)
     {
-        var takes = held.Type.Parameters.Count;
-        var most = held.Type.Rest is null && held.Type.Keys is null ? takes : int.MaxValue;
+        var (takes, most) = HeldCounts(held.Type);
         var wanted = CountOfArguments(ArgumentRange(takes, most));
         return new EvalException(
             $"{held.Holder}: {held.Subject} takes {wanted}, but was called with {count}", at)

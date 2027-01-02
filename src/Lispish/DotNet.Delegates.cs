@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Linq.Expressions;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 
 namespace Lispish;
 
@@ -21,7 +22,7 @@ internal static partial class DotNet
     {
         converted = default;
         if (!CanBeDelegate(function, target, out var cost)) return false;
-        converted = new(DelegateFor(function, target), cost);
+        converted = new(DelegateFor(function, target, Evaluator.HeldKey(function, out var scope), scope), cost);
         return true;
     }
 
@@ -69,17 +70,28 @@ internal static partial class DotNet
     private static bool IsComparison(Type type) =>
         type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Comparison<>);
 
-    private static Delegate DelegateFor(SExprBase function, Type type)
+    // The delegates of one function, by delegate type and what it is held to. Those held to a where test are kept no longer
+    // than the scope that the test reads.
+    private sealed class Delegates
+    {
+        public readonly Dictionary<(Type, string?), Delegate> Always = new();
+        public readonly ConditionalWeakTable<Environment, Dictionary<(Type, string?), Delegate>> Tested = new();
+    }
+
+    // The delegate of an event handler has no held key, so that remove! finds it however the function is held by then.
+    private static Delegate DelegateFor(SExprBase function, Type type, string? held, Environment? scope = null)
     {
         var evaluator = Evaluator.Current
             ?? throw new EvalException("A delegate can only be made while code is being evaluated", default);
 
-        // One delegate per function and delegate type, so that an event can be unsubscribed from with the same
-        // function. It calls into its evaluator, and a function for a .NET method is shared by them all.
-        var made = PerEvaluator<SExprBase, Dictionary<Type, Delegate>>.GetOrAdd(Evaluator.Unheld(function), evaluator, static _ => new());
+        // One delegate per function, delegate type and what the function is held to, as each has its own checks. It calls
+        // into its evaluator, and a function for a .NET method is shared by them all.
+        var made = PerEvaluator<SExprBase, Delegates>.GetOrAdd(Evaluator.Unheld(function), evaluator, static _ => new());
         lock (made)
         {
-            if (!made.TryGetValue(type, out var existing)) made[type] = existing = MakeDelegate(evaluator, function, type);
+            var kept = scope is null ? made.Always : made.Tested.GetValue(scope, static _ => new());
+            if (!kept.TryGetValue((type, held), out var existing))
+                kept[(type, held)] = existing = MakeDelegate(evaluator, function, type);
             return existing;
         }
     }

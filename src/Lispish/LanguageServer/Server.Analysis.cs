@@ -660,6 +660,15 @@ internal sealed partial class Server
                 continue;
             }
 
+            // Before the names that are let be, which take -> and a record's name inside another.
+            if (!opaque.Holds(use.Range) && !known.Contains(name) && Session?.TryLookup(name, out _) != true
+                && RecordMeant(file, name) is { } record)
+            {
+                add(use.Range, $"'{name}' is not defined", Warning, "undefined-symbol",
+                    advice: new Advice($"A record's constructor is its name, as in ({record} ...).", (_, _) => []));
+                continue;
+            }
+
             if (known.Contains(name) || Session?.TryLookup(name, out _) == true || ClauseWords.Contains(name) || GlobalNames.Contains(Evaluator.Unprefixed(name))
                 || usesWebHost && WebHost.Names.Contains(name) || IsNotPlain(name) || typeNames.Any(name.Contains)) continue;
             if (opaque.Holds(use.Range)) continue;
@@ -671,6 +680,18 @@ internal sealed partial class Server
             add(use.Range, $"'{name}' is not defined", Warning, "undefined-symbol",
                 advice: AdviseName(file, name, use.Range, syntax, resolver, known));
         }
+    }
+
+    // The record that ->name or map->name is written for, as Clojure names its constructors, or null.
+    private string? RecordMeant(FileInfo file, string name)
+    {
+        var record = name.StartsWith("->", StringComparison.Ordinal) ? name[2..]
+            : name.StartsWith("map->", StringComparison.Ordinal) ? name[5..]
+            : "";
+        if (record.Length == 0) return null;
+        var origin = _crossFile.OriginOf(file, record);
+        var (defining, own) = origin is { } found ? (found.File, found.Name) : (file, record);
+        return defining.Named(own).Any(d => d.Form == "defrecord") ? record : null;
     }
 
     // A union, an enum, an interface, an exception or a class, none of which holds a value by its name.

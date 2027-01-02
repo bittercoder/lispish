@@ -63,6 +63,73 @@ public sealed class HeldFunctionTests
     [InlineData("(defn two [(g :type (fn [Integer] Any))] :returns Any (g 1))\n(two (fn [x] (if (matches? Integer x) (recur \"b\") x)))", "\"b\"")]
     public void What_does_as_its_type_says_runs(string source, string result) => Assert.Equal(result, Run(source));
 
+    [Theory]
+    [InlineData("(defn two [(g :type (fn [Double] Any))] :returns Any (g 1))\n(two (fn [x] x))", "1.0")]
+    [InlineData("(defn two [(g :type (fn [] Double))] :returns Any (g))\n(two (fn [] 1))", "1.0")]
+    [InlineData("(defn two [(g :type (fn [& Double] Any))] :returns Any (g 1 2))\n(two +)", "3.0")]
+    [InlineData("(defn two [(g :type (fn [&key {:n Double}] Any))] :returns Any (g :n 1))\n(two (fn [&key n] n))", "1.0")]
+    [InlineData("(defn two [(g :type (fn [] Double))] :returns Any (g))\n(defn one-too [] 1)\n(two (fn [] (one-too)))", "1.0")]
+    [InlineData("(defn two [(g :type (fn [Integer] Double))] :returns Any (first (map g [1])))\n(two (fn [x] x))", "1.0")]
+    // Converted for one type, then for the other, on the way in and on the way out.
+    [InlineData("(defn narrow [(g :type (fn [Double] Any))] :returns Any (g 1))\n(defn wide [(g :type (fn [Any] Integer))] :returns Any (narrow g))\n(wide (fn [x] 2))", "2")]
+    [InlineData("(def (f :type (fn [Integer] Double)) inc)\n(f 1)", "2.0")]
+    public void A_held_function_converts_as_a_declared_one_does(string source, string result) =>
+        Assert.Equal(result, Run(source));
+
+    [Theory]
+    [InlineData("(defn two [(g :type (fn [Double] Any))] :returns Any (g 9007199254740993))\n(two (fn [x] x))",
+        "two: argument 1 of g must be Double, but 9007199254740993 has no exact Double")]
+    [InlineData("(defn two [(g :type (fn [] Double))] :returns Any (g))\n(two (fn [] 9007199254740993))",
+        "two: the result of g must be Double, but 9007199254740993 has no exact Double")]
+    public void A_held_function_says_why_it_could_not_convert(string source, string said) =>
+        Assert.Contains(said, Fails(source));
+
+    // A delegate made for a function before it was held must not stand in for the held one.
+    [Fact]
+    public void A_held_function_keeps_its_checks_as_a_delegate() => Assert.Contains("g must give an Integer", Fails("""
+        (defn via [g] (System.Linq.Enumerable:ToList (System.Linq.Enumerable:Select [1] g)))
+        (defn held [(g :type (fn [Integer] Integer))] :returns Any (via g))
+        (via name-of)
+        (held name-of)
+        """));
+
+    [Fact]
+    public void A_function_that_was_held_first_is_not_checked_when_it_is_passed_as_it_is() => Assert.Equal("1", Run("""
+        (defn via [g] :returns Any (count (System.Linq.Enumerable:ToList (System.Linq.Enumerable:Select [1] g))))
+        (defn held [(g :type (fn [Integer] Integer))] :returns Any (try (via g) (catch System.Exception e 0)))
+        (held name-of)
+        (via name-of)
+        """));
+
+    // A handler was added while held, which is no reason to check what is passed as it is.
+    [Fact]
+    public void An_event_handler_and_an_argument_do_not_share_a_delegate() => Assert.Equal("1", Run("""
+        (defclass door (event Opened System.Func<System.Int64,System.Object>))
+        (def d (new door))
+        (defn held [(g :type (fn [Integer] Integer))] :returns Any (add! (.Opened d) g))
+        (held name-of)
+        (count (System.Linq.Enumerable:ToList (System.Linq.Enumerable:Select [1] name-of)))
+        """));
+
+    [Fact]
+    public void A_type_held_again_is_checked_last() => Assert.Contains("must give an Integer", Fails("""
+        (defn third [(g :type (fn [] Integer))] :returns Any (g))
+        (defn second [(g :type (fn [] Double))] :returns Any (third g))
+        (defn first-one [(g :type (fn [] Integer))] :returns Any (second g))
+        (first-one (fn [] 1))
+        """));
+
+    // The where test of a fn type that something keeps reads the names where it was declared.
+    [Fact]
+    public void A_kept_fn_type_keeps_the_scope_of_its_test() => Assert.Contains("big", Fails("""
+        (defn make [(low :type Integer)] :returns Any
+          (let [a (expect (Atom (fn [Integer] (where Integer (fn [n] (> n low)) "big"))) (atom inc))]
+            (reset! a (fn [x] x))
+            (@a 5)
+            (@a 0)))
+        (make 0)
+        """));
+
     private const string More = """
         (defrecord thing [])
         (defprotocol shown (label [x]))

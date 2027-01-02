@@ -446,6 +446,8 @@ internal sealed partial class Server
         {
             FunctionType => false,
             NamedType { Name: "Function" } => false,
+            // The checker reads a class of the file's as Any, which :exact or :derived on it asks nothing more of.
+            BoundedType bounded when ClassConstraints.ModeOf(bounded) is not null && bounded.Type.Equals(TypeExpr.Any) => false,
             // (or Object nil) is every value there is.
             UnionType union when union.Choices.Contains(TypeExpr.Nil)
                                  && union.Choices.Any(c => c is NamedType { Name: "Object" }) => false,

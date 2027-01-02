@@ -28,6 +28,8 @@ strict 1:7-1:10 hint strict: add returns Number, as worked out | Write it, so th
 strict 1:20-1:21 error strict: the type of a is unknown until it runs | Declare what a takes, or check it with expect or matches? before the call.
 strict 1:22-1:23 error strict: the type of b is unknown until it runs | Declare what b takes, or check it with expect or matches? before the call.
 both 2:1-2:12 warning wrong-arity: The function add takes 2 arguments but is given 3
+== tests/Lispish.Tests/ErrorCases/arity-higher.lsp
+both 1:15-1:27 error wrong-type: this is called with 1 argument | Give map a function that takes 1 argument, or change its parameters.
 == tests/Lispish.Tests/ErrorCases/arity-record.lsp
 both 2:1-2:14 warning wrong-arity: The record book takes 2 arguments but is given 1
 == tests/Lispish.Tests/ErrorCases/arity-special-quote.lsp
@@ -206,6 +208,8 @@ both 1:10-1:15 warning undefined-symbol: 'Total' is not defined
 both 5:6-5:8 warning bad-form: (sq s) binds the whole value to s, as sq? is not in scope | Export sq? from shapes, and name it in :refer if the require has one.
 == tests/Lispish.Tests/ErrorCases/cli-check-cast-to-union/main.lsp
 both 3:32-3:37 error unknown-type: Shape is a union | To fail for a value that is not one, write (expect Shape value).
+== tests/Lispish.Tests/ErrorCases/cli-check-class-new-through-name.lsp
+both 5:7-5:10 error wrong-type: this is an Animal | Give dog a value that fits, or change the declared type.
 == tests/Lispish.Tests/ErrorCases/cli-check-decimal-double/main.lsp
 both 2:12-2:17 error wrong-type: this is a Double | Convert one first, with (double x) or (decimal x).
 == tests/Lispish.Tests/ErrorCases/cli-check-definterface-member/main.lsp
@@ -247,6 +251,8 @@ both 2:8-2:14 error wrong-type: this is (List Integer) | To read an item by its 
 both 2:10-2:15 error wrong-type: this is a String | Give argument 1 a value that fits, or change its declared type.
 == tests/Lispish.Tests/ErrorCases/cli-check-held-function-count.lsp
 both 2:4-2:9 error arity: 2 arguments given | Call price with 1 argument, or change its declared type.
+== tests/Lispish.Tests/ErrorCases/cli-check-held-function-passed-count.lsp
+both 2:15-2:20 error wrong-type: this is called with 1 argument | Give map a function that takes 1 argument, or change the type of price.
 == tests/Lispish.Tests/ErrorCases/cli-check-import-vector.lsp
 both 1:9-1:34 warning bad-form: import takes no vector | Write the type and its name without the square brackets:\n    (import System.Array :as Arrays)
 == tests/Lispish.Tests/ErrorCases/cli-check-inherited-result.lsp
@@ -334,14 +340,22 @@ strict 1:7-1:12 hint strict: label returns String, as worked out | Write it, so 
 both 4:17-4:40 error wrong-type: this is (or Number nil) | Give text a value that fits, or change the declared type.
 == tests/Lispish.Tests/ErrorCases/cli-check-one-file-typed-shape/main.lsp
 both 2:56-2:57 error wrong-type: this is an Integer
+== tests/Lispish.Tests/ErrorCases/cli-check-passed-fn-count.lsp
+both 1:13-1:25 error wrong-type: this is called with 1 argument | Give map a function that takes 1 argument, or change its parameters.
+== tests/Lispish.Tests/ErrorCases/cli-check-passed-function-count.lsp
+both 2:13-2:16 error wrong-type: this is called with 1 argument | Give map a function that takes 1 argument, or change the parameters of add.
 == tests/Lispish.Tests/ErrorCases/cli-check-pid-of-unknown-server.lsp
 both 5:48-5:49 error wrong-type: which server c runs is unknown until it runs | Check it with (expect (Pid counter) c), or declare it as (Pid counter) where it comes from.
 == tests/Lispish.Tests/ErrorCases/cli-check-queue-wrong-item.lsp
 both 4:17-4:18 error wrong-type: this is an Integer | Put a value that the queue holds, or make the queue for another type with queue-of.
+== tests/Lispish.Tests/ErrorCases/cli-check-record-arrow-constructor.lsp
+both 2:11-2:16 warning undefined-symbol: '->Cup' is not defined | A record's constructor is its name, as in (Cup ...).
 == tests/Lispish.Tests/ErrorCases/cli-check-record-in-a-vector/a.lsp
 strict 3:7-3:11 hint strict: ship returns (Vector Order), as worked out | Write it, so that it is checked and stays so.
 == tests/Lispish.Tests/ErrorCases/cli-check-record-in-a-vector/main.lsp
 both 3:10-3:23 error wrong-type: this is a b/Order | Give item 1 of os a value that fits, or change the declared type.
+== tests/Lispish.Tests/ErrorCases/cli-check-record-new.lsp
+both 2:15-2:18 error unknown-type: Cup is a record | Leave out new, as in (Cup ...).
 == tests/Lispish.Tests/ErrorCases/cli-check-record-of-another-module/a.lsp
 strict 3:7-3:11 hint strict: ship returns Order, as worked out | Write it, so that it is checked and stays so.
 == tests/Lispish.Tests/ErrorCases/cli-check-record-of-another-module/main.lsp
@@ -1292,6 +1306,8 @@ both 1:15-1:35 error wrong-type: this is (List String) | To read an item by its 
 strict 1:7-1:17 error strict: what set-volume returns is unknown | Write :returns and a type after its parameters.
 == tests/Lispish.Tests/ErrorCases/good-shape.lsp
 strict 1:7-1:11 hint strict: area returns Integer, as worked out | Write it, so that it is checked and stays so.
+== tests/Lispish.Tests/ErrorCases/held-function-argument-inexact.lsp
+both 2:6-2:22 error wrong-type: 9007199254740993 has no exact Double | To round it to the nearest Double, write (double 9007199254740993).
 == tests/Lispish.Tests/ErrorCases/held-function-argument.lsp
 both 2:9-2:12 error wrong-type: this is a String | Give argument 1 a value that fits, or change its declared type.
 == tests/Lispish.Tests/ErrorCases/held-function-arity.lsp
