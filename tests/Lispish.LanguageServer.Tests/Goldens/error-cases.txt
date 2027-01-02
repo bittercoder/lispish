@@ -2056,6 +2056,13 @@ both 1:1-1:15 warning bad-form: this is not a name and then a type | Write a nam
 both 1:1-1:23 warning bad-form: this is not a name and then a type | Write a name and then the type, as in (deftype Port (Integer :min 1 :max 65535)).
 == tests/Lispish.Tests/ErrorCases/types-deftype-private-generic.lsp
 both 1:10-1:17 warning bad-form: a private type is a plain name for a type | Leave out % from the name, or :distinct and the type variables.
+== tests/Lispish.Tests/ErrorCases/types-dictionary-one-type.lsp
+both 1:19-1:45 warning bad-form: this is not a type | MutableDictionary takes a key type and a value type, as in (MutableDictionary Keyword String).
+== tests/Lispish.Tests/ErrorCases/types-dictionary-put.lsp
+both 2:22-2:28 error wrong-type: this is a String | Give value a value that fits, or change its declared type.
+== tests/Lispish.Tests/ErrorCases/types-dictionary-wrong-value.lsp
+strict 1:7-1:8 hint strict: f returns Integer, as worked out | Write it, so that it is checked and stays so.
+both 3:23-3:28 error wrong-type: this is a String | Give a value that fits, or change the declared type.
 == tests/Lispish.Tests/ErrorCases/types-distinct-builtin.lsp
 both 1:10-1:16 warning bad-form: a type has this name already | Give the distinct type a name of its own.
 both 1:10-1:16 warning shadowed-type: 'String' hides the built-in type String here; lispish/String is still the built-in one
@@ -2137,7 +2144,7 @@ both 1:14-1:27 warning bad-form: this has no :type | Write it as (name :type Str
 strict 1:7-1:12 error strict: what greet returns is unknown | Write :returns and a type after its parameters.
 both 1:26-1:39 error unknown-type: no type has this name | Write a built-in type such as String or Integer, the name of a record, or a .NET type in full.
 == tests/Lispish.Tests/ErrorCases/types-unknown-operator.lsp
-both 1:27-1:29 warning bad-form: this is not a type operator | A type in brackets starts with one of or, and, one-of, suggest, where, Integer, Number, String, List, Vector and 19 more.
+both 1:27-1:29 warning bad-form: this is not a type operator | A type in brackets starts with one of or, and, one-of, suggest, where, Integer, Number, String, List, Vector and 20 more.
 == tests/Lispish.Tests/ErrorCases/types-unknown-type.lsp
 strict 1:7-1:12 error strict: what greet returns is unknown | Write :returns and a type after its parameters.
 both 1:26-1:31 error unknown-type: no type has this name | Did you mean String?

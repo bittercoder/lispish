@@ -235,7 +235,7 @@ internal static class TypePlace
             "fn" => before == 1 ? Part.Type : Part.Other,
             "where" => before == 0 ? Part.Type : Part.Other,
             "List" or "Vector" or "Set" or "LazySeq" or "Array" or "Seq" => before == 0 ? Part.Type : Part.Bounds,
-            "Map" => before < 2 ? Part.Type : Part.Bounds,
+            "Map" or DictionaryTypes.Name => before < 2 ? Part.Type : Part.Bounds,
             // Another type may be narrowed by a constraint of the program's own.
             _ when head.Length > 0 && (char.IsUpper(head[0]) || head.Contains('.')) => Part.Bounds,
             _ => Part.Other

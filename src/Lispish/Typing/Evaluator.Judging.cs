@@ -250,6 +250,14 @@ public sealed partial class Evaluator
                 declaredAs, isLanguage, judgements) is { } written0)
             yield return written0;
 
+        if (signature.Name is "put!" && call.Count == 4 && declaredAs(call[1]) is { } dictionary
+            && DictionaryTypes.Of(dictionary.Type) is var (key, value))
+            foreach (var (name, wanted, argument) in new[] { ("key", key, call[2]), ("value", value, call[3]) })
+                if (!wanted.Equals(TypeExpr.Any) && !Unify.HasVariables(wanted)
+                    && Unfit(signature.Name, new DeclaredParameter(name, wanted, wanted.ToString(), dictionary.At), argument,
+                        call, declaredAs, isLanguage, judgements) is { } refused)
+                    yield return refused;
+
         foreach (var (name, written, argument) in Placed(signature, call))
         {
             var declared = new DeclaredParameter(name, written, written.ToString(), default) { BuiltIn = builtIn };

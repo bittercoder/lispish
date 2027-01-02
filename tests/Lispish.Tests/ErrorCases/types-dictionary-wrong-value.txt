@@ -1,0 +1,18 @@
+error: Wrong type
+  ┌─ types-dictionary-wrong-value.lsp:3:4
+  │
+1 │ (defn f [(d :type (MutableDictionary String Integer))]
+  │                   ---------------------------------- d is declared here
+  ⋮
+3 │ (f (mutable-dict ("a" "ten")))
+  │    ^^^^^^^^^^^^^^^^^^^^^^^^^^ the value at "a" of d is a String
+
+f expects the value at "a" of d to be:
+
+    Integer
+
+But it was given:
+
+    "ten"
+
+Give a value that fits, or change the declared type.

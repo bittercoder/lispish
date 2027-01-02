@@ -192,7 +192,7 @@ internal static class Remembered
         TypeVariable => true,
         _ when TypeArguments.SumOf(type) is { } use => TypeArguments.Keeps(use.Definition, use.Arguments, passes),
         // What a cell holds changes.
-        NamedType { Name: "Atom" or "TRef", Arguments.Count: > 0 } => false,
+        NamedType { Name: "Atom" or "TRef" or DictionaryTypes.Name, Arguments.Count: > 0 } => false,
         NamedType named => KeepsName(named.Name) && named.Arguments.All(a => Keeps(a, passes)),
         // Without what runs them, a union's test is taken to pass.
         RunType declared => declared is not DeclaredProtocol && (declared is RunRecord || passes is not null)

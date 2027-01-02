@@ -144,7 +144,7 @@ copy of a dictionary or set that you `send`. See [Copying and sharing](process-s
 `mutable-dict` makes a .NET `Dictionary`. Give each entry as `(key value)`. `put!` adds a key or replaces its value.
 
 ```lisp
-(def (ages :type System.Collections.Generic.Dictionary<String,Int64>) (mutable-dict ("Ada" 36) ("Alan" 41)))
+(def (ages :type (MutableDictionary String Integer)) (mutable-dict ("Ada" 36) ("Alan" 41)))
 
 (get ages "Ada")
 ;=> 36
@@ -164,12 +164,39 @@ The key type is the one all the keys share, or else `object`, and the same goes 
 first, which an empty dictionary usually needs. Writing a key twice is an error.
 
 ```lisp
-(def scores (mutable-dict (string int)))
+(def scores (mutable-dict (String Int32)))
 (put! scores "Ada" 10)
 
 scores
 ;=> #<System.Collections.Generic.Dictionary<System.String,System.Int32>>
 ```
+
+### Declaring the types of a dictionary
+
+A dictionary's contents change, so `lispish check` doesn't guess its types from the entries it starts with. Without a
+declaration, it says nothing when you `put!` the wrong thing into a dictionary.
+
+`(MutableDictionary K V)` is the type of a dictionary with keys of type `K` and values of type `V`. Write it for a
+`def` or a parameter:
+
+```lisp
+(defn add-visit [(visits :type (MutableDictionary String Integer)) (name :type String)] :returns Integer
+  (put! visits name (+ (get visits name 0) 1))
+  (get visits name 0))
+
+(add-visit (mutable-dict) "Ada")
+;=> 1
+```
+
+`lispish check` now reports `(put! visits name "once")`, because the value isn't an `Integer`. It also knows that
+`get` returns an `Integer` here, or `nil` if you give no default and the key is missing.
+
+When the program runs, the dictionary is checked as it is passed in. Every entry that it holds at that moment has to fit.
+The check can look at each entry, so it takes longer for a large dictionary. A later `put!` isn't checked by this type.
+
+The types written in `mutable-dict`, such as `(String Int32)`, declare the same thing to `lispish check`. .NET keeps
+to them too, so it also refuses a wrong `put!` while the program runs. `(MutableDictionary K V)` takes any type of
+Lispish's, such as `Keyword` or a record.
 
 ### Mutable sets
 

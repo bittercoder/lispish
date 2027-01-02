@@ -74,6 +74,10 @@
   "A map with keys and values of the types given."
   [ key value [:min-length n] [:max-length n]]
   "(Map Keyword String)")
+'(deftype-operator MutableDictionary
+  "A .NET dictionary that can change, with keys and values of the types given."
+  [ key value]
+  "(MutableDictionary String Integer)")
 '(deftype-operator Tuple
   "A list or vector of a fixed length, with a type for each place, as a .NET method with out parameters gives."
   [ type...]
