@@ -113,6 +113,8 @@ public sealed partial class Evaluator
             if (closure.Types?.Each.Any(t => t is not null && CallSignature.IsTested(t.Type)) == true
                 || closure.Returns is { } returns && CallSignature.IsTested(returns.Type))
                 Add(Effect.Unknown, caller, "a where test", closure.DefinedAt);
+            foreach (var declared in closure.Types?.Each ?? [])
+                if (declared is not null) Accepting(declared.Type, declared.Admission, caller, closure.DefinedAt);
             var locals = new Locals();
             for (var i = 0; i < closure.Parameters.Length; i++)
                 locals.Bind(closure.Parameters[i].TrimEnd(), i < closure.Required ? i : Locals.Plain,
@@ -301,6 +303,9 @@ public sealed partial class Evaluator
                 foreach (var body in generic.ClosureBodies)
                     if (!library || body.Environment != evaluator._core) Named(body, name, call, env, locals, caller, at);
             var mark = library ? EffectTable.Of(Unprefixed(name)) : null;
+            if (value is BuiltinFunction { Makes: { } made })
+                foreach (var field in made.Types)
+                    if (field is not null) Accepting(field.Type, field.Admission, caller, at);
             if (mark is not null) Marked(mark, call, env, locals, caller, name, at);
             else if (value is ClosureValue closure) Named(closure, name, call, env, locals, caller, at);
             // What defrecord makes only makes and tests records, unless a field has a test of the program's.
@@ -379,6 +384,33 @@ public sealed partial class Evaluator
         }
 
         // The causes within a function, each as reached through the call of it.
+        // What :accepts may run on the way in.
+        private void Accepting(TypeExpr wanted, Admission? admission, string caller, SourcePosition at)
+        {
+            foreach (var acceptance in admission?.Accepts ?? [])
+                if (acceptance.Function is ClosureValue converter)
+                    Converting(converter, "the converter", caller, at);
+                else if (acceptance.Converter is null && Conversions.KeyOf(acceptance.Type) is { } from)
+                    foreach (var choice in ImplicitConversion.Choices(wanted))
+                        if (Conversions.KeyOf(choice) is { } to && evaluator._conversions.Between(from, to) is { } own)
+                            Converting(own, caller, at);
+        }
+
+        private void Converting(UserConversion conversion, string caller, SourcePosition at)
+        {
+            if (conversion.Function is ClosureValue closure)
+                Converting(closure, $"the conversion from {conversion.From} to {conversion.To}", caller, at);
+        }
+
+        private void Converting(ClosureValue closure, string name, string caller, SourcePosition at)
+        {
+            if (_walking.ContainsKey(closure)) return;
+            var from = _causes.Count;
+            Closure(closure, name);
+            for (var i = from; i < _causes.Count; i++)
+                _causes[i] = _causes[i] with { At = at, Chain = [(caller, name), .. _causes[i].Chain] };
+        }
+
         private void Named(ClosureValue closure, string name, List call, Environment env, Locals locals,
             string caller, SourcePosition at)
         {
@@ -479,6 +511,10 @@ public sealed partial class Evaluator
                     break;
             }
 
+            // The type of the value isn't known, so each :explicit conversion to the type may be the one.
+            if (name == "cast" && items is [Symbol made, ..])
+                foreach (var own in evaluator._conversions.ExplicitTo(made.Name))
+                    Converting(own, caller, at);
             foreach (var item in items) Code(item, env, locals, caller);
 
             // A part of try: a form of the body, or a catch or finally clause.

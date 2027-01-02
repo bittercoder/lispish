@@ -57,6 +57,12 @@ internal sealed class Conversions
     public bool Declares(string from, string to, bool explicitToo = false) =>
         _all.Exists(c => c.From == from && c.To == to && (explicitToo || !c.Explicit));
 
+    public IEnumerable<UserConversion> ExplicitTo(string to)
+    {
+        var name = Bare(to);
+        return _all.Where(c => c.Explicit && c.To == name);
+    }
+
     public bool LeadsTo(string to)
     {
         if (IsEmpty) return false;

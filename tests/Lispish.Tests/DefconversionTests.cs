@@ -104,6 +104,23 @@ public class DefconversionTests
         }
     }
 
+    private const string Ids =
+        "(defrecord Id [(value :type Integer)]) " +
+        "(defconversion :explicit [(n :type Integer)] :returns Id (println \"x\") (Id n)) " +
+        "(defn find-user [(id :type Id :accepts Integer)] id) " +
+        "(defrecord Row [(id :type Id :accepts Integer)]) ";
+
+    [Theory]
+    [InlineData("(find-user n)")]
+    [InlineData("(Row n)")]
+    [InlineData("(cast Id n)")]
+    public void A_conversion_that_may_run_counts_as_an_effect(string call)
+    {
+        var source = Ids + $"(defn get-it [(n :type Integer)] (declare pure) {call}) ";
+        Assert.Contains("declared pure", Assert.Throws<EvalException>(() => Eval(source)).Message);
+        Assert.Equal(":effects", Eval(Ids + $"(defn get-it [(n :type Integer)] {call}) (:effect (effect-of get-it))"));
+    }
+
     private static IEnumerable<Finding> Check(string source) =>
         new Checker(() => new Evaluator()).CheckText("(language :types :strict)\n" + source);
 }
