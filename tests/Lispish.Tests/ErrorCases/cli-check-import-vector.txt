@@ -1,0 +1,10 @@
+warning: Wrong part
+  ┌─ cli-check-import-vector.lsp:1:9
+  │
+1 │ (import [System.Array :as Arrays])
+  │         ^^^^^^^^^^^^^^^^^^^^^^^^^ import takes no vector
+
+Write the type and its name without the square brackets:
+
+    (import System.Array :as Arrays)
+Checked 1 file: 1 warning.

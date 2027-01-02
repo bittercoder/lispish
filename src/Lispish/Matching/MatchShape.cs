@@ -33,7 +33,7 @@ internal static class MatchShape
         return twice is null ? null : $"{twice} is matched twice";
     }
 
-    public static string NotReadAsCase(string written) => Unseen($"{written} is not read as a case", written);
+    public static string NotReadAs(string kind, string written) => Unseen($"{written} is not read as a {kind}", written);
 
     // Why a pattern of a case is read as a type's.
     public static string Unseen(string said, string written) => $"{said}, as {written}? is not in scope";

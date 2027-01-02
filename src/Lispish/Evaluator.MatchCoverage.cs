@@ -48,7 +48,7 @@ public sealed partial class Evaluator
         if (args.Count == 1) return Boolean(true);
         if (args[^1] is List { IsEmpty: false, First: Symbol head } && HiddenCase(head.Name, _expandingIn ?? _global) is { } hidden)
         {
-            label = MatchShape.NotReadAsCase(head.Name);
+            label = MatchShape.NotReadAs(hidden.Kind, head.Name);
             message = $"match: {label}";
             hint = hidden.HowToSee;
         }
@@ -101,15 +101,14 @@ public sealed partial class Evaluator
             ? new Symbol(carrier.FullName!)
             : NilValue.Instance);
 
-    // A case of a union whose constructor is in scope without its test, so that a pattern reads its name as a type's.
-    private (string Union, string HowToSee)? HiddenCase(string name, Environment scope) =>
-        FindRecord(new Symbol(name)) is null
-        && ValueWithoutRunning(name, scope) is BuiltinFunction
-        {
-            Makes: { Retired: false, Use.Definition: { Kind: TypeDefKind.Sum } union } made
-        }
-            ? (union.Name, MatchShape.HowToSee(name, made.Name, made.Scope?.ModuleName))
-            : null;
+    // A case or a record whose constructor is in scope without its test, so that a pattern reads its name as a type's.
+    private (string Kind, string HowToSee)? HiddenCase(string name, Environment scope)
+    {
+        if (ValueWithoutRunning(name, scope) is not BuiltinFunction { Makes: { Retired: false } made }) return null;
+        var isCase = made.Use?.Definition.Kind == TypeDefKind.Sum;
+        if (isCase ? FindRecord(new Symbol(name)) is not null : scope.TryLookup(name + "?", out _)) return null;
+        return (isCase ? "case" : "record", MatchShape.HowToSee(name, made.Name, made.Scope?.ModuleName));
+    }
 
     // match has rewritten what it can, so a head that is no record's is a type's.
     private PatternHead HeadOfPattern(Symbol head)

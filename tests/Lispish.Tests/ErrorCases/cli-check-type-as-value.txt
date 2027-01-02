@@ -1,0 +1,8 @@
+warning: 'Shape' is a type, and has no value
+  ┌─ cli-check-type-as-value.lsp:3:10
+  │
+3 │ (println Shape)
+  │          ^^^^^
+
+Write a value of the type. The type's own name goes after :type, or where a form such as expect takes a type.
+Checked 1 file: 1 warning.

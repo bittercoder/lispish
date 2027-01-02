@@ -58,6 +58,49 @@ public class CrossFileTests
     }
 
     [Fact]
+    public void APlainRequireOfAModuleGivesNoBareNameToGoToOrRename()
+    {
+        using var ws = new TempWorkspace(("mod.lsp", Module), ("user.lsp", "(require acme.strings)\n(shout \"a\")\n"));
+        using var client = Start(ws, "user.lsp");
+        Assert.Null(client.Request("textDocument/definition", At(ws, "user.lsp", 1, 2))["result"]);
+
+        var rename = At(ws, "mod.lsp", 2, 7);
+        rename["newName"] = "yell";
+        Assert.DoesNotContain("user.lsp", client.Request("textDocument/rename", rename).ToJsonString());
+    }
+
+    private const string Protocols = "(module pr (export Named label))\n(defprotocol Named (label [t] :returns Any))\n";
+
+    [Fact]
+    public void AMethodOfExtendCanBeRenamedWithoutBeingInScope()
+    {
+        const string user = "(require \"pr.lsp\")\n(defrecord R [x])\n(extend R pr/Named (label [t] 1))\n";
+        using var ws = new TempWorkspace(("pr.lsp", Protocols), ("user.lsp", user));
+        using var client = Start(ws, "user.lsp");
+
+        var rename = At(ws, "user.lsp", 2, 20);
+        rename["newName"] = "title";
+        var changes = client.Request("textDocument/rename", rename)["result"]!["changes"]!;
+
+        Assert.Single(changes[ws.UriOf("user.lsp")]!.AsArray());
+        Assert.NotNull(changes[ws.UriOf("pr.lsp")]);
+    }
+
+    [Fact]
+    public void RenamingAProtocolMethodLeavesTheExtendOfAnotherProtocol()
+    {
+        const string user = "(require \"pr.lsp\" :as p)\n(defprotocol Other (label [t] :returns Any))\n"
+            + "(defrecord R [x])\n(extend R Other (label [t] 1))\n";
+        using var ws = new TempWorkspace(("pr.lsp", Protocols), ("user.lsp", user));
+        using var client = Start(ws, "pr.lsp", "user.lsp");
+
+        var rename = At(ws, "pr.lsp", 1, 20);
+        rename["newName"] = "title";
+
+        Assert.DoesNotContain("user.lsp", client.Request("textDocument/rename", rename).ToJsonString());
+    }
+
+    [Fact]
     public void ABuiltInModuleIsNotTakenFromAFile()
     {
         using var ws = new TempWorkspace(("lispish/frames.lsp", "(defn columns [x] x)\n"),
@@ -270,12 +313,12 @@ public class CrossFileHoverAndCompletionTests
 
 public class BareRequireTests
 {
-    private const string Module = "(module acme.strings (export shout))\n(defn shout [s] s)\n";
-    private const string User = "(require acme.strings)\n(shout 1)\n";
+    private const string Required = "(defn shout [s] s)\n";
+    private const string User = "(require \"mod.lsp\")\n(shout 1)\n";
 
     private static (TempWorkspace Ws, TestClient Client) Start()
     {
-        var ws = new TempWorkspace(("mod.lsp", Module), ("user.lsp", User));
+        var ws = new TempWorkspace(("mod.lsp", Required), ("user.lsp", User));
         var client = new TestClient();
         client.Initialize(ws.RootUri);
         client.Open(ws.UriOf("user.lsp"), User);

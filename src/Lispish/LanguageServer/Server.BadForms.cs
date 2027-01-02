@@ -274,6 +274,7 @@ internal sealed partial class Server
             }
 
         if (modules.Count == 0) return;
+        var values = new Lazy<HashSet<int>>(() => ValuePositions(file, text, resolver));
         foreach (var use in resolver.Uses.Where(u => !u.IsLocal && !u.IsDeclaration && u.Kind == UseKind.Code))
         {
             var slash = use.Name.IndexOf('/');
@@ -293,7 +294,17 @@ internal sealed partial class Server
             }
 
             var called = text.AsSpan(0, use.Range.Start).TrimEnd().EndsWith("(");
-            if (_crossFile.IsWrittenByModuleName(module, bare, called)) continue;
+            var asValue = !called && values.Value.Contains(use.Range.Start);
+            if (asValue && _crossFile.IsExportOf(module, bare, CrossFile.IsTypeOnly))
+            {
+                AddTypeAsValue(use.Range, use.Name, add);
+                continue;
+            }
+
+            // A record's name is its constructor, which only an alias or a :refer gives.
+            if (!(asValue && _crossFile.IsExportOf(module, bare, static d => d.SymbolKind == Definitions.Struct))
+                && _crossFile.IsWrittenByModuleName(module, bare, called))
+                continue;
             add(use.Range, $"'{use.Name}' is not defined", Warning, "undefined-symbol",
                 advice: new Advice(HowToReach(module.ModuleName!, bare, requires), static (_, _) => []));
         }
