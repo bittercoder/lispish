@@ -63,13 +63,21 @@ public class StackDepthTests
     [Theory]
     [InlineData("(defmacro forever [] `(+ 1 (+ 2 (forever)))) (forever)")]
     [InlineData("(defmacro forever [] `(+ 1 (+ 2 (+ 3 (+ 4 (forever)))))) (forever)")]
-    public void MacroThatExpandsWithoutEnd_IsSaidNotToEndOnAVerySmallStack(string source)
+    [InlineData("(defmacro forever [] `(+ 1 (+ 2 (+ 3 (+ 4 (+ 5 (+ 6 (+ 7 (forever))))))))) (defn f [] (forever)) (f)")]
+    [InlineData("(defmacro a [] `(+ 1 (b))) (defmacro b [] `(+ 2 (a))) (a)", "a|b")]
+    public void MacroThatExpandsWithoutEnd_IsSaidNotToEndOnAVerySmallStack(string source, string macro = "forever")
     {
         var said = Enumerable.Range(0, 32)
             .Select(pages => ErrorOnSmallStack(source, (384 + 4 * pages) * 1024))
             .Select(message => message.Split(" (")[0])
             .Distinct();
 
-        Assert.Equal(["Macro expansion of forever does not end"], said);
+        Assert.All(said, message => Assert.Matches($"^Macro expansion of ({macro}) does not end$", message));
     }
+
+    // A program's macro that is nested in a function that recurses too deeply is not what does not end.
+    [Fact]
+    public void DeepRecursionThroughAMacroWrittenTwiceIsTheStackBeingFull() =>
+        Assert.StartsWith("The stack is full after",
+            ErrorOnSmallStack("(defmacro one-more [x] `(+ 1 ~x)) (defn deep [n] (one-more (one-more (deep n)))) (deep 1)"));
 }
