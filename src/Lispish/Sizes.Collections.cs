@@ -22,7 +22,9 @@ internal static partial class Sizes
         if (value is not (List or ConsSequence or VectorValue or VectorTail or SetValue or MapValue or RecordValue))
             return value;
         // The empty ones are shared and never die, so listing one would keep its type alive with it.
-        if (value is List { IsEmpty: true } or SetValue { Count: 0 } or MapValue { Count: 0 }) return value;
+        if (value is List { IsEmpty: true } or VectorValue { Items.IsEmpty: true } or SetValue { Count: 0 }
+            or MapValue { Count: 0 })
+            return value;
         if (Seen.TryGetValue(value, out var known) && (ReferenceEquals(known.Type, type) || known.Type.Equals(type))) return known.Result;
         // Further down than the stack goes, values are left as they are.
         if (!RuntimeHelpers.TryEnsureSufficientExecutionStack()) return value;

@@ -1,3 +1,5 @@
+using System.Reflection;
+
 namespace Lispish.Tests;
 
 public class SizedIntegerItemTests
@@ -41,6 +43,18 @@ public class SizedIntegerItemTests
     [Fact]
     public void WhatConjAddsGetsASizeAtTheNextPass() => Assert.Equal("(Integer Int32)", Run(
         "(defn f [(xs :type (Vector Int32))] xs) (def a (conj (f [1]) 2)) (list (type-of (nth a 1)) (type-of (nth (f a) 1)))"));
+
+    [Fact]
+    public void AnEmptyVectorIsNotKept()
+    {
+        var evaluator = new Evaluator();
+        evaluator.EvalAll("(defn f [(xs :type (Vector Int32))] xs) (f [])");
+        var kept = (System.Runtime.CompilerServices.ConditionalWeakTable<SExprBase[], TypeExpr>)typeof(Evaluator).Assembly
+            .GetType("Lispish.Sizes", throwOnError: true)!
+            .GetField("SizedArrays", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!;
+        Assert.False(kept.TryGetValue(System.Runtime.InteropServices.ImmutableCollectionsMarshal.AsArray(
+            System.Collections.Immutable.ImmutableArray<SExprBase>.Empty)!, out _));
+    }
 
     [Fact]
     public void WhatIsLeftOfASizedListIsNotCopiedAgain()

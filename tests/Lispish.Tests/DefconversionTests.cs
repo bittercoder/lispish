@@ -220,6 +220,26 @@ public class DefconversionTests
         Assert.Contains("does not convert", Assert.Throws<EvalException>(() => Eval(Source)).Message);
     }
 
+    [Theory]
+    [InlineData("(or Decimal M)")]
+    [InlineData("(or M Decimal)")]
+    public void A_conversion_of_your_own_comes_before_a_cast_to_another_choice(string type)
+    {
+        var source = "(defrecord M [(a :type Double)]) (defconversion :explicit [(n :type Double)] :returns M (M n)) "
+            + $"(defn f [(x :type {type} :accepts Double)] (type-of x)) (f 1.5)";
+        Assert.Equal("M", Eval(source));
+        Assert.DoesNotContain(Check(source), f => f.Severity <= 2);
+    }
+
+    [Fact]
+    public void Accepts_reads_a_type_with_items_as_one_type()
+    {
+        const string Source = "(defn f [(x :type Double :accepts (Vector Integer))] x)";
+        const string Said = "has no conversion from (Vector Integer) to Double";
+        Assert.Contains(Check(Source), f => f.Severity == 1 && f.Detail?.Contains(Said) == true);
+        Assert.Contains(Said, Assert.Throws<EvalException>(() => Eval(Source)).Message);
+    }
+
     private static IEnumerable<Finding> Check(string source) =>
         new Checker(() => new Evaluator()).CheckText("(language :types :strict)\n" + source);
 }

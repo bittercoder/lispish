@@ -127,7 +127,8 @@ internal sealed record Admission(bool Exact, bool Derived, bool Converted)
     private static IReadOnlyList<Acceptance> Accepting(SExprBase? value, KeywordValue option)
     {
         const string Example = "Write :accepts (:type String :converter f), with your own type and function.";
-        var written = value is Symbol or List { IsEmpty: false, First: KeywordValue }
+        // A list is one way, as (:type T ...) is, or one type, as (Vector Integer) is.
+        var written = value is Symbol or List { IsEmpty: false, First: KeywordValue or Symbol }
             ? [value]
             : value is null ? null : BindingList.Items(value)?.ToArray();
         if (written is not { Length: > 0 })
@@ -136,9 +137,9 @@ internal sealed record Admission(bool Exact, bool Derived, bool Converted)
         var found = new System.Collections.Generic.List<Acceptance>();
         foreach (var each in written)
         {
-            if (each is Symbol bare)
+            if (each is Symbol or List { IsEmpty: false, First: Symbol })
             {
-                Add(new Acceptance(bare, null) { Type = TypeSyntax.Read(bare) }, bare);
+                Add(new Acceptance(each, null) { Type = TypeSyntax.Read(each) }, each);
                 continue;
             }
 
@@ -169,7 +170,10 @@ internal sealed record Admission(bool Exact, bool Derived, bool Converted)
 
     private static Admission Rejecting(SExprBase value, KeywordValue option)
     {
-        var written = value is Symbol one ? [one] : BindingList.Items(value)?.ToArray();
+        // (Vector Integer) is a type written with its items, not the two types it would be read as.
+        var written = value is Symbol one ? [one]
+            : value is List { IsEmpty: false, First: Symbol } ? null
+            : BindingList.Items(value)?.ToArray();
         if (written is not { Length: > 0 } || !written.All(w => w is Symbol))
             throw Bad($":rejects takes a type, or a vector of types, got {value.ToSyntax()}", At(value, option),
                 "this is not a type or a vector of types", "Write the types to refuse, as in :rejects Integer.");

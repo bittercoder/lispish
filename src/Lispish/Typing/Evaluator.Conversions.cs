@@ -48,11 +48,12 @@ public sealed partial class Evaluator
     private SExprBase Accepted(string parameter, Acceptance acceptance, TypeExpr wanted, SExprBase value, SourcePosition at)
     {
         if (acceptance.Function is { } function) return Called(function, [value], at, ConverterFailed, parameter);
-        foreach (var choice in ImplicitConversion.Choices(wanted))
-        {
+        var choices = ImplicitConversion.Choices(wanted).ToList();
+        // The program's own come first, so that a .NET cast to an earlier choice does not stand in for one.
+        foreach (var choice in choices)
             if (_conversions.For(value, choice, explicitToo: true) is { } own) return Convert(own, value, at);
+        foreach (var choice in choices)
             if (Conversions.KeyOf(choice) is Type target && DotNet.TryCast(value, target, out var made)) return DotNet.ToLispish(made);
-        }
 
         return value;
     }
