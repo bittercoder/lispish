@@ -69,6 +69,7 @@ constraints.md
 argument-rules.md
 strict-mode.md
 strict-mode-values.md
+strict-mode-limits.md
 effects.md
 dotnet-effects.md
 [Records and dispatch]
