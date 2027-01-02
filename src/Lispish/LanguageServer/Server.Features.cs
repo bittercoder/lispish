@@ -236,6 +236,15 @@ internal sealed partial class Server
             && Definitions.Find(text, KnownForms).All(d => d.Name != name)
                 ? null
                 : Describe(uri, text, origin, name, FormsFor(uri), local: starts is { IsLocal: true })?.Markdown;
+        // A parameter or other local is described by the line that binds it.
+        if (markdown is null && EditingResolverOf(uri, text)?.Resolve(cursor) is { IsLocal: true, Declaration: { } binding }
+            && CompleterFor(uri).BindingOf(text, binding.Range.Start) is { } bound)
+        {
+            var from = text.LastIndexOf('\n', binding.Range.Start) + 1;
+            var to = text.IndexOf('\n', binding.Range.Start);
+            markdown = $"```lispish\n{text[from..(to < 0 ? text.Length : to)].Trim()}\n```\nlocal\n\nA {bound}.";
+        }
+
         if (typed is not null) markdown = markdown is null ? typed : $"{markdown}\n\n{typed}";
         if (markdown is null) return null;
 

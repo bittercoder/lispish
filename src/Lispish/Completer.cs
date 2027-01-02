@@ -531,6 +531,18 @@ public sealed partial class Completer(Evaluator evaluator)
         return null;
     }
 
+    // How the local declared at an offset came to be bound, such as "parameter". It is asked for from the end of each
+    // form around the declaration, innermost first, as a name is only in scope after it.
+    internal string? BindingOf(string text, int declaration)
+    {
+        var syntax = Syntax.Of(text);
+        return CompletionScope.Around(syntax, declaration).AsEnumerable().Reverse()
+            .SelectMany(form => CompletionScope.Locals(text, syntax, form.End - 1, -1, Forms))
+            .Where(local => local.At.Start == declaration)
+            .Select(local => local.Detail)
+            .FirstOrDefault();
+    }
+
     // One binding for each name: the one that the cursor sees.
     private IEnumerable<CompletionScope.Local> NearestLocals(string text, int cursor, int typing) =>
         CompletionScope.Locals(text, Syntax.Of(text), cursor, typing, Forms).DistinctBy(l => l.Name);
