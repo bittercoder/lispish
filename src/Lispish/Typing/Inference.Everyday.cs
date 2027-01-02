@@ -436,7 +436,18 @@ internal sealed partial class Inference
         void Take(SExprBase name, SExprBase under) => BindPattern(name, () =>
         {
             var fallback = name is Symbol && defaults.Items.TryGetValue(name, out var chosen) ? chosen : null;
-            if (given() is not { } whole || Under(whole, under, mayBeMissing: fallback is null) is not { } found) return null;
+            if (given() is not { } whole) return null;
+            if (whole.Written is { } written)
+            {
+                if (written.Items.ContainsKey(under)) return Entry(whole, under);
+                // A key that is worked out when the program runs may be the one asked for.
+                if (!written.Items.Keys.Any(k => k is Symbol or List))
+                    return fallback is null
+                        ? new(TypeExpr.Nil, $"the map has no {under.ToSyntax()}", whole.At)
+                        : TypeOf(fallback);
+            }
+
+            if (Under(whole, under, mayBeMissing: fallback is null) is not { } found) return null;
             if (fallback is null) return found;
             if (TypeOf(fallback) is not { } other) return null;
             var joined = Unify.Join(found.Type, other.Type);
