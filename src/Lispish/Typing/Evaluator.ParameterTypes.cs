@@ -666,10 +666,17 @@ public sealed partial class Evaluator
 
     // Whether a value fits, and what is bound for it.
     private bool TryAdmit(string name, DeclaredParameter declared, SExprBase value, Environment scope, SourcePosition at,
-        out SExprBase bound)
+        out SExprBase bound, bool converts = false)
     {
         _justRefused = null;
         var fits = Fits(value, declared.Type, scope, at);
+        // Only a value that does not fit is looked at for a conversion, so that one that does costs nothing more.
+        if (!fits && converts && ImplicitConversion.Of(value, declared.Type) is ImplicitConversion.Made made)
+        {
+            value = made.Value;
+            _justRefused = null;
+            fits = Fits(value, declared.Type, scope, at);
+        }
         bound = fits ? Checking(name, declared, Converted(value, declared.Type), scope, at) : value;
         return fits;
     }
@@ -697,8 +704,10 @@ public sealed partial class Evaluator
     private SExprBase AdmitArgument(string name, DeclaredParameter declared, SExprBase[] args, int index, Environment scope,
         List? call, SourcePosition at)
     {
-        if (!TryAdmit(name, declared, args[index], scope, at, out var converted))
-            throw WrongArgument(name, declared, args[index], scope, ExpressionAt(call, args.Length, index), at);
+        if (!TryAdmit(name, declared, args[index], scope, at, out var converted, converts: true))
+            throw Unconverted(name, declared.Name, declared, args[index], ExpressionAt(call, args.Length, index), at)
+                ?? WrongArgument(name, declared, AsChecked(args[index], declared.Type), scope,
+                    ExpressionAt(call, args.Length, index), at);
         if (Mismatch.HasShape(declared.Type) && UnknownKey(name, declared, ExpressionAt(call, args.Length, index), at) is { } unknown)
             throw unknown;
         return converted;
@@ -952,9 +961,11 @@ public sealed partial class Evaluator
 
     // What a function or macro gave, as it is to be passed on; a result that its :returns refuses is an error.
     private SExprBase CheckResult(string name, DeclaredParameter returns, SExprBase value, Environment scope, SourcePosition at) =>
-        TryAdmit(name, returns, value, scope, at, out var bound)
+        TryAdmit(name, returns, value, scope, at, out var bound, converts: true)
             ? bound
-            : throw (WrongInside(name, TheResult, returns, value, scope, null, at) ?? WrongResult(name, returns, value, at));
+            : throw (Unconverted(name, TheResult, returns, value, null, at)
+                ?? WrongInside(name, TheResult, returns, AsChecked(value, returns.Type), scope, null, at)
+                ?? WrongResult(name, returns, AsChecked(value, returns.Type), at));
 
     // The declared result of one call, which the value of an argument may pick.
     private static DeclaredParameter ResultFor(ClosureValue closure, Environment call) =>

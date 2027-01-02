@@ -1,0 +1,7 @@
+error: Conversion failed
+  ┌─ types-conversion-failed-field.lsp:2:10
+  │
+2 │ (Element "two words")
+  │          ^^^^^^^^^^^ .NET could not convert "two words" to a System.Xml.Linq.XName
+
+Give a value that the conversion accepts.

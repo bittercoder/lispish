@@ -1,0 +1,11 @@
+error: Conversion failed
+  ┌─ types-conversion-failed.lsp:2:6
+  │
+1 │ (defn tag [(name :type System.Xml.Linq.XName)] name)
+  │                        --------------------- name is declared here
+2 │ (tag "two words")
+  │      ^^^^^^^^^^^ .NET could not convert "two words" to a System.Xml.Linq.XName
+
+tag: name must be System.Xml.Linq.XName, but .NET could not convert "two words" to a System.Xml.Linq.XName
+
+Give a value that the conversion accepts.

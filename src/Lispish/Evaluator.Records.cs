@@ -470,8 +470,18 @@ public sealed partial class Evaluator
         for (var i = 0; i < type.Types.Length; i++)
         {
             if (type.Types[i] is not { } declared) continue;
-            if (!Fits(values[i], declared.Type, type.Scope!, default))
+            var given = values[i];
+            var fits = Fits(given, declared.Type, type.Scope!, default);
+            if (!fits && ImplicitConversion.Of(given, declared.Type) is ImplicitConversion.Made made)
             {
+                values[i] = made.Value;
+                fits = Fits(values[i], declared.Type, type.Scope!, default);
+            }
+
+            if (!fits)
+            {
+                if (Unconverted(type.Name, declared.Name, declared, given, null, default, argumentOf?.Invoke(i) ?? i) is { } unconverted)
+                    throw unconverted;
                 var found = Admit.FirstRefusal(values[i], declared.Type, written: false);
                 if (found is { Trouble: Trouble.MissingKey or Trouble.Count })
                     throw EvalException.Blaming(
@@ -484,18 +494,18 @@ public sealed partial class Evaluator
                         });
                 var inside = found is { Trouble: Trouble.Wrong, Path.Count: > 0 } ? found : null;
                 var said = inside is null ? declared : declared with { Type = inside.Type, Written = inside.Type.ToString() };
-                var given = inside?.Value ?? values[i];
+                var refused = inside?.Value ?? values[i];
                 var where = inside is null ? declared.Name : Where(inside, declared.Name);
-                var (shown, kind, expected, must) = Said(said, given);
+                var (shown, kind, expected, must) = Said(said, refused);
                 throw EvalException.Blaming($"{type.Name}: {where} {must}, but was given {shown}, {kind}",
                     new Blame(argumentOf?.Invoke(i) ?? i, type.Name, expected, values[i])
                     {
-                        Fault = (TitleFor(said.Type, given), inside is null ? $"this is {kind}" : $"{where} is {kind}"),
+                        Fault = (TitleFor(said.Type, refused), inside is null ? $"this is {kind}" : $"{where} is {kind}"),
                         Wanted = ($"{type.Name} expects {where} to be:", WithDefinition(said.Type, expected), shown),
                         Within = inside is null ? null : inside.PositionIn,
-                        Hint = inside is null || said.Type is DeclaredProtocol ? Advice(said, given)
-                            : given is NilValue ? $"To let it be nil, declare it as (or {said.Written} nil)."
-                            : ConvertingNumber(said.Type, given, default)?.Hint ?? "Give a value that fits, or change the declared type."
+                        Hint = inside is null || said.Type is DeclaredProtocol ? Advice(said, refused)
+                            : refused is NilValue ? $"To let it be nil, declare it as (or {said.Written} nil)."
+                            : ConvertingNumber(said.Type, refused, default)?.Hint ?? "Give a value that fits, or change the declared type."
                     });
             }
 

@@ -1,0 +1,7 @@
+error: Number cannot be converted
+  ┌─ types-conversion-inexact-field.lsp:2:9
+  │
+2 │ (Circle 9007199254740993)
+  │         ^^^^^^^^^^^^^^^^ 9007199254740993 has no exact Double
+
+To round it to the nearest Double, write (double 9007199254740993).

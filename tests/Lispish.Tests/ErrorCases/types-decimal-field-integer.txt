@@ -1,8 +1,8 @@
 error: Wrong type
   ┌─ types-decimal-field-integer.lsp:2:8
   │
-2 │ (Order 25)
-  │        ^^ this is an Integer
+2 │ (Order 2.5)
+  │        ^^^ this is a Double
 
 Order expects total to be:
 
@@ -10,6 +10,6 @@ Order expects total to be:
 
 But it was given:
 
-    25
+    2.5
 
 Convert the number to a Decimal first, as in (decimal n).

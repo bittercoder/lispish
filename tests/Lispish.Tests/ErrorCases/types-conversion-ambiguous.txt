@@ -1,0 +1,11 @@
+error: Ambiguous conversion
+  ┌─ types-conversion-ambiguous.lsp:2:8
+  │
+1 │ (defn price [(amount :type (or Double Decimal))] amount)
+  │                            ------------------- amount is declared here
+2 │ (price 1)
+  │        ^ 1 could become a Double or a Decimal
+
+price: amount must be (or Double Decimal), but 1 could become a Double or a Decimal
+
+Convert it yourself to the one you mean, as with double, decimal or cast.

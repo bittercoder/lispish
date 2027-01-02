@@ -1,2 +1,2 @@
-(defn start [] :returns Double 0)
+(defn start [] :returns Double (/ 1 3))
 (start)

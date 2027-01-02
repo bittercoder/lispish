@@ -52,7 +52,7 @@ surprise you:
 | `Any` | Every value, `nil` included |
 | `Object` | Every value except `nil` |
 | `Nothing` | None |
-| `Double`, `Single`, `Decimal` | Only a value of that type. `1` doesn't fit `Double`, so the caller writes `1.0` or `(double n)` |
+| `Double`, `Single`, `Decimal` | Only a value of that type. `1` doesn't fit `Double`, though it's converted where it's passed (M1-e) |
 | `Ratio` | Integers too, as `(/ 4 2)` is `2`. `1.0` doesn't fit `Integer` |
 | A .NET type | A value of that type, or of one that derives from it or implements it. The exceptions are M1-a to M1-d |
 | `(suggest ...)` | Every value |
@@ -61,11 +61,11 @@ surprise you:
 | `(LazySeq T)`, and `(Seq T)` for a lazy sequence | Any lazy sequence. Its items aren't looked at |
 | A type variable with no constraint | Every value |
 
-The body of a function gets the value that was passed, and it's never converted. A `Double` that is an integer would do
-integer arithmetic, so `(/ 1 3)` would give a ratio. What's given to .NET is converted, as .NET does it: an argument of a
+The body of a function gets a value that fits its parameter's type. A value that doesn't fit is converted first, where
+M1-e allows it. What's given to .NET is converted, as .NET does it: an argument of a
 .NET method, the result of a class's own method, and what is put in a property or a `Dictionary<string,double>`.
 
-```lisp reported
+```lisp clean
 (defn area [(w :type Double) (h :type Double)] :returns Double (/ w h))
 (area 1 3)
 ```
@@ -78,6 +78,20 @@ integer arithmetic, so `(/ 1 3)` would give a ratio. What's given to .NET is con
   body gets the function.
 - Exception M1-d: a collection fits a read-only collection interface, such as `IReadOnlyList<Int32>`, if its items fit.
   A map fits the dictionary ones. The body gets the collection. A .NET union type takes what one of its cases takes.
+- M1-e: **implicit conversion.** This isn't part of fitting, and no type holds more values because of it. Where a value
+  is passed to a parameter, stored in a record field or returned, and doesn't fit, it's converted if C# or .NET would
+  convert it implicitly: a whole number to `Double`, `Single` or `Decimal`, a `Single` to `Double`, and an `op_Implicit`
+  of either type. The converted value then has to fit, constraints included. A number with no exact value in the target
+  is an error. So is a value that two choices of an `(or ...)` could each convert. Nothing is converted inside a
+  collection, by `def`, `set!`, `expect`, `matches?` or a pattern, or for a parameter's default.
+- Exception to M1-e: strict mode reports such a number only where it's written out. One that is worked out while the
+  program runs is found then.
+
+```lisp missed
+(defn half [(n :type Double)] :returns Double (/ n 2.0))
+(defn run [(n :type Integer)] :returns Double (half n))
+(run 9007199254740993)
+```
 
 Whether a value fits can change. An atom, a mutable dictionary or a `where` test can give another answer later.
 
@@ -598,7 +612,7 @@ wins. Status: holds.
 ```lisp reported
 (defn f [(c :type (or System.DateTimeOffset String))] :returns Integer
   (match c (System.DateTimeOffset q) 1 (String s) 2))
-(f System.DateTime.Now)
+(f (System.TimeSpan:FromDays 1.0))
 ```
 
 **C5. Types with too many values to list.** `(match n 1 "one")` with an `Integer` isn't reported in strict mode, although

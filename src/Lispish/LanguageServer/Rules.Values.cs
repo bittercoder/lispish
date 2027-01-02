@@ -131,7 +131,7 @@ internal sealed partial class Server
                 if (form[2].Position.IsKnown && !Thrown.Holds(new TextRange(Index.Offset(form[2].Position), Index.Offset(form[2].Position)))
                     // A name that is defined twice may be declared another type each time.
                     && Context.DeclaredAt.GetValueOrDefault(Index.Offset(name.Position)) is { } defined
-                    && Unfit("def", defined, form[2], form) is { } wrong)
+                    && Unfit("def", defined, form[2], form, converts: false) is { } wrong)
                     Report(wrong);
         }
 
@@ -147,7 +147,7 @@ internal sealed partial class Server
         private void JudgeDeclared(DeclaredParameter declared, List form, bool takesNil)
         {
             if (takesNil && KnownAs(form[2])?.Type.Equals(TypeExpr.Nil) == true) return;
-            if (Unfit("set!", declared, form[2], form) is { } refused) Report(refused);
+            if (Unfit("set!", declared, form[2], form, converts: false) is { } refused) Report(refused);
         }
 
         // A member that the type has not is reported with the other members.
@@ -419,7 +419,7 @@ internal sealed partial class Server
                 if (headIsLocal || Skipped.Holds(span) || Thrown.Holds(span) || form.First is not Symbol head) continue;
                 var tests = TypeSource.IsLanguage(head) && ReadsAValue.Contains(head.Name);
                 foreach (var (code, part, type) in Inference.Expected(form))
-                    if (!(tests && type is NamedType { Name: "Boolean" }) && Unfit(head.Name, new DeclaredParameter(part, type, Unify.Show(type), default), code, form) is { } wrong)
+                    if (!(tests && type is NamedType { Name: "Boolean" }) && Unfit(head.Name, new DeclaredParameter(part, type, Unify.Show(type), default), code, form, converts: false) is { } wrong)
                         Report(wrong);
             }
         }

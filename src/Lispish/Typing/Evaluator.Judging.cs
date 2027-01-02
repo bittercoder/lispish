@@ -60,7 +60,8 @@ public sealed partial class Evaluator
     internal EvalException? UnfitResult(ClosureValue closure, SExprBase last) =>
         closure.Returns is { } returns
             ? Judged(closure.Name ?? "the function", TheResult, returns, last, last.Position,
-                () => WrongResult(closure.Name ?? "the function", returns, last, last.Position))
+                () => Unconverted(closure.Name ?? "the function", TheResult, returns, last, last, last.Position)
+                    ?? WrongResult(closure.Name ?? "the function", returns, last, last.Position), converts: true)
             : null;
 
     /// <summary>
@@ -195,7 +196,7 @@ public sealed partial class Evaluator
 
     // What is said of a literal, or of a map or vector that is written out, that the type refuses.
     private static EvalException? Judged(string name, string subject, DeclaredParameter declared, SExprBase code,
-        SourcePosition at, Func<EvalException> whole)
+        SourcePosition at, Func<EvalException> whole, bool converts = false)
     {
         if (!TypeSyntax.IsLiteral(code) && code is not (MapValue or VectorValue or SetValue)) return null;
         Mismatch? found;
@@ -210,10 +211,26 @@ public sealed partial class Evaluator
             return null;
         }
 
-        if (found is null) return null;
+        if (found is null || converts && Arrives(code, declared.Type)) return null;
         if (found is { Trouble: Trouble.Wrong, Path.Count: 0 }) return whole();
         var position = found.PositionIn(code, out var reached);
         return Inside(name, subject, declared, found, position.IsKnown ? position : at, reached && position.IsKnown);
+    }
+
+    // Whether a literal is converted to what the type takes, as running would do.
+    private static bool Arrives(SExprBase code, TypeExpr wanted)
+    {
+        if (!TypeSyntax.IsLiteral(code)) return false;
+        using var reading = EditorLimits.Reading();
+        try
+        {
+            return ImplicitConversion.Of(code, wanted) is ImplicitConversion.Made made
+                && Admit.Accepts(made.Value, wanted);
+        }
+        catch (Exception e) when (e is EvalException or InvalidCastException or ArgumentException or RegexMatchTimeoutException)
+        {
+            return false;
+        }
     }
 
     // A test that was written is not run, so it is taken to pass.
@@ -248,7 +265,7 @@ public sealed partial class Evaluator
             && declaredAs(call[1]) is { } cell
             && Inference.HeldBy(cell.Type) is { } held && !Unify.HasVariables(held)
             && Unfit(signature.Name, new DeclaredParameter("value", held, held.ToString(), cell.At), call.Last(), call,
-                declaredAs, isLanguage, judgements) is { } written0)
+                declaredAs, isLanguage, judgements, converts: false) is { } written0)
             yield return written0;
 
         if (signature.Name is "put!" && call.Count == 4 && declaredAs(call[1]) is { } dictionary
@@ -257,7 +274,7 @@ public sealed partial class Evaluator
                 if (!wanted.Equals(TypeExpr.Any) && !Unify.HasVariables(wanted)
                     && !DictionaryTypes.Widens(dictionary.Type, wanted, argument, declaredAs(argument)?.Type)
                     && Unfit(signature.Name, new DeclaredParameter(name, wanted, wanted.ToString(), dictionary.At), argument,
-                        call, declaredAs, isLanguage, judgements) is { } refused)
+                        call, declaredAs, isLanguage, judgements, converts: false) is { } refused)
                     yield return refused;
 
         if (signature.Name is "get" && builtIn && call.Count is 3 or 4 && declaredAs(call[1]) is { } target)
@@ -269,7 +286,7 @@ public sealed partial class Evaluator
                 // get gives the default for a nil key.
                 var taken = TypeSubstitution.Union(sought, TypeExpr.Nil);
                 if (Unfit(signature.Name, new DeclaredParameter("key", taken, taken.ToString(), target.At), call[2],
-                        call, declaredAs, isLanguage, judgements) is { } unsought)
+                        call, declaredAs, isLanguage, judgements, converts: false) is { } unsought)
                     yield return unsought;
             }
         }
@@ -318,21 +335,29 @@ public sealed partial class Evaluator
         _ => TypeExpr.Any
     };
 
+    /// <param name="converts">Whether what is given there is converted as it arrives, as an argument of a function is.</param>
     internal EvalException? Unfit(string function, DeclaredParameter declared, SExprBase given, List call,
-        Func<SExprBase, DeclaredParameter?> declaredAs, Func<Symbol, bool> isLanguage, Judgements judgements) =>
-        Judged(function, declared.Name, declared, given, call.Position,
-            () => WrongType(function, declared, given, given.Position, call.Position)) is { } wrong ? wrong
+        Func<SExprBase, DeclaredParameter?> declaredAs, Func<Symbol, bool> isLanguage, Judgements judgements,
+        bool converts = true)
+    {
+        converts &= !declared.BuiltIn;
+        return Judged(function, declared.Name, declared, given, call.Position,
+            () => (converts ? Unconverted(function, declared.Name, declared, given, given, call.Position) : null)
+                ?? WrongType(function, declared, given, given.Position, call.Position), converts) is { } wrong ? wrong
         : JudgedItems(function, declared, given, declaredAs, isLanguage, judgements) is { } item ? item
-        : declaredAs(given) is { } from && RaisedBy(given, from, declared.Type, judgements) is { } raised
+        : declaredAs(given) is { } from && RaisedBy(given, from, declared.Type, judgements, converts) is { } raised
             ? Said(raised, function, declared, given, from)
             : null;
+    }
 
-    private static Question? RaisedBy(SExprBase given, DeclaredParameter from, TypeExpr wanted, Judgements judgements) =>
+    private static Question? RaisedBy(SExprBase given, DeclaredParameter from, TypeExpr wanted, Judgements judgements,
+        bool converts) =>
         given switch
         {
             // What a written collection holds has been judged item by item, so only its kind is left.
             VectorValue or SetValue or MapValue => judgements.Raised(given, Head(from.Type), Head(wanted), from.Lookup),
-            Symbol or List => judgements.Raised(given, from.Type, wanted, from.Lookup, IsDeclared(from))
+            Symbol or List => judgements.Raised(given,
+                    converts ? ImplicitConversion.Arriving(from.Type, wanted) : from.Type, wanted, from.Lookup, IsDeclared(from))
                 ?? (from.Type.Spelling.Because is not null && Relations.Refuses(Head(from.Type), Head(wanted)) ? Question.NeverFits : null),
             _ => null
         };

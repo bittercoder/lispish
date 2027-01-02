@@ -877,7 +877,7 @@ internal sealed partial class Inference(ITypeSource source)
     private bool ReportGiven(string caller, string called, SExprBase site, TypeExpr type, TypeExpr given, Inferred? origin, SourcePosition at,
         bool items)
     {
-        if (Unify.HasVariables(type) || Raises(site, given, type) is not { } raised) return true;
+        if (Unify.HasVariables(type) || Raises(site, ImplicitConversion.Arriving(given, type), type) is not { } raised) return true;
         Report(
             $"{caller}: {called} takes {Article(Unify.Show(type))}, but is given {Article(Unify.Show(given))}",
             at, items ? "this is called with each item" : $"this is called with {Article(Unify.Show(given))}",

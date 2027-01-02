@@ -36,7 +36,18 @@ public class DoubleTypeTests
     [InlineData("(defrecord P [(x :type Double)]) (P 1)")]
     [InlineData("(defrecord P :struct [(x :type Double)]) (P 1)")]
     [InlineData("(deftype Metres :distinct Double) (Metres 1)")]
-    public void An_integer_is_refused_in_both_modes_and_when_run(string source)
+    public void An_integer_is_converted_in_both_modes_and_when_run(string source)
+    {
+        foreach (var mode in (string[])["loose", "strict"])
+            Assert.DoesNotContain(new Checker(() => new Evaluator()).CheckText($"(language :types :{mode})\n{source}"),
+                f => f.Severity == 1);
+        Eval(source);
+    }
+
+    [Theory]
+    [InlineData(Area + "(area 1M 1.0)")]
+    [InlineData("(def (x :type Double) 1)")]
+    public void What_has_no_conversion_is_refused_in_both_modes_and_when_run(string source)
     {
         foreach (var mode in (string[])["loose", "strict"])
             Assert.Contains(new Checker(() => new Evaluator()).CheckText($"(language :types :{mode})\n{source}"),
