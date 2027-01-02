@@ -44,6 +44,13 @@ internal sealed partial class Server
                 ? new(type)
                 : null;
 
+        // Whether the test of a case is in scope wherever its constructor is. Without it a pattern of the case is a type's.
+        public bool SeesTest(string name) =>
+            file.Named(name).Any()
+            || server._crossFile.OriginOf(file, name) is not { File.ModuleName: not null } origin || origin.File == file
+            || server._crossFile.OriginOf(file, name + "?") is not null
+            || server.Session?.TryLookup(name + "?", out _) == true;
+
         // What a global of the language holds, where the file and what it requires have nothing of the name.
         private Inferred? OfLanguage(Symbol symbol)
         {

@@ -177,7 +177,7 @@ public sealed class CheckTests : IDisposable
 
         var (code, output, problems) = Check("app/main.lsp");
 
-        Assert.Equal((1, "Checked 1 file: 1 warning."), (code, output));
+        Assert.Equal((1, "Checked 2 files: 1 warning."), (code, output));
         Assert.Contains("'ok' is not defined", problems);
     }
 

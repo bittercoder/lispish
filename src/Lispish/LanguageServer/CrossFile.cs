@@ -67,6 +67,16 @@ internal sealed class CrossFile(Workspace workspace)
     private static bool IsValue(Origin origin) =>
         origin.File.Named(origin.Name).Any(d => d.SymbolKind is Definitions.Function or Definitions.Variable);
 
+    // Whether module/name works as a value or a call. Only types and the tests of records and unions are written so.
+    public bool IsWrittenByModuleName(FileInfo module, string name, bool called)
+    {
+        var origin = Follow(new Origin(module, name), 0);
+        var definitions = origin.File.Named(origin.Name).ToList();
+        if (definitions.Count == 0) return name.EndsWith('?');
+        // A constructor is spelt as its type, and a call is of the constructor.
+        return !IsValue(origin) && !(called && definitions.Any(d => d.SymbolKind == Definitions.Struct));
+    }
+
     // A module may export a name that it imported, so the file that exports a name is not always the one that defines it.
     private Origin Follow(Origin origin, int depth)
     {

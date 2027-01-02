@@ -175,6 +175,8 @@ both 1:7-1:19 warning module: load: broken.lsp does not parse: Unterminated list
 both 1:1-1:2 error parse: Unterminated list, missing ')'
 == tests/Lispish.Tests/ErrorCases/cli-check-broken-require/main.lsp
 both 1:10-1:22 warning module: require: broken.lsp does not parse: Unterminated list, missing ')' on line 1
+== tests/Lispish.Tests/ErrorCases/cli-check-case-without-test/main.lsp
+both 5:6-5:8 warning bad-form: (sq s) binds the whole value to s, as sq? is not in scope | Export sq? from shapes, and name it in :refer if the require has one.
 == tests/Lispish.Tests/ErrorCases/cli-check-defunion-name/main.lsp
 both 1:1-1:32 warning bad-form: the macro defunion refused this
 == tests/Lispish.Tests/ErrorCases/cli-check-extend-type-capital.lsp
@@ -208,6 +210,8 @@ both 1:68-1:84 error wrong-type: this is a lazy sequence, not (List Integer) | D
 strict 3:7-3:12 hint strict: shout returns String, as worked out | Write it, so that it is checked and stays so.
 == tests/Lispish.Tests/ErrorCases/cli-check-member-result.lsp
 both 3:29-3:34 error wrong-type: this is a String | Make size give a value that fits, or change its :returns.
+== tests/Lispish.Tests/ErrorCases/cli-check-module-value/main.lsp
+both 2:10-2:20 warning undefined-symbol: 'geo/origin' is not defined | The module geo exports origin: (require "geo.lsp" :as geo)
 == tests/Lispish.Tests/ErrorCases/cli-check-one-file-arity/main.lsp
 strict 2:7-2:11 hint strict: area returns Number, as worked out | Write it, so that it is checked and stays so.
 strict 2:30-2:35 error strict: the type of width is unknown until it runs | Declare what width takes, or check it with expect or matches? before the call.
@@ -1304,6 +1308,11 @@ both 1:25-1:26 warning undefined-symbol: 'a' is not defined
 both 2:2-2:7 error bad-form: circle is matched twice | Each case is matched once, and all of them are of one union.
 both 3:11-3:12 hint unused: 'a' is never used
 both 4:11-4:12 hint unused: 'b' is never used
+== tests/Lispish.Tests/ErrorCases/match-case-without-test/main.lsp
+both 6:6-6:8 error bad-form: sq is not a case of Shape here, as sq? is not in scope | Export sq? from shapes, and name it in :refer if the require has one.
+== tests/Lispish.Tests/ErrorCases/match-fields-without-test/main.lsp
+both 5:6-5:10 error bad-form: rect is not read as a case, as rect? is not in scope | Export rect? from shapes, and name it in :refer if the require has one.
+both 5:13-5:14 hint unused: 'h' is never used
 == tests/Lispish.Tests/ErrorCases/match-function-arity.lsp
 strict 1:7-1:16 error strict: what second-of returns is unknown | Write :returns and a type after its parameters.
 == tests/Lispish.Tests/ErrorCases/match-function-fails.lsp

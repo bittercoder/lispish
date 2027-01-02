@@ -6,11 +6,11 @@ internal sealed partial class Server
 {
     private sealed record MatchForm(
         string Text, TextIndex Index, List Form, IReadOnlyDictionary<string, TypeExpr> Types, TypeExpr? Subject,
-        TypeExpr? Declared, Func<string, HashSet<string>?> Extended, Policy Policy);
+        TypeExpr? Declared, Func<string, HashSet<string>?> Extended, Func<string, bool> SeesTest, Policy Policy);
 
     private void MatchRules(MatchForm match, List<Finding> findings, HashSet<(TextRange, string, string)> seen)
     {
-        var (text, index, form, types, subject, parameter, extended, policy) = match;
+        var (text, index, form, types, subject, parameter, extended, seesTest, policy) = match;
         var byInferred = policy.Asks(Question.CaseOfInferredType);
         var written = Inference.MatchClauses(form);
         // A form with a part left over is reported as that.
@@ -18,11 +18,14 @@ internal sealed partial class Server
             || written.Sum(c => c.Guard is null ? 2 : 4) != form.Count - 2)
             return;
 
+        var hidden = new System.Collections.Generic.List<(Symbol Head, List Pattern, string Case, TypeDef Union)>();
         var clauses = written.Select(c => c.Pattern is KeywordValue { Name: "else" }
             ? new CoverClause(CoverPattern.Wild.Instance, c.Guard is not null, Else: true)
             : new CoverClause(CoverPatterns.Read(c.Pattern, Head), c.Guard is not null, Else: false)).ToList();
-        if (!clauses.All(c => c.Pattern.IsReadable)) return;
         var keyword = (Symbol)form.First;
+        if (ReportHidden()) return;
+
+        if (!clauses.All(c => c.Pattern.IsReadable)) return;
 
         void Add(Diagnostic diagnostic, SourcePosition at, int severity, string code)
         {
@@ -117,7 +120,31 @@ internal sealed partial class Server
             }, keyword.Position, Error, code);
         }
 
-        PatternHead? Head(Symbol head)
+        // The pattern of a case is read as a type's where its test is not in scope. That stops the program where another
+        // pattern is read as a case or it is not written as a type's, and otherwise binds the whole value.
+        bool ReportHidden()
+        {
+            if (hidden.Count == 0) return false;
+            var wrong = MatchShape.Wrong(clauses, out var beside);
+            var at = hidden.FindIndex(h => h.Head.Name == beside || PatternRefusal.Of(h.Pattern) is not null);
+            // Other errors in the patterns are reported below.
+            if (at < 0 && wrong is not null) return false;
+            var (head, pattern, name, union) = hidden[Math.Max(at, 0)];
+            var refused = PatternRefusal.Of(pattern) is not null;
+            var said = refused ? MatchShape.NotReadAsCase(head.Name)
+                : wrong is not null ? MatchShape.Unseen($"{wrong} here", head.Name)
+                : MatchShape.Unseen($"{pattern.ToSyntax()} binds the whole value to {pattern[1].ToSyntax()}", head.Name);
+            var position = head.Position.IsKnown ? head.Position : keyword.Position;
+            Add(new Diagnostic("Case read as a type")
+            {
+                Primary = new Label(position, said),
+                Text = $"match: {said}",
+                Hint = MatchShape.HowToSee(head.Name, name, union.Module is { Length: > 0 } module ? module : null)
+            }, position, refused || wrong is not null ? Error : Warning, "bad-form");
+            return true;
+        }
+
+        PatternHead? Head(Symbol head, List pattern)
         {
             var type = types.GetValueOrDefault(head.Name) ?? Evaluator.TypeWithoutRunning(head, Session);
             if (type is null) return null;
@@ -129,6 +156,12 @@ internal sealed partial class Server
                 return new PatternHead.Named(new NamedType(head.Name));
             var use = TypeDefs.Of(type);
             var name = head.Name[(head.Name.LastIndexOf('/') + 1)..];
+            if (use is { Definition.Kind: TypeDefKind.Sum } && !seesTest(head.Name))
+            {
+                hidden.Add((head, pattern, use.CaseName ?? use.Definition.Name, use.Definition));
+                return new PatternHead.Named(type);
+            }
+
             return use is { Definition.Kind: not TypeDefKind.Choice }
                 && use.Definition.Case(use.CaseName ?? use.Definition.Name) is { } found
                 && (found.Name == name || type is DeclaredType { IsRecord: true })

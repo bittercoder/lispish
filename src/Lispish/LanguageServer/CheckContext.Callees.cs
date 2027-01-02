@@ -3,6 +3,8 @@ namespace Lispish.LanguageServer;
 // What a call of a file calls, and the signature that it declares.
 internal sealed partial class Server
 {
+    private readonly Dictionary<string, SourceLists> _shippedLists = [];
+
     private sealed partial class CheckContext
     {
         // Null too where the name is defined more than once.
@@ -42,7 +44,32 @@ internal sealed partial class Server
             var definition = origin.File.Named(origin.Name).FirstOrDefault(d => d.SymbolKind == Definitions.Function);
             if (definition is null || SignatureOfDefinition(origin.File.Text, definition) is not { } written) return null;
             var typed = RequiredLibraries.Typed(origin.File.ModuleName!, definition, written) with { Name = name };
+            if (written.Result is not null && ResultOfModule(origin.File, definition) is { } result)
+                typed = typed.Returning(result);
             return typed.Parameters.Any(p => p.Type is not null) || typed.Result is not null ? typed : null;
+        }
+
+        // A record or an alias that the module declares has to be read with the module's types, as another file's have
+        // nothing by its bare name.
+        private TypeExpr? ResultOfModule(FileInfo module, Definition definition)
+        {
+            // A shipped module's text never changes, so it is parsed once.
+            if (!server._shippedLists.TryGetValue(module.Uri, out var source))
+                server._shippedLists[module.Uri] = source = new SourceLists(module.Text);
+            if (source.At(definition.Start) is not { } form
+                || form.SkipWhile(part => part is not KeywordValue { Name: "returns" }).Skip(1).FirstOrDefault()
+                    is not { } returns)
+                return null;
+            var types = TypesIn(module, source);
+            var own = false;
+            var named = Named(module, source, quiet: true);
+            var read = TypeSyntax.Read(TypeSyntax.Undescribed(returns), symbol =>
+            {
+                own |= types.ContainsKey(symbol.Name)
+                       || module.Named(symbol.Name).Any(d => d.Aliased is not null);
+                return named(symbol);
+            });
+            return own && !read.Equals(TypeExpr.Any) ? read : null;
         }
 
         // The signature of the function that a macro makes by a name, where its shape says what that is.

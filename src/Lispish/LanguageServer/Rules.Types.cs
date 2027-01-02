@@ -395,7 +395,7 @@ internal sealed partial class Server
                     && form.First is Symbol { Name: "match" } match && TypeSource.IsLanguage(match))
                     Context.Server.MatchRules(new MatchForm(Text, Index, form, Context.Records(), KnownAs(form[1])?.Type,
                         Context.ParameterDeclared(form[1]),
-                        protocol => Context.Server.Extended(File, Lists, protocol), Policy), Findings, Seen);
+                        protocol => Context.Server.Extended(File, Lists, protocol), Context.SeesTest, Policy), Findings, Seen);
         }
     }
 }

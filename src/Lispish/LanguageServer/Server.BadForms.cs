@@ -135,6 +135,7 @@ internal sealed partial class Server
 
         Requires(file, text, forms, RangeOf, add);
         NotExported(file, resolver, add);
+        ByModuleName(file, text, resolver, add);
     }
 
     // The lists of (:each (name coll) ...) in fstr, and those before the template of $ that are not a culture.
@@ -260,6 +261,53 @@ internal sealed partial class Server
         }
     }
 
+    // module/name, where only a type or a test of the module can be written with the module's own name.
+    private void ByModuleName(FileInfo file, string text, SymbolResolver resolver, Report add)
+    {
+        var modules = new Dictionary<string, (FileInfo Module, List<RequireInfo> Requires)>(StringComparer.Ordinal);
+        foreach (var require in file.Requires)
+            if (_workspace.Resolve(file, require) is { } target
+                && CrossFile.QualifierOf(file, require, target) is { } qualifier)
+            {
+                if (!modules.TryGetValue(qualifier, out var known)) modules[qualifier] = known = (target, []);
+                known.Requires.Add(require);
+            }
+
+        if (modules.Count == 0) return;
+        foreach (var use in resolver.Uses.Where(u => !u.IsLocal && !u.IsDeclaration && u.Kind == UseKind.Code))
+        {
+            var slash = use.Name.IndexOf('/');
+            if (slash <= 0 || slash == use.Name.Length - 1 || !modules.TryGetValue(use.Name[..slash], out var found)
+                || resolver.IsPatternHead(use.Range.Start) || resolver.IsTypeOperand(use.Range.Start) || file.Named(use.Name).Any()
+                || Session?.TryLookup(use.Name, out _) == true)
+                continue;
+            var (module, requires) = found;
+            var member = use.Name[(slash + 1)..];
+            var bare = member.Split('<')[0];
+            // A member of a type, as in module/Color.Red.
+            if (bare.Contains('.')) continue;
+            if (!module.ExportList.Contains(bare))
+            {
+                ReportNotExported(module, use, slash, add);
+                continue;
+            }
+
+            var called = text.AsSpan(0, use.Range.Start).TrimEnd().EndsWith("(");
+            if (_crossFile.IsWrittenByModuleName(module, bare, called)) continue;
+            add(use.Range, $"'{use.Name}' is not defined", Warning, "undefined-symbol",
+                advice: new Advice(HowToReach(module.ModuleName!, bare, requires), static (_, _) => []));
+        }
+    }
+
+    private static string HowToReach(string module, string name, List<RequireInfo> requires)
+    {
+        if (requires.FirstOrDefault(r => r.Alias is not null) is { Alias: var alias }) return $"Write {alias}/{name}.";
+        if (requires.SelectMany(r => r.Refer).FirstOrDefault(r => r.Name == name) is { Local: { } local })
+            return $"Write {local}, which the require brings in.";
+        var target = requires[0].ByName ? module : $"\"{requires[0].Target}\"";
+        return $"The module {module} exports {name}: (require {target} :as {module})";
+    }
+
     // alias/name, where the module that the alias stands for does not export the name.
     private void NotExported(FileInfo file, SymbolResolver resolver, Report add)
     {
@@ -274,9 +322,15 @@ internal sealed partial class Server
             var member = use.Name[(slash + 1)..];
             var bare = member.Contains('<') ? member[..member.IndexOf('<')] : member;
             if (module.ExportList.Contains(member) || module.ExportList.Contains(bare)) continue;
-            var near = Suggest.Similar(member, module.ExportList).Select(n => use.Name[..(slash + 1)] + n).ToList();
-            add(use.Range, $"{module.ModuleName} does not export {member}", Warning, "module",
-                advice: Advice.Near(use.Name, near));
+            ReportNotExported(module, use, slash, add);
         }
+    }
+
+    private static void ReportNotExported(FileInfo module, SymbolResolver.Use use, int slash, Report add)
+    {
+        var member = use.Name[(slash + 1)..];
+        var near = Suggest.Similar(member, module.ExportList).Select(n => use.Name[..(slash + 1)] + n).ToList();
+        add(use.Range, $"{module.ModuleName} does not export {member}", Warning, "module",
+            advice: Advice.Near(use.Name, near));
     }
 }
