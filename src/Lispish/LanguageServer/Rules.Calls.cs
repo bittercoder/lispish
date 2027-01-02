@@ -52,8 +52,7 @@ internal sealed partial class Server
                 return;
             var arguments = call.Rest.ToArray();
             var at = Context.DeclaredAs(head)?.At ?? default;
-            var least = type.Parameters.Count;
-            var most = type.Rest is null && type.Keys is null ? least : int.MaxValue;
+            var (least, most) = Evaluator.HeldCounts(type);
             if (arguments.Length < least || arguments.Length > most)
             {
                 var wanted = Evaluator.CountOfArguments(Evaluator.ArgumentRange(least, most));

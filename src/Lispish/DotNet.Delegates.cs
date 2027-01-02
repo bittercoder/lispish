@@ -84,7 +84,8 @@ internal static partial class DotNet
         var evaluator = Evaluator.Current
             ?? throw new EvalException("A delegate can only be made while code is being evaluated", default);
 
-        // One delegate per function, delegate type and what the function is held to, as each has its own checks. It calls into its evaluator, and a function for a .NET method is shared by them all.
+        // One delegate per function, delegate type and what the function is held to, as each has its own checks. It calls
+        // into its evaluator, and a function for a .NET method is shared by them all.
         var made = PerEvaluator<SExprBase, Delegates>.GetOrAdd(Evaluator.Unheld(function), evaluator, static _ => new());
         lock (made)
         {

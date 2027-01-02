@@ -204,8 +204,8 @@ public sealed partial class Evaluator
         for (var contract = held; contract is not null; contract = contract.Earlier)
         {
             var type = contract.Type;
-            var count = type.Parameters.Count;
-            if (bound.Length < count || type.Rest is null && type.Keys is null && bound.Length > count)
+            var (count, atMost) = HeldCounts(type);
+            if (bound.Length < count || bound.Length > atMost)
                 throw WrongHeldCount(contract, bound.Length, at);
 
             var checkedTo = type.Rest is null ? count : bound.Length;
@@ -250,6 +250,10 @@ public sealed partial class Evaluator
             if (args[i] is KeywordValue keyword && type.Keys!.Entries.FirstOrDefault(e => e.Key == keyword.Name) is { } entry)
                 yield return ($":{keyword.Name}", entry.Type, args[i + 1]);
     }
+
+    // How many arguments a fn type takes.
+    internal static (int Least, int Most) HeldCounts(FunctionType type) =>
+        (type.Parameters.Count, type.Rest is null && type.Keys is null ? type.Parameters.Count : int.MaxValue);
 
     // Where the pairs of a keyword and its value start, which the values of other parameters may come before.
     private static int FirstKey(FunctionType type, SExprBase[] args)
@@ -359,8 +363,7 @@ public sealed partial class Evaluator
 
     private static EvalException WrongHeldCount(Contract held, int count, SourcePosition at)
     {
-        var takes = held.Type.Parameters.Count;
-        var most = held.Type.Rest is null && held.Type.Keys is null ? takes : int.MaxValue;
+        var (takes, most) = HeldCounts(held.Type);
         var wanted = CountOfArguments(ArgumentRange(takes, most));
         return new EvalException(
             $"{held.Holder}: {held.Subject} takes {wanted}, but was called with {count}", at)

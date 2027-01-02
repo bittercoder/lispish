@@ -914,8 +914,8 @@ internal sealed partial class Inference(ITypeSource source)
             case Symbol symbol when HeldAs(symbol) is { } held:
                 if (Calls(caller, given, call))
                 {
-                    if (counted && (given.Count < held.Parameters.Count
-                        || held.Rest is null && held.Keys is null && given.Count > held.Parameters.Count))
+                    var (least, most) = Evaluator.HeldCounts(held);
+                    if (counted && (given.Count < least || given.Count > most))
                         ReportCount(caller, symbol, held, given.Count, PositionOf(symbol, call));
                     else
                         for (var i = 0; i < given.Count; i++)
@@ -944,9 +944,8 @@ internal sealed partial class Inference(ITypeSource source)
     // A function that is given to a call, which calls it with another number of arguments than its type takes.
     private void ReportCount(string caller, Symbol called, FunctionType held, int given, SourcePosition at)
     {
-        var takes = held.Parameters.Count;
-        var wanted = Evaluator.CountOfArguments(Evaluator.ArgumentRange(
-            takes, held.Rest is null && held.Keys is null ? takes : int.MaxValue));
+        var (least, most) = Evaluator.HeldCounts(held);
+        var wanted = Evaluator.CountOfArguments(Evaluator.ArgumentRange(least, most));
         var passed = Evaluator.Arguments(given);
         Report($"{caller}: {called.Name} takes {wanted}, but is called with {passed}", at,
             $"this is called with {passed}", new Inferred(held, null, source.DeclaredAs(called)?.At ?? default),
