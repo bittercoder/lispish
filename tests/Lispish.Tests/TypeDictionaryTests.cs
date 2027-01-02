@@ -67,6 +67,8 @@ public sealed class TypeDictionaryTests
     [InlineData("(matches? MutableDictionary (mutable-dict))", "true")]
     [InlineData("(matches? MutableDictionary {})", "false")]
     [InlineData("(let [d (mutable-dict) first (matches? (MutableDictionary String Integer) d)] (put! d 1 2) [first (matches? (MutableDictionary String Integer) d)])", "[true false]")]
+    [InlineData("(matches? (MutableDictionary String (or String nil)) (mutable-dict (String String) (\"a\" nil)))", "true")]
+    [InlineData("(matches? (MutableDictionary String Keyword) (mutable-dict (String String) (\"a\" \"b\")))", "false")]
     public void A_dictionary_is_checked_for_what_it_holds_now(string code, string expected) => Assert.Equal(expected, Run(code));
 
     [Theory]

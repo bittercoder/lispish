@@ -298,7 +298,7 @@ internal sealed partial class Inference
 
     private NamedType MadeDictionary(SExprBase[] parts)
     {
-        if (parts.Length > 1 && parts[1] is List { Count: 2, First: Symbol key } types && types[1] is Symbol value
+        if (DictionaryTypes.Written(parts) is var (key, value)
             && TypeWritten(key) is { } keys && TypeWritten(value) is { } values)
             return new(DictionaryTypes.Name, keys, values);
         return new(DictionaryTypes.Name);

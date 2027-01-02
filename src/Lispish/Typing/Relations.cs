@@ -49,9 +49,11 @@ internal static class Relations
             (TupleType held, NamedType { Name: "Seq", Arguments: [var item] }) => TupleIntoSeq(held, item, wanted),
             (NamedType { Name: DictionaryTypes.Name }, NamedType asked) when DictionaryTypes.Is(asked) => Verdict.Yes,
             (NamedType { Name: DictionaryTypes.Name } held, NamedType asked) when asked.Name != held.Name
-                && DictionaryTypes.Of(asked) is { } said => IntoDictionary(held, said, wanted),
+                && DictionaryTypes.Of(asked) is { } said => held.Arguments is [var key, var value]
+                ? OfDictionary((key, value), said)
+                : Maybe(ReasonKind.OnlyRunningCanTell, given, wanted),
             (NamedType held, NamedType { Name: DictionaryTypes.Name, Arguments.Count: 2 } asked) when held.Name != asked.Name
-                && DictionaryTypes.Of(held) is { } said => OfDictionary(said, asked),
+                && DictionaryTypes.Of(held) is { } said => OfDictionary(said, (asked.Arguments[0], asked.Arguments[1])),
             (_, ShapeType shape) => IntoShape(given, shape),
             (ShapeType shape, NamedType { Name: "Map", Arguments: [var key, var value] }) => ShapeIntoMap(shape, key, value, wanted),
             (FunctionType held, FunctionType asked) => Functions(held, asked),
@@ -426,15 +428,11 @@ internal static class Relations
         return unsure ?? Verdict.Yes;
     }
 
-    // A dictionary of Lispish's, given where .NET's name for one is wanted.
-    private static Verdict IntoDictionary(NamedType given, (TypeExpr Key, TypeExpr Value) wanted, TypeExpr asked) =>
-        given.Arguments is [var key, var value]
-            ? OfDictionary((key, value), new NamedType(DictionaryTypes.Name, wanted.Key, wanted.Value))
-            : Maybe(ReasonKind.OnlyRunningCanTell, given, asked);
-
-    private static Verdict OfDictionary((TypeExpr Key, TypeExpr Value) given, NamedType wanted) => Items(
-        [(new PathStep(0), given.Key, wanted.Arguments[0]), (new PathStep(1), given.Value, wanted.Arguments[1])],
-        new NamedType(DictionaryTypes.Name, given.Key, given.Value), wanted);
+    // The keys and values of two dictionaries, where one of the two is named as .NET names it.
+    private static Verdict OfDictionary((TypeExpr Key, TypeExpr Value) given, (TypeExpr Key, TypeExpr Value) wanted) => Items(
+        [(new PathStep(0), given.Key, wanted.Key), (new PathStep(1), given.Value, wanted.Value)],
+        new NamedType(DictionaryTypes.Name, given.Key, given.Value),
+        new NamedType(DictionaryTypes.Name, wanted.Key, wanted.Value));
 
     // A dictionary may hold more than its type says, so a key that is not said may be there with any value.
     private static Verdict IntoShape(TypeExpr given, ShapeType wanted)

@@ -25,12 +25,9 @@ internal static class DictionaryTypes
         && own != "Object" ? new NamedType(own) : TypeExpr.Any;
 
     // Whether a value of the type is also a value of what is wanted, which is a .NET type or one of the language's.
-    public static bool Is(NamedType wanted) => wanted.Name switch
-    {
-        "Seq" => wanted.Arguments.Count == 0,
-        _ => wanted.Arguments.Count == 0 && TypeRules.Find(wanted.Name) is { IsInterface: true } found
-             && found.IsAssignableFrom(typeof(Dictionary<object, object>))
-    };
+    public static bool Is(NamedType wanted) => wanted.Arguments.Count == 0
+        && (wanted.Name == "Seq" || TypeRules.Find(wanted.Name) is { IsInterface: true } found
+            && found.IsAssignableFrom(typeof(Dictionary<object, object>)));
 
     // A dictionary that can change, whatever .NET class it is.
     public static bool IsHeld(SExprBase value, out IDictionary held)
@@ -39,19 +36,28 @@ internal static class DictionaryTypes
         return held is not null;
     }
 
-    public static IEnumerable<(SExprBase Key, SExprBase Value)> Entries(IDictionary held)
-    {
-        foreach (DictionaryEntry entry in held) yield return (DotNet.ToLispish(entry.Key), DotNet.ToLispish(entry.Value));
-    }
+    public static IEnumerable<(SExprBase Key, SExprBase Value)> Entries(IDictionary held) =>
+        DotNetCollections.Entries(held).Select(e => (DotNet.ToLispish(e.Key), DotNet.ToLispish(e.Value)));
 
-    // Whether .NET's own types of the keys and values already keep them to what is wanted, so that none need looking at.
-    public static bool Guarantees(IDictionary held, TypeExpr key, TypeExpr value) =>
+    // Whether .NET's own types of the keys, and of the values, already keep them to what is wanted, so that those need no
+    // looking at.
+    public static (bool Keys, bool Values) Guaranteed(IDictionary held, TypeExpr key, TypeExpr value) =>
         held.GetType() is { IsGenericType: true } type && type.GetGenericArguments() is [var keys, var values]
-        // A key is never nil.
-        && (Keeps(keys, key) || keys == typeof(string) && key is NamedType { Name: "String", Arguments.Count: 0 })
-        && Keeps(values, value);
+            // A key is never nil, and a value that is a string may be.
+            ? (Keeps(keys, key) || keys == typeof(string) && IsString(key),
+                Keeps(values, value) || values == typeof(string) && value is UnionType union
+                    && union.Choices.Contains(TypeExpr.Nil) && IsString(TypeSubstitution.WithoutNil(union)))
+            : (key.Equals(TypeExpr.Any), value.Equals(TypeExpr.Any));
+
+    private static bool IsString(TypeExpr type) => type is NamedType { Name: "String", Arguments.Count: 0 };
 
     private static bool Keeps(Type held, TypeExpr wanted) => wanted.Equals(TypeExpr.Any)
         || wanted is NamedType { Arguments.Count: 0, Name: var name } && held.IsValueType
         && (name == "Integer" ? held == typeof(long) || held == typeof(int) : BuiltInType.Converted(name) == held);
+
+    // The types written first in a call of mutable-dict, or null where it starts with an entry or has nothing.
+    public static (Symbol Key, Symbol Value)? Written(IReadOnlyList<SExprBase> parts) =>
+        parts.Count > 1 && parts[1] is List { Count: 2 } pair && pair[0] is Symbol key && pair[1] is Symbol value
+            ? (key, value)
+            : null;
 }

@@ -172,9 +172,14 @@ internal static partial class Admit
 
     // The entries change, so what was found of them is not kept.
     private static bool AcceptsDictionary(System.Collections.IDictionary held, NamedType type,
-        Func<SExprBase, SExprBase, bool>? passes) => type.Arguments is not [var key, var value]
-        || DictionaryTypes.Guarantees(held, key, value)
-        || DictionaryTypes.Entries(held).All(e => Accepts(e.Key, key, passes) && Accepts(e.Value, value, passes));
+        Func<SExprBase, SExprBase, bool>? passes)
+    {
+        if (type.Arguments is not [var key, var value]) return true;
+        var (keys, values) = DictionaryTypes.Guaranteed(held, key, value);
+        return keys && values || DotNetCollections.Entries(held).All(e =>
+            (keys || Accepts(DotNet.ToLispish(e.Key), key, passes))
+            && (values || Accepts(DotNet.ToLispish(e.Value), value, passes)));
+    }
 
     private static bool AcceptsMap(MapValue map, NamedType type, TypeExpr key, TypeExpr held,
         Func<SExprBase, SExprBase, bool>? passes)

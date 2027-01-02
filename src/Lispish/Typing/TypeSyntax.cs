@@ -296,7 +296,7 @@ internal static class TypeSyntax
     {
         var named = naming.Named;
         var count = rest.TakeWhile(r => r is not KeywordValue).Count();
-        var wanted = head.Name is "Map" or DictionaryTypes.Name ? 2 : 1;
+        var wanted = Math.Max(1, BuiltInType.ArgumentCount(head.Name));
         if (count != wanted && !(count == 0 && rest.Length > 0))
             throw Wrong(list, wanted == 2 ? $"{head.Name} takes a key type and a value type, as in ({head.Name} Keyword String)."
                 : $"{head.Name} takes the type of its items, as in ({head.Name} String).");
