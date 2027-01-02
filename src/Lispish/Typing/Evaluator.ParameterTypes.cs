@@ -641,8 +641,12 @@ public sealed partial class Evaluator
     private static SExprBase Converted(SExprBase value, TypeExpr type)
     {
         if (value is not (KeywordValue or SetValue)) return value;
-        if (TypeSubstitution.WithoutNil(type) is not UnionType union) return ToEnum(value, type) ?? value;
+        return TypeSubstitution.WithoutNil(type) is UnionType union ? ToChoice(value, union) : ToEnum(value, type) ?? value;
+    }
 
+    // Apart, so that a value that is no keyword allocates nothing for what reads it.
+    private static SExprBase ToChoice(SExprBase value, UnionType union)
+    {
         // A choice that takes the keyword as it is keeps it one.
         if (union.Choices.Any(c => EnumOf(c) is null && Admit.Accepts(value, c))) return value;
         return union.Choices.Select(c => ToEnum(value, c)).FirstOrDefault(made => made is not null) ?? value;

@@ -103,7 +103,7 @@ public class UnionMatchTests
     [InlineData("(match (new IntOrText \"abc\") (long n) n :else 0)", "0")]
     [InlineData("(match (new IntOrText 5) (long _) 1 (string _) 2)", "1")]
     [InlineData("(match (new IntOrText 5) (string s) s (long n) n)", "5")] // in any order
-    [InlineData("(match (new IntOrText 5) (int n) \"int\" (long n) \"long\" (string s) \"string\")", "\"long\"")] // by the type it holds
+    [InlineData("(match (new IntOrText 5) (int n) \"int\" (long n) \"long\" (string s) \"string\")", "\"int\"")] // 5 fits Int32, so the first wins
     public void MatchPicksTheClauseOfTheCaseType(string source, string expected) => Assert.Equal(expected, Eval(Text + source));
 
     [Theory]
@@ -157,7 +157,8 @@ public class UnionMatchTests
     [InlineData("(match true (bool b) b :else false)", "true")]
     [InlineData("(match false (bool b) b :else true)", "false")] // false is a value, not nothing
     [InlineData("(match 5 (double d) \"double\" (long n) \"long\")", "\"long\"")] // a type, not what a value converts to
-    [InlineData("(match 5 (int n) \"int\" (long n) \"long\")", "\"long\"")]
+    [InlineData("(match 5 (int n) \"int\" (long n) \"long\")", "\"int\"")]
+    [InlineData("(match 3000000000 (int n) \"int\" (long n) \"long\")", "\"long\"")]
     [InlineData("(match 1.5 (double d) \"double\" :else \"other\")", "\"double\"")]
     [InlineData("(match '(1 2) (System.Int32[] a) 1 :else 0)", "0")] // a list is not an array
     public void AnyValueCanBeMatchedByItsType(string source, string expected) => Assert.Equal(expected, Eval(source));

@@ -53,8 +53,9 @@ fit `1.0`. A name fits anything, so use [`==`](custom-patterns.md#testing-the-va
 ;error> match: no clause matches 3
 ```
 
-`(Type name)` fits a value of that type and names it, like a type pattern in a C# `switch`. It converts nothing, so a
-`long` isn't a `double`. Use `_` in place of the name if you don't need it.
+`(Type name)` fits a value of that type and names it, like a type pattern in a C# `switch`. It takes the same values as
+a [signature of that type](types.md#types-and-net), so a `long` isn't a `double`. Use `_` in place of the name if you
+don't need it.
 
 ```lisp
 (defn kind [x]
@@ -73,7 +74,7 @@ fit `1.0`. A name fits anything, so use [`==`](custom-patterns.md#testing-the-va
 ```
 
 The type can be one that only Lispish has, such as `Integer`, `Keyword` or a name you gave with `deftype`. A `long`
-pattern fits no `BigInteger`, and an `Integer` pattern fits both.
+pattern fits a whole number in the range of a `long`, and an `Integer` pattern fits any whole number.
 
 ```lisp
 (defn size [n]
@@ -82,7 +83,7 @@ pattern fits no `BigInteger`, and an `Integer` pattern fits both.
     (Integer _) "a bigger integer"
     :else "something else"))
 
-(size 10N)
+(size 10000000000000000000N)
 ;=> "a bigger integer"
 ```
 

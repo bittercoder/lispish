@@ -23,9 +23,8 @@
 (defn %match-test-type [pattern v bound k fail] :returns Any
   (let [held (gensym "held")
         value `(union-value ~v)
-        exact (%pattern-exact (first (%assume (or Seq nil) pattern)))
-        type (if (nil? exact) (first (%assume (or Seq nil) pattern)) exact)
-        own? (and (nil? exact) (some? (%pattern-types (first (%assume (or Seq nil) pattern)))))]
+        type (first (%assume (or Seq nil) pattern))
+        own? (some? (%pattern-types type))]
     `(if ~(if own?
               `(matches? ~type ~value)
               `(or (instance? (typeof ~type) ~value) (matches? ~type ~value)))

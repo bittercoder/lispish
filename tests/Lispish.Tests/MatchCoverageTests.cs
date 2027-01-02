@@ -177,7 +177,7 @@ public sealed class MatchCoverageTests
     [InlineData("(match 10N (Integer n) (+ n 1))", "11")]
     [InlineData("(match \"a\" (String s :Length n) n)", "1")]
     [InlineData("(match 5 (String s) 1 :else 2)", "2")]
-    [InlineData("(match 2 (Double _) 1 (BigInteger _) 2 (Int32 _) 3 (Int64 _) 4)", "4")]
+    [InlineData("(match 2 (Double _) 1 (BigInteger _) 2 (Int32 _) 3 (Int64 _) 4)", "2")]
 #if NET11_0_OR_GREATER
     [InlineData("(deftype N (or Integer String)) (defunion V long string) (match (new V 5) (N n) n)", "5")]
     [InlineData("(defunion V long string) (match (new V 5) (Integer n) n (String s) 0)", "5")]

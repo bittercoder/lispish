@@ -1,0 +1,17 @@
+error: Wrong type
+  ┌─ types-dotnet-given-converted.lsp:2:7
+  │
+1 │ (defn year [(when :type System.DateTimeOffset)] :returns Integer when.Year)
+  │                         --------------------- when is declared here
+2 │ (year System.DateTime.Now)
+  │       ^^^^^^^^^^^^^^^^^^^ this is a System.DateTime
+
+year expects when to be:
+
+    System.DateTimeOffset
+
+But it was given:
+
+    #<System.DateTime>
+
+Give when a value that fits, or change its declared type.

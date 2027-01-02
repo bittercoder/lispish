@@ -54,7 +54,7 @@ surprise you:
 | `Nothing` | None |
 | `Double`, `Single`, `Decimal` | Only a value of that type. `1` doesn't fit `Double`, so the caller writes `1.0` or `(double n)` |
 | `Ratio` | Integers too, as `(/ 4 2)` is `2`. `1.0` doesn't fit `Integer` |
-| A .NET type | Any value that converts to it, so `:Monday` fits `System.DayOfWeek` |
+| A .NET type | A value of that type, or of one that derives from it or implements it. The exceptions are M1-a to M1-d |
 | `(suggest ...)` | Every value |
 | `{:k T}` | Any map whose `:k` fits `T`. Other keys are allowed |
 | `(fn [A] B)` | Anything that can be called. What it takes and returns isn't looked at |
@@ -70,9 +70,14 @@ integer arithmetic, so `(/ 1 3)` would give a ratio. What's given to .NET is con
 (area 1 3)
 ```
 
-- Exception M1-a: a keyword given for a .NET enum becomes the enum's value.
-- Undecided: any other .NET type takes what .NET would convert, such as a `DateTime` for a `DateTimeOffset`. The body
-  gets the value unconverted, so a member of the declared type may be missing.
+- Exception M1-a: a keyword given for a .NET enum becomes the enum's value, also where the enum is one choice of an
+  `(or ...)`. It stays a keyword if another choice takes it as it is.
+- Exception M1-b: an integer fits a sized integer type, such as `Int32`, if it's in the type's range. It also fits
+  `System.Numerics.BigInteger`. A character fits `System.Text.Rune`.
+- Exception M1-c: a function fits a delegate type, such as `System.Func<Int32,Int32>`, if the delegate can call it. The
+  body gets the function.
+- Exception M1-d: a collection fits a read-only collection interface, such as `IReadOnlyList<Int32>`, if its items fit.
+  A map fits the dictionary ones. The body gets the collection. A .NET union type takes what one of its cases takes.
 
 Whether a value fits can change. An atom, a mutable dictionary or a `where` test can give another answer later.
 
@@ -177,7 +182,7 @@ Exceptions, which strict mode doesn't report on purpose:
 | P3-b | An argument of a .NET call, even one that can never fit, apart from the members of a typed dictionary | .NET picks the overload and converts as the program runs |
 | P3-c | What `(expect Any x)` gives | The program has said that it takes anything |
 
-Status: gap. The gaps in P1, N8 and C4 get past strict mode, and so do these:
+Status: gap. The gaps in P1 and N8 get past strict mode, and so do these:
 
 - Strict mode has to report a value of unknown type that is returned where `:returns` declares a type, as it does for an
   argument. It doesn't:
@@ -294,7 +299,7 @@ takes, and both ways where a field can be written to.
 `B` is Yes for `D`. Otherwise it's Maybe and never No, as the run accepts any function (M1). Some of these are still
 reported (P2-b).
 
-**R10. .NET types.** Yes if .NET can assign one to the other. No if both are sealed and neither converts to the other.
+**R10. .NET types.** Yes if .NET can assign one to the other. No if both are sealed and neither can be assigned to the other.
 Otherwise Maybe, as a subclass or an interface could fit both.
 
 Status of R1 to R10: holds, apart from what R5 leaves undecided. Tests: `RelateTests`, `TypeIdentityTests`,
@@ -632,10 +637,11 @@ cover. A literal covers itself. `(or ...)` covers what any part does. These cove
 
 Status of C1 to C3: holds. Tests: `MatchCoveragePropertyTests`, `MatchCoverageTests`.
 
-**C4. A type pattern covers only what it takes.** `(Double q)` takes what fits `Double` (M1), so it covers a declared
-`Double`. Status: gap. Some .NET types still fit values that their pattern refuses, as M1 says:
+**C4. A type pattern takes what fits its type.** `(Double q)` takes what fits `Double` (M1), so it covers a declared
+`Double`. The same goes for every type, so `(Int32 q)` takes `5`, and the first of `(Int32 q)` and `(Int64 q)` that fits
+wins. Status: holds.
 
-```lisp missed
+```lisp reported
 (defn f [(c :type (or System.DateTimeOffset String))] :returns Integer
   (match c (System.DateTimeOffset q) 1 (String s) 2))
 (f System.DateTime.Now)
