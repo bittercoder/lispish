@@ -234,6 +234,16 @@ internal sealed partial class Inference
                 // (dosync :isolation :snapshot body...) has an option before its body.
                 result = Last([.. parts.Skip(parts[1] is KeywordValue { Name: "isolation" } ? 3 : 1)]);
                 return true;
+            // Gives what its body ends in, and then disposes of what it bound.
+            case "using" when parts.Length > 1:
+                result = Last(parts[2..]);
+                return true;
+            case "fstr":
+                result = new(new NamedType("String"), "fstr gives a String");
+                return true;
+            case "fn" or "lambda" when parts.Length > 2:
+                result = new(Fn(parts), "fn makes a function");
+                return true;
             case "let" when parts.Length > 2:
                 result = TypeOf(parts[^1]);
                 return true;
@@ -246,10 +256,7 @@ internal sealed partial class Inference
                 result = Joined(parts.Where((_, i) => IsCaseResult(i, parts.Length)));
                 return true;
             case "try":
-                var clauses = parts.Skip(1).Where(p => IsClause(p, "catch") || IsClause(p, "finally")).ToList();
-                var body = parts.Skip(1).Except(clauses).ToArray();
-                result = Joined(clauses.Where(c => IsClause(c, "catch")).Select(c => ((List)c).Last())
-                    .Prepend(body.Length == 0 ? null : body[^1]));
+                result = Joined(TryResults(parts));
                 return true;
             case "??" when parts.Length > 1:
                 result = TypeOf(parts[1]);
@@ -323,6 +330,25 @@ internal sealed partial class Inference
         }
     }
 
+    // What a fn takes and gives, as far as it is written or can be worked out of its last expression.
+    private TypeExpr Fn(SExprBase[] parts)
+    {
+        var function = new NamedType("Function");
+        if (BindingList.Items(parts[1]) is not { } written) return function;
+        var parameters = written.ToList();
+        // Only parameters that are given by their place are counted by a (fn [...] ...) type.
+        if (parameters.Any(Evaluator.IsMarker)) return function;
+        var takes = parameters.Select(p => p is List annotated && TypeSyntax.IsAnnotated(annotated)
+            ? source.ReadType(TypeSyntax.Split(annotated).Type, []) ?? TypeExpr.Any
+            : TypeExpr.Any).ToList();
+        var body = BindingList.Build([.. parts.Skip(2)], default);
+        var gives = Evaluator.TakeReturns(ref body) is { } declared
+            ? source.ReadType(declared, [])
+            : TypeOf(parts[^1])?.Type;
+        if (gives is null || gives.Equals(Never) || Unify.HasVariables(gives)) gives = TypeExpr.Any;
+        return new FunctionType(takes, SumTypes.Widened(gives));
+    }
+
     private NamedType MadeDictionary(SExprBase[] parts)
     {
         if (DictionaryTypes.Written(parts) is var (key, value)
@@ -356,6 +382,11 @@ internal sealed partial class Inference
 
         return joined;
     }
+
+    // What the body of a try ends in, null where it is empty, and what each catch ends in.
+    private static IEnumerable<SExprBase?> TryResults(SExprBase[] parts) =>
+        parts.Skip(1).Where(p => IsClause(p, "catch")).Select(c => (SExprBase?)((List)c).Last())
+            .Prepend(parts.Skip(1).LastOrDefault(p => !IsClause(p, "catch") && !IsClause(p, "finally")));
 
     private static bool IsClause(SExprBase part, string word) =>
         part is List { IsEmpty: false, First: Symbol head } && head.Name == word;

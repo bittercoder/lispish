@@ -216,8 +216,7 @@ Undecided. None of these is reported, and nothing records whether that's on purp
 
 **P4. No silence.** Every piece of code has a type, or is unknown for a reason that the checker can give.
 
-- Status: gap. Inference returns null for unknown, so a form with no rule looks the same as one that can't be known. F5
-  lists the forms known to have no rule.
+- Status: holds. The reason is worked out when strict mode reports an unknown type. Test: `FixedPointTests`.
 
 **P5. Modes only change reports.** A program runs the same in strict and loose mode. From
 [ADR 0003](../adr/0003-strict-mode-only-changes-what-is-reported.md). Status: holds.
@@ -362,6 +361,10 @@ Status of R1 to R10: holds, apart from what R5 leaves undecided. Tests: `RelateT
 (swap! cell inc)                                   => Integer
 (expect String maybe)                              => String
 (case 1 0 0 1)                                     => Integer
+(:a names)                                         => (or String nil)
+(using [z (new System.IO.MemoryStream)] 1)         => Integer
+(fstr "a")                                         => String
+(fn [(x :type Integer)] :returns String "a")       => (fn [Integer] String)
 ```
 
 What the table shows:
@@ -375,6 +378,8 @@ exactly (R5), so they become an `(or ...)` too. A branch that isn't written give
 - **Arithmetic** keeps the type if every argument is an `Integer`, a `Decimal` or a `Double`, and all are the same. It's a
   `Number` otherwise, as is every division.
 - **A call** gives what `:returns` says, or else what the body gives.
+- **Recursion.** What functions that call themselves or each other give is assumed and then checked against their bodies,
+  until the two agree. If they never do, it's unknown.
 
 Status: holds, apart from F2 to F4. Tests: `TypeSpecTests`, `TypeInferenceTests`, `EverydayInferenceTests`.
 
@@ -405,17 +410,8 @@ it's a `List`. It may be another sequence, or `nil` if nothing is left. Status: 
 (f [1 2])
 ```
 
-**F5. Forms with no rule.** These are unknown, although their parts are known. Status: gap.
-
-```text types
-(:a names)                                         => unknown
-(using [z (new System.IO.MemoryStream)] 1)         => unknown
-(fstr "a")                                         => unknown
-(fn [(x :type Integer)] :returns String "a")       => unknown
-```
-
-Also, calling a parameter declared as `(fn [A] B)` is unknown. M1 says that what it gives isn't checked, so giving it the
-type `B` would break P1 unless the run checked it too. Undecided.
+**F5. Calling a function-typed parameter.** What calling a parameter declared as `(fn [A] B)` gives is unknown. M1 says
+that it isn't checked, so giving it the type `B` would break P1 unless the run checked it too. Undecided.
 
 ## Narrowing
 

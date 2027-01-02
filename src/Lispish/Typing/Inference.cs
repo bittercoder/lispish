@@ -136,7 +136,7 @@ internal sealed partial class Inference(ITypeSource source)
     private Dictionary<List, Inferred?> _calls = new(ReferenceEqualityComparer.Instance);
 
     // What is being worked out, so that a definition in terms of itself ends.
-    private readonly HashSet<int> _working = [];
+    private HashSet<int> _working = [];
 
     private int _depth;
 
@@ -148,8 +148,10 @@ internal sealed partial class Inference(ITypeSource source)
 
     public void Bind(int declaration, Func<Inferred?> type) => _bindings[declaration] = type;
 
-    public void BindValue(int declaration, Symbol name, SExprBase value) => Bind(declaration, () =>
-        (KeptTask(value) ?? TypeOf(value)) is not { } found
+    public void BindValue(int declaration, Symbol name, SExprBase value)
+    {
+        _values[declaration] = value;
+        Bind(declaration, () => (KeptTask(value) ?? TypeOf(value)) is not { } found
             ? null
             // What a test has found a name to be is not widened again.
             : found with
@@ -157,6 +159,7 @@ internal sealed partial class Inference(ITypeSource source)
                 Type = value is Symbol tested && Narrows(tested) ? found.Type : SumTypes.Widened(found.Type),
                 Why = found.Why ?? $"{name.Name} is {Said(value)}"
             });
+    }
 
     // A call that is kept is a task of what the function says it returns. Where the call is a result instead, an async
     // function gives what the task holds, so TypeOf says nothing of it.
@@ -276,6 +279,13 @@ internal sealed partial class Inference(ITypeSource source)
         return _calls[call] = RefineLookup(call, worked);
     }
 
+    // What a keyword reads of a map that says what its values are: one of them, or nil where the key is not there.
+    private Inferred? Keyed(Inferred target, KeywordValue key) =>
+        TypeSubstitution.WithoutNil(target.Type) is NamedType { Name: "Map" }
+        && Under(target, key, mayBeMissing: true) is { } held
+            ? LookedUpNil(held)
+            : null;
+
     private bool ReadsShapeKey(List call) =>
         call is { Count: 3 or 4, First: Symbol { Name: "get" } } && call[2] is KeywordValue
         && TypeOf(call[1]) is { } target && Intersection.ShapeIn(TypeSubstitution.WithoutNil(target.Type)) is not null;
@@ -285,7 +295,7 @@ internal sealed partial class Inference(ITypeSource source)
         var arguments = call.Rest.ToArray();
         if (call.First is KeywordValue key)
             return arguments is [var target] && TypeOf(target) is { } record
-                ? Entry(record, key) ?? Field(key, record, target, call.Position)
+                ? Entry(record, key) ?? Keyed(record, key) ?? Field(key, record, target, call.Position)
                 : null;
         if (call.First is not Symbol head) return null;
         if (Spawned(head, arguments) is { } spawned) return spawned;
@@ -530,14 +540,17 @@ internal sealed partial class Inference(ITypeSource source)
         Inferred? one = null;
         foreach (var argument in arguments)
         {
-            if (TypeOf(argument) is not { } bounded || Unbounded(bounded.Type) is not NamedType { Name: "Integer" or "Decimal" or "Double" } named)
+            if (TypeOf(argument) is not { } bounded) return null;
+            // A call that never returns gives no number of another kind.
+            if (bounded.Type.Equals(Never)) continue;
+            if (Unbounded(bounded.Type) is not NamedType { Name: "Integer" or "Decimal" or "Double" } named)
                 return null;
             var found = bounded with { Type = named };
             if (one is not null && !one.Type.Equals(named)) return null;
             one ??= found;
         }
 
-        return one;
+        return one ?? (arguments.Length > 0 ? new(Never) : null);
     }
 
     // A result of arithmetic need not be within the bounds of what it was worked out from.

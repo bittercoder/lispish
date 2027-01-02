@@ -1810,7 +1810,7 @@ both 2:14-2:19 error wrong-type: this is a String | Give pages a value that fits
 strict 1:13-1:14 error strict: what f returns is unknown | Write :returns and a type after its parameters.
 strict 1:39-1:40 error strict: the type of n is unknown until it runs | Declare what n takes, or check it with expect or matches? before the call.
 == tests/Lispish.Tests/ErrorCases/recur-depth.lsp
-strict 1:7-1:8 hint strict: f returns Number, as worked out | Write it, so that it is checked and stays so.
+strict 1:7-1:8 hint strict: f returns Integer, as worked out | Write it, so that it is checked and stays so.
 == tests/Lispish.Tests/ErrorCases/recursion-mutual.lsp
 strict 1:7-1:9 hint strict: ev returns Boolean, as worked out | Write it, so that it is checked and stays so.
 strict 1:38-1:39 error strict: the type of n is unknown until it runs | Declare what n takes, or check it with expect or matches? before the call.

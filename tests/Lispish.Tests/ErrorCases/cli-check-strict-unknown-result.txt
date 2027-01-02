@@ -4,7 +4,7 @@ error: Result of unknown type
 2 │ (defn id [x] x)
   │       ^^ what id returns is unknown
 
-id: strict mode needs to know what it returns
+id: strict mode needs to know what it returns, which is unknown as nothing says what x holds
 
 Write :returns and a type after its parameters.
 Checked 1 file: 1 error.

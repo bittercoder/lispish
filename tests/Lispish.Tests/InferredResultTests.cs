@@ -79,10 +79,9 @@ public sealed class InferredResultTests
     public void A_worked_out_result_that_fits_is_not_reported(string source) =>
         Assert.Empty(Found(Functions + source));
 
-    // Awaiting a function that ends in a task gives the task, and a result built from its own is not solved.
+    // Awaiting a function that ends in a task gives the task.
     [Theory]
     [InlineData("(defn-async f [(n :type Integer)] (if (= n 0) 0 (f (- n 1))))\n(defn-async g [] :returns String (need (await (f 1))))")]
-    [InlineData("(defn f [(n :type Integer)] (if (= n 0) 0 (let [x (f (- n 1))] x)))\n(defn g [] :returns String (need (f 1)))")]
     public void A_result_that_cannot_be_worked_out_is_unknown(string source) =>
         Assert.Contains(Found(source), f => f.Message.Contains("unknown", StringComparison.Ordinal));
 
