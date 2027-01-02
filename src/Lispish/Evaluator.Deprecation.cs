@@ -53,7 +53,7 @@ public sealed partial class Evaluator
             GenericFunction generic => generic with { Deprecated = warn.Value },
             _ => throw CannotWarn(name, value)
         };
-        _deprecated.AddOrUpdate(marked, notice.Deprecation);
+        _deprecated.AddOrUpdate(Unheld(marked), notice.Deprecation);
         return marked;
     });
 

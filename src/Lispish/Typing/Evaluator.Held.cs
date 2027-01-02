@@ -180,7 +180,7 @@ public sealed partial class Evaluator
     {
         if (!TryAdmit(held.Holder, result, value, held.Scope, at, out var bound))
             throw WrongHeldResult(held, result, value, at);
-        return Hold(held.Holder, result with { Name = $"the result of {held.Subject}" }, bound, held.Scope);
+        return bound;
     }
 
     private SExprBase CallHeld(Contract held, SExprBase[] args, SourcePosition at, List? call)
@@ -257,8 +257,6 @@ public sealed partial class Evaluator
             }
         };
     }
-
-    private static string ArgumentCount(int count) => count == 1 ? "1 argument" : $"{count} arguments";
 
     // Where the function that does not do as its type says is at fault: where it was passed in, or else where it is.
     private static SourcePosition AtFault(Contract held, SourcePosition at) =>

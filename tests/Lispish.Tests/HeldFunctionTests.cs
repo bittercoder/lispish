@@ -66,4 +66,8 @@ public sealed class HeldFunctionTests
     [Fact]
     public void A_function_that_goes_round_with_itself_is_held_only_once() => Assert.Equal("0", Run(
         "(defn down [(g :type (fn [Integer] Integer)) (n :type Integer)] :returns Integer (if (= n 0) (g n) (down g (dec n))))\n(down (fn [x] x) 100000)"));
+
+    [Fact]
+    public void A_held_function_keeps_what_is_said_of_it() => Assert.Equal("\"1\"", Run(
+        "(defn old (:meta (since \"1\")) [x] x)\n(def (f :type (fn [Integer] Integer)) old)\n(:version (meta-of f since))"));
 }

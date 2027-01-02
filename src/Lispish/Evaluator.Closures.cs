@@ -548,11 +548,12 @@ public sealed partial class Evaluator
             {
                 // Finding what was written walks the call, so it is only done where it is needed.
                 var written = Mismatch.HasShape(declared.Type) ? WrittenValue(call, parameter) : null;
+                var passing = value;
                 value = TryAdmit(name, declared, value, types.Scope, at, out var bound)
                     ? bound
                     : throw WrongArgument(name, declared, value, types.Scope, WrittenValue(call, parameter), at);
                 if (UnknownKey(name, declared, written, at) is { } unknown) throw unknown;
-                if (HeldOf(bound) is { } passed && WrittenValue(call, parameter) is { } argument) passed.Written = argument.Position;
+                if (!ReferenceEquals(value, passing) && WrittenValue(call, parameter) is { } argument) NotePassed(value, passing, argument);
             }
             scope.Bind(parameter, value);
         }

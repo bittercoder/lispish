@@ -143,6 +143,8 @@ anything that can be called. The types are checked later, at each call.
 ;error> apply-once: step must give an Integer, but label gave "item 1", a String
 ```
 
+Functions inside a collection aren't checked, and neither are protocol functions or async functions.
+
 The error points at `label`, where you passed it in. An argument that doesn't fit, as in `(step "a")` inside
 `apply-once`, is reported at that argument.
 
