@@ -96,6 +96,10 @@ internal sealed partial class Server
                     return null;
                 }
             };
+            _typeSource.DotNetTypeName = written =>
+                Named(file, lists, quiet: true)(written) is NamedType { Name: var name } && DotNet.TryFindType(name, out _)
+                    ? name
+                    : null;
             _typeSource.CalleeOf = head =>
             {
                 if (GlobalName(head) is not { } name) return null;

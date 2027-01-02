@@ -26,6 +26,8 @@ internal sealed partial class Server
 
         public Func<SExprBase, IReadOnlyList<string>, TypeExpr?> ReadType { get; set; } = static (_, _) => null;
 
+        public Func<Symbol, string?> DotNetTypeName { get; set; } = static _ => null;
+
         public Func<Symbol, Evaluator.SpecialForm?> ShapeOf { get; set; } = static _ => null;
 
         public Func<Symbol, string?> FrameVerb { get; set; } = static _ => null;
@@ -65,6 +67,8 @@ internal sealed partial class Server
         Inferred? ITypeSource.Property(Symbol target, string name) => Property(target, name);
 
         TypeExpr? ITypeSource.ReadType(SExprBase type, IReadOnlyList<string> variables) => ReadType(type, variables);
+
+        string? ITypeSource.DotNetTypeName(Symbol written) => DotNetTypeName(written);
 
         Evaluator.SpecialForm? ITypeSource.ShapeOf(Symbol head) => ShapeOf(head);
 

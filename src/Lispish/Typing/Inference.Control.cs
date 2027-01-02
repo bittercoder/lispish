@@ -52,8 +52,11 @@ internal sealed partial class Inference
                 }
 
                 break;
-            case "match" when parts.Length > 3 && parts[1] is Symbol tested:
-                NarrowMatch(tested, MatchClauses(form));
+            case "match" when parts.Length > 3:
+                NarrowClauses(parts[1] as Symbol, MatchClauses(form));
+                break;
+            case "receive":
+                NarrowClauses(null, MatchClauses(form, 1));
                 break;
         }
     }
@@ -90,14 +93,25 @@ internal sealed partial class Inference
         Called(code, "throw") is not null || Called(code, "raise-error") is not null
         || Called(code, "do") is { Length: > 1 } body && Throws(body[^1]);
 
-    private void NarrowMatch(Symbol tested, List<MatchClause> clauses)
+    // The tested name is null where a clause is given no name, as in receive.
+    private void NarrowClauses(Symbol? tested, List<MatchClause> clauses)
     {
         for (var i = 0; i < clauses.Count; i++)
         {
             var clause = clauses[i];
-            var facts = clauses.Take(i).Select(Taken).OfType<Fact>().Select(f => (tested, f)).ToList();
-            if (RecordOf(clause.Pattern) is { } record) facts.Add((tested, new(Holds.Is, record)));
-            if (clause.Guard is not null) Say(facts, clause.Guard);
+            var facts = new System.Collections.Generic.List<(Symbol, Fact)>();
+            if (tested is not null)
+            {
+                facts.AddRange(clauses.Take(i).Select(Taken).OfType<Fact>().Select(f => (tested, f)));
+                if (RecordOf(clause.Pattern) is { } record) facts.Add((tested, new(Holds.Is, record)));
+            }
+
+            if (clause.Guard is not null)
+            {
+                Say(facts, clause.Guard);
+                facts.AddRange(Facts(clause.Guard, true));
+            }
+
             Say(facts, clause.Result);
         }
     }
@@ -228,7 +242,8 @@ internal sealed partial class Inference
                 {
                     // Only the last of them can give its nil.
                     if (result is null || TypeOf(other) is not { } next) return (result = null) is null;
-                    result = new(Unify.Join(NotNil(result.Type), next.Type));
+                    // One that is always nil adds nothing.
+                    result = new(result.Type.Equals(TypeExpr.Nil) ? next.Type : Unify.Join(NotNil(result.Type), next.Type));
                     if (next.Lookup) result = LookedUpNil(result);
                 }
 
@@ -379,10 +394,10 @@ internal sealed partial class Inference
 
                 break;
             // A type pattern binds a value of the type that it names, and each property that follows.
-            case List { Count: >= 2, First: Symbol named } typed when typed.Count % 2 == 0 && PatternTypeName(named.Name) is { } of:
+            case List { Count: >= 2, First: Symbol named } typed when typed.Count % 2 == 0 && PatternType(named) is var (of, dotNet):
                 BindPattern(typed[1], () => new(new NamedType(of), $"the pattern takes a {of}"), bind);
                 for (var i = 2; i + 1 < typed.Count; i += 2)
-                    if (typed[i] is KeywordValue property && PropertyTypeName(named.Name, property.Name) is { } held)
+                    if (typed[i] is KeywordValue property && PropertyTypeName(dotNet, property.Name) is { } held)
                         BindPattern(typed[i + 1], () => new(new NamedType(held), $"{of}'s {property.Name} is a {held}"), bind);
                 break;
         }
@@ -392,13 +407,13 @@ internal sealed partial class Inference
     private static Func<Inferred?> Rest(Func<Inferred?> given) =>
         () => (given() is { } whole ? RestOf(whole) : null) ?? new(new NamedType("List", TypeExpr.Any));
 
-    // Read by name, as reading it as a written type would advise on how it is spelled.
-    private static string? PatternTypeName(string head)
+    // The type that a type pattern names: what it is called here, and the name that .NET has its properties under.
+    // A built-in name is not read as a written type, which would advise on how it is spelled.
+    private (string Name, string DotNet)? PatternType(Symbol head)
     {
-        var name = head == "double" ? "Double" : TypeSyntax.Canonical(head);
-        return name != head || BuiltInType.All.ContainsKey(head) ? name
-            : head.Contains('.') && DotNet.TryFindType(head, out _) ? head
-            : null;
+        var name = head.Name == "double" ? "Double" : TypeSyntax.Canonical(head.Name);
+        if (name != head.Name || BuiltInType.All.ContainsKey(head.Name)) return (name, head.Name);
+        return source.DotNetTypeName(head) is { } full ? (full, full) : null;
     }
 
     // Only a type that a value can plainly fail to be is given: a number, a string, a character or a Boolean.
