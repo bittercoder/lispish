@@ -1,36 +1,53 @@
 ; A queue and a semaphore made of trefs, which wait by retry. So they can be used together with each other, and with
 ; other trefs, in one transaction.
-(module lispish.stm (export queue queue? put! take! size semaphore semaphore? acquire! release! available with-permit))
+(module lispish.stm (export Queue queue queue-of queue? put! take! size semaphore semaphore? acquire! release! available with-permit))
 
 ; The items are those to take next, then those put since, the newest first.
 (deftype QueueState {:front (Seq Any) :back (Seq Any) :n Integer})
-(defrecord blocking-queue [(items :type (TRef QueueState)) (limit :type (or Integer nil))])
+(deftype Queue %Queue)
 (defrecord counting-semaphore [(free :type (TRef Integer)) (limit :type Integer)])
 
 (defn %count? [x] :returns Boolean
   (and (integer? x) (> x 0)))
 
+(defn %empty-queue [limit witness] :returns Any
+  (%queue (tref {:front () :back () :n 0}) limit witness))
+
 (defn queue
-  "Makes a first-in, first-out queue. With a limit, put! waits while it holds that many."
-  [&optional limit] :returns blocking-queue
+  "Makes a first-in, first-out queue of anything. With a limit, put! waits while it holds that many."
+  [&optional limit] :returns (Queue Any)
   (check-arg limit (or (nil? limit) (%count? limit)) "a whole number above 0, or nothing for no limit"
              :hint "Give the most it should hold, as in (queue 10), or leave it out.")
-  (blocking-queue (tref {:front () :back () :n 0}) (expect (or Integer nil) limit)))
+  (expect (Queue Any) (%empty-queue limit nil)))
+
+(defn %queue-of [witness &optional limit] :returns Any
+  (check-arg limit (or (nil? limit) (%count? limit)) "a whole number above 0, or nothing for no limit"
+             :hint "Give the most it should hold, as in (queue-of String 10), or leave it out.")
+  (%empty-queue limit witness))
+
+(defmacro queue-of [type & limit]
+  "Makes a first-in, first-out queue that holds only values of the type. With a limit, put! waits while it holds that
+  many."
+  `(%queue-of (fn [(item# :type ~type)] nil) ~@limit))
 
 (defn queue?
   "True if x is a queue."
   [x] :returns Boolean
-  (blocking-queue? x))
+  (%queue? x))
 
 (defn put!
   "Adds item to the end of the queue, waiting while the queue is full. Call it inside dosync to make it one with other
   changes."
   [queue item] :returns nil
-  (check-arg queue (blocking-queue? queue) "a queue, made by queue"
+  (check-arg queue (%queue? queue) "a queue, made by queue"
              :hint "Make one first, as in (def jobs (queue)), and pass that.")
+  (when (not (%queue-admits? queue item))
+    (raise-error (str "put!: this queue holds " (%queue-item-type queue) ", but was given " (pr-str item))
+                 :title "Wrong item" :label "the queue does not take this"
+                 :hint "Put a value of the queue's type, or make the queue for another type with queue-of."))
   (dosync
-    (let [items (:items queue)
-          limit (:limit queue)
+    (let [items (%queue-items queue)
+          limit (%queue-limit queue)
           {:keys [front back n]} (expect QueueState @items)]
       (when (and (some? limit) (>= n limit))
         (retry))
@@ -40,11 +57,11 @@
 (defn take!
   "Removes the oldest item from the queue and returns it, waiting while the queue is empty. Call it inside dosync to make
   it one with other changes."
-  [queue] :returns Any
-  (check-arg queue (blocking-queue? queue) "a queue, made by queue"
+  [queue]
+  (check-arg queue (%queue? queue) "a queue, made by queue"
              :hint "Make one first, as in (def jobs (queue)), and pass that.")
   (dosync
-    (let [items (:items queue)
+    (let [items (%queue-items queue)
           {:keys [front back n]} (expect QueueState @items)]
       (when (= n 0)
         (retry))
@@ -58,9 +75,9 @@
 (defn size
   "How many items the queue holds."
   [queue] :returns Integer
-  (check-arg queue (blocking-queue? queue) "a queue, made by queue"
+  (check-arg queue (%queue? queue) "a queue, made by queue"
              :hint "Make one first, as in (def jobs (queue)), and pass that.")
-  (:n (expect QueueState @(:items queue))))
+  (:n (expect QueueState @(%queue-items queue))))
 
 (defn semaphore
   "Makes a semaphore with that many permits, to limit how much runs at once."

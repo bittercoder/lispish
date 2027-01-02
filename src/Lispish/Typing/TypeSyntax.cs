@@ -100,6 +100,9 @@ internal static class TypeSyntax
                     return Applied(head, list, rest, naming);
                 if (IsHolder(head.Name) && rest is not [] && IsBuiltInHolder(naming.Named, head))
                     return Applied(head, list, rest, naming);
+                // The type of lispish.stm's queue, by whatever name the module is required as.
+                if (rest is [var queued] && IsQueue(naming.Named, head))
+                    return new NamedType(QueueValue.TypeName, Read(queued, naming));
                 // A constraint of the program's own may narrow any other type.
                 if (rest is [KeywordValue, ..] && (char.IsUpper(head.Name[0]) || head.Name.Contains('.')))
                     return Bounded(named(head), list, rest, naming);
@@ -125,6 +128,18 @@ internal static class TypeSyntax
     }
 
     private static bool IsHolder(string head) => head is "Atom" or "TRef" or "Task";
+
+    private static bool IsQueue(Func<Symbol, TypeExpr> named, Symbol head)
+    {
+        try
+        {
+            return named(head) is NamedType { Name: QueueValue.TypeName, Arguments.Count: 0, Declared: null };
+        }
+        catch (EvalException)
+        {
+            return false;
+        }
+    }
 
     // A program's own type may have one of these names, and then the name is that.
     private static bool IsBuiltInHolder(Func<Symbol, TypeExpr> named, Symbol head)

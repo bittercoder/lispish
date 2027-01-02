@@ -68,6 +68,9 @@ internal interface ITypeSource
     // The function of lispish.frames that a name calls here, by its own name, or null.
     string? FrameVerb(Symbol head);
 
+    // The type of the queue that a call of lispish.stm's queue-of makes, or null for any other code.
+    TypeExpr? QueueOf(List call);
+
     void UnknownColumn(string message, SourcePosition at, string label, string hint, string name,
         IReadOnlyList<string> near, Inferred origin);
 
@@ -261,6 +264,8 @@ internal sealed partial class Inference(ITypeSource source)
             if (Frames(verb, call, out var framed)) return framed;
         }
         else if (Shaped(call) is { } shaped) return Result(shaped);
+
+        if (source.QueueOf(call) is { } queue) return new(queue, $"it is made by {head.ToSyntax()}");
 
         if (source.CalleeOf(head) is not { } callee)
             return source.ResultOf(head)
@@ -480,7 +485,14 @@ internal sealed partial class Inference(ITypeSource source)
     {
         private readonly Dictionary<string, Inferred> _found = new(StringComparer.Ordinal);
 
+        // The variables that a queue has said, which nothing else widens: what is put must be of the queue's type.
+        private readonly HashSet<string> _fixed = new(StringComparer.Ordinal);
+
         public Inferred? this[string variable] => _found.GetValueOrDefault(variable);
+
+        // What a queue has said that a variable is, or null where it says nothing.
+        public TypeExpr? Fixed(string variable) =>
+            _fixed.Contains(variable) && _found[variable].Type is var type && !type.Equals(TypeExpr.Any) ? type : null;
 
         public TypeExpr Apply(TypeExpr type) =>
             TypeSubstitution.Of(type, v => _found.GetValueOrDefault(v.Name)?.Type ?? TypeExpr.Any);
@@ -504,7 +516,7 @@ internal sealed partial class Inference(ITypeSource source)
             switch (wanted)
             {
                 case TypeVariable variable:
-                    if (given.Equals(TypeExpr.Any)) return;
+                    if (given.Equals(TypeExpr.Any) || _fixed.Contains(variable.Name)) return;
                     _found[variable.Name] = _found.TryGetValue(variable.Name, out var held)
                         ? held with { Type = Unify.Join(held.Type, given) }
                         : origin with { Type = given };
@@ -512,6 +524,14 @@ internal sealed partial class Inference(ITypeSource source)
                 case UnionType union:
                     foreach (var choice in union.Choices.Where(c => !c.Equals(TypeExpr.Nil)))
                         Match(choice, TypeSubstitution.WithoutNil(given), origin);
+                    break;
+                case NamedType { Name: QueueValue.TypeName, Arguments: [TypeVariable queued] }:
+                    if (TypeSubstitution.WithoutNil(given) is NamedType { Name: QueueValue.TypeName, Arguments: [var kept] })
+                    {
+                        _found[queued.Name] = origin with { Type = kept };
+                        _fixed.Add(queued.Name);
+                    }
+
                     break;
                 case NamedType { Arguments: [var item] } container:
                     if (ItemsOf(given, container.Name) is { } items) Match(item, items, origin);
@@ -555,6 +575,14 @@ internal sealed partial class Inference(ITypeSource source)
             if (wanted[i]?.Type is not { } type || FunctionOf(type) is not null || TypeOf(arguments[i]) is not { } given) continue;
             bindings.Match(type, given.Type, given);
         }
+
+        // What a queue has said it holds is asked of what is given with it.
+        for (var i = 0; i < arguments.Length; i++)
+            if (wanted[i]?.Type is TypeVariable item && bindings.Fixed(item.Name) is { } kept
+                && TypeOf(arguments[i]) is { } given && Raises(arguments[i], given.Type, kept, given.Lookup) is { } raised)
+                Report($"{name}: {parameters[i].Name} must be {Unify.Show(kept)}, but {Said(arguments[i])} is {Unify.Show(given.Type)}",
+                    PositionOf(arguments[i], call), $"this is {Inference.Article(Unify.Show(given.Type))}", given,
+                    $"Put a value that the queue holds, or make the queue for another type with queue-of.", raised);
 
         // Whether a function given here is called with the items of another argument.
         var items = wanted.Any(w => w?.Type is { } other && ItemsOf(other, "Seq") is not null);

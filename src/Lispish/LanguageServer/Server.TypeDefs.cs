@@ -113,6 +113,10 @@ internal sealed partial class Server
             foreach (var form in forms.OfType<List>()) Visit(form);
         }
 
+        // A private type of the language's own, which its shipped modules name.
+        TypeExpr? Shared(string name) => file.IsBuiltIn && Evaluator.IsPrivateShape(name)
+            && Evaluator.ValueWithoutRunning(name) is TypeAliasValue shared ? shared.Type : null;
+
         // What a name means within a declaration, asked once every declaration has been read.
         TypeExpr Meaning(Symbol symbol) => Known(symbol.Name) switch
         {
@@ -189,7 +193,8 @@ internal sealed partial class Server
                             var meant = TypeSyntax.Read(written, symbol => variables.Contains(symbol.Name)
                                 ? new TypeVariable(symbol.Name)
                                 : Known(symbol.Name)
-                                  ?? Evaluator.TypeWithoutRunning(symbol, Session) ?? TypeExpr.Any,
+                                  ?? Evaluator.TypeWithoutRunning(symbol, Session)
+                                  ?? Shared(symbol.Name) ?? TypeExpr.Any,
                                 Rule, _ => { });
                             types.TryAdd(name, variables.Count > 0
                                 ? new GenericType(name, variables, meant)

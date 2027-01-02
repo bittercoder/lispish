@@ -145,6 +145,8 @@ internal static partial class Admit
         "TRef" => value is TRefCell tref && (type.Arguments is not [var item]
             || Accepts(Transaction.Current?.Read(tref) ?? tref.Value, item, passes)),
         "Pid" => value is PidValue,
+        QueueValue.TypeName => value is QueueValue queue
+            && (type.Arguments is not [var item] || item is TypeVariable || item.Equals(queue.Item)),
         "Ref" => value is RefValue,
         "Chan" => value is ChanValue,
         "Agent" => value is AgentCell,

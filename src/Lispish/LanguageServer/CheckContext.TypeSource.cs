@@ -68,6 +68,12 @@ internal sealed partial class Server
                     // What a session has required, the text of a line need not.
                     : FrameVerbNames.Named(head.Name, file.Requires,
                         name => server.Session is null ? null : Evaluator.LibraryNameIn(server.Session, name));
+            _typeSource.QueueOf = call =>
+                call is { Count: 2 or 3, First: Symbol head } && GlobalName(head) is { } name
+                && server._crossFile.OriginOf(file, name) is { Name: "queue-of", File: { IsBuiltIn: true, ModuleName: "lispish.stm" } }
+                && _typeSource.ReadType(call[1], []) is { } item
+                    ? new NamedType(QueueValue.TypeName, item)
+                    : null;
             _typeSource.UnknownColumn = (message, at, label, hint, name, near, origin) => Emit(new Diagnostic("Unknown column")
             {
                 Primary = new Label(at, label),

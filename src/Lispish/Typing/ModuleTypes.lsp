@@ -164,4 +164,8 @@
 (cddar [x (or Seq nil)])
 (cadddr [x (or Seq nil)])
 (cddddr [x (or Seq nil)])
+
+; queues
+(lispish.stm/put!<A> [queue (Queue A) item A] nil)
+(lispish.stm/take!<A> [queue (Queue A)] A)
 )

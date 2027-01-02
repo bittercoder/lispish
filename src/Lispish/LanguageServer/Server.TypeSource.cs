@@ -30,6 +30,8 @@ internal sealed partial class Server
 
         public Func<Symbol, string?> FrameVerb { get; set; } = static _ => null;
 
+        public Func<List, TypeExpr?> QueueOf { get; set; } = static _ => null;
+
         public Action<string, SourcePosition, string, string, string, IReadOnlyList<string>, Inferred> UnknownColumn
         {
             get;
@@ -69,6 +71,8 @@ internal sealed partial class Server
         Evaluator.SpecialForm? ITypeSource.ShapeOf(Symbol head) => ShapeOf(head);
 
         string? ITypeSource.FrameVerb(Symbol head) => FrameVerb(head);
+
+        TypeExpr? ITypeSource.QueueOf(List call) => QueueOf(call);
 
         void ITypeSource.UnknownColumn(string message, SourcePosition at, string label, string hint, string name,
             IReadOnlyList<string> near, Inferred origin) => UnknownColumn(message, at, label, hint, name, near, origin);
