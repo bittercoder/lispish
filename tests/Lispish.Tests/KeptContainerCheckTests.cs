@@ -22,6 +22,7 @@ public class KeptContainerCheckTests
     [InlineData("(defn f [(a :type (Atom Integer))] :returns Any (numbers a))")]
     [InlineData("(defn made [] :returns (Atom Integer) (atom 1)) (numbers (made))")]
     [InlineData("(defn f [(d :type (MutableDictionary String Integer))] :returns Any (any-scores d))")]
+    [InlineData("(defn made [] :returns (MutableDictionary String Integer) (mutable-dict)) (any-scores (made))")]
     public void AContainerOfAnotherTypeIsReportedInBothModes(string source)
     {
         Assert.NotEmpty(Errors("loose", source));

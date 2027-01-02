@@ -13,8 +13,8 @@ internal sealed partial class Server
         {
             if (closure.Types is not { } types) return;
             foreach (var (place, argument) in Evaluator.Placed(closure, written))
-                if (argument is Symbol given && types.Each[place] is { } declared && Kept(declared.Type) is { } wanted)
-                    JudgeContainer(name, declared, wanted, given);
+                if (argument is Symbol or List && types.Each[place] is { } declared && Kept(declared.Type) is { } wanted)
+                    JudgeContainer(name, declared, wanted, argument);
         }
 
         // The type of a container whose contents the type says.
@@ -24,9 +24,12 @@ internal sealed partial class Server
                 ? named
                 : null;
 
-        private void JudgeContainer(string name, DeclaredParameter declared, NamedType wanted, Symbol given)
+        // Only a name is asked what else it is passed as. A call is asked what it is declared to return.
+        private void JudgeContainer(string name, DeclaredParameter declared, NamedType wanted, SExprBase argument)
         {
-            var known = KnownAs(given);
+            var given = argument as Symbol;
+            var shown = argument.ToSyntax();
+            var known = KnownAs(argument);
             var held = known is null ? null : TypeSubstitution.WithoutNil(known.Type) as NamedType;
             if (held is not null && held.Name != wanted.Name) return;
             var isDeclared = known is { Why: null, Matched: false };
@@ -37,13 +40,13 @@ internal sealed partial class Server
                 if (isDeclared)
                 {
                     if (wanted.Name == DictionaryTypes.Name && Differs(held, wanted))
-                        Refuse(given, $"{name}: {declared.Name} must be {wanted}, but {given.Name} is declared {held}",
+                        Refuse(argument, $"{name}: {declared.Name} must be {wanted}, but {shown} is declared {held}",
                             $"this is declared {held}", default,
                             $"A dictionary keeps its types, so they have to match exactly. Declare {declared.Name} as {held}, or pass another dictionary.");
                     return;
                 }
             }
-            else if (isDeclared && held is not null)
+            else if (given is not null && isDeclared && held is not null)
             {
                 if (Context.Judgements.Policy.Asks(Question.UnkeptContainer))
                     Refuse(given,
@@ -52,7 +55,8 @@ internal sealed partial class Server
                 return;
             }
 
-            if (!Context.Judgements.Policy.Asks(Question.UnkeptContainer) || Context.DeclarationOf(given) is not { } at)
+            if (given is null || !Context.Judgements.Policy.Asks(Question.UnkeptContainer)
+                || Context.DeclarationOf(given) is not { } at)
                 return;
             if (!_passedAs.TryGetValue(at, out var first)) _passedAs[at] = (wanted, given.Position);
             else if (first.Type.Name == wanted.Name && Differs(first.Type, wanted))
@@ -70,7 +74,7 @@ internal sealed partial class Server
 
         private static bool IsWhole(TypeExpr type) => type is NamedType { Name: "Integer" or "Int32" or "Int64" };
 
-        private void Refuse(Symbol given, string message, string label, SourcePosition first, string hint) =>
+        private void Refuse(SExprBase given, string message, string label, SourcePosition first, string hint) =>
             Emit(new Diagnostic("Wrong type")
             {
                 Primary = new Label(given.Position, label),
