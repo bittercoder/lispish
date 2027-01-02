@@ -68,6 +68,24 @@ internal sealed partial class Server
                     // What a session has required, the text of a line need not.
                     : FrameVerbNames.Named(head.Name, file.Requires,
                         name => server.Session is null ? null : Evaluator.LibraryNameIn(server.Session, name));
+            _typeSource.QueueOf = call =>
+            {
+                if (call is not { Count: 2 or 3, First: Symbol head } || !head.Name.EndsWith("queue-of", StringComparison.Ordinal)
+                    || GlobalName(head) is not { } name
+                    || server._crossFile.OriginOf(file, name) is not
+                        { Name: "queue-of", File: { IsBuiltIn: true, ModuleName: "lispish.stm" } })
+                    return null;
+                try
+                {
+                    return new NamedType(QueueValue.TypeName,
+                        TypeSyntax.Read(call[1], Named(file, lists, unknown: true), ConstraintNamed));
+                }
+                catch (EvalException)
+                {
+                    // Said when the queue is made.
+                    return null;
+                }
+            };
             _typeSource.UnknownColumn = (message, at, label, hint, name, near, origin) => Emit(new Diagnostic("Unknown column")
             {
                 Primary = new Label(at, label),
@@ -96,6 +114,10 @@ internal sealed partial class Server
                     return null;
                 }
             };
+            _typeSource.DotNetTypeName = written =>
+                Named(file, lists, quiet: true)(written) is NamedType { Name: var name } && DotNet.TryFindType(name, out _)
+                    ? name
+                    : null;
             _typeSource.CalleeOf = head =>
             {
                 if (GlobalName(head) is not { } name) return null;
@@ -108,6 +130,13 @@ internal sealed partial class Server
                 return library is null || !server.LibraryClaims ? null : new Callable.Library(library);
             };
             _typeSource.GraphType = (Evaluator.ValueWithoutRunning("Flow") as TypeAliasValue)?.Type;
+            _typeSource.ServerOf = head =>
+                GlobalName(head) is not { } name ? null
+                : Records().GetValueOrDefault(name) is ServerType read ? read.Definition
+                // One that an earlier input of the session defined.
+                : server.Session is { } session && !file.Named(name).Any()
+                  && Evaluator.TypeWithoutRunning(head, session) is ServerType ran ? ran.Definition
+                : null;
             _typeSource.TestOf = head => GlobalName(head) is { } name ? TestOnce(name) : null;
             _typeSource.DotNetCall = call =>
             {
@@ -125,16 +154,29 @@ internal sealed partial class Server
                     : null;
                 if (written is null || Named(file, lists, quiet: true)(written) is not NamedType { Name: var typeName })
                     return null;
-                // new takes Lispish's name for a .NET type, such as String.
-                if ((made ? BuiltInType.Converted(typeName) : null) is not { } type
-                    && (BuiltInType.All.ContainsKey(typeName) || !DotNet.TryFindType(typeName, out type)))
-                    return null;
+                if ((made ? MadeBy(typeName) : OfDotNet(typeName)) is not { } type) return null;
                 var name = made ? $"new {DotNet.NameOf(type)}" : head.ToSyntax();
                 var member = made ? "new" : instance ? head.Name[1..] : head.Name;
                 return DotNet.DeclaredSignature(type, member, instance, call.Count - 1 - taken, name) is { } signature
                     ? (signature, BindingList.Build([head, .. call.Skip(1 + taken)], call.Position))
                     : null;
             };
+            var aliasScope = new Lazy<Environment>(ImportedAliases);
+            _typeSource.Constructed = written =>
+            {
+                // As to the run, an alias of the file's comes first, then a type of the program's, then the language's.
+                var expanded = Evaluator.ExpandAliases(written.Name, aliasScope.Value);
+                var read = expanded == written.Name ? Named(file, lists, quiet: true)(written) : TypeExpr.Any;
+                var type = read switch
+                {
+                    // Also what an alias of the file's stands for, which was not looked up among the program's types.
+                    _ when read.Equals(TypeExpr.Any) => OfNew(Evaluator.ExpandGlobalAliases(expanded)),
+                    NamedType { Name: var name } => OfNew(name),
+                    _ => read
+                };
+                return type is null ? null : new(type, $"new {written.Name} makes this");
+            };
+            _typeSource.Delegates = Delegates;
             _typeSource.StaticResult = call =>
             {
                 if (call.First is not Symbol { Package: { } package } head || _reassigned.Contains(head.Name)
@@ -145,6 +187,30 @@ internal sealed partial class Server
                 return new(result, $"{head.ToSyntax()} returns {Unify.Show(result)}");
             };
         }
+
+        // What the file's top-level imports name a .NET type as.
+        private Environment ImportedAliases()
+        {
+            var scope = new Environment();
+            foreach (var form in lists.Forms.OfType<List>())
+                foreach (var (written, type) in TypeAliases.In(form))
+                    TypeAliases.Define(scope, written.Name, type);
+            return scope;
+        }
+
+        // The .NET type of a name that is not one of Lispish's own.
+        private static Type? OfDotNet(string name) =>
+            BuiltInType.All.ContainsKey(name) ? null : DotNet.FindTypeOrNull(name);
+
+        // The .NET type that new makes by a name, which may be Lispish's name for it, such as String.
+        private static Type? MadeBy(string name) => BuiltInType.Converted(name) ?? OfDotNet(name);
+
+        // What new of a .NET type gives, which is a value of Lispish's where .NET's type has one; null where there is no
+        // such type to make.
+        private static TypeExpr? OfNew(string written) =>
+            MadeBy(written) is { } type && type != typeof(object) && Nullable.GetUnderlyingType(type) is null
+                ? new NamedType(BuiltInType.Holding(type) ?? DotNet.NameOf(type))
+                : null;
 
         // The namespaces that the file imports, or null where one may bring extension methods that are not loaded here.
         public string[]? Imports { get; private set; }

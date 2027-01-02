@@ -66,6 +66,10 @@
   "A tref that holds a value of the type."
   [ type]
   "(TRef Integer)")
+'(deftype-operator Pid
+  "The pid of a process that runs a server."
+  [ server]
+  "(defserver counter (init [] 0)) (defn f [(c :type (Pid counter))] c)")
 '(deftype-operator Task
   "A .NET task whose result is of the type."
   [ type]
@@ -74,6 +78,10 @@
   "A map with keys and values of the types given."
   [ key value [:min-length n] [:max-length n]]
   "(Map Keyword String)")
+'(deftype-operator MutableDictionary
+  "A .NET dictionary that can change, with keys and values of the types given."
+  [ key value]
+  "(MutableDictionary String Integer)")
 '(deftype-operator Tuple
   "A list or vector of a fixed length, with a type for each place, as a .NET method with out parameters gives."
   [ type...]

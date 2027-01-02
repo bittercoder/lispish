@@ -110,11 +110,41 @@ internal sealed partial class Server
                 if (!headIsLocal && !Skipped.Holds(span) && !Thrown.Holds(span))
                     TypeArgumentsIn(form, span);
 
+            if (Text.Contains("(Pid "))
+                foreach (var node in TypePlace.Written(Text, Syntax.Top))
+                    if (!Opaque.Holds(new TextRange(node.Start, node.End)) && !Thrown.Holds(new TextRange(node.Start, node.End)))
+                        PidTypesIn(node);
+
             foreach (var (form, headIsLocal, _, span) in Judged)
                 if (!headIsLocal && form is { Count: 3, First: Symbol { Name: "cast" or "as" } conversion, Rest.First: Symbol { Package: null, Position.IsKnown: true } type }
                     && !Skipped.Holds(span) && !Thrown.Holds(span) && TypeSource.IsLanguage(conversion)
                     && NoSuchType(type.Name, span))
                     Emit(DotNet.UnknownType(type.Name, type.Position).Diagnostic, type.Position, $"unknown type {type.Name}", "unknown-type");
+        }
+
+        private void PidTypesIn(Node node)
+        {
+            foreach (var child in node.Children) PidTypesIn(child);
+            if (Lists.At(node.Start) is not { Count: 2, First: Symbol { Name: "Pid" }, Rest.First: Symbol name } written
+                || !name.Position.IsKnown)
+                return;
+            var named = Context.Named(File, Lists, quiet: true);
+            if (named(name).Equals(TypeExpr.Any) && NoSuchType(name.Name, new TextRange(node.Start, node.End)))
+            {
+                Say(TypeSyntax.NoServer(name));
+                return;
+            }
+
+            try
+            {
+                TypeSyntax.Read(written, named);
+            }
+            catch (EvalException error)
+            {
+                Say(error);
+            }
+
+            void Say(EvalException error) => Emit(error.Diagnostic, error.Position, error.Detail, "unknown-type");
         }
 
         private void CatchPattern(SExprBase pattern, TextRange at)

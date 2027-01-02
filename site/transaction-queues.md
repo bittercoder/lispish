@@ -19,7 +19,7 @@ therefore be one change with others you make.
 
 ## Queues
 
-`(stm/queue)` makes a queue that returns items in the order they were put. `(stm/queue 10)` holds at most ten, and
+`(stm/queue)` makes a queue that returns items in the order they were put. Only `put!` adds to it. `(stm/queue 10)` holds at most ten, and
 `put!` waits while it's full.
 
 `take!` waits while the queue is empty. To wait without blocking a thread, call it in
@@ -63,6 +63,40 @@ neither:
 (dosync (or-else (stm/take! urgent) (stm/take! normal)))
 ;=> "sweep"
 ```
+
+## Typed queues
+
+A queue from `(stm/queue)` takes any value. So [strict mode](strict-mode.md) doesn't know what `take!` returns.
+`(stm/queue-of String)` makes a queue that only holds strings:
+
+```lisp
+(require lispish.stm :as stm)
+
+(def names (stm/queue-of String))
+(stm/put! names "Ada")
+
+(defn next-name [(queue :type (stm/Queue String))] :returns String
+  (stm/take! queue))
+
+(next-name names)
+;=> "Ada"
+```
+
+`(stm/Queue String)` is the type of that queue. Write it on a parameter or after `:returns`. `stm/Queue` alone is any
+queue.
+
+`put!` checks the value before it adds it. A value of another type throws, and the queue doesn't change:
+
+```lisp
+(require lispish.stm :as stm)
+
+(def names (stm/queue-of String))
+(stm/put! names (first [5]))
+;error> put!: this queue holds String, but was given 5
+```
+
+A queue keeps the type it was made with. A `(stm/Queue Integer)` isn't a `(stm/Queue Number)`, and a queue from
+`(stm/queue)` isn't a `(stm/Queue String)`. `(stm/queue-of String 10)` holds at most ten.
 
 ## Semaphores
 

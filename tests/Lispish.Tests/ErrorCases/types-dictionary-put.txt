@@ -1,0 +1,17 @@
+error: No method takes these arguments
+  ┌─ types-dictionary-put.lsp:2:3
+  │
+2 │   (put! visits "Ada" "once"))
+  │   ^^^^^^^^^^^^^^^^^^^^^^^^^^ .Item does not take these arguments
+
+.Item can be given:
+
+    (String Integer)
+
+But it was given:
+
+    (String String)
+
+Called from:
+
+    types-dictionary-put.lsp:3:1, calling f

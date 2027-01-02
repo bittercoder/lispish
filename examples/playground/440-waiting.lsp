@@ -5,7 +5,7 @@
 
 (require lispish.stm :as stm)
 (def stock (tref 0))
-(def jobs (stm/queue))
+(def jobs (stm/queue-of String))   ; only strings can be put
 (def permits (stm/semaphore 2))
 
 ; retry waits until a tref it has read changes
@@ -14,5 +14,5 @@
 (println "stock left:" (await sale))
 
 ; Take a job, or give up after a while
-(println (await (dosync-async (or-else (stm/take! jobs) (after 100 :idle)))))
+(println (await (dosync-async (or-else (stm/take! jobs) (after 100 "idle")))))
 (stm/with-permit permits (println "permits free:" (stm/available permits)))

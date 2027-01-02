@@ -1,0 +1,17 @@
+error: Wrong type
+  ┌─ stm-queue-untyped.lsp:3:8
+  │
+2 │ (defn names [(q :type (stm/Queue String))] :returns nil nil)
+  │                       ------------------ q is declared here
+3 │ (names (stm/queue))
+  │        ^^^^^^^^^^^ this is a Queue
+
+names expects q to be:
+
+    (stm/Queue String)
+
+But it was given:
+
+    #<queue>
+
+Give q a value that fits, or change its declared type.

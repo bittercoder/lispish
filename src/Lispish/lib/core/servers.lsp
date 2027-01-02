@@ -52,18 +52,49 @@
 ; is info. A guard, :when test after the state name, lets a clause be passed over, and cannot await. A terminate clause runs as the server ends, with the reason and the last state: when it stops itself, when
 ; its parent, the process that started it, ends, as a supervisor does to shut it down, and when a clause throws, which it
 ; does not stop. Such a server takes exit signals as messages, and those of processes other than its parent are info.
-; A call, tell or info clause is (kind pattern state body...), or (kind pattern state :when test body...). Both the test
-; and the body see the names of the pattern and, over them, the state.
-(defn %server-guarded? [(clause :type List)] :returns Boolean
-  (and (> (count clause) 3) (equals (nth 3 clause) :when)))
+; A call, tell or info clause is (kind pattern state body...), or (kind pattern state :when test body...). A call clause
+; may say what it replies with, as :returns type after the state. Both the test and the body see the names of the pattern
+; and, over them, the state.
+(defn %server-typed? [(clause :type List)] :returns Boolean
+  (and (equals (str (first clause)) "call") (> (count clause) 3) (equals (nth 3 clause) :returns)))
 
-(defn %server-arm [(clause :type List) state] :returns Seq
+; What follows the state and the type.
+(defn %server-tail [(clause :type List)] :returns Seq
+  (drop (if (%server-typed? clause) 5 3) clause))
+
+(defn %server-guarded? [(clause :type List)] :returns Boolean
+  (equals (first (%server-tail clause)) :when))
+
+; The value that a clause replies with, in a list, or nil where it replies with none.
+(defn %server-reply-of [result] :returns (or Seq nil)
+  (when (and (list? result) (not (empty? result)))
+    (cond (equals (first result) :reply) (list (second result))
+          (equals (first result) :stop-reply) (list (nth 2 result)))))
+
+; The body of a call clause that says what it replies with, which is checked before the reply is sent.
+(defn %server-typed-body [name (clause :type List) (body :type Seq)] :returns List
+  (let [type (nth 4 clause)
+        written (first (reverse body))]
+    `(let [result# (do ~@body)
+           replied# (%server-reply-of result#)]
+       (if (or (nil? replied#) (matches? ~type (first replied#)))
+           result#
+           (%syntax-error (quote ~written) "Wrong reply"
+                          (str ~(str "defserver: " name " replies with " (pr-str type) " to " (pr-str (second clause))
+                                     ", but the reply is ")
+                               (pr-str (first replied#)))
+                          (str "this replies " (pr-str (first replied#)))
+                          ~(str "Reply with a value of the type " (pr-str type) ", or change the clause's :returns.")
+                          (quote ~type) "the clause says it replies with this")))))
+
+(defn %server-arm [name (clause :type List) state] :returns Seq
   (let [named (fn [code] `(let [~(nth 2 clause) ~state] ~@code))
         guarded (%server-guarded? clause)
-        body (drop (if guarded 5 3) clause)]
+        tail (%server-tail clause)
+        body (if guarded (drop 2 tail) tail)]
     (append (list (second clause))
-            (append (if guarded (list :when (named (list (nth 4 clause)))) '())
-                    (list (named body))))))
+            (append (if guarded (list :when (named (list (second tail)))) '())
+                    (list (named (if (%server-typed? clause) (list (%server-typed-body name clause body)) body)))))))
 
 (def %server-kinds '("init" "call" "tell" "info" "terminate"))
 
@@ -133,12 +164,19 @@
                      (str "defserver has no " kind " clause") %server-kinds "clauses"))
     (cond (equals kind "init")
           (unless (and (> (count clause) 1) (list? (%binding-list (second clause) "defserver"))) (%server-misshapen clause kind))
+          (and (not (equals kind "call")) (equals (first (drop 3 clause)) :returns))
+          (%server-fail (nth 3 clause) "Bad clause"
+                        (str "only a call clause replies, so " (%server-article kind) " " kind " clause takes no :returns")
+                        "Take out :returns and its type.")
           (equals kind "terminate")
           (do (when (any? (fn [form] (equals form :when)) (take 2 (drop 2 clause)))
                 (fail "a terminate clause cannot have a :when guard. Test the value with when or cond in its body"
                       "Take out :when and its test."))
             (when (< (count clause) 3) (%server-misshapen clause kind))
             (state-name))
+          (equals (first (drop 2 clause)) :returns)
+          (fail (str "write :returns after the state name: (call pattern state :returns type body...)")
+                "Move :returns and its type so that they follow the name of the state.")
           (any? (fn [form] (equals form :when)) (take 1 (drop 2 clause)))
           (fail (str "write :when after the state name: (" kind " pattern state :when test body...)")
                 "Move :when and its test so that they follow the name of the state.")
@@ -146,10 +184,18 @@
           (%server-fail (first (reverse clause)) "Reply with no caller"
                         (str "a " kind " clause has no caller to reply to")
                         "Give (noreply state), or (stop-server reason state).")
+          (and (%server-typed? clause) (< (count clause) 6))
+          (fail "a call clause with :returns needs a type and a body" "Write (call pattern state :returns type body...).")
+          (and (%server-typed? clause) (equals (first (drop 5 clause)) :when) (< (count clause) 8))
+          (fail "a call clause with :when needs a test and a body"
+                "Write (call pattern state :returns type :when test body...).")
+          (and (%server-guarded? clause) (equals (first (drop 5 clause)) :returns))
+          (fail "write :returns before :when: (call pattern state :returns type :when test body...)"
+                "Move :returns and its type in front of :when.")
           (%server-guarded? clause)
-          (do (cond (< (count clause) 6) (fail (str "a " kind " clause with :when needs a test and a body")
-                                               (str "Write (" kind " pattern state :when test body...)."))
-                    (awaits? (nth 4 clause))
+          (do (cond (< (count (%server-tail clause)) 3) (fail (str "a " kind " clause with :when needs a test and a body")
+                                                              (str "Write (" kind " pattern state :when test body...)."))
+                    (awaits? (second (%server-tail clause)))
                     (fail (str "a " kind " clause's guard cannot await. Await in the body instead")
                           "Move the await into the body."))
             (state-name))
@@ -169,7 +215,7 @@
   (filter (fn [clause] (equals (str (first (%assume List clause))) kind)) clauses))
 
 (defmacro defserver [name & clauses]
-  "Defines name as the function of a process, which is started with (spawn name argument...). Its clauses are init, which gives the first state, and call, tell, info and terminate, whose patterns are those of match. A call, tell or info clause may have :when test after its state name."
+  "Defines name as the function of a process, which is started with (spawn name argument...). Its clauses are init, which gives the first state, and call, tell, info and terminate, whose patterns are those of match. A call clause may say what it replies with, as :returns type after its state name. A call, tell or info clause may then have :when test."
   (let [_ (doseq [clause clauses] (%server-check-clause clause))
         _ (doseq [kind '("init" "terminate")] (%server-check-once clauses kind))
         init (first (%server-clauses clauses "init"))
@@ -179,27 +225,36 @@
         message (gensym "message")
         state (gensym "state")
         args (gensym "args")
+        server (%server-definition (str name) (cons 'defserver (cons name clauses)))
+        types (map (fn [clause] (nth 4 (%assume List clause)))
+                   (filter (fn [clause] (%server-typed? (%assume List clause))) clauses))
         arms (fn [of]
-               (apply concat (map (fn [clause] (%server-arm (%assume List clause) state)) (%server-clauses clauses of))))
+               (apply concat (map (fn [clause] (%server-arm name (%assume List clause) state)) (%server-clauses clauses of))))
         otherwise (fn [of]
                     (if (equals of "info")
                         `(:else (noreply ~state))
                         `(:else ~(%server-unfit name of message (%server-clauses clauses of)))))]
     (when (nil? init) (%union-fail "defserver" "needs an (init [params] body...) clause"))
-    `(defn-async ~name [& ~args]
-       (let [~handler (fn-async [~kind ~message ~state]
-                        (cond (equals ~kind :call) (match ~message ~@(arms "call") ~@(otherwise "call"))
-                              (equals ~kind :tell)
-                              ~(%server-unanswered name "tell" `(match ~message ~@(arms "tell") ~@(otherwise "tell")))
-                              :else ~(%server-unanswered name "info" `(match ~message ~@(arms "info") ~@(otherwise "info")))))
-             ~state (await (apply (fn-async ~(second init) ~@(rest (rest init))) ~args))]
-         ~@(if (nil? terminate) '() '((trap-exit true)))
-         (await (%server-loop ~handler
-                              ~(if (nil? terminate)
-                                   nil
-                                   `(fn-async [~(second (%assume List terminate)) ~(nth 2 (%assume List terminate))]
-                                      ~@(rest (rest (rest (%assume List terminate))))))
-                              ~state))))))
+    `(do
+       (defn-async ~name [& ~args]
+         (%server-enter ~server)
+         (let [~handler (fn-async [~kind ~message ~state]
+                          (cond (equals ~kind :call) (match ~message ~@(arms "call") ~@(otherwise "call"))
+                                (equals ~kind :tell)
+                                ~(%server-unanswered name "tell" `(match ~message ~@(arms "tell") ~@(otherwise "tell")))
+                                :else ~(%server-unanswered name "info" `(match ~message ~@(arms "info") ~@(otherwise "info")))))
+               ~state (await (apply (fn-async ~(second init) ~@(rest (rest init))) ~args))]
+           ~@(if (nil? terminate) '() '((trap-exit true)))
+           (await (%server-loop ~handler
+                                ~(if (nil? terminate)
+                                     nil
+                                     `(fn-async [~(second (%assume List terminate)) ~(nth 2 (%assume List terminate))]
+                                        ~@(rest (rest (rest (%assume List terminate))))))
+                                ~state))))
+       (%server-mark ~name ~server)
+       ; A type that cannot be read is reported where the server is defined, and not at the first reply.
+       ~@(map (fn [type] `(matches? ~type nil)) types)
+       ~name)))
 
 ; The words of defendpoints, which is a form of the web host. They are here so that lispish check, which does not load
 ; the host, can tell a clause that it does not have.

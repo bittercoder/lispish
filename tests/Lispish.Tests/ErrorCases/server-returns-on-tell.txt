@@ -1,0 +1,7 @@
+error: Bad clause
+  ┌─ server-returns-on-tell.lsp:1:45
+  │
+1 │ (defserver counter (init [] 0) (tell :add n :returns Integer (noreply (+ n 1))))
+  │                                             ^^^^^^^^ only a call clause replies, so a tell clause takes no :returns
+
+Take out :returns and its type.

@@ -47,6 +47,13 @@ internal static class Relations
         {
             (TupleType held, TupleType asked) => Tuples(held, asked),
             (TupleType held, NamedType { Name: "Seq", Arguments: [var item] }) => TupleIntoSeq(held, item, wanted),
+            (NamedType { Name: DictionaryTypes.Name }, NamedType asked) when DictionaryTypes.Is(asked) => Verdict.Yes,
+            (NamedType { Name: DictionaryTypes.Name } held, NamedType asked) when asked.Name != held.Name
+                && DictionaryTypes.Of(asked) is { } said => held.Arguments is [var key, var value]
+                ? OfDictionary((key, value), said)
+                : Maybe(ReasonKind.OnlyRunningCanTell, given, wanted),
+            (NamedType held, NamedType { Name: DictionaryTypes.Name, Arguments.Count: 2 } asked) when held.Name != asked.Name
+                && DictionaryTypes.Of(held) is { } said => OfDictionary(said, (asked.Arguments[0], asked.Arguments[1])),
             (_, ShapeType shape) => IntoShape(given, shape),
             (ShapeType shape, NamedType { Name: "Map", Arguments: [var key, var value] }) => ShapeIntoMap(shape, key, value, wanted),
             (FunctionType held, FunctionType asked) => Functions(held, asked),
@@ -159,10 +166,12 @@ internal static class Relations
         "Function" => ValueClasses.Callable,
         "Atom" => ValueClasses.Atom,
         "TRef" => ValueClasses.TRef,
+        QueueValue.TypeName => ValueClasses.Queue,
         "Pid" => ValueClasses.Pid,
         "Ref" => ValueClasses.Ref,
         "Chan" => ValueClasses.Chan,
         "Agent" => ValueClasses.Agent,
+        DictionaryTypes.Name => ValueClasses.Held,
         "Frame" => ValueClasses.Frame,
         "GroupedFrame" => ValueClasses.GroupedFrame,
         "Plan" => ValueClasses.Plan,
@@ -198,7 +207,7 @@ internal static class Relations
             named.Arguments.All(AdmitsAll) ? SomeNamed(named) & ~(named.Name == "Seq" ? ValueClasses.Record | ValueClasses.Frame : 0)
             : ValueClasses.None,
         NamedType { Arguments.Count: > 0 } => ValueClasses.None,
-        NamedType { Name: "Keyword" or "Symbol" or "Function" or "Atom" or "TRef" or "Pid" or "Ref" or "Chan" or "Agent"
+        NamedType { Name: "Keyword" or "Symbol" or "Function" or "Atom" or "TRef" or QueueValue.TypeName or "Pid" or "Ref" or "Chan" or "Agent"
             or "Frame" or "GroupedFrame" or "Plan" } named => SomeNamed(named),
         // The probes of a collection or a keyword hold nothing, so they say nothing of the others of its class.
         NamedType named when DotNetNamed(named.Name) is not null => Probes.Of(named).Every & ValueClasses.Scalars,
@@ -314,6 +323,9 @@ internal static class Relations
 
     private static Verdict Named(NamedType given, NamedType wanted, ValueClasses have)
     {
+        // A process of one server is no process of another.
+        if (given is { Name: "Pid", Arguments: [ServerType one] } && wanted is { Name: "Pid", Arguments: [ServerType other] })
+            return one.Definition.IsSame(other.Definition) ? Verdict.Yes : No(given, wanted);
         var sameHead = given.Name == wanted.Name || wanted.Name == "Seq" && TypeRules.Sequences.Contains(given.Name);
         // A lazy sequence arrives whatever it holds, but each item is checked as it is used, so its items are compared too.
         if (sameHead && wanted.Arguments.Count > 0)
@@ -321,6 +333,10 @@ internal static class Relations
             // The columns of a frame are all there are, which is not how one shape takes another.
             if (FrameSchema.Of(given) is { } held && FrameSchema.Of(wanted) is { } asked)
                 return Maybe(FrameSchema.Never(held, asked) ? ReasonKind.ItemsNeverFit : ReasonKind.NotAll, given, wanted);
+            // A queue keeps its type from when it is made, so one of another type is another queue.
+            if (wanted is { Name: QueueValue.TypeName, Arguments: [var kept] } && given.Arguments is [var stored]
+                && !Unify.HasVariables(stored))
+                return QueueValue.Holds(stored, kept) ? Verdict.Yes : No(given, wanted);
             if (given.Arguments.Count == wanted.Arguments.Count && (have & ~SomeNamed(wanted)) == ValueClasses.None)
                 return Items(given.Arguments.Zip(wanted.Arguments).Select((p, i) => (new PathStep(i), p.First, p.Second)),
                     given, wanted);
@@ -364,7 +380,8 @@ internal static class Relations
             DeclaredUnion { Declared.Definition: { Kind: TypeDefKind.Sum } sum } declared =>
                 new(null, sum, declared.Arguments),
             DeclaredUnion { Declared: null } union => new(union.Name, null, []) { Unsure = true },
-            NamedType named when !BuiltInType.All.ContainsKey(named.Name) && DotNetNamed(named.Name) is null =>
+            NamedType named when !BuiltInType.All.ContainsKey(named.Name) && named.Name != QueueValue.TypeName
+                && DotNetNamed(named.Name) is null =>
                 new(named.Name, null, []) { Unsure = named.Declared is not { Definition.Kind: TypeDefKind.Record } },
             _ => null
         };
@@ -419,6 +436,12 @@ internal static class Relations
                 unsure = Telling(unsure, Maybe(verdict.Why!.Kind, given, wanted, At(verdict.Why, step)));
         return unsure ?? Verdict.Yes;
     }
+
+    // The keys and values of two dictionaries, where one of the two is named as .NET names it.
+    private static Verdict OfDictionary((TypeExpr Key, TypeExpr Value) given, (TypeExpr Key, TypeExpr Value) wanted) => Items(
+        [(new PathStep(0), given.Key, wanted.Key), (new PathStep(1), given.Value, wanted.Value)],
+        new NamedType(DictionaryTypes.Name, given.Key, given.Value),
+        new NamedType(DictionaryTypes.Name, wanted.Key, wanted.Value));
 
     // A dictionary may hold more than its type says, so a key that is not said may be there with any value.
     private static Verdict IntoShape(TypeExpr given, ShapeType wanted)

@@ -1,0 +1,11 @@
+error: Missing part
+  ┌─ stm-queue-of-no-type.lsp:2:1
+  │
+2 │ (stm/queue-of)
+  │ ^^^^^^^^^^^^^^ type is missing from stm/queue-of
+
+stm/queue-of is written:
+
+    (stm/queue-of type [limit])
+
+For example: (stm/queue-of String 10)

@@ -1,0 +1,7 @@
+error: Bad type
+  ┌─ types-dictionary-one-type.lsp:1:19
+  │
+1 │ (defn f [(d :type (MutableDictionary String))]
+  │                   ^^^^^^^^^^^^^^^^^^^^^^^^^^ this is not a type
+
+MutableDictionary takes a key type and a value type, as in (MutableDictionary Keyword String).

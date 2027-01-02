@@ -307,8 +307,12 @@ public sealed partial class Evaluator
     // (a & more): "&" says that the parameter after it takes any remaining arguments.
     internal static bool IsRestMarker(SExprBase parameter) => parameter is Symbol { Package: null, Name: "&" or "&body" };
 
+    // The parameters that arguments pair with by place, which are those before &, less the other markers.
+    internal static IEnumerable<SExprBase> ByPlace(IEnumerable<SExprBase> parameters) =>
+        parameters.TakeWhile(p => !IsRestMarker(p)).Where(p => !IsMarker(p));
+
     // Any word that starts with "&" is a marker, so that a mistaken one is not taken for a parameter name.
-    private static bool IsMarker(SExprBase parameter) => parameter is Symbol { Package: null, Name: ['&', ..] };
+    internal static bool IsMarker(SExprBase parameter) => parameter is Symbol { Package: null, Name: ['&', ..] };
 
     internal static EvalException UnknownMarker(Symbol marker) =>
         new($"Unknown parameter marker: {marker.Name}", marker.Position);

@@ -50,6 +50,7 @@ internal sealed record BuiltInType(string Name, Type? Carrier, BuiltinType?[]? K
         new("Ref", null, [BuiltinType.Ref]),
         new("Chan", null),
         new("Agent", null),
+        new(DictionaryTypes.Name, null),
         new("Frame", null),
         new("GroupedFrame", null),
         new("Plan", null)
@@ -60,10 +61,14 @@ internal sealed record BuiltInType(string Name, Type? Carrier, BuiltinType?[]? K
     public static Type? Converted(string name) =>
         Named(name) is { Member: true, Carrier: { } carrier } found && found.Name == carrier.Name ? carrier : null;
 
+    // Lispish's name for the values that a .NET type holds, where a member can be written with it.
+    public static string? Holding(Type carrier) =>
+        All.Values.FirstOrDefault(t => t.Member && t.Carrier == carrier && carrier != typeof(object))?.Name;
+
     // How many types a name is applied to, as in Map<String,Integer>.
     public static int ArgumentCount(string name) => name switch
     {
-        "Map" => 2,
+        "Map" or DictionaryTypes.Name => 2,
         "List" or "Vector" or "Set" or "LazySeq" or "Array" or "Seq" or "Atom" or "TRef" => 1,
         _ => 0
     };

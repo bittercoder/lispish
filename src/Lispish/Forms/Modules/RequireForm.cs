@@ -9,7 +9,7 @@ namespace Lispish;
 /// </summary>
 internal sealed class RequireForm() : WaitingForm("require")
 {
-    protected override Evaluator.SpecialForm Describe() => new("(require \"path\" [:as alias] [:refer (name...)] [:reload true] [:rename ((name other)...)])", "Evaluates a file the first time it is asked for. For a module, :as lets alias/name be written for each export, and :refer lets the names themselves be written. A name that starts lispish., such as lispish.frames, is a module that ships with Lispish.")
+    protected override Evaluator.SpecialForm Describe() => new("(require \"path\" [:as alias] [:refer (name...)] [:reload true] [:rename ((name other)...)])", "Evaluates a file the first time it is asked for. For a module, :as lets alias/name be written for each export, :refer lets the names themselves be written, and module/Type always names a type it exports. A name that starts lispish., such as lispish.frames, is a module that ships with Lispish.")
     {
         Check = static (_, form) => Check(form),
                 Example = "(require \"shapes.lsp\" :as shapes)",
@@ -196,6 +196,7 @@ internal sealed class RequireForm() : WaitingForm("require")
     private static SExprBase Import(Require require, Module? module, List form, Environment env)
     {
         var (_, written, alias, refer, rename, reload) = require;
+        if (module is not null) env.DefineRequired(module);
         if (alias is null && refer.Count == 0 && rename.Count == 0) return NilValue.Instance;
         if (module is null) throw new EvalException($"require: {written} is not a module", form.Position);
 

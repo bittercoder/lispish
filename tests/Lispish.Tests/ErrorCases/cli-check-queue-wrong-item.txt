@@ -1,0 +1,10 @@
+error: Wrong type
+  ┌─ cli-check-queue-wrong-item.lsp:4:17
+  │
+4 │ (stm/put! words 5)
+  │                 ^ this is an Integer
+
+stm/put!: item must be String, but 5 is Integer
+
+Put a value that the queue holds, or make the queue for another type with queue-of.
+Checked 1 file: 1 error.

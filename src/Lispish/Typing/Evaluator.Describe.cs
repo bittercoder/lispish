@@ -19,6 +19,8 @@ public sealed partial class Evaluator
     {
         if (name.IndexOf('/') is var slash and > 0 && env.TryLookupModuleAlias(name[..slash], out var module))
             return DescribeTypeOrKey(name[(slash + 1)..], module.Scope);
+        if (env.TryLookupQualifiedModule(name, out var required, out var member))
+            return DescribeTypeOrKey(member, required.Scope);
         var bound = env.TryLookup(name, out var value);
         if (bound && value is TypeAliasValue alias && MayName(name, alias, env))
             return Lines($"type {alias.Name}", alias.Type.WorkedOut, alias.Doc, MetaLine(name, env), PlaceLine(alias.DefinedAt));

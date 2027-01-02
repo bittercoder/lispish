@@ -68,12 +68,17 @@ internal static class TypeNames
 
     private static bool IsNamePart(char c) => char.IsLetterOrDigit(c) || c is '.' or '_' or '+' or ',' or '<' or '>' or '[' or ']';
 
+    // The .NET type that keys, values or items of one of Lispish's types are held as, or null where none holds just those.
+    // Integer is long, as it is as a type argument.
+    public static Type? Carrying(string name) => name == "Integer" ? typeof(long)
+        : BuiltInType.Converted(name)
+          ?? (BuiltInType.Named(name)?.Carrier is { } carrier && typeof(SExprBase).IsAssignableFrom(carrier) ? carrier : null);
+
     // The type that a symbol names, or null if it is an ordinary expression: one that names no type, or that the program
     // has bound. The functions that convert numbers, such as int, leave their names meaning the types.
     internal static Type? Written(SExprBase written, Environment env) =>
         written is Symbol { Package: null } name
         && (!(name.Home ?? env).TryLookup(name.Name, out var bound) || bound is BuiltinFunction)
-        && DotNet.TryFindType(Evaluator.ExpandTypeName(name, env), out var type)
-            ? type
+            ? DotNet.TryFindType(Evaluator.ExpandTypeName(name, env), out var type) ? type : Carrying(name.Name)
             : null;
 }

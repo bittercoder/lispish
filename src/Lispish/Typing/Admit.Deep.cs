@@ -183,6 +183,8 @@ internal static partial class Admit
                 (VectorValue vector, _) => ItemParts("Vector", vector.Items, goal.Type!),
                 (SetValue set, NamedType { Name: "Set" }) => ItemParts("Set", set.Items, goal.Type!),
                 (MapValue map, NamedType { Name: "Map", Arguments: [var key, var of] }) => EntryParts(map.Items.Select(e => (e.Key, e.Value)), key, of),
+                (DotNetObject, NamedType { Name: DictionaryTypes.Name, Arguments: [var key, var of] })
+                    when DictionaryTypes.IsHeld(goal.Value, out var held) => EntryParts(DictionaryTypes.Entries(held), key, of),
                 _ => null
             };
             return parts is null ? null : Goals(goal, parts);

@@ -1,0 +1,10 @@
+error: Wrong type
+  ┌─ main.lsp:4:8
+  │
+4 │ (shout greeting)
+  │        ^^^^^^^^ this is a System.Text.StringBuilder
+
+shout: text must be String, but was given greeting, which is a System.Text.StringBuilder
+
+Give text a value that fits, or change the declared type.
+Checked 1 file: 1 error.

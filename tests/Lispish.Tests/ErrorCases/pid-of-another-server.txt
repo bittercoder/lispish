@@ -1,0 +1,17 @@
+error: Wrong type
+  ┌─ pid-of-another-server.lsp:4:8
+  │
+3 │ (defn total [(c :type (Pid counter))] c)
+  │                       ------------- c is declared here
+4 │ (total (spawn logger))
+  │        ^^^^^^^^^^^^^^ this is a (Pid logger)
+
+total expects c to be:
+
+    (Pid counter)
+
+But it was given:
+
+    #<pid N>
+
+Give c a value that fits, or change its declared type.

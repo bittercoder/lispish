@@ -58,11 +58,11 @@ The split has a buffer of 4. It can then set rejected orders aside while you're 
                                {:id 3 :qty 0 :region :eu}))
                 (ch/split valid? :ports [:ok :rejected] :buffer 4)))
 
-(def priced (->> (expect Chan (get ports :ok))
+(def priced (->> (get ports :ok)
                  (ch/map price :parallel 4)))
 
 (list (map (fn [o] (get o :price)) (await (ch/into [] priced)))
-      (map (fn [o] (get o :id)) (await (ch/into [] (expect Chan (get ports :rejected))))))
+      (map (fn [o] (get o :id)) (await (ch/into [] (get ports :rejected)))))
 ;=> ((20 30) (3))
 ```
 

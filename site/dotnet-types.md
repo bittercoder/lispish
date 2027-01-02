@@ -103,7 +103,7 @@ a `List<T>` or an `IDictionary<K,V>`, would change a copy, so you make the copy 
 
 ```lisp
 (import (System.Collections.Generic List))
-(def (numbers :type System.Collections.Generic.List<int>) (new List<int> (list 3 1 2)))
+(def numbers (new List<int> (list 3 1 2)))
 (.Sort numbers)
 (map identity numbers)
 ;=> (1 2 3)

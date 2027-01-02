@@ -41,6 +41,9 @@ internal interface ITypeSource
     // What the attributes of the C# member that a call is of declare, and the call with only what its parameters take.
     (CallSignature Signature, List Call)? DotNetCall(List call);
 
+    // The arguments of a .NET call, or of a cast, that are functions given where a delegate is taken.
+    IReadOnlyList<DelegateArgument> Delegates(List call);
+
     // What a property or field of the first parameter of a member of a class is declared.
     Inferred? Property(Symbol target, string name);
 
@@ -53,20 +56,32 @@ internal interface ITypeSource
     // The type that a written type means, or null. The names listed are type variables.
     TypeExpr? ReadType(SExprBase type, IReadOnlyList<string> variables);
 
+    // The full name of the .NET type that a written name means here, by an import or otherwise, or null.
+    string? DotNetTypeName(Symbol written);
+
     // The shape of the macro that a name calls here, or null.
     Evaluator.SpecialForm? ShapeOf(Symbol head);
 
     // Whether a name calls a macro of the program's, whose code is not read here.
     bool IsMacro(Symbol head);
 
+    // The server that defserver defines by a name, or null.
+    ServerDefinition? ServerOf(Symbol name);
+
     // What .NET says that a call of a static method gives, or null.
     Inferred? StaticResult(List call);
+
+    // What (new Name ...) makes.
+    Inferred? Constructed(Symbol written);
 
     // What .NET says that .Member of a value gives, where the value's type is known, or null.
     Inferred? MemberResult(List call);
 
     // The function of lispish.frames that a name calls here, by its own name, or null.
     string? FrameVerb(Symbol head);
+
+    // The type of the queue that a call of lispish.stm's queue-of makes, or null for any other code.
+    TypeExpr? QueueOf(List call);
 
     void UnknownColumn(string message, SourcePosition at, string label, string hint, string name,
         IReadOnlyList<string> near, Inferred origin);
@@ -87,6 +102,9 @@ internal interface ITypeSource
     // A key that some cases of a union do not have.
     void MayLackKey(string message, SourcePosition at, string label, Inferred origin, string hint);
 }
+
+// A function given as an argument, the delegate's parameter that takes it, and what that calls it with.
+internal sealed record DelegateArgument(int Argument, string Parameter, FunctionType Function);
 
 // The types of code that declares none, worked out on demand: from literals, what is declared, what functions return and
 // what goes through the type variables of their signatures. Unknown is null, and nothing is said of it.
@@ -121,7 +139,7 @@ internal sealed partial class Inference(ITypeSource source)
     // A call that is kept is a task of what the function says it returns. Where the call is a result instead, an async
     // function gives what the task holds, so TypeOf says nothing of it.
     private Inferred? KeptTask(SExprBase value) =>
-        value is List { First: Symbol head } && Awaited(head) is { } held
+        value is List { First: Symbol head } made && (Awaited(head) ?? Replied(made)) is { } held
             ? held with { Type = new NamedType(TypeNames.Task, held.Type), Why = $"{head.Name} returns a task" }
             : null;
 
@@ -247,8 +265,14 @@ internal sealed partial class Inference(ITypeSource source)
                 ? Entry(record, key) ?? Field(key, record, target, call.Position)
                 : null;
         if (call.First is not Symbol head) return null;
+        if (Spawned(head, arguments) is { } spawned) return spawned;
+        if (source.Delegates(call) is { Count: > 0 } delegates)
+            Generically(head.Name == "new" && arguments[0] is Symbol made ? $"new {made.Name}" : head.Name,
+                ParametersOf(delegates, arguments.Length), null, arguments, call);
         if (source.DotNetCall(call) is { Signature: { Result: { } given } dotNet })
             return new(given, $"{dotNet.Name} returns {Unify.Show(given)}");
+        if (head is { Package: null, Name: "new" } && arguments is [Symbol written, ..] && source.IsLanguage(head))
+            return source.Constructed(written);
         if (head.Package is not null && source.StaticResult(call) is { } stated) return stated;
         if (head.Name is ['.', .. var member] && arguments is [Symbol self] && source.Property(self, member) is { } property)
             return property;
@@ -261,6 +285,8 @@ internal sealed partial class Inference(ITypeSource source)
             if (Frames(verb, call, out var framed)) return framed;
         }
         else if (Shaped(call) is { } shaped) return Result(shaped);
+
+        if (source.QueueOf(call) is { } queue) return new(queue, $"it is made by {head.ToSyntax()}");
 
         if (source.CalleeOf(head) is not { } callee)
             return source.ResultOf(head)
@@ -282,6 +308,8 @@ internal sealed partial class Inference(ITypeSource source)
             case Callable.Library { Signature: var signature }:
                 if (!signature.Accepts(arguments.Length)) return null;
                 if (Special(head.Name, arguments) is { } special) return special;
+                if (head is { Package: "ch", Name: "split" } or { Package: null, Name: "ch/split" }
+                    && SplitPorts(arguments) is { } ports) return ports;
                 if (signature.Parameters.Any(p => p.Type is { } t && (Unify.HasVariables(t) || HasFunction(t))))
                     return Generically(head.Name, ParametersOf(signature, arguments.Length), signature.Result, arguments, call);
                 if (head.Name is "+" or "-" or "*" or "inc" or "dec" && SameNumber(arguments) is { } number) return number;
@@ -325,17 +353,17 @@ internal sealed partial class Inference(ITypeSource source)
 
         TypeExpr Filled(TypeExpr said) =>
             Variables(said).All(v => !unknown.Contains(v) && bindings[v] is not null) ? bindings.Apply(said) : TypeExpr.Any;
+    }
 
-        static IReadOnlyList<string> Variables(TypeExpr type)
+    private static IReadOnlyList<string> Variables(TypeExpr type)
+    {
+        var found = new System.Collections.Generic.List<string>();
+        TypeSubstitution.Of(type, v =>
         {
-            var found = new System.Collections.Generic.List<string>();
-            TypeSubstitution.Of(type, v =>
-            {
-                found.Add(v.Name);
-                return null;
-            });
-            return found;
-        }
+            found.Add(v.Name);
+            return null;
+        });
+        return found;
     }
 
     // What a sum is applied to where a value is of it, perhaps or nil.
@@ -351,6 +379,27 @@ internal sealed partial class Inference(ITypeSource source)
         var filled = TypeSubstitution.Of(declared, v => solved?.GetValueOrDefault(v.Name) ?? TypeExpr.Any);
         return Unify.HasVariables(filled) ? TypeExpr.Any : filled;
     }
+
+    // The channels of a split, where its ports are written out, as it gives one under each and nothing else.
+    private Inferred? SplitPorts(SExprBase[] arguments)
+    {
+        var at = Array.FindIndex(arguments, a => a is KeywordValue { Name: "ports" });
+        if (at < 0 || at + 1 >= arguments.Length || ItemsWritten(arguments[at + 1]) is not { } written
+            || !written.All(port => port is KeywordValue))
+            return null;
+        var channel = new NamedType("Chan");
+        return new(new ShapeType([.. written.Cast<KeywordValue>().Select(port => port.Name).Distinct()
+            .Select(name => new ShapeEntry(name, channel))]), "ch/split gives a channel for each port");
+    }
+
+    // The items of a vector or list that is written out, or null where they are only known when it runs.
+    private IEnumerable<SExprBase>? ItemsWritten(SExprBase code) => code switch
+    {
+        VectorValue vector => vector.Items,
+        List { Count: 2, First: Symbol { Name: "quote" } } quoted => quoted[1] as List,
+        List { IsEmpty: false, First: Symbol { Name: "list" or "vector" } head } call when source.IsLanguage(head) => call.Rest,
+        _ => null
+    };
 
     // What a signature cannot say.
     private Inferred? Special(string name, SExprBase[] arguments)
@@ -399,7 +448,7 @@ internal sealed partial class Inference(ITypeSource source)
                 if (arguments is [_, KeywordValue key, ..] && arguments.Length <= 3
                     && Intersection.ShapeIn(TypeSubstitution.WithoutNil(target.Type)) is not null)
                     return Got(key, target, arguments);
-                var under = target.Type switch
+                var under = DictionaryTypes.Of(target.Type) is { Value: var stored } ? stored : target.Type switch
                 {
                     NamedType { Name: "Map", Arguments: [_, var value] } => value,
                     NamedType { Name: "Vector", Arguments: [var element] } when arguments.Length == 3 => element,
@@ -458,6 +507,13 @@ internal sealed partial class Inference(ITypeSource source)
                 closure.IsVariadic && i == closure.Required + closure.OptionalCount))
     ];
 
+    private static List<Wanted> ParametersOf(IReadOnlyList<DelegateArgument> delegates, int given) =>
+    [
+        .. Enumerable.Range(0, given).Select(i => delegates.FirstOrDefault(d => d.Argument == i) is { } taken
+            ? new Wanted(taken.Parameter, taken.Function)
+            : new Wanted("", null))
+    ];
+
     private static List<Wanted> ParametersOf(CallSignature signature, int given)
     {
         var parameters = signature.Parameters.Where(p => p.Kind != ParameterKind.Key)
@@ -480,7 +536,14 @@ internal sealed partial class Inference(ITypeSource source)
     {
         private readonly Dictionary<string, Inferred> _found = new(StringComparer.Ordinal);
 
+        // The variables that a queue has said, which nothing else widens: what is put must be of the queue's type.
+        private readonly HashSet<string> _fixed = new(StringComparer.Ordinal);
+
         public Inferred? this[string variable] => _found.GetValueOrDefault(variable);
+
+        // Whether a type has a variable that a queue has said what it is.
+        public bool MentionsFixed(TypeExpr type) =>
+            _fixed.Count > 0 && Variables(type).Any(v => _fixed.Contains(v) && !_found[v].Type.Equals(TypeExpr.Any));
 
         public TypeExpr Apply(TypeExpr type) =>
             TypeSubstitution.Of(type, v => _found.GetValueOrDefault(v.Name)?.Type ?? TypeExpr.Any);
@@ -504,7 +567,7 @@ internal sealed partial class Inference(ITypeSource source)
             switch (wanted)
             {
                 case TypeVariable variable:
-                    if (given.Equals(TypeExpr.Any)) return;
+                    if (given.Equals(TypeExpr.Any) || _fixed.Contains(variable.Name)) return;
                     _found[variable.Name] = _found.TryGetValue(variable.Name, out var held)
                         ? held with { Type = Unify.Join(held.Type, given) }
                         : origin with { Type = given };
@@ -513,11 +576,19 @@ internal sealed partial class Inference(ITypeSource source)
                     foreach (var choice in union.Choices.Where(c => !c.Equals(TypeExpr.Nil)))
                         Match(choice, TypeSubstitution.WithoutNil(given), origin);
                     break;
+                case NamedType { Name: QueueValue.TypeName, Arguments: [TypeVariable queued] }:
+                    if (TypeSubstitution.WithoutNil(given) is NamedType { Name: QueueValue.TypeName, Arguments: [var kept] })
+                    {
+                        _found[queued.Name] = origin with { Type = kept };
+                        _fixed.Add(queued.Name);
+                    }
+
+                    break;
                 case NamedType { Arguments: [var item] } container:
                     if (ItemsOf(given, container.Name) is { } items) Match(item, items, origin);
                     break;
-                case NamedType { Name: "Map", Arguments: [var key, var value] }:
-                    if (given is NamedType { Name: "Map", Arguments: [var k, var v] })
+                case NamedType { Name: "Map" or DictionaryTypes.Name, Arguments: [var key, var value] } map:
+                    if (given is NamedType { Arguments: [var k, var v] } same && same.Name == map.Name)
                     {
                         Match(key, k, origin);
                         Match(value, v, origin);
@@ -555,6 +626,15 @@ internal sealed partial class Inference(ITypeSource source)
             if (wanted[i]?.Type is not { } type || FunctionOf(type) is not null || TypeOf(arguments[i]) is not { } given) continue;
             bindings.Match(type, given.Type, given);
         }
+
+        // What a queue has said it holds is asked of what is given with it.
+        for (var i = 0; i < arguments.Length; i++)
+            if (wanted[i] is { Type: { } type } parameter && type is not NamedType { Name: QueueValue.TypeName }
+                && bindings.MentionsFixed(type) && bindings.Apply(type) is var kept
+                && TypeOf(arguments[i]) is { } given && Raises(arguments[i], given.Type, kept, given.Lookup) is { } raised)
+                Report($"{name}: {parameter.Name} must be {Unify.Show(kept)}, but {Said(arguments[i])} is {Unify.Show(given.Type)}",
+                    PositionOf(arguments[i], call), $"this is {Inference.Article(Unify.Show(given.Type))}", given,
+                    "Put a value that the queue holds, or make the queue for another type with queue-of.", raised);
 
         // Whether a function given here is called with the items of another argument.
         var items = wanted.Any(w => w?.Type is { } other && ItemsOf(other, "Seq") is not null);
@@ -621,6 +701,11 @@ internal sealed partial class Inference(ITypeSource source)
         if (call.First is not Symbol head) return null;
         if (argument == 1 && head.Name is "swap!" or "commute!" or "send" or "send-off" && source.IsLanguage(head))
             return GivenByCell(arguments, parameter);
+        if (source.Delegates(call).FirstOrDefault(d => d.Argument == argument) is { } taken)
+            return parameter < taken.Function.Parameters.Count && taken.Function.Parameters[parameter] is var said
+                && !said.Equals(TypeExpr.Any)
+                    ? new(said, $"{head.Name} calls it with {Article(Unify.Show(said))}")
+                    : null;
         if (source.CalleeOf(head) is not { } callee) return null;
         var parameters = callee switch
         {
@@ -680,9 +765,10 @@ internal sealed partial class Inference(ITypeSource source)
     // A function written in place is judged as a named one is.
     private bool TakesWhatIsGiven(string caller, List lambda, List<TypeExpr> given, Inferred? origin, bool items)
     {
-        if (BindingList.Items(lambda[1]) is not { } parameters) return true;
+        if (BindingList.Items(lambda[1]) is not { } written) return true;
+        var parameters = Evaluator.ByPlace(written).ToList();
         var takes = true;
-        for (var i = 0; i < given.Count && i < parameters.Count && !Evaluator.IsRestMarker(parameters[i]); i++)
+        for (var i = 0; i < given.Count && i < parameters.Count; i++)
         {
             if (parameters[i] is not List annotated || !TypeSyntax.IsAnnotated(annotated)
                 || source.ReadType(TypeSyntax.Split(annotated).Type, []) is not { } type)

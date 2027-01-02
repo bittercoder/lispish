@@ -11,6 +11,9 @@ internal enum Question
     /// </summary>
     UnknownValue,
 
+    /// <summary>A Pid that does not say which server it runs, where one server is asked for.</summary>
+    UnknownServer,
+
     /// <summary>A value that only may be nil, where nil is not taken.</summary>
     MayBeNil,
 
@@ -56,6 +59,9 @@ internal sealed class Policy
         verdict.IsRefusal ? Question.NeverFits
         : verdict.Why is { } why && IsNil(why) ? Question.MayBeNil
         : verdict.Why is { } other && IsOtherChoice(other) ? Question.OtherChoice
+        // A Pid says nothing of which server it runs, so it is not known to be the one that is asked for.
+        : verdict.Why is { Given: NamedType { Name: "Pid", Arguments.Count: 0 }, Wanted: NamedType { Name: "Pid", Arguments.Count: 1 } }
+            ? Question.UnknownServer
         : null;
 
     private static bool IsOtherChoice(Reason why) => why.Given is UnionType

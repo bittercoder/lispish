@@ -83,7 +83,7 @@ public sealed class CheckTests : IDisposable
     [InlineData("(require geo)\n(defn f [(p :type Point)] p)", "(require geo :refer (Point))")]
     [InlineData("(require \"geo.lsp\")\n(defn f [(i :type Id)] i)", "(require \"geo.lsp\" :refer (Id))")]
     [InlineData("(require geo :as g)\n(defn f [(p :type Point)] p)", "Write g/Point")]
-    [InlineData("(require geo)\n(defn f [(p :type geo/Point)] p)", "(require geo :refer (Point))")]
+    [InlineData("(require geo)\n(defn f [(p :type geo/Hidden)] p)", "geo does not export Hidden")]
     [InlineData("(require geo)\n(defn f [(p :type Hidden)] p)", "geo does not export Hidden")]
     [InlineData("(require geo :refer (Point) :rename ((Point Spot)))\n(defn f [(p :type Point)] p)", "Write Spot.")]
     public void A_type_that_a_require_does_not_name_is_reported(string main, string hint)
@@ -103,11 +103,29 @@ public sealed class CheckTests : IDisposable
     [InlineData("(require geo :refer (Id))\n(defn f [(i :type Id)] i)")]
     [InlineData("(require geo :as g)\n(defn f [(i :type g/Id)] i)")]
     [InlineData("(require geo :refer (Point) :rename ((Point Spot)))\n(defn f [(p :type Spot)] p)")]
+    [InlineData("(require geo)\n(defn f [(p :type geo/Point)] :returns geo/Point p)")]
+    [InlineData("(require geo :as g)\n(defn f [(p :type geo/Point)] :returns g/Point p)")]
+    [InlineData("(require geo :refer (Point))\n(defn f [(p :type geo/Point)] :returns Point p)")]
+    [InlineData("(require geo)\n(deftype V (or geo/Id nil))\n(defrecord R [(p :type geo/Point) (v :type V)])")]
+    [InlineData("(require geo)\n(defn f [(x :type Any)] :returns Integer (match x (geo/Id i) i _ 0))")]
     public void A_type_that_can_be_named_is_not_reported(string main)
     {
         Geometry(main);
 
         Assert.Equal(0, Check("app.lsp").Code);
+    }
+
+    [Theory]
+    [InlineData("(require geo)\n(defn f [(p :type geo/Id)] :returns Any p)\n(f \"s\")", "this is a String")]
+    [InlineData("(require geo :as g)\n(defn f [(p :type geo/Point)] :returns Any p)\n(f 1)", "this is")]
+    public void A_wrong_value_for_a_type_written_with_a_modules_name_is_reported(string main, string said)
+    {
+        Geometry(main);
+
+        var (code, _, problems) = Check("app.lsp");
+
+        Assert.Equal(1, code);
+        Assert.Contains(said, problems);
     }
 
     [Fact]

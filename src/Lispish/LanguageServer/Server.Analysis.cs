@@ -71,7 +71,10 @@ internal sealed partial class Server
                     if (node.Children.Count > 1) yield return new TextRange(node.Children[1].Start, node.Children[1].End);
                     foreach (var clause in node.Children.Skip(2).Where(c => c is { Head: not null, Children.Count: > 1 }))
                     {
-                        var bound = Word(text, clause.Head!) == "init" ? 1 : 2;
+                        // What a call clause says it replies with is no call either.
+                        var bound = Word(text, clause.Head!) == "init" ? 1
+                            : clause.Children.Count > 4 && Word(text, clause.Children[3]) == ":returns" ? 4
+                            : 2;
                         yield return new TextRange(clause.Children[1].Start,
                             clause.Children[Math.Min(bound, clause.Children.Count - 1)].End);
                     }

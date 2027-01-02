@@ -34,7 +34,7 @@ internal static class TypeHelp
         ["Set"] = "A set.", ["Map"] = "A map.", ["LazySeq"] = "A lazy sequence.", ["Array"] = "A .NET array.",
         ["Seq"] = "Anything that can be walked.", ["Function"] = "A function.", ["Atom"] = "An atom.", ["TRef"] = "A tref.",
         ["Pid"] = "A process's id.", ["Ref"] = "A reference.",
-        ["Chan"] = "A channel.", ["Agent"] = "An agent.",
+        ["Chan"] = "A channel.", ["Agent"] = "An agent.", [DictionaryTypes.Name] = "A .NET dictionary that can change, as mutable-dict makes.",
         ["Frame"] = "A data frame.", ["GroupedFrame"] = "A frame in groups, as f/group-by gives.",
         ["Plan"] = "A lazy plan that gives a frame."
     };

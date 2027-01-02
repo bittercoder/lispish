@@ -94,11 +94,13 @@ internal sealed partial class Server
             var said = Label(name);
             if (worked is null || worked.Type.Equals(TypeExpr.Any))
             {
+                var clause = MissingReply(body!);
                 Add(new Diagnostic("Result of unknown type")
                 {
                     Primary = new Label(name.Position, $"what {said} returns is unknown"),
                     Text = $"{said}: strict mode needs to know what it returns",
-                    Hint = "Write :returns and a type after its parameters."
+                    Hint = clause?.Hint ?? "Write :returns and a type after its parameters.",
+                    Fixes = clause?.Fixes ?? []
                 }, name.Position, Error);
                 return;
             }
@@ -203,6 +205,19 @@ internal sealed partial class Server
             }
 
             var said = composed ? "what is threaded in" : Blame.ShownWithin(argument, 60);
+            if (MissingReply(argument) is var (hint, edits))
+            {
+                var at = composed ? function.Position : argument.Position;
+                Add(new Diagnostic("Unknown value")
+                {
+                    Primary = new Label(at, $"the type of {said} is unknown until it runs"),
+                    Text = $"{function.Name}: {parameter} takes {Inference.Article(Unify.Show(wanted))}, and the type of {said} is unknown until it runs",
+                    Hint = hint,
+                    Fixes = edits
+                }, at, Error);
+                return;
+            }
+
             var shownAt = composed ? function.Position : argument.Position;
             var written = composed ? "" : Written(argument);
             var fixes = new System.Collections.Generic.List<Fix>();
@@ -236,6 +251,35 @@ internal sealed partial class Server
                 Fixes = fixes
             }, shownAt, Error);
         }
+
+        // What to say of a reply of a server whose clause does not say what it replies with, with the edit that would say
+        // it where that can be worked out. Null for other code.
+        private (string Hint, System.Collections.Generic.List<Fix> Fixes)? MissingReply(SExprBase code)
+        {
+            if (code is List { Count: 2, First: Symbol { Name: "await" } } waited) code = waited[1];
+            if (code is not List call || Inference.CalledServer(call) is not var (server, clauses)
+                || clauses.FirstOrDefault(c => c.Replies is null) is not { } clause
+                // One that is written and cannot be read is reported where it is.
+                || clause.TypeWritten is not null)
+                return null;
+
+            var fixes = new System.Collections.Generic.List<Fix>();
+            var values = clause.Body.SelectMany(ReplyClause.Replied).Select(v => Inference.TypeOf(v)?.Type).ToList();
+            if (IsHere(clause) && values.Count > 0
+                && values.All(t => t is not null && !t.Equals(TypeExpr.Any))
+                && TypeSubstitution.Union([.. values!]) is var type && Reads(type)
+                && clause.Written[2].Position.IsKnown
+                && Parser.EndOfExpression(Text, Index.Offset(clause.Written[2].Position)) is { } after)
+                fixes.Add(new Fix($"Write :returns {type} in the clause",
+                    [new Edit(PositionAt(after), 0, $" :returns {type}")], Confidence.Likely));
+            return ($"Write :returns and a type after the state name of the {server.Name} clause that takes {clause.Pattern.ToSyntax()}.",
+                fixes);
+        }
+
+        private bool IsHere(ReplyClause clause) =>
+            clause.Written.Position.IsKnown
+            && Lists.At(Index.Offset(clause.Written.Position)) is { } written
+            && written.ToSyntax() == clause.Written.ToSyntax();
 
         // A union and the case of it that is wanted, where that is what is known of a value and asked of it. A union with
         // no type parameters has no type to judge by, only its declaration.

@@ -13,10 +13,14 @@ internal sealed partial class Server
 
         public Func<List, Inferred?> StaticResult { get; set; } = static _ => null;
 
+        public Func<Symbol, Inferred?> Constructed { get; set; } = static _ => null;
+
         public Func<List, Inferred?> MemberResult { get; set; } = static _ => null;
 
         public Func<Symbol, Callable?> CalleeOf { get; set; } = static _ => null;
         public Func<List, (CallSignature, List)?> DotNetCall { get; set; } = static _ => null;
+
+        public Func<List, IReadOnlyList<DelegateArgument>> Delegates { get; set; } = static _ => [];
 
         public Func<Symbol, bool> IsLanguage { get; set; } = static _ => false;
 
@@ -26,9 +30,13 @@ internal sealed partial class Server
 
         public Func<SExprBase, IReadOnlyList<string>, TypeExpr?> ReadType { get; set; } = static (_, _) => null;
 
+        public Func<Symbol, string?> DotNetTypeName { get; set; } = static _ => null;
+
         public Func<Symbol, Evaluator.SpecialForm?> ShapeOf { get; set; } = static _ => null;
 
         public Func<Symbol, string?> FrameVerb { get; set; } = static _ => null;
+
+        public Func<List, TypeExpr?> QueueOf { get; set; } = static _ => null;
 
         public Action<string, SourcePosition, string, string, string, IReadOnlyList<string>, Inferred> UnknownColumn
         {
@@ -47,7 +55,13 @@ internal sealed partial class Server
 
         bool ITypeSource.IsMacro(Symbol head) => IsMacro(head);
 
+        public Func<Symbol, ServerDefinition?> ServerOf { get; set; } = static _ => null;
+
+        ServerDefinition? ITypeSource.ServerOf(Symbol name) => ServerOf(name);
+
         Inferred? ITypeSource.StaticResult(List call) => StaticResult(call);
+
+        Inferred? ITypeSource.Constructed(Symbol written) => Constructed(written);
 
         Inferred? ITypeSource.MemberResult(List call) => MemberResult(call);
 
@@ -58,6 +72,8 @@ internal sealed partial class Server
         public TypeExpr? GraphType { get; set; }
         (CallSignature, List)? ITypeSource.DotNetCall(List call) => DotNetCall(call);
 
+        IReadOnlyList<DelegateArgument> ITypeSource.Delegates(List call) => Delegates(call);
+
         bool ITypeSource.IsLanguage(Symbol head) => IsLanguage(head);
 
         Inferred? ITypeSource.ResultOf(Symbol head) => ResultOf(head);
@@ -66,9 +82,13 @@ internal sealed partial class Server
 
         TypeExpr? ITypeSource.ReadType(SExprBase type, IReadOnlyList<string> variables) => ReadType(type, variables);
 
+        string? ITypeSource.DotNetTypeName(Symbol written) => DotNetTypeName(written);
+
         Evaluator.SpecialForm? ITypeSource.ShapeOf(Symbol head) => ShapeOf(head);
 
         string? ITypeSource.FrameVerb(Symbol head) => FrameVerb(head);
+
+        TypeExpr? ITypeSource.QueueOf(List call) => QueueOf(call);
 
         void ITypeSource.UnknownColumn(string message, SourcePosition at, string label, string hint, string name,
             IReadOnlyList<string> near, Inferred origin) => UnknownColumn(message, at, label, hint, name, near, origin);

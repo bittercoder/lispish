@@ -141,7 +141,7 @@ public class PartGuideTests
     [InlineData("(module m (|", "(export name...)", "The names that a file")]
     [InlineData("(flow work (|", "(id [doc] descriptor :in ref...)", "The name by which")]
     [InlineData("(flow work (on-error a :then |", "(on-error id [:retry n] [:backoff b] [:then action])", "One of :fail-flow")]
-    [InlineData("(defserver s (call |", "(call pattern state body...)", "A match pattern")]
+    [InlineData("(defserver s (call |", "(call pattern state [:returns type] body...)", "A match pattern")]
     [InlineData("(fstr (:each |", "(:each [name coll] part...)", "A name for each item")]
     [InlineData("($ [n 1] |", "($ [binding...] [:culture culture] template)", null)]
     [InlineData("(chan 1 |", "(chan [n [:drop | :slide]])", "policy: :drop  :slide")]

@@ -49,11 +49,12 @@ public class LibraryTypeTests
     public void Each_declared_type_is_of_a_parameter_that_the_name_has()
     {
         using var evaluator = new Evaluator();
-        evaluator.EvalAll("(require lispish.frames :as f) (require lispish.duck :as duck)");
+        evaluator.EvalAll("(require lispish.frames :as f) (require lispish.duck :as duck) (require lispish.stm :as stm)");
         var wrong = LibraryTypes.Declared.SelectMany(entry =>
         {
             var ways = evaluator.SignaturesOf(
-                entry.Name.Replace("lispish.frames/", "f/").Replace("lispish.duck/", "duck/"));
+                entry.Name.Replace("lispish.frames/", "f/").Replace("lispish.duck/", "duck/")
+                    .Replace("lispish.stm/", "stm/"));
             if (ways.Count == 0) return [entry.Name + " (not a name)"];
             return entry.Parameters.Where(p => !ways.Any(w => w.Parameters.Any(q => q.Name == p)))
                 .Select(p => $"{entry.Name} {p}");

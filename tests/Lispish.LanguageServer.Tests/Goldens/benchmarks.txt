@@ -8,8 +8,8 @@ strict 8:7-8:13 hint strict: report returns (Frame {:fruit Any :cost Any}), as w
 strict 12:7-12:11 hint strict: main returns (Vector Integer), as worked out | Write it, so that it is checked and stays so.
 both 14:15-14:16 hint unused: 'i' is never used
 == benchmarks/programs/interop.lsp
-strict 4:7-4:10 hint strict: run returns (List Any), as worked out | Write it, so that it is checked and stays so.
-strict 11:7-11:11 hint strict: main returns (List Any), as worked out | Write it, so that it is checked and stays so.
+strict 4:7-4:10 hint strict: run returns (List Integer), as worked out | Write it, so that it is checked and stays so.
+strict 11:7-11:11 hint strict: main returns (List Integer), as worked out | Write it, so that it is checked and stays so.
 == benchmarks/programs/processes.lsp
 both 9:15-9:16 hint unused: 'm' is never used
 both 12:15-12:16 hint unused: 'i' is never used

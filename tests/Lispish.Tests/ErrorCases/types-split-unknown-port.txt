@@ -1,0 +1,13 @@
+error: Type mismatch
+  ┌─ types-split-unknown-port.lsp:2:9
+  │
+2 │ (close! (get ports :evne))
+  │         ^^^^^^^^^^^^^^^^^ this is nil
+
+The close! function expects this argument to be of this type:
+
+    Channel
+
+But this argument has this value:
+
+    nil

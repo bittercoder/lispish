@@ -1,0 +1,7 @@
+error: Bad clause
+  ┌─ server-returns-no-body.lsp:3:3
+  │
+3 │   (call :get n :returns Integer))
+  │   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ a call clause with :returns needs a type and a body
+
+Write (call pattern state :returns type body...).

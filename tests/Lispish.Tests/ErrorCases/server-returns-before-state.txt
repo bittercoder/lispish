@@ -1,0 +1,7 @@
+error: Bad clause
+  ┌─ server-returns-before-state.lsp:3:3
+  │
+3 │   (call :get :returns Integer n (reply n n)))
+  │   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ write :returns after the state name: (call pattern state :returns type body...)
+
+Move :returns and its type so that they follow the name of the state.

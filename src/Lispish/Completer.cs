@@ -59,10 +59,7 @@ public sealed partial class Completer(Evaluator evaluator)
         foreach (var (alias, type) in Imported) scope.DefineAlias(alias, type);
         foreach (var form in Syntax.Of(text).Top)
         foreach (var (written, type) in TypeAliases.In(text, form))
-        {
-            var full = Evaluator.ExpandAliases(type, scope);
-            scope.DefineAlias(text[written.Start..written.End], TypeAliases.Open(full) ?? full);
-        }
+            TypeAliases.Define(scope, text[written.Start..written.End], type);
 
         return evaluator.ExpandGlobalAliases(Evaluator.ExpandAliases(name, scope));
     }

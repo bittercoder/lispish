@@ -890,7 +890,14 @@ internal sealed class SymbolResolver
                     Pattern(parts[1], scope, inner);
                     // The state is declared as a parameter is, as a clause need not look at it.
                     DeclareAll(parts[2], inner);
-                    WalkBody(parts, 3, inner);
+                    var body = 3;
+                    if (kind == "call" && parts.Length > 4 && parts[3] is KeywordValue { Name: "returns" })
+                    {
+                        TypeReferences(parts[4], scope);
+                        body = 5;
+                    }
+
+                    WalkBody(parts, body, inner);
                     break;
                 case "terminate" when parts.Length >= 3:
                     DeclareAll(parts[1], inner);

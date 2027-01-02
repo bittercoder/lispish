@@ -54,6 +54,13 @@ internal static class TypeAliases
         return open is null ? null : (ShortName(full), open);
     }
 
+    /// <summary>Gives a scope the name that an import gives a type, which may be written with names given before it.</summary>
+    public static void Define(Environment scope, string name, string type)
+    {
+        var full = Evaluator.ExpandAliases(type, scope);
+        scope.DefineAlias(name, Open(full) ?? full);
+    }
+
     // The name is given where the last part of the type's name is written, so that tools find it in the text.
     private static Symbol ShortSymbol(Symbol whole, string shortName)
     {
