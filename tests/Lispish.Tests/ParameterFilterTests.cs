@@ -173,6 +173,25 @@ public class RejectsEdgeTests
     [Fact]
     public void A_generic_union_does_not_refuse_what_is_not_one() => Assert.Equal("1", Eval(
         "(defunion Tree<A> (Leaf (v :type A)) (Node (l :type Any))) (defn f [(x :type Any :rejects Tree)] x) (f 1)"));
+
+    // A parameter that takes a container has every argument looked at before any of them is claimed.
+    private const string Beside = "(defn f [(a :type (Atom Integer)) (w :type Double :strict true "
+        + ":accepts (:type String :converter (fn [s] (System.Double:Parse s))))] w) "
+        + "(defrecord Held [(a :type (Atom Integer)) (w :type Double :strict true "
+        + ":accepts (:type String :converter (fn [s] (System.Double:Parse s))))]) ";
+
+    [Theory]
+    [InlineData("(f (atom 1) \"2.5\")")]
+    [InlineData("(:w (Held (atom 1) \"2.5\"))")]
+    [InlineData("(:w (with (Held (atom 1) 1.5) :w \"2.5\"))")]
+    public void Beside_a_container_accepts_still_converts(string source) => Assert.Equal("2.5", Eval(Beside + source));
+
+    [Theory]
+    [InlineData("(f (atom 1) 2)")]
+    [InlineData("(Held (atom 1) 2)")]
+    [InlineData("(with (Held (atom 1) 1.5) :w 2)")]
+    public void Beside_a_container_strict_still_refuses(string source) =>
+        Assert.Contains("does not convert", Assert.ThrowsAny<EvalException>(() => Eval(Beside + source)).Message);
 }
 
 public class FilterToolingTests
