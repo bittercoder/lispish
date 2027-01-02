@@ -321,6 +321,8 @@ strict 2:7-2:12 hint strict: greet returns Person, as worked out | Write it, so 
 both 4:8-4:11 error wrong-type: this is (Map Keyword String) | Give person a value that fits, or change the declared type.
 == tests/Lispish.Tests/ErrorCases/cli-check-strict-copy-other-choice/main.lsp
 strict 2:85-2:90 error other-case: this may be another type, as it is (or Integer String) | Test which it is first, with match or matches?, or declare name as (or Integer String).
+== tests/Lispish.Tests/ErrorCases/cli-check-strict-declared-case/main.lsp
+both 4:3-4:4 error strict: s is a Shape, which may not be a circle | Take it apart with match, or check it with circle? or expect.
 == tests/Lispish.Tests/ErrorCases/cli-check-strict-declared-result/main.lsp
 both 3:3-3:9 error strict: the type of person is unknown until it runs | Declare what person takes, or check it with expect.
 == tests/Lispish.Tests/ErrorCases/cli-check-strict-delegate-parameter/main.lsp
