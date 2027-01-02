@@ -72,6 +72,9 @@ public sealed record GenericFunction : AtomBase
     /// <summary>An error to use instead of the usual one when no method applies.</summary>
     internal Func<SExprBase[], EvalException>? NoMethodError { get; init; }
 
+    // The fn type that it is held to, once it has arrived where one is declared.
+    internal Aside<Contract?> Held { get; init; }
+
     /// <summary>For one that is deprecated, what says so where it is called.</summary>
     internal Action<SourcePosition>? Deprecated { get; init; }
 

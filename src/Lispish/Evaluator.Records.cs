@@ -515,7 +515,7 @@ public sealed partial class Evaluator
                     });
             }
 
-            values[i] = Converted(values[i], declared.Type);
+            values[i] = Hold(type.Name, declared, Converted(values[i], declared.Type), type.Scope!);
             // A number is held as the kind the field declares, which is what C# is given.
             if (type.Numbers[i] is { } number && DotNet.TryConvert(values[i], number, out var converted))
                 values[i] = DotNet.ToLispish(converted.Value);

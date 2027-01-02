@@ -32,6 +32,9 @@ public sealed record ClosureValue(
     // Told where it is applied, once it has been deprecated.
     internal Aside<Action<SourcePosition>?> Deprecated { get; init; }
 
+    // The fn type that it is held to, once it has arrived where one is declared.
+    internal Aside<Contract?> Held { get; init; }
+
     // Whether (declare pure) was written for it.
     internal bool DeclaredPure { get; init; }
 

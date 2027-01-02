@@ -197,9 +197,12 @@ public sealed partial class Evaluator
                             default:
                                 var call = wait.Call!;
                                 var (callee, args, written) = await Carry(Arguments(wait.Expression, call, wait.Scope!));
-                                if (callee is BuiltinFunction { Async: { } next } deferred)
+                                // One whose result is checked is a task to be looked at, so it is called as any other is.
+                                if (callee is BuiltinFunction { Async: { } next } deferred && !ChecksResult(deferred.Held.Value))
                                 {
                                     deferred.Deprecated.Value?.Invoke(call.Position);
+                                    if (deferred.Held.Value is { } kept)
+                                        args = AdmitHeld(kept, args, written, call.Position);
                                     (expr, env) = await Carry(EnterAsync(next, args, call.Position, written));
                                     if (next.Returns is not null) Expect(ref (expected ??= new()).Latest, next, env, call.Position);
                                     expanded = null;

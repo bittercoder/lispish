@@ -33,11 +33,11 @@ internal static partial class DotNet
 
         var parameters = signature.GetParameters();
         if (parameters.Any(p => p.ParameterType.IsByRef || p.ParameterType.IsByRefLike)) return false;
-        var lookup = Evaluator.IsLookup(function);
+        var lookup = Evaluator.IsLookup(Evaluator.Unheld(function));
         if (lookup)
         {
             // A Comparison would be given two items to order, which a lookup cannot do.
-            var (required, most) = Evaluator.LookupArity(function);
+            var (required, most) = Evaluator.LookupArity(Evaluator.Unheld(function));
             if (parameters.Length < required || parameters.Length > most || IsComparison(target)) return false;
         }
 
@@ -76,7 +76,7 @@ internal static partial class DotNet
 
         // One delegate per function and delegate type, so that an event can be unsubscribed from with the same
         // function. It calls into its evaluator, and a function for a .NET method is shared by them all.
-        var made = PerEvaluator<SExprBase, Dictionary<Type, Delegate>>.GetOrAdd(function, evaluator, static _ => new());
+        var made = PerEvaluator<SExprBase, Dictionary<Type, Delegate>>.GetOrAdd(Evaluator.Unheld(function), evaluator, static _ => new());
         lock (made)
         {
             if (!made.TryGetValue(type, out var existing)) made[type] = existing = MakeDelegate(evaluator, function, type);

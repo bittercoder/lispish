@@ -590,6 +590,8 @@ public sealed partial class Evaluator
     private static bool RunsNoTest(SExprBase value, TypeExpr type) => type switch
     {
         RunRecord declared => declared.Arguments.Count == 0,
+        // Anything that can be called fits.
+        FunctionType => true,
         TestedType declared => Admit.IsOfOwnUnion(value, declared) && IsMarked(value, declared.Arguments),
         _ when TypeArguments.SumOf(type) is { } use => TypeArguments.IsOf(value, use) && IsMarked(value, use.Arguments),
         // The columns of a frame may be given by a record, whose fields have tests that it does not show here.
@@ -676,6 +678,8 @@ public sealed partial class Evaluator
         var fits = (fitted || Fits(value, declared.Type, scope, at))
                    && (declared.Matched || Claim(value, declared.Type, declared, scope, at));
         bound = fits ? Checking(name, declared, Converted(value, declared.Type), scope, at) : value;
+        // A type that a matches? found only asked, so it holds a function to nothing.
+        if (fits && !declared.Matched) bound = Hold(name, declared, bound, scope);
         return fits;
     }
 
@@ -735,9 +739,16 @@ public sealed partial class Evaluator
     {
         if (!TryAdmit(name, declared, args[index], scope, at, out var converted, fitted))
             throw WrongArgument(name, declared, args[index], scope, ExpressionAt(call, args.Length, index), at);
+        NotePassed(converted, args[index], WrittenAt(call, args.Length, index));
         if (Mismatch.HasShape(declared.Type) && UnknownKey(name, declared, ExpressionAt(call, args.Length, index), at) is { } unknown)
             throw unknown;
         return converted;
+    }
+
+    // The function that has just been held to a type remembers where it was passed in.
+    private static void NotePassed(SExprBase bound, SExprBase given, SourcePosition written)
+    {
+        if (!ReferenceEquals(bound, given) && HeldOf(bound) is { } held) held.Written = written;
     }
 
     // The argument as it was written, if the call has the arguments as they were written, as one through apply need not.
@@ -1058,6 +1069,10 @@ public sealed partial class Evaluator
         public DeclaredParameter Returns => returns;
         public Environment Scope => scope;
         public SourcePosition At => at;
+
+        // The fn type whose result this is, if it is not a declared :returns.
+        public Contract? Held { get; init; }
+
         public Pending? Earlier { get; set; }
     }
 
@@ -1070,7 +1085,9 @@ public sealed partial class Evaluator
     private SExprBase CheckResults(Pending pending, SExprBase value)
     {
         for (var next = pending; next is not null; next = next.Earlier)
-            value = CheckResult(next.Name, next.Returns, value, next.Scope, next.At);
+            value = next.Held is { } held
+                ? CheckHeldValue(held, next.Returns, value, next.At)
+                : CheckResult(next.Name, next.Returns, value, next.Scope, next.At);
         return value;
     }
 
@@ -1083,7 +1100,7 @@ public sealed partial class Evaluator
         {
             var tested = CallSignature.IsTested(returns.Type);
             for (var other = pending; other is not null; other = other.Earlier)
-                if (other.Returns == returns && (!tested || ReferenceEquals(other.Scope, scope)))
+                if (other.Held is null && other.Returns == returns && (!tested || ReferenceEquals(other.Scope, scope)))
                     return;
         }
 
@@ -1145,6 +1162,7 @@ public sealed partial class Evaluator
         var written = form[2];
         if (!TryAdmit("set!", declared, value, scope, written.Position, out var bound))
             throw WrongArgument("set!", declared, value, scope, written, form.Position);
+        NotePassed(bound, value, written.Position);
         return Mismatch.HasShape(declared.Type) && UnknownKey("set!", declared, written, form.Position) is { } unknown
             ? throw unknown
             : bound;
@@ -1155,7 +1173,11 @@ public sealed partial class Evaluator
     {
         var unknown = UnknownKey("def", declared, written, written.Position);
         if (TryAdmit("def", declared, value, env, written.Position, out var bound))
+        {
+            NotePassed(bound, value, written.Position);
             return unknown is null ? bound : throw unknown;
+        }
+
         throw unknown
               ?? WrongInside("def", declared.Name, declared, value, env, written, written.Position)
               ?? WrongDefinition(name, declared, value, written);

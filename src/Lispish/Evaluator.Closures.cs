@@ -335,6 +335,13 @@ public sealed partial class Evaluator
     private Environment Bind(
         ClosureValue closure, SExprBase[] args, SourcePosition at, List? call = null, bool givesArguments = false)
     {
+        if (closure.Held.Value is { } held)
+        {
+            var passed = args;
+            args = AdmitHeld(held, args, call, at);
+            givesArguments |= !ReferenceEquals(args, passed);
+        }
+
         var required = closure.Required;
         var positional = required + closure.OptionalCount;
         if (args.Length < required || (!closure.TakesMore && args.Length > positional))
@@ -542,10 +549,12 @@ public sealed partial class Evaluator
             {
                 // Finding what was written walks the call, so it is only done where it is needed.
                 var written = Mismatch.HasShape(declared.Type) ? WrittenValue(call, parameter) : null;
+                var passing = value;
                 value = TryAdmit(name, declared, value, types.Scope, at, out var bound)
                     ? bound
                     : throw WrongArgument(name, declared, value, types.Scope, WrittenValue(call, parameter), at);
                 if (UnknownKey(name, declared, written, at) is { } unknown) throw unknown;
+                NotePassed(value, passing, WrittenValue(call, parameter)?.Position ?? default);
             }
             scope.Bind(parameter, value);
         }
