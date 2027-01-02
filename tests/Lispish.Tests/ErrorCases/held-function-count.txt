@@ -1,0 +1,15 @@
+error: Wrong number of arguments
+  ┌─ held-function-count.lsp:2:3
+  │
+1 │ (defn apply-once [(step :type (fn [Integer] Integer))] :returns Integer
+  │                               ---------------------- step is declared here
+2 │   (step 1 2))
+  │   ^^^^^^^^^^ 2 arguments given
+
+apply-once declares step as (fn [Integer] Integer).
+
+Call step with 1 argument, or change its declared type.
+
+Called from:
+
+    held-function-count.lsp:4:1, calling apply-once

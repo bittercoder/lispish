@@ -1,0 +1,24 @@
+error: Wrong result
+  ┌─ held-function-result.lsp:7:13
+  │
+1 │ (defn apply-once [(step :type (fn [Integer] Integer))] :returns Integer
+  │                               ---------------------- step is declared here
+2 │   (step 1))
+  │   -------- step is called here
+  ⋮
+7 │ (apply-once label)
+  │             ^^^^^ label gave a String
+
+apply-once declares that step gives:
+
+    Integer
+
+But label gave:
+
+    "item 1"
+
+Pass a function that gives an Integer, or change the declared type.
+
+Called from:
+
+    held-function-result.lsp:7:1, calling apply-once

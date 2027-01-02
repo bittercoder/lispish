@@ -57,7 +57,7 @@ surprise you:
 | A .NET type | A value of that type, or of one that derives from it or implements it. The exceptions are M1-a to M1-d |
 | `(suggest ...)` | Every value |
 | `{:k T}` | Any map whose `:k` fits `T`. Other keys are allowed |
-| `(fn [A] B)` | Anything that can be called. What it takes and returns isn't looked at |
+| `(fn [A] B)` | Anything that can be called. What it takes and returns is checked at each call, not here |
 | `(LazySeq T)`, and `(Seq T)` for a lazy sequence | Any lazy sequence. Its items aren't looked at |
 | A type variable with no constraint | Every value |
 
@@ -148,7 +148,7 @@ mistakes, so the answer may be to make them exceptions:
 
 | ID | Reported | Why it runs |
 |---|---|---|
-| P2-b | A function given for `(fn [A] B)`, if what it takes or gives can never fit, or it takes another number of parameters | The run accepts any function (M1) |
+| P2-b | A function given for `(fn [A] B)`, if what it takes or gives can never fit, or it takes another number of parameters | The run accepts the function (M1), and checks it only when it's called |
 | P2-c | A value of the wrong type put in a typed mutable dictionary, with `reset!`, `put!` or `.Add`, or looked up in one with `.ContainsKey` | The run checks the container when it's given, and not what is put in it later |
 
 ```lisp false-alarm
@@ -212,9 +212,12 @@ Undecided. None of these is reported, and nothing records whether that's on purp
 given: at every call, every return and every `set!`. From ADR 0002.
 
 - It can stop fitting later, if it's something mutable.
-- As M1 says, this enforces little for a `fn` type or a type variable. The items of a lazy sequence are checked when
-  they're used.
-- Status: holds.
+- A function that arrives where a `fn` type is declared is held to it: each call has its count, arguments and result
+  checked ([ADR 0014](../adr/0014-a-function-is-held-to-the-type-it-arrives-at.md)). It is then the same function to
+  `=`.
+- This enforces little for a type variable. The items of a lazy sequence are checked when they're used.
+- Status: gap. Keywords, maps, sets and vectors used as functions, protocol functions (generics) and async functions
+  are not held yet, nor are functions inside a collection. Test: `HeldFunctionTests`.
 
 **P7. Checking runs nothing unsafe.** An editor runs code from a program only if Lispish can tell that it's pure. From
 [ADR 0006](../adr/0006-editors-run-only-what-lispish-knows-is-pure.md).
@@ -398,8 +401,8 @@ only a sequence of its length, so its names are the items.
 **F4. What `&` takes in a binding is a sequence or `nil`.** If the type of what's taken apart is unknown, that is
 `(or (Seq Any) nil)`.
 
-**F5. Calling a function-typed parameter.** What calling a parameter declared as `(fn [A] B)` gives is unknown. M1 says
-that it isn't checked, so giving it the type `B` would break P1 unless the run checked it too. Undecided.
+**F5. Calling a function-typed parameter.** What calling a parameter declared as `(fn [A] B)` gives is unknown to the
+checker. The run checks it is `B` (P6), so the checker may give it that type. It does not yet. Status: gap.
 
 ## Narrowing
 

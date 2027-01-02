@@ -176,10 +176,12 @@ public sealed partial class Evaluator
         return held.Result is { } result ? CheckHeldValue(held, result, value, at) : value;
     }
 
-    private SExprBase CheckHeldValue(Contract held, DeclaredParameter result, SExprBase value, SourcePosition at) =>
-        TryAdmit(held.Holder, result, value, held.Scope, at, out var bound)
-            ? Hold(held.Holder, result with { Name = $"the result of {held.Subject}" }, bound, held.Scope)
-            : throw WrongHeldResult(held, result, value, at);
+    private SExprBase CheckHeldValue(Contract held, DeclaredParameter result, SExprBase value, SourcePosition at)
+    {
+        if (!TryAdmit(held.Holder, result, value, held.Scope, at, out var bound))
+            throw WrongHeldResult(held, result, value, at);
+        return Hold(held.Holder, result with { Name = $"the result of {held.Subject}" }, bound, held.Scope);
+    }
 
     private SExprBase CallHeld(Contract held, SExprBase[] args, SourcePosition at, List? call)
     {
