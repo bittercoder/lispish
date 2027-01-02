@@ -144,7 +144,7 @@ internal sealed partial class Inference
         {
             Closure: { IsAsync: true, TypeVariables.Count: 0, Returns: { Type.Spelling.Match: null } returns }
         } && !returns.Type.Equals(TypeExpr.Any)
-            ? new(returns.Type, $"{called.Name} returns {Unify.Show(returns.Type)}", returns.At)
+            ? new(returns.Type, $"{called.Name} returns {Unify.Show(returns.Type)}", returns.At) { OwnChoices = true }
             : null;
 
     // What a value is where it is known not to be nil.
@@ -164,11 +164,15 @@ internal sealed partial class Inference
             // A branch that is not written gives nil.
             if ((branch is null ? new(TypeExpr.Nil) : TypeOf(branch)) is not { } found) return null;
             lookups &= found.Lookup || !HoldsNil(found.Type);
-            joined = joined is null ? found : new(Unify.Join(joined.Type, found.Type));
+            joined = joined is null
+                ? found
+                : new(Unify.Join(joined.Type, found.Type)) { OwnChoices = HasOwnUnion(joined) || HasOwnUnion(found) };
         }
 
         return joined is null || joined.Type.Equals(TypeExpr.Any) ? null : lookups ? LookedUpNil(joined) : joined;
     }
+
+    private static bool HasOwnUnion(Inferred found) => found is { OwnChoices: true, Type: UnionType };
 
     private static bool HoldsNil(TypeExpr type) =>
         type.Equals(TypeExpr.Nil) || type is UnionType union && union.Choices.Contains(TypeExpr.Nil);
@@ -408,7 +412,7 @@ internal sealed partial class Inference
                         var held = DeclaredIn(type, field, given() is { } subject ? ArgumentsIn(subject.Type, type) : []);
                         return held.Equals(TypeExpr.Any)
                             ? null
-                            : new(held, $"{type.Name}'s {field.Name} is declared {held}", field.At);
+                            : new(held, $"{type.Name}'s {field.Name} is declared {held}", field.At) { OwnChoices = true };
                     }, bind);
                 }
 

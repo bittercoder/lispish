@@ -320,11 +320,14 @@ public sealed partial class Evaluator
         {
             // What a written collection holds has been judged item by item, so only its kind is left.
             VectorValue or SetValue or MapValue => judgements.Raised(given, Head(from.Type), Head(wanted), from.Lookup),
-            Symbol or List => judgements.Raised(given, from.Type, wanted, from.Lookup,
-                    declared: from.CopyOf is not null || given is Symbol && from is { Why: null, Matched: false })
+            Symbol or List => judgements.Raised(given, from.Type, wanted, from.Lookup, IsDeclared(from))
                 ?? (from.Type.Spelling.Because is not null && Relations.Refuses(Head(from.Type), Head(wanted)) ? Question.NeverFits : null),
             _ => null
         };
+
+    // A call with no Why is typed by what the function is declared to return.
+    private static bool IsDeclared(DeclaredParameter known) =>
+        known.CopyOf is not null || known.OwnChoices || known is { Why: null, Matched: false };
 
     private static EvalException Said(Question raised, string function, DeclaredParameter declared, SExprBase given,
         DeclaredParameter from) =>
@@ -372,7 +375,7 @@ public sealed partial class Evaluator
             Explain = _ => new Diagnostic(TitleOf(Question.OtherChoice))
             {
                 Primary = new Label(default, $"this may be another type, as it is {from.Type}"),
-                Secondary = from.At.IsKnown ? [new Label(from.At, $"{from.Name} is declared {from.Written}")] : [],
+                Secondary = from.At.IsKnown ? [new Label(from.At, from.Why ?? $"{from.Name} is declared {from.Written}")] : [],
                 Text = message,
                 Hint = hint
             }
@@ -508,7 +511,7 @@ public sealed partial class Evaluator
         {
             if (TypeSyntax.IsLiteral(item)) return IsRefused(item, Expected(type));
             if (item is not (Symbol or List) || declaredAs(item) is not { } known
-                || judgements.Raised(item, known.Type, type, known.Lookup) is not { } question)
+                || judgements.Raised(item, known.Type, type, known.Lookup, IsDeclared(known)) is not { } question)
                 return false;
             raised[item] = question;
             return true;

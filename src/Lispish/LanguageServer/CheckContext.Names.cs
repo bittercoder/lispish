@@ -131,10 +131,12 @@ internal sealed partial class Server
         // What is declared, or else what can be worked out. Where a test narrows a name, what is worked out says more.
         public DeclaredParameter? KnownAs(SExprBase given) => (Inference.Narrows(given) ? null : DeclaredAs(given))
             ?? (Inference.TypeOf(given) is not { } found ? null
-                : found.Matched ? new DeclaredParameter("it", found.Type, found.Type.ToString(), default) { Matched = true }
+                : found.Matched ? new DeclaredParameter("it", found.Type, found.Type.ToString(), default)
+                    { Matched = true, OwnChoices = found.OwnChoices }
                 : new DeclaredParameter("it", found.Type, Unify.Show(found.Type), found.At)
                 {
-                    Why = found.Why ?? "it is this", Lookup = found.Lookup, CopyOf = found.StillDeclared
+                    Why = found.Why ?? "it is this", Lookup = found.Lookup, CopyOf = found.StillDeclared,
+                    OwnChoices = found.OwnChoices
                 });
 
         // What a call gives, as far as its arguments pick it.

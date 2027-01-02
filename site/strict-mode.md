@@ -131,7 +131,8 @@ Strict mode also asks a `match` to handle every case, and reports values that ma
 Strict mode doesn't check that every value will fit. It doesn't report the following mistakes, which can still cause an
 error or a wrong value when the program runs:
 
-- A function's result or a `let` name that may be of another type.
+- A value that may be of another type, when you didn't declare the `(or ...)`. One example is `(if ready 1 "a")`,
+  passed where a string is taken.
 - A misspelled key of a map shape, such as `(:nam o)`.
 - Using `set!` to give a property a value of the wrong type, in some places. Lispish reports it when the object was made
   with `new`, is the first parameter of a method, or is a parameter declared with a class, as in `(box :type Box)`. The
