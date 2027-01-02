@@ -151,8 +151,9 @@
 
 ; Whether a clause fits anything at all that gets to it.
 (defn %match-catch-all? [clause] :returns Boolean
-  (or (%match-else? clause)
-      (and (not (%assume Boolean (%match-guarded? clause))) (any? symbol? (%assume (or Seq nil) (%match-alternatives (first (%assume (or Seq nil) clause))))))))
+  (%assume Boolean
+    (or (%match-else? clause)
+        (and (not (%assume Boolean (%match-guarded? clause))) (any? symbol? (%assume (or Seq nil) (%match-alternatives (first (%assume (or Seq nil) clause)))))))))
 
 ; A match that leaves cases out, with the pattern of a clause for each of them.
 (defn %match-incomplete [missing patterns]

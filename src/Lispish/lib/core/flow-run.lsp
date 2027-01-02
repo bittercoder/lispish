@@ -736,7 +736,7 @@
 (defn flow/status
   "The status of a running flow: :running, :paused, :draining, or at the end :completed, :stopped or :failed."
   [fl] :returns Keyword
-  (deref (%assume (or Atom Agent TRef) (get (%frun-flow "flow/status" fl) :status))))
+  (%assume Keyword (deref (%assume (or Atom Agent TRef) (get (%frun-flow "flow/status" fl) :status)))))
 
 (defn flow/pause
   "Stops the flow starting new work: sources stop pulling, and a worker that is working on an item finishes it and puts its result, but starts no other until flow/resume. Buffers keep their items. Gives a task for the status, which is :paused unless the flow was not running (then it is the status it had)."
@@ -784,7 +784,7 @@
 (defn flow/errors
   "A vector of the errors that failed nodes of the flow, the first first. Each is a FlowFailed, with Node, Item, Attempts and Cause."
   [fl] :returns Vector
-  (%flow-vec (deref (%assume (or Atom Agent TRef) (get (%frun-flow "flow/errors" fl) :errors)))))
+  (%assume Vector (%flow-vec (deref (%assume (or Atom Agent TRef) (get (%frun-flow "flow/errors" fl) :errors))))))
 
 (defn flow/error
   "The error that failed the flow, a FlowFailed with Node, Item, Attempts and Cause, or nil."

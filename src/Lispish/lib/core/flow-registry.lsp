@@ -5,14 +5,15 @@
 
 (defn %freg-ended? [(fl :type Map)] :returns Boolean (any? (fn [s] (equals s (flow/status fl))) %fi-terminal))
 
-(defn %freg-all [] :returns Map (deref %frun-registry))
+(defn %freg-all [] :returns Map (%assume Map (deref %frun-registry)))
 
 (defn flow/registered
   "The flows started in this evaluator that are running, and the newest 16 that have ended, oldest first."
   [] :returns Vector
-  (let [all (map (fn [id] (expect Map (get (%freg-all) id))) (sort (keys (%freg-all))))
-        old (take (max 0 (- (count (filter %freg-ended? all)) %frun-keep)) (filter %freg-ended? all))]
-    (apply vector (filter (fn [(fl :type Map)] (not (any? (fn [(o :type Map)] (= (get o :id) (get fl :id))) old))) all))))
+  (%assume Vector
+    (let [all (map (fn [id] (expect Map (get (%freg-all) id))) (sort (keys (%freg-all))))
+          old (take (max 0 (- (count (filter %freg-ended? all)) %frun-keep)) (filter %freg-ended? all))]
+      (apply vector (filter (fn [(fl :type Map)] (not (any? (fn [(o :type Map)] (= (get o :id) (get fl :id))) old))) all)))))
 
 (defn flow/find
   "The registered flow with the id, or nil."

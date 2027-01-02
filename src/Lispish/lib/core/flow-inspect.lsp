@@ -35,7 +35,7 @@
       samples
       (%fi-add samples s)))
 
-(defn %fi-at [(sample :type (or Map nil))] :returns Number (get sample :at))
+(defn %fi-at [(sample :type (or Map nil))] :returns Number (%assume Number (get sample :at)))
 
 (defn %fi-add [(samples :type (Seq Map)) (s :type Map)] :returns (Seq Map)
   (let [at (%fi-at s)
@@ -91,20 +91,20 @@
 
 ; ---- why a flow is stuck
 
-(defn %fi-nodes [(snapshot :type Map)] :returns Map (get snapshot :nodes))
-(defn %fi-edges [(snapshot :type Map)] :returns (Seq Map) (?? (get snapshot :edges) []))
-(defn %fi-node [(snapshot :type Map) id] :returns (or Map nil) (get (%fi-nodes snapshot) id))
+(defn %fi-nodes [(snapshot :type Map)] :returns Map (%assume Map (get snapshot :nodes)))
+(defn %fi-edges [(snapshot :type Map)] :returns (Seq Map) (%assume (Seq Map) (?? (get snapshot :edges) [])))
+(defn %fi-node [(snapshot :type Map) id] :returns (or Map nil) (%assume (or Map nil) (get (%fi-nodes snapshot) id)))
 (defn %fi-state [(snapshot :type Map) id] :returns Any (get (%fi-node snapshot id) :state))
 
 (defn %fi-order [(snapshot :type Map)] :returns Seq
-  (?? (get snapshot :order) (sort (fn [a b] (< (str a) (str b))) (keys (%fi-nodes snapshot)))))
+  (%assume Seq (?? (get snapshot :order) (sort (fn [a b] (< (str a) (str b))) (keys (%fi-nodes snapshot))))))
 
 (defn %fi-verdict [reason bottleneck (chain :type (or Seq nil)) explanation] :returns Map
   (hash-map :stuck? true :bottleneck bottleneck :reason reason :chain (if (some? chain) (apply vector chain) nil) :explanation explanation))
 
 (def %fi-fine (hash-map :stuck? false :bottleneck nil :reason nil :chain nil :explanation nil))
 
-(defn %fi-error [(snapshot :type Map) id] :returns (or Map nil) (get (%fi-node snapshot id) :last-error))
+(defn %fi-error [(snapshot :type Map) id] :returns (or Map nil) (%assume (or Map nil) (get (%fi-node snapshot id) :last-error)))
 
 (defn %fi-failed [(snapshot :type Map) (order :type Seq)] :returns (or Map nil)
   (let [failed (filter (fn [id] (equals (%fi-state snapshot id) :failed)) order)

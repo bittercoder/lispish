@@ -1,44 +1,26 @@
 == src/Lispish.Web/web.lsp
 strict 34:7-34:22 hint strict: %endpoint-title returns String, as worked out | Write it, so that it is checked and stays so.
 == src/Lispish/lib/core/binding.lsp
-strict 92:3-105:49 error strict: the type of (if (empty? levels) `(do ~@body) (let [level (%assume (List … is unknown until it runs | Check it with expect.
-both 99:13-99:17 hint unused: 'step' is never used
-strict 116:3-123:70 error strict: the type of (if (empty? levels) `(list ~body) (let [level (%assume (List… is unknown until it runs | Check it with expect.
-both 119:13-119:17 hint unused: 'item' is never used
+both 100:15-100:19 hint unused: 'step' is never used
+both 121:15-121:19 hint unused: 'item' is never used
 == src/Lispish/lib/core/broadcast.lsp
 strict 75:7-75:15 hint strict: %bc-make returns Map, as worked out | Write it, so that it is checked and stays so.
 strict 131:7-131:21 hint strict: %bc-check-kind returns (or Nothing nil), as worked out | Write it, so that it is checked and stays so.
 strict 135:7-135:23 hint strict: %bc-check-source returns (or Nothing nil), as worked out | Write it, so that it is checked and stays so.
 strict 139:7-139:15 hint strict: %bc-mult returns Map, as worked out | Write it, so that it is checked and stays so.
 strict 149:7-149:14 hint strict: ch/mult returns Map, as worked out | Write it, so that it is checked and stays so.
-strict 157:3-157:50 error strict: the type of (%bc-add! "ch/tap" m :mult :all (fn [] 0) args) is unknown until it runs | Check it with expect.
-strict 171:3-171:4 error strict: the type of m is unknown until it runs | Declare what m takes, or check it with expect.
-strict 176:3-176:37 error strict: the type of (%bc-pub key-fn args (fn [p] nil)) is unknown until it runs | Check it with expect.
-strict 185:3-185:109 error strict: the type of (%bc-add! "ch/sub" p :pub topic (fn [] (if (some? (get p :bu… is unknown until it runs | Check it with expect.
-strict 202:3-202:4 error strict: the type of p is unknown until it runs | Declare what p takes, or check it with expect.
-strict 208:3-208:42 error strict: the type of (deref (%assume Atom (get p :dropped))) is unknown until it runs | Check it with expect.
 == src/Lispish/lib/core/ch.lsp
-strict 21:3-25:87 error strict: the type of (cond (empty? xs) {} (empty? (rest xs)) (%ch-fail who (str "… is unknown until it runs | Check it with expect.
-strict 52:3-52:4 error strict: the type of x is unknown until it runs | Declare what x takes, or check it with expect.
-strict 76:7-76:16 hint strict: %ch-task? returns Boolean, as worked out | Write it, so that it is checked and stays so.
-both 132:15-132:16 hint unused: 'i' is never used
-both 168:15-168:16 hint unused: 'i' is never used
-strict 313:3-313:8 error strict: the type of ports is unknown until it runs | Declare what ports takes, or check it with expect.
-strict 386:3-390:8 error strict: the type of (let [parsed (%ch-args "pipe" '(:close-sink) 1 (cons to args… is unknown until it runs | Check it with expect.
-both 389:99-389:100 hint unused: 'e' is never used
-strict 443:3-443:42 error strict: the type of (%ch-into coll (%ch-channel "into" in)) is unknown until it runs | Check it with expect.
+strict 77:7-77:16 hint strict: %ch-task? returns Boolean, as worked out | Write it, so that it is checked and stays so.
+both 133:15-133:16 hint unused: 'i' is never used
+both 169:15-169:16 hint unused: 'i' is never used
+both 391:101-391:102 hint unused: 'e' is never used
 == src/Lispish/lib/core/channel-interop.lsp
 strict 4:7-4:18 hint strict: from-writer returns Chan, as worked out | Write it, so that it is checked and stays so.
 == src/Lispish/lib/core/channel-processes.lsp
-strict 46:3-49:62 error strict: the type of (let [spawn-pump (if (try (pid? (self)) (catch System.Except… is unknown until it runs | Check it with expect.
-both 46:67-46:68 hint unused: 'e' is never used
+both 47:69-47:70 hint unused: 'e' is never used
 == src/Lispish/lib/core/channels.lsp
-strict 32:3-32:46 error strict: the type of (%onto-chan ch coll (not (empty? options))) is unknown until it runs | Check it with expect.
-strict 35:3-46:22 error strict: the type of (let [accepted (atom true)] (try (doseq [x coll] (when (dere… is unknown until it runs | Check it with expect.
-strict 49:7-49:14 hint strict: to-chan returns Chan, as worked out | Write it, so that it is checked and stays so.
-both 84:9-84:14 hint unused: 'names' is never used
-== src/Lispish/lib/core/collections.lsp
-strict 19:3-29:51 error strict: the type of (cond (equals coll nil) false (or (hash-map? coll) (set? col… is unknown until it runs | Check it with expect.
+strict 50:7-50:14 hint strict: to-chan returns Chan, as worked out | Write it, so that it is checked and stays so.
+both 85:9-85:14 hint unused: 'names' is never used
 == src/Lispish/lib/core/control.lsp
 both 74:9-74:15 hint unused: 'limit#' is never used
 == src/Lispish/lib/core/display.lsp
@@ -47,55 +29,31 @@ strict 23:7-23:19 hint strict: show-mermaid returns displayed, as worked out | W
 strict 29:7-29:16 hint strict: show-html returns displayed, as worked out | Write it, so that it is checked and stays so.
 strict 35:7-35:15 hint strict: show-svg returns displayed, as worked out | Write it, so that it is checked and stays so.
 strict 42:7-42:19 hint strict: %json-string returns String, as worked out | Write it, so that it is checked and stays so.
-strict 48:3-49:83 error strict: the type of (let [text (.ToString x System.Globalization.CultureInfo:Inv… is unknown until it runs | Check it with expect.
-strict 67:7-67:16 hint strict: show-json returns displayed, as worked out | Write it, so that it is checked and stays so.
-strict 72:7-72:17 hint strict: show-frame returns displayed, as worked out | Write it, so that it is checked and stays so.
-strict 80:7-80:17 hint strict: image-type returns (or String nil), as worked out | Write it, so that it is checked and stays so.
-strict 91:7-91:14 hint strict: %bytes? returns Boolean, as worked out | Write it, so that it is checked and stays so.
-strict 94:3-95:42 error strict: the type of (try (System.Convert:FromBase64String text) (catch System.Fo… is unknown until it runs | Check it with expect.
-both 95:35-95:36 hint unused: 'e' is never used
-strict 97:7-97:13 hint strict: %image returns displayed, as worked out | Write it, so that it is checked and stays so.
-strict 100:7-100:17 hint strict: show-image returns displayed, as worked out | Write it, so that it is checked and stays so.
-strict 128:3-128:118 error strict: the type of (first (filter (fn [(hook :type (or Seq nil))] ((first hook)… is unknown until it runs | Check it with expect.
-strict 136:7-136:21 hint strict: update-display returns displayed, as worked out | Write it, so that it is checked and stays so.
-strict 151:7-151:21 hint strict: %display-parts returns (or (List Any) nil), as worked out | Write it, so that it is checked and stays so.
-== src/Lispish/lib/core/flow-inspect.lsp
-strict 38:60-38:76 error strict: the type of (get sample :at) is unknown until it runs | Check it with expect.
-strict 94:53-94:74 error strict: the type of (get snapshot :nodes) is unknown until it runs | Check it with expect.
-strict 95:59-95:88 error strict: the type of (?? (get snapshot :edges) []) is unknown until it runs | Check it with expect.
-strict 96:64-96:93 error strict: the type of (get (%fi-nodes snapshot) id) is unknown until it runs | Check it with expect.
-strict 100:3-100:95 error strict: the type of (?? (get snapshot :order) (sort (fn [a b] (< (str a) (str b)… is unknown until it runs | Check it with expect.
-strict 107:65-107:105 error strict: the type of (get (%fi-node snapshot id) :last-error) is unknown until it runs | Check it with expect.
+strict 68:7-68:16 hint strict: show-json returns displayed, as worked out | Write it, so that it is checked and stays so.
+strict 73:7-73:17 hint strict: show-frame returns displayed, as worked out | Write it, so that it is checked and stays so.
+strict 81:7-81:17 hint strict: image-type returns (or String nil), as worked out | Write it, so that it is checked and stays so.
+strict 92:7-92:14 hint strict: %bytes? returns Boolean, as worked out | Write it, so that it is checked and stays so.
+both 97:37-97:38 hint unused: 'e' is never used
+strict 99:7-99:13 hint strict: %image returns displayed, as worked out | Write it, so that it is checked and stays so.
+strict 102:7-102:17 hint strict: show-image returns displayed, as worked out | Write it, so that it is checked and stays so.
+strict 139:7-139:21 hint strict: update-display returns displayed, as worked out | Write it, so that it is checked and stays so.
+strict 154:7-154:21 hint strict: %display-parts returns (or (List Any) nil), as worked out | Write it, so that it is checked and stays so.
 == src/Lispish/lib/core/flow-macros.lsp
-strict 11:3-12:63 error strict: the type of (%flow-raise (str "flow" (if (some? name) (str " " name) "")… is unknown until it runs | Check it with expect.
-strict 24:7-24:22 hint strict: %flow-symbol-id returns Symbol, as worked out | Write it, so that it is checked and stays so.
-strict 30:7-30:22 hint strict: %flowm-numbered returns Symbol, as worked out | Write it, so that it is checked and stays so.
-strict 34:3-36:12 error strict: the type of (if (has? taken base) (%flowm-fresh-from base 2 taken) base) is unknown until it runs | Check it with expect.
-strict 43:7-43:18 hint strict: %flowm-take returns (or Map Vector), as worked out | Write it, so that it is checked and stays so.
-strict 48:7-48:21 hint strict: %flowm-step-op returns (or String nil), as worked out | Write it, so that it is checked and stays so.
-strict 73:7-73:23 hint strict: %flowm-read-step returns Map, as worked out | Write it, so that it is checked and stays so.
-strict 114:7-114:25 hint strict: %flowm-read-source returns Map, as worked out | Write it, so that it is checked and stays so.
-both 124:9-124:12 hint unused: 'loc' is never used
-strict 141:7-141:23 hint strict: %flowm-head-name returns (or String nil), as worked out | Write it, so that it is checked and stays so.
-strict 193:7-193:19 hint strict: %flowm-pairs returns (LazySeq (List Any)), as worked out | Write it, so that it is checked and stays so.
-strict 208:3-216:47 error strict: the type of (apply concat (map (fn [clause] (let [kind (%flowm-kind name… is unknown until it runs | Check it with expect.
-strict 220:7-220:28 hint strict: %flowm-pipeline-items returns (List Any), as worked out | Write it, so that it is checked and stays so.
-strict 266:3-267:81 error strict: the type of (%flow-raise (str "flow" (if (some? name) (str " " name) "")… is unknown until it runs | Check it with expect.
-strict 279:7-279:22 hint strict: %flow-tune-node returns (or Map Vector), as worked out | Write it, so that it is checked and stays so.
-strict 298:7-298:18 hint strict: %flow-place returns (List (or String nil)), as worked out | Write it, so that it is checked and stays so.
-strict 314:3-317:72 error strict: the type of (let [errors (filter (fn [p] (equals (get p :level) :error))… is unknown until it runs | Check it with expect.
-strict 331:7-331:25 hint strict: %flowm-check-twice returns nil, as worked out | Write it, so that it is checked and stays so.
-== src/Lispish/lib/core/flow-registry.lsp
-strict 8:33-8:55 error strict: the type of (deref %frun-registry) is unknown until it runs | Check it with expect.
-strict 13:3-15:122 error strict: the type of (let [all (map (fn [id] (expect Map (get (%freg-all) id))) (… is unknown until it runs | Check it with expect.
+strict 25:7-25:22 hint strict: %flow-symbol-id returns Symbol, as worked out | Write it, so that it is checked and stays so.
+strict 31:7-31:22 hint strict: %flowm-numbered returns Symbol, as worked out | Write it, so that it is checked and stays so.
+strict 45:7-45:18 hint strict: %flowm-take returns (or Map Vector), as worked out | Write it, so that it is checked and stays so.
+strict 50:7-50:21 hint strict: %flowm-step-op returns (or String nil), as worked out | Write it, so that it is checked and stays so.
+strict 75:7-75:23 hint strict: %flowm-read-step returns Map, as worked out | Write it, so that it is checked and stays so.
+strict 116:7-116:25 hint strict: %flowm-read-source returns Map, as worked out | Write it, so that it is checked and stays so.
+both 126:9-126:12 hint unused: 'loc' is never used
+strict 143:7-143:23 hint strict: %flowm-head-name returns (or String nil), as worked out | Write it, so that it is checked and stays so.
+strict 195:7-195:19 hint strict: %flowm-pairs returns (LazySeq (List Any)), as worked out | Write it, so that it is checked and stays so.
+strict 223:7-223:28 hint strict: %flowm-pipeline-items returns (List Any), as worked out | Write it, so that it is checked and stays so.
+strict 283:7-283:22 hint strict: %flow-tune-node returns (or Map Vector), as worked out | Write it, so that it is checked and stays so.
+strict 302:7-302:18 hint strict: %flow-place returns (List (or String nil)), as worked out | Write it, so that it is checked and stays so.
+strict 336:7-336:25 hint strict: %flowm-check-twice returns nil, as worked out | Write it, so that it is checked and stays so.
 == src/Lispish/lib/core/flow-render.lsp
-strict 71:3-83:38 error strict: the type of (let [graph (%assume %Graph graph)] (apply concat (map (fn [… is unknown until it runs | Check it with expect.
-strict 112:3-114:46 error strict: the type of (let [view (%assume %View view) entry (%assume %Entry entry)… is unknown until it runs | Check it with expect.
-strict 127:3-137:42 error strict: the type of (let [node (%assume %Node node)] (let [kind (get node :kind)… is unknown until it runs | Check it with expect.
-strict 150:7-150:21 hint strict: %fr-wrap-words returns (or (LazySeq String) (List (or String nil))), as worked out | Write it, so that it is checked and stays so.
-strict 231:3-232:91 error strict: the type of (let [candidate (if (= n 1) text (str text "_" n))] (if (has… is unknown until it runs | Check it with expect.
-strict 306:3-308:42 error strict: the type of (if (System.Text.RegularExpressions.Regex:IsMatch text "^[A-… is unknown until it runs | Check it with expect.
-strict 497:3-511:26 error strict: the type of (let [sources (reduce (fn [m e] (let [m (%assume Map m) e (%… is unknown until it runs | Check it with expect.
+strict 153:7-153:21 hint strict: %fr-wrap-words returns (or (LazySeq String) (List (or String nil))), as worked out | Write it, so that it is checked and stays so.
 == src/Lispish/lib/core/flow-run.lsp
 strict 21:7-21:23 hint strict: %frun-keep-flow! returns (or Map Vector), as worked out | Write it, so that it is checked and stays so.
 strict 30:7-30:16 hint strict: %frun-in? returns Boolean, as worked out | Write it, so that it is checked and stays so.
@@ -139,105 +97,77 @@ strict 643:7-643:27 hint strict: %frun-check-callable returns (or Nothing nil), 
 strict 651:7-651:28 hint strict: %frun-check-startable returns (or Nothing nil), as worked out | Write it, so that it is checked and stays so.
 strict 662:7-662:27 hint strict: %frun-dead-letter-of returns Map, as worked out | Write it, so that it is checked and stays so.
 strict 680:7-680:17 hint strict: flow/start returns Map, as worked out | Write it, so that it is checked and stays so.
-strict 739:3-739:85 error strict: the type of (deref (%assume (or Agent Atom TRef) (get (%frun-flow "flow/… is unknown until it runs | Check it with expect.
-strict 787:3-787:97 error strict: the type of (%flow-vec (deref (%assume (or Agent Atom TRef) (get (%frun-… is unknown until it runs | Check it with expect.
 strict 808:7-808:16 hint strict: %frun-sum returns Number, as worked out | Write it, so that it is checked and stays so.
 strict 811:7-811:22 hint strict: %frun-edge-view returns Map, as worked out | Write it, so that it is checked and stays so.
 strict 819:7-819:26 hint strict: %frun-node-state-of returns Keyword, as worked out | Write it, so that it is checked and stays so.
 strict 830:7-830:26 hint strict: %frun-node-stats-of returns Map, as worked out | Write it, so that it is checked and stays so.
 strict 848:7-848:23 hint strict: flow/%node-stats returns (Map Any Any), as worked out | Write it, so that it is checked and stays so.
-== src/Lispish/lib/core/flow-svg.lsp
-strict 80:3-90:75 error strict: the type of (let [ids (%assume (Seq String) ids) edges (%assume (Seq %Dr… is unknown until it runs | Check it with expect.
-strict 128:3-133:92 error strict: the type of (let [top (%assume Integer top)] (let [all (%sv-merge-lists … is unknown until it runs | Check it with expect.
-strict 154:3-166:29 error strict: the type of (let [ids (%assume (Seq String) ids) paths (%assume Map path… is unknown until it runs | Check it with expect.
 == src/Lispish/lib/core/flow-transform.lsp
 strict 45:7-45:22 hint strict: %ft-index-where returns (or Number nil), as worked out | Write it, so that it is checked and stays so.
 strict 54:7-54:20 hint strict: %ft-edge-text returns String, as worked out | Write it, so that it is checked and stays so.
-strict 61:3-67:81 error strict: the type of (cond (empty? more) (list refs info) (equals (first more) :i… is unknown until it runs | Check it with expect.
-strict 69:7-69:20 hint strict: flow/add-node returns Map, as worked out | Write it, so that it is checked and stays so.
-strict 80:7-80:24 hint strict: flow/replace-node returns Map, as worked out | Write it, so that it is checked and stays so.
-strict 130:7-130:23 hint strict: flow/remove-node returns Map, as worked out | Write it, so that it is checked and stays so.
-strict 152:7-152:19 hint strict: flow/connect returns Map, as worked out | Write it, so that it is checked and stays so.
-strict 181:7-181:22 hint strict: flow/disconnect returns Map, as worked out | Write it, so that it is checked and stays so.
-strict 191:7-191:21 hint strict: flow/reconnect returns Map, as worked out | Write it, so that it is checked and stays so.
-strict 204:3-208:30 error strict: the type of (let [g (%assume %Graph graph)] (apply concat (map (fn [id] … is unknown until it runs | Check it with expect.
-strict 234:7-234:16 hint strict: flow/diff returns (or (Map Any Any) Map Vector), as worked out | Write it, so that it is checked and stays so.
-strict 261:7-261:24 hint strict: flow/diff-summary returns String, as worked out | Write it, so that it is checked and stays so.
-strict 294:3-300:24 error strict: the type of (let [g (%assume %Graph graph)] (%flow-vec (map (fn [id] (le… is unknown until it runs | Check it with expect.
-strict 304:7-304:19 hint strict: %ft-prefixed returns Symbol, as worked out | Write it, so that it is checked and stays so.
-strict 406:7-406:18 hint strict: flow/inline returns Map, as worked out | Write it, so that it is checked and stays so.
-strict 430:7-430:22 hint strict: flow/add-policy returns Map, as worked out | Write it, so that it is checked and stays so.
-strict 447:7-447:24 hint strict: flow/with-fixture returns Map, as worked out | Write it, so that it is checked and stays so.
+strict 70:7-70:20 hint strict: flow/add-node returns Map, as worked out | Write it, so that it is checked and stays so.
+strict 81:7-81:24 hint strict: flow/replace-node returns Map, as worked out | Write it, so that it is checked and stays so.
+strict 131:7-131:23 hint strict: flow/remove-node returns Map, as worked out | Write it, so that it is checked and stays so.
+strict 153:7-153:19 hint strict: flow/connect returns Map, as worked out | Write it, so that it is checked and stays so.
+strict 182:7-182:22 hint strict: flow/disconnect returns Map, as worked out | Write it, so that it is checked and stays so.
+strict 192:7-192:21 hint strict: flow/reconnect returns Map, as worked out | Write it, so that it is checked and stays so.
+strict 236:7-236:16 hint strict: flow/diff returns (or (Map Any Any) Map Vector), as worked out | Write it, so that it is checked and stays so.
+strict 263:7-263:24 hint strict: flow/diff-summary returns String, as worked out | Write it, so that it is checked and stays so.
+strict 307:7-307:19 hint strict: %ft-prefixed returns Symbol, as worked out | Write it, so that it is checked and stays so.
+strict 409:7-409:18 hint strict: flow/inline returns Map, as worked out | Write it, so that it is checked and stays so.
+strict 433:7-433:22 hint strict: flow/add-policy returns Map, as worked out | Write it, so that it is checked and stays so.
+strict 450:7-450:24 hint strict: flow/with-fixture returns Map, as worked out | Write it, so that it is checked and stays so.
 == src/Lispish/lib/core/flow.lsp
 strict 29:7-29:17 hint strict: %flow-text returns String, as worked out | Write it, so that it is checked and stays so.
 strict 32:7-32:20 hint strict: %flow-problem returns Map, as worked out | Write it, so that it is checked and stays so.
 strict 55:7-55:21 hint strict: %flow-no-place returns (List nil), as worked out | Write it, so that it is checked and stays so.
-strict 61:3-76:30 error strict: the type of (let [problems (%assume (Seq %Problem) problems) misspelt? (… is unknown until it runs | Check it with expect.
-strict 87:7-87:18 hint strict: %flow-count returns Integer, as worked out | Write it, so that it is checked and stays so.
-strict 91:40-91:97 error strict: the type of (and (%function? x) (not (%assume Boolean (%lookup? x)))) is unknown until it runs | Check it with expect.
-strict 95:7-95:16 hint strict: %flow-vec returns Vector, as worked out | Write it, so that it is checked and stays so.
-strict 96:7-96:20 hint strict: %flow-kw-name returns String, as worked out | Write it, so that it is checked and stays so.
-strict 99:7-99:18 hint strict: %flow-pairs returns (or (Map Any Any) Map Vector), as worked out | Write it, so that it is checked and stays so.
-strict 109:7-109:17 hint strict: %flow-edge returns Map, as worked out | Write it, so that it is checked and stays so.
-strict 117:3-120:91 error strict: the type of (cond (symbol? x) (list x nil) (and (vector? x) (= (%flow-co… is unknown until it runs | Check it with expect.
-strict 123:3-141:91 error strict: the type of (let [opts (%assume (or Seq nil) opts) edge (%assume Map edg… is unknown until it runs | Check it with expect.
-strict 146:3-156:70 error strict: the type of (cond (hash-map? x) (if (symbol? (get x :from)) (%flow-edge … is unknown until it runs | Check it with expect.
-strict 163:7-163:18 hint strict: flow/stages returns (Map Any Any), as worked out | Write it, so that it is checked and stays so.
-strict 171:3-171:32 error strict: the type of (get (deref %flow-stages) op) is unknown until it runs | Check it with expect.
-strict 173:7-173:22 hint strict: %flow-register! returns (Map Any Any), as worked out | Write it, so that it is checked and stays so.
-strict 176:7-176:22 hint strict: flow/stage-run! returns (Map Any Any), as worked out | Write it, so that it is checked and stays so.
-strict 187:7-187:21 hint strict: %flow-describe returns (or Map Vector), as worked out | Write it, so that it is checked and stays so.
-strict 209:7-209:15 hint strict: %one-of? returns Boolean, as worked out | Write it, so that it is checked and stays so.
-strict 315:7-315:17 hint strict: flow/graph returns (or (Map Any Any) Map), as worked out | Write it, so that it is checked and stays so.
-strict 390:7-390:19 hint strict: flow/options returns (Map Any Any), as worked out | Write it, so that it is checked and stays so.
-strict 395:7-395:20 hint strict: %flow-by-text returns (or Seq nil), as worked out | Write it, so that it is checked and stays so.
-strict 403:7-403:18 hint strict: %flow-offer returns Map, as worked out | Write it, so that it is checked and stays so.
-strict 420:7-420:23 hint strict: %flow-port-names returns String, as worked out | Write it, so that it is checked and stays so.
-strict 432:3-445:58 error strict: the type of (let [a (%assume String a) b (%assume String b) la (.Length … is unknown until it runs | Check it with expect.
-strict 448:7-448:20 hint strict: %flow-context returns Map, as worked out | Write it, so that it is checked and stays so.
-strict 464:7-464:18 hint strict: %flow-shown returns (or Symbol nil), as worked out | Write it, so that it is checked and stays so.
-strict 466:7-466:14 hint strict: %flow-p returns Map, as worked out | Write it, so that it is checked and stays so.
-strict 470:7-470:17 hint strict: %flow-warn returns (Map Any Any), as worked out | Write it, so that it is checked and stays so.
-strict 482:7-482:17 hint strict: %flow-what returns String, as worked out | Write it, so that it is checked and stays so.
-strict 505:7-505:33 hint strict: %flow-node-option-problems returns (LazySeq Any), as worked out | Write it, so that it is checked and stays so.
-strict 516:7-516:23 hint strict: %flow-check-kind returns (List Any), as worked out | Write it, so that it is checked and stays so.
-strict 542:3-560:115 error strict: the type of (let [port (get e :port) offer (%flow-offer producer) shape … is unknown until it runs | Check it with expect.
-strict 572:7-572:18 hint strict: %flow-arity returns (List (or Integer nil)), as worked out | Write it, so that it is checked and stays so.
-strict 580:7-580:19 hint strict: %flow-plural returns String, as worked out | Write it, so that it is checked and stays so.
-strict 582:7-582:24 hint strict: %flow-open-inputs returns Integer, as worked out | Write it, so that it is checked and stays so.
-strict 584:7-584:29 hint strict: %flow-effective-inputs returns Integer, as worked out | Write it, so that it is checked and stays so.
-strict 586:7-586:24 hint strict: %flow-check-arity returns (List Any), as worked out | Write it, so that it is checked and stays so.
-strict 604:7-604:20 hint strict: %flow-take-to returns (List Any), as worked out | Write it, so that it is checked and stays so.
-strict 622:7-622:19 hint strict: %flow-cycles returns (Map Any Any), as worked out | Write it, so that it is checked and stays so.
-strict 647:7-647:19 hint strict: %flow-reads? returns Boolean, as worked out | Write it, so that it is checked and stays so.
-strict 656:7-656:25 hint strict: %flow-check-unread returns (or (LazySeq Map) (List Any)), as worked out | Write it, so that it is checked and stays so.
-strict 671:7-671:25 hint strict: %flow-check-topics returns (or (LazySeq (Map Any Any)) (List Any)), as worked out | Write it, so that it is checked and stays so.
-strict 677:7-677:23 hint strict: %flow-check-mult returns (List Any), as worked out | Write it, so that it is checked and stays so.
-strict 682:7-682:31 hint strict: %flow-check-edge-options returns (LazySeq Any), as worked out | Write it, so that it is checked and stays so.
-strict 706:7-706:29 hint strict: %flow-check-missing-fn returns (List Any), as worked out | Write it, so that it is checked and stays so.
-strict 721:7-721:30 hint strict: %flow-check-dead-letter returns (List Any), as worked out | Write it, so that it is checked and stays so.
-strict 729:7-729:26 hint strict: %flow-check-subflow returns (or (LazySeq Any) (List Any)), as worked out | Write it, so that it is checked and stays so.
-strict 773:7-773:27 hint strict: %flow-check-defaults returns (LazySeq Any), as worked out | Write it, so that it is checked and stays so.
-strict 795:7-795:26 hint strict: %flow-node-problems returns (or (LazySeq Any) (List Any)), as worked out | Write it, so that it is checked and stays so.
-strict 811:7-811:24 hint strict: %flow-check-order returns (LazySeq Map), as worked out | Write it, so that it is checked and stays so.
-strict 828:3-836:141 error strict: the type of (let [ctx (%flow-context graph name prefix) cycles (%flow-cy… is unknown until it runs | Check it with expect.
+strict 88:7-88:18 hint strict: %flow-count returns Integer, as worked out | Write it, so that it is checked and stays so.
+strict 96:7-96:16 hint strict: %flow-vec returns Vector, as worked out | Write it, so that it is checked and stays so.
+strict 97:7-97:20 hint strict: %flow-kw-name returns String, as worked out | Write it, so that it is checked and stays so.
+strict 100:7-100:18 hint strict: %flow-pairs returns (or (Map Any Any) Map Vector), as worked out | Write it, so that it is checked and stays so.
+strict 110:7-110:17 hint strict: %flow-edge returns Map, as worked out | Write it, so that it is checked and stays so.
+strict 177:7-177:22 hint strict: %flow-register! returns (Map Any Any), as worked out | Write it, so that it is checked and stays so.
+strict 180:7-180:22 hint strict: flow/stage-run! returns (Map Any Any), as worked out | Write it, so that it is checked and stays so.
+strict 191:7-191:21 hint strict: %flow-describe returns (or Map Vector), as worked out | Write it, so that it is checked and stays so.
+strict 213:7-213:15 hint strict: %one-of? returns Boolean, as worked out | Write it, so that it is checked and stays so.
+strict 319:7-319:17 hint strict: flow/graph returns (or (Map Any Any) Map), as worked out | Write it, so that it is checked and stays so.
+strict 394:7-394:19 hint strict: flow/options returns (Map Any Any), as worked out | Write it, so that it is checked and stays so.
+strict 399:7-399:20 hint strict: %flow-by-text returns (or Seq nil), as worked out | Write it, so that it is checked and stays so.
+strict 407:7-407:18 hint strict: %flow-offer returns Map, as worked out | Write it, so that it is checked and stays so.
+strict 424:7-424:23 hint strict: %flow-port-names returns String, as worked out | Write it, so that it is checked and stays so.
+strict 453:7-453:20 hint strict: %flow-context returns Map, as worked out | Write it, so that it is checked and stays so.
+strict 469:7-469:18 hint strict: %flow-shown returns (or Symbol nil), as worked out | Write it, so that it is checked and stays so.
+strict 471:7-471:14 hint strict: %flow-p returns Map, as worked out | Write it, so that it is checked and stays so.
+strict 475:7-475:17 hint strict: %flow-warn returns (Map Any Any), as worked out | Write it, so that it is checked and stays so.
+strict 487:7-487:17 hint strict: %flow-what returns String, as worked out | Write it, so that it is checked and stays so.
+strict 510:7-510:33 hint strict: %flow-node-option-problems returns (LazySeq Any), as worked out | Write it, so that it is checked and stays so.
+strict 521:7-521:23 hint strict: %flow-check-kind returns (List Any), as worked out | Write it, so that it is checked and stays so.
+strict 578:7-578:18 hint strict: %flow-arity returns (List (or Integer nil)), as worked out | Write it, so that it is checked and stays so.
+strict 586:7-586:19 hint strict: %flow-plural returns String, as worked out | Write it, so that it is checked and stays so.
+strict 588:7-588:24 hint strict: %flow-open-inputs returns Integer, as worked out | Write it, so that it is checked and stays so.
+strict 590:7-590:29 hint strict: %flow-effective-inputs returns Integer, as worked out | Write it, so that it is checked and stays so.
+strict 592:7-592:24 hint strict: %flow-check-arity returns (List Any), as worked out | Write it, so that it is checked and stays so.
+strict 610:7-610:20 hint strict: %flow-take-to returns (List Any), as worked out | Write it, so that it is checked and stays so.
+strict 628:7-628:19 hint strict: %flow-cycles returns (Map Any Any), as worked out | Write it, so that it is checked and stays so.
+strict 653:7-653:19 hint strict: %flow-reads? returns Boolean, as worked out | Write it, so that it is checked and stays so.
+strict 662:7-662:25 hint strict: %flow-check-unread returns (or (LazySeq Map) (List Any)), as worked out | Write it, so that it is checked and stays so.
+strict 677:7-677:25 hint strict: %flow-check-topics returns (or (LazySeq (Map Any Any)) (List Any)), as worked out | Write it, so that it is checked and stays so.
+strict 683:7-683:23 hint strict: %flow-check-mult returns (List Any), as worked out | Write it, so that it is checked and stays so.
+strict 688:7-688:31 hint strict: %flow-check-edge-options returns (LazySeq Any), as worked out | Write it, so that it is checked and stays so.
+strict 712:7-712:29 hint strict: %flow-check-missing-fn returns (List Any), as worked out | Write it, so that it is checked and stays so.
+strict 727:7-727:30 hint strict: %flow-check-dead-letter returns (List Any), as worked out | Write it, so that it is checked and stays so.
+strict 735:7-735:26 hint strict: %flow-check-subflow returns (or (LazySeq Any) (List Any)), as worked out | Write it, so that it is checked and stays so.
+strict 779:7-779:27 hint strict: %flow-check-defaults returns (LazySeq Any), as worked out | Write it, so that it is checked and stays so.
+strict 801:7-801:26 hint strict: %flow-node-problems returns (or (LazySeq Any) (List Any)), as worked out | Write it, so that it is checked and stays so.
+strict 817:7-817:24 hint strict: %flow-check-order returns (LazySeq Map), as worked out | Write it, so that it is checked and stays so.
 == src/Lispish/lib/core/format-cl.lsp
 strict 5:7-5:20 hint strict: %cl-directive returns (List (LazySeq Any)), as worked out | Write it, so that it is checked and stays so.
 strict 58:7-58:17 hint strict: %cl-given? returns Boolean, as worked out | Write it, so that it is checked and stays so.
 strict 71:7-71:16 hint strict: %cl-group returns String, as worked out | Write it, so that it is checked and stays so.
 strict 78:7-78:18 hint strict: %cl-integer returns String, as worked out | Write it, so that it is checked and stays so.
 strict 86:7-86:16 hint strict: %cl-fixed returns String, as worked out | Write it, so that it is checked and stays so.
-strict 188:3-194:26 error strict: the type of (let [pieces (drop 0 (%assume (or Seq nil) (System.Text.Regu… is unknown until it runs | Check it with expect.
-== src/Lispish/lib/core/format-clojure.lsp
-strict 34:3-38:31 error strict: the type of (if (and (< x 0) (>= x System.Int64:MinValue)) (if (equals r… is unknown until it runs | Check it with expect.
-strict 42:3-54:64 error strict: the type of (case conversion "s" (let [text (if (equals x nil) "nil" (st… is unknown until it runs | Check it with expect.
-strict 58:3-73:34 error strict: the type of (let [match (System.Text.RegularExpressions.Regex:Match dire… is unknown until it runs | Check it with expect.
-strict 77:3-84:99 error strict: the type of (let [text (first pieces)] (when (.Contains text "%") (%form… is unknown until it runs | Check it with expect.
 == src/Lispish/lib/core/format-dotnet.lsp
 strict 6:7-6:24 hint strict: %format-provider? returns Boolean, as worked out | Write it, so that it is checked and stays so.
-strict 10:3-12:78 error strict: the type of (try (apply System.String:Format culture control (map (fn [x… is unknown until it runs | Check it with expect.
-strict 32:3-36:103 error strict: the type of (let [items (expect (or Seq nil) (%list-items bindings))] (w… is unknown until it runs | Check it with expect.
-strict 40:3-52:136 error strict: the type of (if (empty? options) (list bindings culture) (let [option (f… is unknown until it runs | Check it with expect.
 == src/Lispish/lib/core/fstr.lsp
 strict 3:7-3:18 hint strict: %fstr-parts returns (LazySeq Any), as worked out | Write it, so that it is checked and stays so.
 both 27:9-27:13 hint unused: 'name' is never used
@@ -254,7 +184,6 @@ strict 79:7-79:19 hint strict: %match-dict? returns Boolean, as worked out | Wri
 both 100:9-100:15 hint unused: 'params' is never used
 strict 139:7-139:22 hint strict: %match-shallow? returns Boolean, as worked out | Write it, so that it is checked and stays so.
 strict 147:7-147:22 hint strict: %match-covering returns (or (LazySeq Any) (List Any)), as worked out | Write it, so that it is checked and stays so.
-strict 154:3-155:160 error strict: the type of (or (%match-else? clause) (and (not (%assume Boolean (%match… is unknown until it runs | Check it with expect.
 == src/Lispish/lib/core/numbers.lsp
 strict 3:7-3:10 hint strict: inc returns Number, as worked out | Write it, so that it is checked and stays so.
 strict 8:7-8:10 hint strict: dec returns Number, as worked out | Write it, so that it is checked and stays so.
@@ -262,22 +191,14 @@ strict 13:7-13:12 hint strict: zero? returns Boolean, as worked out | Write it, 
 strict 18:7-18:11 hint strict: pos? returns Boolean, as worked out | Write it, so that it is checked and stays so.
 strict 23:7-23:11 hint strict: neg? returns Boolean, as worked out | Write it, so that it is checked and stays so.
 strict 28:7-28:10 hint strict: abs returns Number, as worked out | Write it, so that it is checked and stays so.
-strict 37:3-44:81 error strict: the type of (check-on-error b (number? b) "a number" (check-on-error a (… is unknown until it runs | Check it with expect.
-strict 47:7-47:10 hint strict: rem returns Number, as worked out | Write it, so that it is checked and stays so.
-strict 54:7-54:10 hint strict: mod returns Number, as worked out | Write it, so that it is checked and stays so.
-strict 62:7-62:12 hint strict: even? returns Boolean, as worked out | Write it, so that it is checked and stays so.
-strict 67:7-67:11 hint strict: odd? returns Boolean, as worked out | Write it, so that it is checked and stays so.
+strict 48:7-48:10 hint strict: rem returns Number, as worked out | Write it, so that it is checked and stays so.
+strict 55:7-55:10 hint strict: mod returns Number, as worked out | Write it, so that it is checked and stays so.
+strict 63:7-63:12 hint strict: even? returns Boolean, as worked out | Write it, so that it is checked and stays so.
+strict 68:7-68:11 hint strict: odd? returns Boolean, as worked out | Write it, so that it is checked and stays so.
 == src/Lispish/lib/core/ordering.lsp
 strict 4:7-4:15 hint strict: ordered? returns Boolean, as worked out | Write it, so that it is checked and stays so.
-strict 29:3-46:38 error strict: the type of (let [before? (if (empty? more) ordered? x) items (if (empty… is unknown until it runs | Check it with expect.
-strict 48:7-48:14 hint strict: sort-by returns (LazySeq Any), as worked out | Write it, so that it is checked and stays so.
-both 73:29-73:30 hint unused: 'e' is never used
-strict 84:3-84:46 error strict: the type of (reduce (fn [a b] (if (< b a) b a)) x more) is unknown until it runs | Check it with expect.
-strict 91:3-91:46 error strict: the type of (reduce (fn [a b] (if (> b a) b a)) x more) is unknown until it runs | Check it with expect.
-== src/Lispish/lib/core/output.lsp
-strict 6:3-6:38 error strict: the type of (System.Console:Write (%spaced xs)) is unknown until it runs | Check it with expect.
-strict 31:3-31:42 error strict: the type of (System.Console:WriteLine (%spaced xs)) is unknown until it runs | Check it with expect.
-strict 36:3-36:56 error strict: the type of (System.Console:Write (apply cj-format control args)) is unknown until it runs | Check it with expect.
+strict 49:7-49:14 hint strict: sort-by returns (LazySeq Any), as worked out | Write it, so that it is checked and stays so.
+both 74:29-74:30 hint unused: 'e' is never used
 == src/Lispish/lib/core/patterns.lsp
 strict 49:7-49:25 hint strict: %match-old-vector? returns Boolean, as worked out | Write it, so that it is checked and stays so.
 strict 106:7-106:19 hint strict: %match-else? returns Boolean, as worked out | Write it, so that it is checked and stays so.
@@ -302,32 +223,24 @@ strict 87:7-87:18 hint strict: stop-server returns (List Keyword), as worked out
 strict 148:7-148:11 hint strict: tell returns Keyword, as worked out | Write it, so that it is checked and stays so.
 == src/Lispish/lib/core/sequences.lsp
 strict 5:7-5:23 hint strict: %collection-hint returns (or String nil), as worked out | Write it, so that it is checked and stays so.
-strict 95:3-105:18 error strict: the type of (let [count (.Count bounds) start (if (< count 2) 0 (first b… is unknown until it runs | Check it with expect.
-strict 196:40-196:71 error strict: the type of (or (%seqable? x) (%string? x)) is unknown until it runs | Check it with expect.
-strict 210:7-210:13 hint strict: remove returns (LazySeq Any), as worked out | Write it, so that it is checked and stays so.
-strict 245:7-245:19 hint strict: %mapcat-part returns (or Seq nil), as worked out | Write it, so that it is checked and stays so.
-strict 303:7-303:20 hint strict: %pattern-rest returns (or (LazySeq Any) nil), as worked out | Write it, so that it is checked and stays so.
-strict 308:7-308:23 hint strict: %pattern-options returns (or (Map Any Any) Map), as worked out | Write it, so that it is checked and stays so.
-strict 324:7-324:25 hint strict: %pattern-field-key returns (or Nothing nil), as worked out | Write it, so that it is checked and stays so.
+strict 211:7-211:13 hint strict: remove returns (LazySeq Any), as worked out | Write it, so that it is checked and stays so.
+strict 246:7-246:19 hint strict: %mapcat-part returns (or Seq nil), as worked out | Write it, so that it is checked and stays so.
+strict 304:7-304:20 hint strict: %pattern-rest returns (or (LazySeq Any) nil), as worked out | Write it, so that it is checked and stays so.
+strict 309:7-309:23 hint strict: %pattern-options returns (or (Map Any Any) Map), as worked out | Write it, so that it is checked and stays so.
+strict 325:7-325:25 hint strict: %pattern-field-key returns (or Nothing nil), as worked out | Write it, so that it is checked and stays so.
 == src/Lispish/lib/core/servers.lsp
-strict 7:3-12:43 error strict: the type of (if (and (list? result) (any? (fn [tag] (equals (first resul… is unknown until it runs | Check it with expect.
-strict 76:3-88:83 error strict: the type of (let [type (nth 4 clause) written (first (reverse body))] `(… is unknown until it runs | Check it with expect.
-strict 102:3-102:70 error strict: the type of (%syntax-error part title (str "defserver: " message) messag… is unknown until it runs | Check it with expect.
-strict 104:7-104:22 hint strict: %server-article returns String, as worked out | Write it, so that it is checked and stays so.
-strict 108:7-108:20 hint strict: %server-shape returns String, as worked out | Write it, so that it is checked and stays so.
-strict 119:7-119:23 hint strict: %server-replies? returns Boolean, as worked out | Write it, so that it is checked and stays so.
-strict 127:3-136:76 error strict: the type of (let [patterns (%assume (Seq String) (apply list (map (fn [c… is unknown until it runs | Check it with expect.
-both 224:9-224:13 hint unused: 'kind' is never used
-both 227:9-227:13 hint unused: 'args' is never used
-both 231:9-231:13 hint unused: 'arms' is never used
-both 233:9-233:18 hint unused: 'otherwise' is never used
-strict 267:3-267:97 error strict: the type of (%syntax-error part "Bad endpoint" (System.String:Concat "de… is unknown until it runs | Check it with expect.
+strict 106:7-106:22 hint strict: %server-article returns String, as worked out | Write it, so that it is checked and stays so.
+strict 110:7-110:20 hint strict: %server-shape returns String, as worked out | Write it, so that it is checked and stays so.
+strict 121:7-121:23 hint strict: %server-replies? returns Boolean, as worked out | Write it, so that it is checked and stays so.
+both 227:9-227:13 hint unused: 'kind' is never used
+both 230:9-230:13 hint unused: 'args' is never used
+both 234:9-234:13 hint unused: 'arms' is never used
+both 236:9-236:18 hint unused: 'otherwise' is never used
 == src/Lispish/lib/core/strings.lsp
 strict 26:7-26:10 hint strict: str returns String, as worked out | Write it, so that it is checked and stays so.
 strict 32:7-32:11 hint strict: join returns String, as worked out | Write it, so that it is checked and stays so.
 strict 44:7-44:14 hint strict: %spaced returns String, as worked out | Write it, so that it is checked and stays so.
 == src/Lispish/lib/core/supervisors.lsp
-strict 13:3-13:95 error strict: the type of (and (list? spec) (= (count spec) 5) (equals (first spec) :c… is unknown until it runs | Check it with expect.
 strict 15:7-15:26 hint strict: %child-with-restart returns (List Keyword), as worked out | Write it, so that it is checked and stays so.
 strict 17:7-17:16 hint strict: permanent returns (List Keyword), as worked out | Write it, so that it is checked and stays so.
 strict 23:7-23:16 hint strict: transient returns (List Keyword), as worked out | Write it, so that it is checked and stays so.
@@ -346,62 +259,8 @@ strict 52:7-52:19 hint strict: %union-names returns String, as worked out | Writ
 strict 73:7-73:26 hint strict: %union-typed-field? returns Boolean, as worked out | Write it, so that it is checked and stays so.
 strict 76:7-76:24 hint strict: %union-field-name returns String, as worked out | Write it, so that it is checked and stays so.
 strict 159:7-159:20 hint strict: %meta-clause? returns Boolean, as worked out | Write it, so that it is checked and stays so.
-== src/Lispish/lib/duck.lsp
-strict 10:3-10:30 error strict: the type of (%duck-sql query arguments) is unknown until it runs | Check it with expect.
-strict 15:3-15:28 error strict: the type of (%duck-read-parquet path) is unknown until it runs | Check it with expect.
-strict 20:3-20:28 error strict: the type of (%duck-scan-parquet path) is unknown until it runs | Check it with expect.
-strict 25:3-25:34 error strict: the type of (%duck-write-parquet data path) is unknown until it runs | Check it with expect.
-strict 30:3-30:26 error strict: the type of (%duck-read-arrow path) is unknown until it runs | Check it with expect.
-strict 35:3-35:26 error strict: the type of (%duck-scan-arrow path) is unknown until it runs | Check it with expect.
-strict 40:3-40:32 error strict: the type of (%duck-write-arrow data path) is unknown until it runs | Check it with expect.
-== src/Lispish/lib/frames.lsp
-strict 15:3-15:14 error strict: the type of (%frame? x) is unknown until it runs | Check it with expect.
-strict 20:3-20:36 error strict: the type of (%frame-columns names-and-values) is unknown until it runs | Check it with expect.
-strict 25:3-25:27 error strict: the type of (%frame-rows names data) is unknown until it runs | Check it with expect.
-strict 30:3-30:22 error strict: the type of (%frame-from items) is unknown until it runs | Check it with expect.
-strict 35:3-35:29 error strict: the type of (%frame-column frame name) is unknown until it runs | Check it with expect.
-strict 40:3-40:27 error strict: the type of (%frame-row frame index) is unknown until it runs | Check it with expect.
-strict 50:3-50:30 error strict: the type of (%frame-column-names frame) is unknown until it runs | Check it with expect.
-strict 55:3-55:23 error strict: the type of (%frame-shape frame) is unknown until it runs | Check it with expect.
-strict 60:3-60:24 error strict: the type of (%frame-schema frame) is unknown until it runs | Check it with expect.
-strict 73:3-73:34 error strict: the type of (%frame-parse-csv text options) is unknown until it runs | Check it with expect.
-strict 79:3-79:32 error strict: the type of (%frame-to-csv frame options) is unknown until it runs | Check it with expect.
-strict 87:3-87:39 error strict: the type of (%frame-parse-markdown text options) is unknown until it runs | Check it with expect.
-strict 92:3-92:29 error strict: the type of (%frame-to-markdown frame) is unknown until it runs | Check it with expect.
-strict 100:3-100:35 error strict: the type of (%frame-parse-html text options) is unknown until it runs | Check it with expect.
-strict 105:3-105:25 error strict: the type of (%frame-to-html frame) is unknown until it runs | Check it with expect.
-strict 111:3-111:37 error strict: the type of (%frame-parse-json source options) is unknown until it runs | Check it with expect.
-strict 120:3-120:33 error strict: the type of (%frame-to-json frame options) is unknown until it runs | Check it with expect.
-strict 135:3-135:29 error strict: the type of (%frame-read path options) is unknown until it runs | Check it with expect.
-strict 143:3-143:36 error strict: the type of (%frame-write frame path options) is unknown until it runs | Check it with expect.
-strict 163:3-163:22 error strict: the type of (%grouped-frame? x) is unknown until it runs | Check it with expect.
-strict 176:3-176:30 error strict: the type of (%frame-select frame names) is unknown until it runs | Check it with expect.
-strict 181:3-181:28 error strict: the type of (%frame-drop frame names) is unknown until it runs | Check it with expect.
-strict 186:3-186:30 error strict: the type of (%frame-rename frame names) is unknown until it runs | Check it with expect.
-strict 191:3-191:28 error strict: the type of (%frame-head frame count) is unknown until it runs | Check it with expect.
-strict 196:3-196:28 error strict: the type of (%frame-tail frame count) is unknown until it runs | Check it with expect.
-strict 201:3-201:32 error strict: the type of (%frame-distinct frame names) is unknown until it runs | Check it with expect.
-strict 206:3-206:36 error strict: the type of (%frame-drop-missing frame names) is unknown until it runs | Check it with expect.
-strict 211:3-211:47 error strict: the type of (%frame-fill-missing frame names-and-values) is unknown until it runs | Check it with expect.
-strict 216:3-216:26 error strict: the type of (%frame-describe frame) is unknown until it runs | Check it with expect.
-strict 221:3-221:38 error strict: the type of (%frame-append (cons frame frames)) is unknown until it runs | Check it with expect.
-strict 231:3-231:35 error strict: the type of (%frame-join left right options) is unknown until it runs | Check it with expect.
-strict 238:3-238:46 error strict: the type of (%frame-pivot-longer frame columns options) is unknown until it runs | Check it with expect.
-strict 247:3-247:37 error strict: the type of (%frame-pivot-wider frame options) is unknown until it runs | Check it with expect.
-strict 261:3-261:45 error strict: the type of (displayed (%frame-bar frame options) nil) is unknown until it runs | Check it with expect.
-strict 273:3-273:46 error strict: the type of (displayed (%frame-line frame options) nil) is unknown until it runs | Check it with expect.
-strict 285:3-285:49 error strict: the type of (displayed (%frame-scatter frame options) nil) is unknown until it runs | Check it with expect.
-strict 295:3-295:58 error strict: the type of (displayed (%frame-histogram frame column options) nil) is unknown until it runs | Check it with expect.
-strict 305:3-305:34 error strict: the type of (%frame-sink plan path options) is unknown until it runs | Check it with expect.
-strict 320:3-320:29 error strict: the type of (%frame-scan path options) is unknown until it runs | Check it with expect.
-strict 325:3-325:22 error strict: the type of (%frame-lazy frame) is unknown until it runs | Check it with expect.
-strict 330:3-330:24 error strict: the type of (%frame-collect plan) is unknown until it runs | Check it with expect.
-strict 336:3-336:7 error strict: the type of plan is unknown until it runs | Declare what plan takes, or check it with expect.
-strict 361:3-364:78 error strict: the type of (let [value (await (chan-take channel))] (if (nil? value) (%… is unknown until it runs | Check it with expect.
-strict 369:3-369:60 error strict: the type of (%gather (expect Chan (%frame-need-channel channel)) '()) is unknown until it runs | Check it with expect.
 == src/Lispish/lib/stm.lsp
 both 24:7-24:16 hint unused: '%queue-of' is defined but never used
-strict 40:3-40:14 error strict: the type of (%queue? x) is unknown until it runs | Check it with expect.
 both 131:13-131:25 hint unused: '%with-permit' is defined but never used
 == src/Lispish/lib/testing.lsp
 both 8:7-8:16 hint unused: '%register' is defined but never used

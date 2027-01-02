@@ -68,19 +68,20 @@
           here))))
 
 (defn %fr-edges [graph prefix] :returns (or Seq nil)
-  (let [graph (%assume %Graph graph)]
-    (apply concat
-           (map (fn [id]
-                  (let [node (get (get graph :nodes) id)
-                        own (map (fn [e]
-                                   (hash-map :from (%fr-land graph prefix (get e :from) (get e :port) :outputs)
-                                             :to (%fr-land graph prefix id (get e :into) :inputs)
-                                             :port (get e :port) :buffer (get e :buffer) :overflow (get e :overflow)))
-                                 (%assume Seq (get node :in)))]
-                    (if (%fr-subflow? node)
-                        (concat own (%fr-edges (get node :graph) (str prefix id "/")))
-                        own)))
-                (get graph :order)))))
+  (%assume (or Seq nil)
+    (let [graph (%assume %Graph graph)]
+      (apply concat
+             (map (fn [id]
+                    (let [node (get (get graph :nodes) id)
+                          own (map (fn [e]
+                                     (hash-map :from (%fr-land graph prefix (get e :from) (get e :port) :outputs)
+                                               :to (%fr-land graph prefix id (get e :into) :inputs)
+                                               :port (get e :port) :buffer (get e :buffer) :overflow (get e :overflow)))
+                                   (%assume Seq (get node :in)))]
+                      (if (%fr-subflow? node)
+                          (concat own (%fr-edges (get node :graph) (str prefix id "/")))
+                          own)))
+                  (get graph :order))))))
 
 ; ---- states and occupancy
 
@@ -109,9 +110,10 @@
               :states (%fr-states snapshot) :occupancies (%fr-occupancies snapshot))))
 
 (defn %fr-state [view entry] :returns (or Map nil)
-  (let [view (%assume %View view)
-        entry (%assume %Entry entry)]
-    (get (get view :states) (get entry :id))))
+  (%assume (or Map nil)
+    (let [view (%assume %View view)
+          entry (%assume %Entry entry)]
+      (get (get view :states) (get entry :id)))))
 
 (defn %fr-occupancy [view e] :returns (or String nil)
   (let [view (%assume %View view)
@@ -124,17 +126,18 @@
 ; ---- the words of a node and an edge
 
 (defn %fr-detail [node] :returns String
-  (let [node (%assume %Node node)]
-    (let [kind (get node :kind)
-          opts (?? (get node :opts) {})
-          parallel (get opts :parallel)]
-      (cond (equals kind :stage)
-            (str (%flow-kw-name (get node :op))
-                 (if (and (some? parallel) (> parallel 1)) (str " x" parallel) "")
-                 (if (and (equals (get node :op) :batch) (some? (get opts :size))) (str " " (get opts :size)) ""))
-            (and (equals kind :split) (some? (get node :ports)))
-            (str "split" (join "" (map (fn [p] (str " " p)) (%assume Seq (get node :ports)))))
-            :else (%flow-kw-name kind)))))
+  (%assume String
+    (let [node (%assume %Node node)]
+      (let [kind (get node :kind)
+            opts (?? (get node :opts) {})
+            parallel (get opts :parallel)]
+        (cond (equals kind :stage)
+              (str (%flow-kw-name (get node :op))
+                   (if (and (some? parallel) (> parallel 1)) (str " x" parallel) "")
+                   (if (and (equals (get node :op) :batch) (some? (get opts :size))) (str " " (get opts :size)) ""))
+              (and (equals kind :split) (some? (get node :ports)))
+              (str "split" (join "" (map (fn [p] (str " " p)) (%assume Seq (get node :ports)))))
+              :else (%flow-kw-name kind))))))
 
 ; ---- the docstring of a node, as lines under its words
 
@@ -228,8 +231,9 @@
 
 ; The ids as text, in order, each with its mermaid id: a later one that comes out the same gets _2, _3 and so on.
 (defn %fr-unique [text used n] :returns String
-  (let [candidate (if (= n 1) text (str text "_" n))]
-    (if (has? used candidate) (%fr-unique text used (+ (%assume Integer n) 1)) candidate)))
+  (%assume String
+    (let [candidate (if (= n 1) text (str text "_" n))]
+      (if (has? used candidate) (%fr-unique text used (+ (%assume Integer n) 1)) candidate))))
 
 (defn %fr-assign [ids] :returns Map
   (%assume Map
@@ -303,9 +307,10 @@
 
 ; A label of plain words is written as it is, and any other in quotes, as Mermaid reads ; and brackets in one otherwise.
 (defn %fr-mm-label [text] :returns String
-  (if (System.Text.RegularExpressions.Regex:IsMatch text "^[A-Za-z0-9 ,/*_.-]+$")
-      text
-      (str "\"" (%fr-mm-text text) "\"")))
+  (%assume String
+    (if (System.Text.RegularExpressions.Regex:IsMatch text "^[A-Za-z0-9 ,/*_.-]+$")
+        text
+        (str "\"" (%fr-mm-text text) "\""))))
 
 (defn %fr-mm-edge [view ids e] :returns String
   (let [view (%assume %View view)
@@ -494,21 +499,22 @@
 
 ; The nodes with everything before them already placed, ties by node order, then what is left over if there is a cycle.
 (defn %fr-topological [nodes edges] :returns (or Seq nil)
-  (let [sources (reduce (fn [m e]
-                          (let [m (%assume Map m)
-                                e (%assume %DrawnEdge e)]
-                            (assoc m (get e :to) (cons (get e :from) (%assume Seq (?? (get m (get e :to)) '()))))))
-                        {} (%assume Seq edges))
-        step (fn [self placed todo]
-               (let [placed (%assume Map placed)
-                     todo (%assume (or Seq nil) todo)]
-                 (if (empty? todo)
-                     '()
-                     (let [ready (filter (fn [n] (every? (fn [s] (has? placed s)) (%assume Seq (?? (get sources (get n :id)) '())))) todo)
-                           pick (if (empty? ready) (first todo) (first ready))]
-                       (cons pick (%assume (or Seq nil) (self self (assoc placed (get pick :id) true)
-                                                              (filter (fn [n] (not (= (get n :id) (get pick :id)))) todo))))))))]
-    (step step {} nodes)))
+  (%assume (or Seq nil)
+    (let [sources (reduce (fn [m e]
+                            (let [m (%assume Map m)
+                                  e (%assume %DrawnEdge e)]
+                              (assoc m (get e :to) (cons (get e :from) (%assume Seq (?? (get m (get e :to)) '()))))))
+                          {} (%assume Seq edges))
+          step (fn [self placed todo]
+                 (let [placed (%assume Map placed)
+                       todo (%assume (or Seq nil) todo)]
+                   (if (empty? todo)
+                       '()
+                       (let [ready (filter (fn [n] (every? (fn [s] (has? placed s)) (%assume Seq (?? (get sources (get n :id)) '())))) todo)
+                             pick (if (empty? ready) (first todo) (first ready))]
+                         (cons pick (%assume (or Seq nil) (self self (assoc placed (get pick :id) true)
+                                                                (filter (fn [n] (not (= (get n :id) (get pick :id)))) todo))))))))]
+      (step step {} nodes))))
 
 (defn %fr-edge-line [view by-id e] :returns String
   (let [view (%assume %View view)

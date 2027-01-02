@@ -29,21 +29,22 @@
   (doseq [option options]
     (unless (equals option :keep-open) (%unknown-option "onto-chan!" option (list :keep-open) nil)))
   (%outside-transaction "onto-chan!")
-  (%onto-chan ch coll (not (empty? options))))
+  (%assume System.Threading.Tasks.Task (%onto-chan ch coll (not (empty? options)))))
 
 (defn-async %onto-chan [(ch :type Chan) coll keep-open?] :returns Boolean
-  (let [accepted (atom true)]
-    (try
-      (doseq [x coll]
-        (when (deref accepted)
-          (reset! accepted (await (chan-put ch x)))))
-      ; The takers are told, or what they have would pass for everything.
-      (catch System.Exception e
-        (unless keep-open? (close! ch e))
-        (throw e))
-      (finally
-        (unless keep-open? (close! ch))))
-    (deref accepted)))
+  (%assume Boolean
+    (let [accepted (atom true)]
+      (try
+        (doseq [x coll]
+          (when (deref accepted)
+            (reset! accepted (await (chan-put ch x)))))
+        ; The takers are told, or what they have would pass for everything.
+        (catch System.Exception e
+          (unless keep-open? (close! ch e))
+          (throw e))
+        (finally
+          (unless keep-open? (close! ch))))
+      (deref accepted))))
 
 ; (to-chan coll) makes a channel that gives the items of coll, and then closes.
 (defn to-chan

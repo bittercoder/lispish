@@ -89,20 +89,21 @@
 ; Each level is a loop whose next turn is a call in tail position. A level that is over gives true, so that a :while
 ; ends its own level only. The body is evaluated as it is in a do, not in the test of an if, to keep the stack shallow.
 (defn %doseq-level [(levels :type Seq) body async?] :returns List
-  (if (empty? levels)
-      `(do ~@body)
-      (let [level (%assume (List Any) (first levels))
-            step-fn (gensym "loop")
-            items (gensym "items")
-            again (if async? `(await (~step-fn (rest ~items))) `(~step-fn (rest ~items)))
-            inner (%doseq-level (rest levels) body async?)
-            step `(if (empty? ~items)
-                      true
-                      (let [~(first level) (first ~items)]
-                        ~(%modified (%assume Seq (nth level 2)) `(do ~inner ~again) again true)))
-            start `(~step-fn (cached-seq (%walkable ~(second level) "doseq")))]
-        `(let [~step-fn (~(if async? 'fn-async 'fn) [~items] "%helper" ~step)]
-           ~(if async? `(await ~start) start)))))
+  (%assume List
+    (if (empty? levels)
+        `(do ~@body)
+        (let [level (%assume (List Any) (first levels))
+              step-fn (gensym "loop")
+              items (gensym "items")
+              again (if async? `(await (~step-fn (rest ~items))) `(~step-fn (rest ~items)))
+              inner (%doseq-level (rest levels) body async?)
+              step `(if (empty? ~items)
+                        true
+                        (let [~(first level) (first ~items)]
+                          ~(%modified (%assume Seq (nth level 2)) `(do ~inner ~again) again true)))
+              start `(~step-fn (cached-seq (%walkable ~(second level) "doseq")))]
+          `(let [~step-fn (~(if async? 'fn-async 'fn) [~items] "%helper" ~step)]
+             ~(if async? `(await ~start) start))))))
 
 (defmacro doseq [bindings & body]
   "Evaluates the body for each item of a collection, with a name or pattern bound to it. More names and collections nest, and :when, :let and :while work as in for. Gives nil."
@@ -113,14 +114,15 @@
     `(do ~(%doseq-level levels body (%levels-await? levels body)) nil)))
 
 (defn %for-level [(levels :type Seq) body] :returns List
-  (if (empty? levels)
-      `(list ~body)
-      (let [level (%assume (List Any) (first levels))
-            item (gensym "item")]
-        `(%for-each (fn [~item] "%helper"
-                      (let [~(first level) ~item]
-                        ~(%modified (%assume Seq (nth level 2)) (%for-level (rest levels) body) `(list) :%stop)))
-                    (cached-seq (%walkable ~(second level) "for"))))))
+  (%assume List
+    (if (empty? levels)
+        `(list ~body)
+        (let [level (%assume (List Any) (first levels))
+              item (gensym "item")]
+          `(%for-each (fn [~item] "%helper"
+                        (let [~(first level) ~item]
+                          ~(%modified (%assume Seq (nth level 2)) (%for-level (rest levels) body) `(list) :%stop)))
+                      (cached-seq (%walkable ~(second level) "for")))))))
 
 (defmacro for [bindings body]
   "A lazy sequence of the body for each item of a collection. More names and collections nest, the last changing fastest. :when keeps items, :let binds names and :while stops a collection."

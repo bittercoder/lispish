@@ -154,7 +154,7 @@
 (defn ch/tap
   "(ch/tap mult [ch] [:keep-open] [:buffer n] [:overflow :block|:slide|:drop]) adds a tap to the mult and gives its channel: ch if one is given, else a new channel of the buffer n (default 0), where :overflow :slide or :drop makes a sliding or dropping buffer of at least 1. A tap sees only the items taken after it was added. With :keep-open the tap is not closed when the source closes."
   [m & args] :returns Chan
-  (%bc-add! "ch/tap" m :mult :all (fn [] 0) args))
+  (%assume Chan (%bc-add! "ch/tap" m :mult :all (fn [] 0) args)))
 
 (defn ch/untap
   "(ch/untap mult ch) removes the tap ch from the mult, without closing it. A put waiting for it is given up."
@@ -168,12 +168,12 @@
   [m] :returns Map
   (%bc-check-kind "ch/untap-all" m :mult)
   (%bc-remove! (%assume Atom (get m :board)) :all (fn [e] true))
-  m)
+  (%assume Map m))
 
 (defn ch/pub
   "(ch/pub key-fn [:buffer-fn f] [:ports topics] source) sends each item of the source to the subscribers of the topic (key-fn item), which are made with ch/sub. An item whose topic has none goes to the subscribers of :other, and is otherwise dropped and counted (ch/dropped). Like a mult, it puts to every subscriber at once, so a subscriber that is not ready holds back the source unless it is buffered. (f topic) gives the default buffer of the channels ch/sub makes for a topic. :ports lists the topics that may be subscribed to. The subscriptions are closed when the source closes, with its error if it was closed with one."
   [key-fn & args] :returns Map
-  (%bc-pub key-fn args (fn [p] nil)))
+  (%assume Map (%bc-pub key-fn args (fn [p] nil))))
 
 (defn ch/sub
   "(ch/sub pub topic [ch] [:keep-open] [:buffer n] [:overflow :block|:slide|:drop]) subscribes to a topic of the pub and gives the channel of the subscription, with the same arguments as ch/tap. Without :buffer, its buffer is (buffer-fn topic) if the pub has a buffer-fn, else 0."
@@ -182,7 +182,8 @@
   (let [ports (get p :ports)]
     (when (and (some? ports) (not (equals topic :other)) (not (any? (fn [t] (equals t topic)) (%assume Seq ports))))
       (throw (new System.ArgumentException (str "ch/sub: " (pr-str topic) " is not one of the topics " (pr-str ports))))))
-  (%bc-add! "ch/sub" p :pub topic (fn [] (if (some? (get p :buffer-fn)) ((get p :buffer-fn) topic) 0)) args))
+  (%assume Chan
+    (%bc-add! "ch/sub" p :pub topic (fn [] (if (some? (get p :buffer-fn)) ((get p :buffer-fn) topic) 0)) args)))
 
 (defn ch/unsub
   "(ch/unsub pub topic ch) ends the subscription ch to the topic, without closing it."
@@ -199,13 +200,13 @@
       (doseq [t (keys (%assume Map (deref (%assume Atom (get p :board)))))]
         (%bc-remove! (%assume Atom (get p :board)) t (fn [e] true)))
       (%bc-remove! (%assume Atom (get p :board)) (first topic) (fn [e] true)))
-  p)
+  (%assume Map p))
 
 (defn ch/dropped
   "(ch/dropped pub) is how many items the pub dropped because their topic had no subscriber."
   [p] :returns Integer
   (%bc-check-kind "ch/dropped" p :pub)
-  (deref (%assume Atom (get p :dropped))))
+  (%assume Integer (deref (%assume Atom (get p :dropped)))))
 
 ; What flow/start calls for a node: (run node in taps) with the edges' channels, a vector for a mult, and a map from topic
 ; to a vector of channels for a pub. It gives the mult or pub.

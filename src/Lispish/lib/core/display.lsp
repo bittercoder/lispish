@@ -45,8 +45,9 @@
 
 ; A number as JSON writes it, the same in every culture; NaN and the infinities, which JSON has no way to write, are null.
 (defn %json-number [x] :returns String
-  (let [text (.ToString x System.Globalization.CultureInfo:InvariantCulture)]
-    (if (or (= text "NaN") (= text "Infinity") (= text "-Infinity")) "null" text)))
+  (%assume String
+    (let [text (.ToString x System.Globalization.CultureInfo:InvariantCulture)]
+      (if (or (= text "NaN") (= text "Infinity") (= text "-Infinity")) "null" text))))
 
 ; Keys are written in the order of their names, as a map has none of its own, so that the same data is the same text.
 (defn %json-key [k] :returns String
@@ -91,8 +92,9 @@
 (defn %bytes? [x] (instance? (typeof System.Byte[]) x))
 
 (defn %decode-base64 [text] :returns (or System.Byte[] nil)
-  (try (System.Convert:FromBase64String text)
-    (catch System.FormatException e nil)))
+  (%assume (or System.Byte[] nil)
+    (try (System.Convert:FromBase64String text)
+      (catch System.FormatException e nil))))
 
 (defn %image [mime bytes]
   (displayed (hash-map "text/plain" (str "[" mime ", " (.Length bytes) " bytes]") mime (System.Convert:ToBase64String bytes)) nil))
@@ -125,7 +127,8 @@
          (fn [(hooks :type (or Seq nil))] (append (filter (fn [(hook :type (or Seq nil))] (not (equals (second hook) bundle))) hooks) (list (list test bundle))))))
 
 (defn %display-hook [value] :returns (or Seq nil)
-  (first (filter (fn [(hook :type (or Seq nil))] ((first hook) value)) (expect (or Seq nil) (deref %display-hooks)))))
+  (%assume (or Seq nil)
+    (first (filter (fn [(hook :type (or Seq nil))] ((first hook) value)) (expect (or Seq nil) (deref %display-hooks))))))
 
 (defn %displayable? [value] :returns Boolean (or (some? (%display-hook value)) (satisfies? Displayable value)))
 

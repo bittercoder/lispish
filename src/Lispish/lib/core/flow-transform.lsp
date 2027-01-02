@@ -58,13 +58,14 @@
 
 ; The input references and the :label, :loc and :form given after a node's descriptor.
 (defn %ft-add-args [(more :type (or Seq nil)) (refs :type (or Seq nil)) (info :type Map)] :returns Seq
-  (cond (empty? more) (list refs info)
-        (equals (first more) :in) (%ft-add-args (rest more) refs info)
-        (keyword? (first more))
-        (if (and (has? #{:label :loc :form} (first more)) (not (empty? (rest more))))
-            (%ft-add-args (drop 2 more) refs (assoc info (first more) (second more)))
-            (%unknown-option "flow/add-node" (first more) (list :in :label :loc :form) nil))
-        :else (%ft-add-args (rest more) (append refs (list (first more))) info)))
+  (%assume Seq
+    (cond (empty? more) (list refs info)
+          (equals (first more) :in) (%ft-add-args (rest more) refs info)
+          (keyword? (first more))
+          (if (and (has? #{:label :loc :form} (first more)) (not (empty? (rest more))))
+              (%ft-add-args (drop 2 more) refs (assoc info (first more) (second more)))
+              (%unknown-option "flow/add-node" (first more) (list :in :label :loc :form) nil))
+          :else (%ft-add-args (rest more) (append refs (list (first more))) info))))
 
 (defn flow/add-node
   "The graph with a node added last, from a descriptor such as (flow/map f), reading the references after :in. :label, :loc and :form may follow. A duplicate id, or a reference to no node, is an error."
@@ -201,11 +202,12 @@
 ; ---- diff
 
 (defn %ft-triples [(graph :type (or Map nil))] :returns Seq
-  (let [g (%assume %Graph graph)]
-    (apply concat
-           (map (fn [id]
-                  (map (fn [e] (vector (get e :from) (get e :port) id)) (:in (get (:nodes g) id))))
-                (:order g)))))
+  (%assume Seq
+    (let [g (%assume %Graph graph)]
+      (apply concat
+             (map (fn [id]
+                    (map (fn [e] (vector (get e :from) (get e :port) id)) (:in (get (:nodes g) id))))
+                  (:order g))))))
 
 (defn %ft-missing [(xs :type (or Seq nil)) (ys :type (or Seq nil))] :returns Seq
   (filter (fn [x] (not (any? (fn [y] (= x y)) ys))) xs))
@@ -291,13 +293,14 @@
   "A compact summary of a graph for tests and printing: a vector, in node order, of [id kind inputs], where kind is the stage op for a stage, and an input is the id it reads, or [id port]."
   [graph] :returns Vector
   (check-arg graph (%flow-graph? graph) "a flow graph" :hint "flow and flow/graph make one.")
-  (let [g (%assume %Graph graph)]
-    (%flow-vec
-     (map (fn [id]
-            (let [node (get (:nodes g) id)]
-              (vector id (if (equals (:kind node) :stage) (:op node) (:kind node))
-                      (%flow-vec (map %ft-outline-ref (:in node))))))
-          (:order g)))))
+  (%assume Vector
+    (let [g (%assume %Graph graph)]
+      (%flow-vec
+       (map (fn [id]
+              (let [node (get (:nodes g) id)]
+                (vector id (if (equals (:kind node) :stage) (:op node) (:kind node))
+                        (%flow-vec (map %ft-outline-ref (:in node))))))
+            (:order g))))))
 
 ; ---- inline
 

@@ -8,8 +8,9 @@
 
 ; Raises "flow g: detail", marked at the form it is about.
 (defn %flowm-fail [name form detail & more] :returns Nothing
-  (%flow-raise (str "flow" (if (some? name) (str " " name) "") ": " detail) nil
-               (list (list form detail (first more) nil nil))))
+  (%assume Nothing
+    (%flow-raise (str "flow" (if (some? name) (str " " name) "") ": " detail) nil
+                 (list (list form detail (first more) nil nil)))))
 
 (def %flowm-clause-help
   "a clause is (defaults :key value ...), (on-error id :retry n :backoff b :then action), (:inputs {port id}), (:outputs {port id}), (pipeline source step...) or (id descriptor [:in ref...])")
@@ -31,9 +32,10 @@
 
 ; The first of base, base-2, base-3 ... that is not in the map taken.
 (defn %flowm-fresh [base taken] :returns Symbol
-  (if (has? taken base)
-      (%flowm-fresh-from base 2 taken)
-      base))
+  (%assume Symbol
+    (if (has? taken base)
+        (%flowm-fresh-from base 2 taken)
+        base)))
 
 (defn %flowm-fresh-from [base n taken] :returns Symbol
   (if (has? taken (%flowm-numbered base n))
@@ -205,15 +207,16 @@
 
 ; The id every node of the clauses has, so that the macro knows the explicit ones before it makes up the others.
 (defn %flowm-explicit-ids [name clauses] :returns (or Seq nil)
-  (apply concat
-         (map (fn [clause]
-                (let [kind (%flowm-kind name clause)]
-                  (cond (equals kind :node) (list (first (%assume (or Seq nil) clause)))
-                        (equals kind :pipeline)
-                        (filter some?
-                                (map (fn [s] (get s :explicit)) (%assume (or Seq nil) (second (%assume (or Seq nil) (%flowm-read-pipeline name clause))))))
-                        :else '())))
-              (%assume (or Seq nil) clauses))))
+  (%assume (or Seq nil)
+    (apply concat
+           (map (fn [clause]
+                  (let [kind (%flowm-kind name clause)]
+                    (cond (equals kind :node) (list (first (%assume (or Seq nil) clause)))
+                          (equals kind :pipeline)
+                          (filter some?
+                                  (map (fn [s] (get s :explicit)) (%assume (or Seq nil) (second (%assume (or Seq nil) (%flowm-read-pipeline name clause))))))
+                          :else '())))
+                (%assume (or Seq nil) clauses)))))
 
 ; The node items of a pipeline clause, with the ids taken once it is made and where each node is written:
 ; (items taken last-id places).
@@ -263,8 +266,9 @@
     (%flowm-fail-node name form id said "Correct the node's descriptor or its inputs." nil)))
 
 (defn %flowm-fail-node [name form id detail hint wrapper] :returns Nothing
-  (%flow-raise (str "flow" (if (some? name) (str " " name) "") ": node " id ": " detail) nil
-               (list (list form (str "node " id ": " detail) hint nil wrapper))))
+  (%assume Nothing
+    (%flow-raise (str "flow" (if (some? name) (str " " name) "") ": node " id ": " detail) nil
+                 (list (list form (str "node " id ": " detail) hint nil wrapper)))))
 
 (defn %flow-make-node [name id desc refs info] :returns Map
   (unless (and (hash-map? desc) (some? (get desc :kind)))
@@ -311,10 +315,11 @@
 
 ; Throws FlowInvalid for the errors of the graph, each marked where it was written.
 (defn %flow-check-located [graph places clauses] :returns Map
-  (let [errors (filter (fn [p] (equals (get p :level) :error)) (flow/validate (%assume Map graph)))]
-    (if (empty? errors)
-        graph
-        (%flow-report errors (fn [p] (%flow-place places clauses p))))))
+  (%assume Map
+    (let [errors (filter (fn [p] (equals (get p :level) :error)) (flow/validate (%assume Map graph)))]
+      (if (empty? errors)
+          graph
+          (%flow-report errors (fn [p] (%flow-place places clauses p)))))))
 
 (defn %flow-assemble [name options items tunings places clauses] :returns Map
   (doseq [side '(:inputs :outputs)]
