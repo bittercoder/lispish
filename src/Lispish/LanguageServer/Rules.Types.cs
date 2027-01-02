@@ -124,7 +124,9 @@ internal sealed partial class Server
                     || !TypeSource.IsLanguage(conversion))
                     continue;
                 if (OwnKind(type.Name) is { } kind) NotDotNet(conversion.Name, type, kind);
-                else if (NoSuchType(type.Name, span))
+                else if (NoSuchType(type.Name, span)
+                         || !Context.Names.Known.Contains(type.Name) && !File.Named(type.Name).Any()
+                            && Context.Server.PlainExporter(File, type.Name) is not null)
                     Emit(DotNet.UnknownType(type.Name, type.Position).Diagnostic, type.Position, $"unknown type {type.Name}", "unknown-type");
             }
         }

@@ -643,6 +643,12 @@ internal sealed partial class Server
         foreach (var use in uses.Where(u => !u.IsLocal && !u.IsDeclaration && u.Kind == UseKind.Code))
         {
             var name = use.Name;
+            if (!opaque.Holds(use.Range) && !known.Contains(name) && IsCapitalised(name))
+            {
+                Capitalised(file, use, values, () => AdviseName(file, name, use.Range, syntax, resolver, known), add);
+                continue;
+            }
+
             if (!opaque.Holds(use.Range) && Specialised(file, name, use.Range, known, add)) continue;
             if (!opaque.Holds(use.Range) && IsTypeName(file, name) && values.Value.Contains(use.Range.Start))
             {
@@ -669,6 +675,33 @@ internal sealed partial class Server
         && Session?.TryLookup(name, out _) != true
         && _crossFile.IsExportOf(origin.File, origin.Name, CrossFile.IsTypeOnly);
 
+    // A name such as Box, which in lower case would be a variable.
+    private static bool IsCapitalised(string name) =>
+        name.Length > 0 && char.IsUpper(name[0]) && name.All(c => char.IsLetterOrDigit(c) || c is '-' or '?' or '!');
+
+    // A capitalised name may be a type of .NET's or of the program's, so it is only judged where it has to be a value,
+    // and nothing that is known has the name.
+    private void Capitalised(
+        FileInfo file, SymbolResolver.Use use, Lazy<HashSet<int>> values, Func<Advice?> near, Report add)
+    {
+        var name = use.Name;
+        if (!values.Value.Contains(use.Range.Start)
+            || Session?.TryLookup(name, out _) == true || DotNet.TryFindWritten(name, out _)
+            || Evaluator.IsAliasWithoutRunning(name, Session)
+            || Evaluator.TypeWithoutRunning(new Symbol(name), Session) is not null)
+            return;
+
+        // Where no module that is required exports it, a file that defines it may be one that gives it to this one.
+        if (PlainExporter(file, name) is null && _workspace.Files.Any(f => f.Named(name).Any())) return;
+        add(use.Range, $"'{name}' is not defined", Warning, "undefined-symbol", advice: near());
+    }
+
+    // A module that a plain require brings in, which exports a name that the file then cannot write alone.
+    private FileInfo? PlainExporter(FileInfo file, string name) => file.Requires
+        .Where(r => r.Alias is null && r.Refer.Count == 0 && !r.IsLoad)
+        .Select(r => _workspace.Resolve(file, r)).OfType<FileInfo>()
+        .FirstOrDefault(m => m.ModuleName is not null && m.ExportList.Contains(name));
+
     private static void AddTypeAsValue(TextRange range, string name, Report add) =>
         add(range, $"'{name}' is a type, and has no value", Warning, "undefined-symbol",
             advice: new Advice("Write a value of the type. The type's own name goes after :type, or where a form such "
@@ -688,10 +721,16 @@ internal sealed partial class Server
         foreach (var (form, headIsLocal, _, _) in resolver.Calls)
         {
             if (headIsLocal || form is not { IsEmpty: false, First: Symbol { Package: null } head }) continue;
-            var arguments = head.Name == "def" ? form.Skip(2) : isFunction(head.Name) ? form.Rest : [];
+            var arguments = head.Name == "def" ? form.Skip(2)
+                : head.Name is "defn" or "defn-async" && form.Count > DefnLayout.ParametersAt(form)
+                    ? form.Skip(DefnLayout.BodyAt(form))
+                : isFunction(head.Name) ? form.Rest : [];
             foreach (var argument in arguments.OfType<Symbol>())
                 if (argument.Position.IsKnown) found.Add(index.Offset(argument.Position));
         }
+
+        foreach (var alone in new SourceLists(text).Forms.OfType<Symbol>())
+            if (alone.Position.IsKnown) found.Add(index.Offset(alone.Position));
 
         return found;
     }
@@ -783,9 +822,14 @@ internal sealed partial class Server
         Dictionary<int, SymbolResolver.Use> byStart, SymbolResolver resolver, Spans opaque, Report add)
     {
         var syntaxOf = new Dictionary<string, Syntax> { [file.Uri] = syntax };
-        void Wrong(TextRange range, string subject, string count, int given, Func<Diagnostic?> whole) =>
-            add(range, $"{subject} takes {Evaluator.CountOfArguments(count)} but is given {given}", Warning,
-                "wrong-arity", whole: whole);
+        void Wrong(TextRange range, string subject, string count, int given, Func<Diagnostic?> whole)
+        {
+            var takes = Evaluator.CountOfArguments(count);
+            add(range, $"{subject} takes {takes} but is given {given}", Warning, "wrong-arity", whole: () =>
+                whole() is not { } said ? null
+                : said.Headline is not null ? said
+                : said with { Headline = $"{subject.Replace('\'', '`')} takes {takes}, not {given}" });
+        }
 
         var thrown = ExpectedToThrow(file, text, syntax);
         foreach (var (call, use) in CallSites(file, text, syntax, byStart, resolver, opaque))

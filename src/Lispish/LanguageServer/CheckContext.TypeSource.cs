@@ -51,7 +51,7 @@ internal sealed partial class Server
                     ? held
                     : WalkChain(symbol, 0) is { } read
                     ? new(read, $"{symbol.Name} gives {Unify.Show(read)}")
-                    : OfSession(symbol) ?? OfLanguage(symbol);
+                    : OfSession(symbol) ?? OfDefinitions(symbol) ?? OfLanguage(symbol);
             _typeSource.Property = Property;
             _typeSource.IsMacro = head =>
                 head.Position.IsKnown && byStart.TryGetValue(_index.Offset(head.Position), out var use) && !use.IsLocal
@@ -63,7 +63,8 @@ internal sealed partial class Server
             var languages = Remembered(name => !file.Named(name).Any() && server._crossFile.OriginOf(file, name) is null);
             _typeSource.IsLanguage = head =>
                 !IsLocal(head) && languages(head.Name);
-            var byName = file.Definitions.Where(d => d.SymbolKind != 6).ToLookup(d => d.Name, StringComparer.Ordinal);
+            var byName = file.Definitions.Where(d => d.SymbolKind != 6).GroupBy(d => d.Name)
+                .SelectMany(named => AsOne(lists, [.. named])).ToLookup(d => d.Name, StringComparer.Ordinal);
             var results = new Dictionary<string, Inferred?>(StringComparer.Ordinal);
             var seenCycles = new HashSet<string>(StringComparer.Ordinal);
             var awaited = new Dictionary<string, Inferred?>(StringComparer.Ordinal);
@@ -407,9 +408,11 @@ internal sealed partial class Server
 
         private void SetUpReports()
         {
-            void JudgedWith(string title, string code, string message, SourcePosition at, string label, Inferred origin, string hint) =>
+            void JudgedWith(string title, string code, string message, SourcePosition at, string label, Inferred origin, string hint,
+                string? headline = null) =>
                 Emit(new Diagnostic(title)
                 {
+                    Headline = headline,
                     Primary = new Label(at, label),
                     Secondary = origin.At.IsKnown && origin.Why is not null ? [new Label(origin.At, origin.Why)] : [],
                     Text = message,
@@ -417,8 +420,8 @@ internal sealed partial class Server
                 }, at, message, code);
 
             _typeSource.Raises = (site, given, wanted, fromLookup) => judgements.Raised(site, given, wanted, fromLookup);
-            _typeSource.Report = (message, at, label, origin, hint, raised) =>
-                JudgedWith(Evaluator.TitleOf(raised), CodeOf(raised), message, at, label, origin, hint);
+            _typeSource.Report = (message, at, label, origin, hint, raised, headline) =>
+                JudgedWith(Evaluator.TitleOf(raised), CodeOf(raised), message, at, label, origin, hint, headline);
             _typeSource.MayLackKey = (message, at, label, origin, hint) =>
             {
                 if (Policy.Asks(Question.SomeCasesLackKey)) JudgedWith("Unknown field", "strict", message, at, label, origin, hint);

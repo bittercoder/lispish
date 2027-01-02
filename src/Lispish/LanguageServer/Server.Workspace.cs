@@ -29,6 +29,7 @@ internal sealed partial class Server
         {
             if (resolution.IsLocal) return null;
             if (_crossFile.OriginOf(file, resolution.Name, offset) is { } origin) return origin;
+            if (OriginInLoader(file, [.. SharingLoaders(file)], resolution.Name) is { } loaders) return loaders;
             var written = resolution.Occurrences.FirstOrDefault(o => o.Range.Start <= offset && offset <= o.Range.End);
             return written is not null && resolver.ExtendedProtocol(written.Range.Start) is { } protocol
                 ? _crossFile.ProtocolMethod(file, protocol, resolution.Name)

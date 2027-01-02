@@ -100,7 +100,7 @@ internal interface ITypeSource
         IReadOnlyList<string> near, Inferred origin);
 
     void Report(string message, SourcePosition at, string label, Inferred origin, string hint,
-        Question raised = Question.NeverFits);
+        Question raised = Question.NeverFits, string? headline = null);
 
     // The parameter and the body of a function of one parameter whose body is a single expression. The body has no
     // positions.
@@ -860,7 +860,8 @@ internal sealed partial class Inference(ITypeSource source)
             new Inferred(given, origin?.Why, origin?.At ?? default),
             items
                 ? $"Give {caller} items of {Unify.Show(type)}, or a function that takes {Article(Unify.Show(given))}."
-                : $"Give {caller} a function that takes {Article(Unify.Show(given))}.", raised);
+                : $"Give {caller} a function that takes {Article(Unify.Show(given))}.", raised,
+            $"`{caller}` gives {Article(Unify.Show(given))} to a function that takes {Article(Unify.Show(type))}");
         return false;
     }
 

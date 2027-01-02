@@ -98,6 +98,7 @@ internal sealed partial class Server
                 var clause = MissingReply(body!);
                 Add(new Diagnostic("Result of unknown type")
                 {
+                    Headline = $"What `{said}` returns is unknown",
                     Primary = new Label(name.Position, $"what {said} returns is unknown"),
                     Text = $"{said}: strict mode needs to know what it returns, which is unknown as {Inference.WhyUnknown(body!)}",
                     Hint = clause?.Hint ?? "Write :returns and a type after its parameters.",
@@ -208,11 +209,13 @@ internal sealed partial class Server
             }
 
             var said = composed ? "what is threaded in" : Blame.ShownWithin(argument, 60);
+            var unknown = composed ? "The type of what is threaded in is unknown" : $"The type of `{said}` is unknown";
             if (MissingReply(argument) is var (hint, edits))
             {
                 var at = composed ? function.Position : argument.Position;
                 Add(new Diagnostic("Unknown value")
                 {
+                    Headline = unknown,
                     Primary = new Label(at, $"the type of {said} is unknown until it runs"),
                     Text = $"{function.Name}: {parameter} takes {Inference.Article(Unify.Show(wanted))}, and the type of {said} is unknown until it runs, as {Inference.WhyUnknown(argument)}",
                     Hint = hint,
@@ -236,6 +239,7 @@ internal sealed partial class Server
                 var may = $"{said} is {Inference.Article(union)}, which may not be {Inference.Article(one)}";
                 Add(new Diagnostic("Value that may not fit")
                 {
+                    Headline = composed ? null : $"`{said}` may not be {Inference.Article(one)}",
                     Primary = new Label(shownAt, may),
                     Text = $"{function.Name}: {parameter} takes {Inference.Article(Unify.Show(wanted))}, and {may}",
                     Hint = $"Take it apart with match, or check it with {one}? or expect before the call.",
@@ -246,6 +250,7 @@ internal sealed partial class Server
 
             Add(new Diagnostic("Unknown value")
             {
+                Headline = unknown,
                 Primary = new Label(shownAt, $"the type of {said} is unknown until it runs"),
                 Text = $"{function.Name}: {parameter} takes {Inference.Article(Unify.Show(wanted))}, and the type of {said} is unknown until it runs, as {Inference.WhyUnknown(argument)}",
                 Hint = declaration is { } own && _bare.ContainsKey(own)
