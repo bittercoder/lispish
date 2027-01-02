@@ -38,6 +38,8 @@ internal static partial class DotNet
         var expands = inputs is [.., var last] && last.IsDefined(typeof(ParamArrayAttribute));
 
         var pairs = new System.Collections.Generic.List<(Type Wanted, Type Given)>();
+        // The places in pairs of the integers that no cast is written for, by the type parameter that each is given as.
+        var integers = new System.Collections.Generic.List<(Type Wanted, int At)>();
         for (var i = 0; i < args.Count; i++)
         {
             // A cast says what the type is, even of nil. Otherwise nil says nothing about a type, and a function nothing until it has run.
@@ -63,8 +65,15 @@ internal static partial class DotNet
                 given = array;
             }
 
+            if (wanted.IsGenericMethodParameter && args[i] is IntValue) integers.Add((wanted, pairs.Count));
             pairs.Add((wanted, given));
         }
+
+        // Integers of two sizes, or a sized and a plain one, are one T only as long, which holds both.
+        foreach (var same in integers.GroupBy(n => n.Wanted))
+            if (same.Select(n => pairs[n.At].Given).Distinct().Skip(1).Any())
+                foreach (var (wanted, at) in same)
+                    pairs[at] = (wanted, typeof(long));
 
         var found = new Type?[ProfileOf(method).GenericArity];
         // Types inside others, such as the T of IEnumerable<T>, can only be what they are, so they are settled first.

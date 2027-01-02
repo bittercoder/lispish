@@ -86,8 +86,7 @@ are used, so a `DateTime` can be passed where a `DateTimeOffset` is wanted.
 Both take `String`, `Boolean`, `Double` and other names that a [type annotation](types.md) uses for one .NET type.
 `Integer` isn't one, as its values are `long` or `BigInteger`.
 
-Both also choose between overloads. A `cast` to a number type gives a [sized integer](numbers.md#sized-integers),
-which keeps choosing after you store it in a variable:
+Both also choose between overloads. A `cast` to a [sized integer](numbers.md#sized-integers) type, such as `int`, keeps choosing after you store it in a variable:
 
 ```lisp
 (.Length (System.BitConverter:GetBytes (cast int 1)))   ; GetBytes(int)

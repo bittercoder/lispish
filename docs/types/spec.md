@@ -78,7 +78,8 @@ M1-e allows it. What's given to .NET is converted, as .NET does it: an argument 
   that size. The size is no part of the value: it fits, equals and hashes as it did without one. `type-of` names it, and
   `+`, `-`, `*` and `/` of two sized integers give a sized one, which is an error to overflow. `System.UInt64` has no
   size. Neither does an item of a collection, or the first value of an atom or tref. A .NET parameter that is a number or a type parameter is given
-  the size's .NET type. The relation and the checker don't know of sizes.
+  the size's .NET type, so a generic .NET object made from one, such as a `Tuple<int>`, is not equal to one made from a
+  plain integer. The relation and the checker don't know of sizes.
 - Exception M1-c: a function fits a delegate type, such as `System.Func<Int32,Int32>`, if the delegate can call it. The
   body gets the function.
 - Exception M1-e: a keyword, map, set or vector given for a `fn` type that asks something of it becomes a function that

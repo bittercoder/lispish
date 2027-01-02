@@ -146,6 +146,9 @@ internal static partial class DotNet
                 if (n < min || n > max) return false;
                 // A byte widens to long, which is what Lispish's other integers are, before anything else.
                 var cost = natural is byte && target == typeof(long) ? 1 : i + 2;
+                // As in C#, a size goes to a type that holds all of it before one that holds only this number.
+                if (value is IntValue { Size: not IntSize.None } && !HoldsEveryWhole(target, natural.GetType()))
+                    cost += Integrals.Length;
                 converted = new(System.Convert.ChangeType((long)BigInteger.Min(n, long.MaxValue), type), cost);
                 if (type == typeof(ulong)) converted = converted with { Value = (ulong)n };
                 return true;

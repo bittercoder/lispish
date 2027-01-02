@@ -108,7 +108,8 @@ A .NET method that takes a number is given the .NET type of the size, so the siz
 ;=> 8
 ```
 
-Where a method takes an `Object`, it is given a `long`, as for other integers. What .NET returns has no size.
+Where a method takes an `Object`, it is given a `long`, as for other integers. What .NET returns has no size. A generic method takes its type from the size too, so `(System.Tuple:Create n)` of an
+`Int32` is a `Tuple<int>`, which .NET doesn't count as equal to a `Tuple<long>`.
 
 `System.UInt64` has no size yet. A value declared as one is only checked to be in its range.
 

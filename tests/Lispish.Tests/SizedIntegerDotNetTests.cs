@@ -20,6 +20,22 @@ public class SizedIntegerDotNetTests
     [InlineData("(def (n :type Int32) 7) (System.Math:Max n 9000000000)", "9000000000")]
     public void ASizeChangesNothingElse(string program, string expected) => Assert.Equal(expected, Run(program));
 
+    [Theory]
+    [InlineData("(def (n :type Int32) 1) (str (.GetType (System.Collections.Immutable.ImmutableList:Create n 9000000000)))", "System.Int64")]
+    [InlineData("(def (a :type Int16) 1) (def (b :type Int32) 2) (str (.GetType (System.Collections.Immutable.ImmutableList:Create a b)))", "System.Int64")]
+    [InlineData("(def (a :type Int32) 1) (str (.GetType (System.Collections.Immutable.ImmutableList:Create a a)))", "System.Int32")]
+    public void TwoIntegersOfOneTypeParameterAgree(string program, string item) => Assert.Contains($"[{item}]", Run(program));
+
+    public static class Overloads
+    {
+        public static string F(uint x) => "uint";
+        public static string F(long x) => "long";
+    }
+
+    [Fact]
+    public void ASizeWidensBeforeItNarrows() => Assert.Equal("\"long\"", Run(
+        "(def (n :type Int32) 5) (Lispish.Tests.SizedIntegerDotNetTests+Overloads:F n)"));
+
     [Fact]
     public void ASizedAndAPlainIntegerChooseApart() => Assert.Equal("(8 4 8 4)", Run(
         "(defn n [x] (.Length (System.BitConverter:GetBytes x))) (list (n 1) (n (cast Int32 1)) (n 1) (n (cast Int32 1)))"));
