@@ -187,6 +187,14 @@ public class DefconversionTests
         Assert.DoesNotContain(Check(source), f => f.Severity <= 2);
     }
 
+    [Fact]
+    public void A_keyword_that_names_an_enum_member_is_reported_where_the_parameter_converts_nothing()
+    {
+        const string Source = "(defenum Color :red :green) (defn f [(c :type Color :strict true)] c) (f :red)";
+        Assert.Contains(Check(Source), f => f.Severity == 1);
+        Assert.Contains("does not convert", Assert.Throws<EvalException>(() => Eval(Source)).Message);
+    }
+
     private static IEnumerable<Finding> Check(string source) =>
         new Checker(() => new Evaluator()).CheckText("(language :types :strict)\n" + source);
 }

@@ -250,13 +250,18 @@ public sealed partial class Evaluator
         if (arrives && declared.Admission is { Converted: false }) return whole();
         if (converts && declared.Admission?.IsRejected(code) == true && (arrives || found is null)) return whole();
         if (converts && found is null && declared.Admission is { } admission
-            && !admission.Allows(Converted(code, declared.Type) != code ? Way.Converted : Admission.WayOf(code, declared.Type)))
+            && !admission.Allows(Converted(code, declared.Type) != code || NamesAMember(code, declared.Type)
+                ? Way.Converted : Admission.WayOf(code, declared.Type)))
             return whole();
         if (found is null || arrives) return null;
         if (found is { Trouble: Trouble.Wrong, Path.Count: 0 }) return whole();
         var position = found.PositionIn(code, out var reached);
         return Inside(name, subject, declared, found, position.IsKnown ? position : at, reached && position.IsKnown);
     }
+
+    // A keyword that names an enum's member becomes it, which is read here from the defenum's values.
+    private static bool NamesAMember(SExprBase code, TypeExpr wanted) =>
+        code is KeywordValue && ImplicitConversion.Choices(wanted).Any(c => c is ValuesType { IsEnum: true } values && values.Has(code));
 
     // What converting a literal comes to, as running would find.
     private static ImplicitConversion.Outcome? TriedReading(SExprBase code, TypeExpr wanted, Conversions conversions)

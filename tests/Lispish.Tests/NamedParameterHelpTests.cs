@@ -22,6 +22,17 @@ public class NamedParameterHelpTests
     }
 
     [Theory]
+    [InlineData("(defn wait [(s :type Double :accepts (:type String |", 0)]
+    [InlineData("(defn wait [(s :type Double :accepts (:type String :converter |", 1)]
+    [InlineData("(defn wait [(s :type Double :accepts [(:type String |", 0)]
+    public void A_conversion_after_accepts_says_how_it_is_written(string source, int part)
+    {
+        var line = Signature(source);
+        Assert.Equal("(:type type :converter function)", line.Label);
+        Assert.Equal(part, line.Active);
+    }
+
+    [Theory]
     [InlineData("(connect |", 0)]
     [InlineData("(connect \"a\" |", 1)]
     [InlineData("(connect \"a\" :port |", 1)]
