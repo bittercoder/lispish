@@ -36,7 +36,7 @@ internal static class Relations
                 var narrowed = wanted is BoundedType b ? b.Type : ((WhereType)wanted).Type;
                 var before = Relate(given, narrowed);
                 return before.Answer == Answer.No ? No(given, wanted)
-                    : Maybe(before.IsRefusal ? ReasonKind.ItemsNeverFit : ReasonKind.OnlyRunningCanTell, given, wanted);
+                    : Maybe(before.IsRefusal ? ReasonKind.ItemsNeverFit : ReasonKind.OnlyRunningCanTell, given, wanted, before.Why);
         }
 
         if ((have & ~Every(wanted)) == ValueClasses.None) return Verdict.Yes;

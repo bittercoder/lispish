@@ -148,11 +148,28 @@ internal static partial class DotNet
     {
         var returned = method.ReturnType;
         var valued = Nullable.GetUnderlyingType(returned);
-        var name = ScalarName(valued ?? returned);
-        if (name is null) return null;
-        TypeExpr result = new NamedType(name);
-        var nullable = valued is not null || returned == typeof(string) && !GivesValue(method);
+        var result = ScalarName(valued ?? returned) is { } name ? new NamedType(name) : ItemsType(returned);
+        if (result is null) return null;
+        var nullable = valued is not null || !returned.IsValueType && !GivesValue(method);
         return nullable ? TypeSubstitution.Union(result, TypeExpr.Nil) : result;
+    }
+
+    // An array, or a sequence or collection of .NET's, of values that Lispish has a type for.
+    private static TypeExpr? ItemsType(Type type)
+    {
+        var (kind, item) = type.IsSZArray ? ("Array", type.GetElementType()!)
+            : ItemOf(type) is { } walked ? ("Seq", walked)
+                : (null, null);
+        return item is not null && ScalarName(item) is { } name ? new NamedType(kind!, new NamedType(name)) : null;
+    }
+
+    // What walking a value of a type gives, where .NET says it once.
+    private static Type? ItemOf(Type type)
+    {
+        var walked = type.GetInterfaces().Append(type)
+            .Where(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IEnumerable<>))
+            .ToArray();
+        return walked is [var one] ? one.GetGenericArguments()[0] : null;
     }
 
     /// <summary>

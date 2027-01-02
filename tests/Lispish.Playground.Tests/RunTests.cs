@@ -184,7 +184,8 @@ public class RunTests
     [Fact]
     public async Task WhatIsPrintedAfterARunHasEnded_StillArrives()
     {
-        var printed = new TaskCompletionSource<string>();
+        // The text arrives while Console.Out is locked, so the rest of the test must not run there.
+        var printed = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
         await PlaygroundSession.RunOnceAsync(
             """
             (defn-async later []

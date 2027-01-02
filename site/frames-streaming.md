@@ -122,7 +122,7 @@ them.
 (f/write (f/columns :units [3 0 5 2]) "sales.csv")
 
 (def batches (f/batch 2 (f/where (f/scan "sales.csv") (> :units 0))))
-(map f/shape (await (ch/into [] batches)))
+(map f/shape (expect (Vector Frame) (await (ch/into [] batches))))
 ;=> ([2 1] [1 1])
 ```
 

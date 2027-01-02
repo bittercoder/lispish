@@ -1,0 +1,13 @@
+error: May be another type
+  ┌─ main.lsp:5:9
+  │
+4 │ (defn f [(x :type Number)] :returns Number
+  │                   ------ x is declared Number
+5 │   (half x))
+  │         ^ this may be another type, as it is Number
+
+half: n must be Integer, but x may be another type
+
+Check it first, with matches? or expect, or declare it as Integer where it comes from.
+Checked 1 file: 1 error.
+To turn strict mode off, write (language :types :loose) at the top of a file.

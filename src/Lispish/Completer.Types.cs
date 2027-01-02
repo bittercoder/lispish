@@ -238,7 +238,7 @@ public sealed partial class Completer
         var start = SourceReaders.Of(text).NameStart(cursor);
         if (TypePlace.At(text, Syntax.Of(text), start, cursor) is { } place)
         {
-            if (place.Part == TypePlace.Part.Bounds && name.StartsWith(':')
+            if (IsConstraintKey(name, text, place)
                 && ConstraintsSeen(text).GetValueOrDefault(name[1..]) is { } constraint)
                 return new(constraint.SignatureAs(name[1..]), "constraint", constraint.Doc, null);
             if (ComputedHelp(name, text, place) is { } computed) return computed;
@@ -247,7 +247,10 @@ public sealed partial class Completer
             if (asOperator && TypeHelp.Operators.TryGetValue(name, out var op))
                 return new(op.Signature, "type", op.Doc, op.Example);
             if (place.Part == TypePlace.Part.Type && TypeHelp.DocOf(name) is { } doc && !IsOwnType(name, text))
-                return new(null, "built-in-type", doc, null);
+            {
+                var bracketed = TypeHelp.Operators.GetValueOrDefault(name);
+                return new(bracketed?.Signature, "built-in-type", doc, bracketed?.Example);
+            }
             if (place.Part == TypePlace.Part.Default && ValueHelp.ValuesWritten(evaluator, text, text[place.Written!.Start..place.Written.End]) is { } defaults)
                 return HelpOfValue(defaults, name);
             return null;
@@ -257,6 +260,15 @@ public sealed partial class Completer
         var argument = ArgumentAt(text, cursor);
         return argument is null ? null : HelpOfValue(argument.Values, name);
     }
+
+    // The cursor is on a key such as :min, or on the value that follows it. In a set of values or a shape, a keyword is
+    // not a constraint.
+    private static bool IsConstraintKey(string name, string text, TypePlace.Found place) =>
+        name.StartsWith(':')
+        && (place.Part == TypePlace.Part.Bounds
+            || place.Part == TypePlace.Part.Other && place.Head is not ("one-of" or "suggest" or "fn" or "where")
+            && place.List is { Kind: NodeKind.List } list
+            && list.Children.Any(c => text.AsSpan(c.Start, c.End - c.Start).SequenceEqual(name)));
 
     // A record or class of the program's own has the name before a built-in type does.
     private bool IsOwnType(string name, string text) =>

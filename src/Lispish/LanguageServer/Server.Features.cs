@@ -203,8 +203,9 @@ internal sealed partial class Server
         var name = text[start..end];
         var uri = UriOf(parameters);
         var cursor = CursorOffset(index, parameters);
+        var resolved = EditingResolverOf(uri, text)?.Resolve(cursor);
         // An alias may be only the start of what is written, as in Alias:Member.
-        if (EditingResolverOf(uri, text)?.Resolve(cursor) is { IsLocal: false } resolution
+        if (resolved is { IsLocal: false } resolution
             && resolution.Occurrences.FirstOrDefault(o => o.Range.Start <= cursor && cursor <= o.Range.End) is { } at
             && AliasNamed(uri, text, resolution.Name) is not null)
             (start, end, name) = (at.Range.Start, at.Range.End, resolution.Name);
@@ -215,7 +216,7 @@ internal sealed partial class Server
             ? null
             : OriginAt(uri, start);
         // What was worked out of a name that declares no type.
-        var typed = EditingResolverOf(uri, text)?.Resolve(cursor) is { Declaration: { } declared }
+        var typed = resolved is { Declaration: { } declared }
                     && WorkedOut(uri, text).TryGetValue(declared.Range.Start, out var known)
             ? $"Type: {Unify.Show(known)}"
             : null;
@@ -232,7 +233,13 @@ internal sealed partial class Server
                 ["range"] = index.Range(start, end)
             };
 
-        var markdown = Evaluator.IsRemovedName(name)
+        // A parameter or other local is described by the line that binds it, whatever else has its name.
+        var local = resolved is { IsLocal: true, Declaration: { } binding }
+            ? CompleterFor(uri).LocalDeclaredAt(text, binding.Range.Start)
+            : null;
+        var markdown = local is not null
+            ? $"```lispish\n{local.Example}\n```\n{local.Kind}\n\n{local.Doc}"
+            : Evaluator.IsRemovedName(name)
             && Definitions.Find(text, KnownForms).All(d => d.Name != name)
                 ? null
                 : Describe(uri, text, origin, name, FormsFor(uri), local: starts is { IsLocal: true })?.Markdown;

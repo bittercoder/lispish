@@ -1,0 +1,14 @@
+error: Case does not cover every value
+  ┌─ main.lsp:3:4
+  │
+3 │   (case n 1 "one" (2 3) "few"))
+  │    ^^^^ nothing here matches Integer
+
+case: not exhaustive, missing Integer
+
+Add a last form with no value before it, which is the result for any other value.
+
+    (defn word [(n :type Integer)] :returns String
+      (case n 1 "one" (2 3) "few" nil))
+Checked 1 file: 1 error.
+To turn strict mode off, write (language :types :loose) at the top of a file.

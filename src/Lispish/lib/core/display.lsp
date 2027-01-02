@@ -51,7 +51,9 @@
 
 ; Keys are written in the order of their names, as a map has none of its own, so that the same data is the same text.
 (defn %json-key [k] :returns String
-  (let [text (if (matches? Double k) (%assume String (format "{0}" k)) (str k))]
+  (let [text (if (or (matches? Double k) (matches? System.Single k))
+                 (%assume String (.ToString k System.Globalization.CultureInfo:InvariantCulture))
+                 (str k))]
     (if (and (keyword? k) (.StartsWith text ":")) (.Substring text 1) text)))
 
 (defn %json [x] :returns String
@@ -124,11 +126,11 @@
   "Makes every value for which (test value) is true displayable, as the bundle that (bundle value) gives; registering the same bundle function again replaces it. The test must not throw. For values that are plain data and so have no type to extend Displayable for."
   [test bundle] :returns (or Seq nil)
   (swap! %display-hooks
-         (fn [(hooks :type (or Seq nil))] (append (filter (fn [(hook :type (or Seq nil))] (not (equals (second hook) bundle))) hooks) (list (list test bundle))))))
+         (fn [(hooks :type (or (Seq (or Seq nil)) nil))] (append (filter (fn [(hook :type (or Seq nil))] (not (equals (second hook) bundle))) hooks) (list (list test bundle))))))
 
 (defn %display-hook [value] :returns (or Seq nil)
   (%assume (or Seq nil)
-           (first (filter (fn [(hook :type (or Seq nil))] ((first hook) value)) (expect (or Seq nil) (deref %display-hooks))))))
+           (first (filter (fn [(hook :type (or Seq nil))] ((first hook) value)) (%assume (or (Seq (or Seq nil)) nil) (deref %display-hooks))))))
 
 (defn %displayable? [value] :returns Boolean (or (some? (%display-hook value)) (satisfies? Displayable value)))
 

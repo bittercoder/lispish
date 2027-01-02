@@ -1,0 +1,12 @@
+error: Values of different kinds
+  ┌─ main.lsp:2:4
+  │
+2 │ (= words ["red" "fish"])
+  │    ^^^^^ this is an (Array String)
+
+= can't compare the array words with a Vector. Its type is (Array String).
+
+Make a vector of its items, with (vec words).
+
+    (= (vec words) ["red" "fish"])
+Checked 1 file: 1 error.

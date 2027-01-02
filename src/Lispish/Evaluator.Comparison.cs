@@ -185,6 +185,10 @@ public sealed partial class Evaluator
         return floating > floor ? -1 : 0;
     }
 
+    internal const string DifferentKindsTitle = "Values of different kinds";
+
+    internal const string DifferentKindsHint = "(equals a b) is false for two kinds, and never an error.";
+
     private static EvalException CannotCompare(SExprBase a, SExprBase b, string name)
     {
         var equality = name is "=" or "/=";
@@ -196,9 +200,9 @@ public sealed partial class Evaluator
         if (equality || Ordered(a) && Ordered(b))
         {
             var hint = numbers ? "Convert one first, e.g. with (double x) or (decimal x)."
-                : equality ? "(equals a b) is false for two kinds, and never an error."
+                : equality ? DifferentKindsHint
                 : "To compare a character by its code, convert it first with (int c).";
-            var title = equality ? "Values of different kinds" : "Values that cannot be compared";
+            var title = equality ? DifferentKindsTitle : "Values that cannot be compared";
             return EvalException.Blaming(message,
                 new Blame(1, name, "", b) { Hint = hint, Other = (0, a, title) });
         }

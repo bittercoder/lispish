@@ -7,8 +7,8 @@ namespace Lispish;
 // The type declared for one parameter, or for a name that def binds.
 internal sealed record DeclaredParameter(string Name, TypeExpr Type, string Written, SourcePosition At)
 {
-    // Whether the type was not declared but is what a matches? found.
-    public bool Matched { get; init; }
+    // What found the type where none was declared, as a matches? or the pattern of a match, or null.
+    public string? FoundBy { get; init; }
 
     public Admission? Admission { get; init; }
 
@@ -17,6 +17,9 @@ internal sealed record DeclaredParameter(string Name, TypeExpr Type, string Writ
 
     // Whether a union in the type was worked out from what the program declared.
     public bool OwnChoices { get; init; }
+
+    // Whether branches made the type, so that only its choices count as declared.
+    public bool Branched { get; init; }
 
     // Whether this is a parameter of a built-in, which a program cannot declare another way.
     public bool BuiltIn { get; init; }

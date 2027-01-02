@@ -106,6 +106,8 @@ internal sealed partial class Server
             var (origin, defining, definitions) = DefinitionsOf(name);
             // What ships with Lispish has its types in the tables, which its source only adds to for options.
             if (origin?.File.IsBuiltIn == true) return null;
+            if (definitions.Count > 1)
+                definitions = AsOne(defining.Uri == file.Uri ? lists : server.Parsed(defining), definitions);
             if (definitions is [var definition])
             {
                 if (definition.Broken) return null;
@@ -174,7 +176,32 @@ internal sealed partial class Server
         {
             var origin = OriginHere(name);
             var (defining, own) = origin is { } found ? (found.File, found.Name) : (file, name);
-            return (origin, defining, defining.Named(own).Where(d => d.SymbolKind != 6).Take(2).ToList());
+            var definitions = defining.Named(own).Where(d => d.SymbolKind != 6).ToList();
+            return (origin, defining, definitions);
+        }
+
+        // Functions of one name that declare the same parameters and result are one function to a caller, so the last
+        // stands for them all.
+        private static System.Collections.Generic.List<Definition> AsOne(
+            SourceLists source, System.Collections.Generic.List<Definition> definitions)
+        {
+            if (definitions.Count < 2) return definitions;
+            var headers = definitions.Select(d => FormAt(source, d.Start) is { } form ? Header(form) : null)
+                .Distinct().Take(2).ToList();
+            return headers is [not null] ? [definitions[^1]] : definitions;
+        }
+
+        // Null where the form does not say what it returns.
+        private static string? Header(List form)
+        {
+            form = MetaClause.TakeDef(form).Left;
+            if (form.First is not Symbol head || !DefinitionHeads.IsDefn(Evaluator.Unprefixed(head.Name))
+                || form.Count <= DefnLayout.ParametersAt(form))
+                return null;
+            var header = form.Take(DefnLayout.BodyAt(form)).ToList();
+            return header.Any(part => part is KeywordValue { Name: "returns" })
+                ? string.Join(' ', header.Select(part => part.ToSyntax()))
+                : null;
         }
 
         private static List? FormAt(SourceLists source, int offset)

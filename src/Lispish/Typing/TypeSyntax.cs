@@ -100,6 +100,8 @@ internal static class TypeSyntax
                     return new TupleType([.. rest.Select(c => Read(c, naming))]);
                 if (head.Name == "fn")
                     return Function(list, rest, naming);
+                if (head.Name == "Fn" && Meant(naming.Named, head) is null or NamedType { Name: "Fn", Arguments.Count: 0, Declared: null })
+                    throw Capitalised(head, list);
                 if (head.Name == "Optional")
                     throw Bad("Optional is written for a key of a shape", head.Position, "no key of a shape holds this",
                         "Write (or T nil) for a value that may be nil.");
@@ -280,6 +282,23 @@ internal static class TypeSyntax
                     : new ShapeEntry(name, Read(e.Value, naming));
             });
         return new ShapeType([.. entries]);
+    }
+
+    private static EvalException Capitalised(Symbol head, List list)
+    {
+        const string Label = "a function type is written with a lowercase fn";
+        var whole = list.Count == 3 && BindingList.Items(list[1]) is not null;
+        var corrected = whole ? new List([new Symbol("fn"), .. list.Rest]).ToSyntax() : "(fn [Integer] Integer)";
+        return new EvalException($"{list.ToSyntax()} is not a type: {Label}", head.Position)
+        {
+            Explain = _ => new Diagnostic("Bad type")
+            {
+                Primary = new Label(default, Label),
+                Hint = whole ? $"Write {corrected}."
+                    : $"Write the parameter types in square brackets and then the result, as in {corrected}.",
+                Fixes = whole ? [.. FixEdits.Renames(head.Position, head.Name, ["fn"])] : []
+            }
+        };
     }
 
     // (fn [A B & C] R), with &key and a shape for the named arguments.

@@ -80,7 +80,7 @@ is close to what you're used to in C#:
 
 Strict mode only changes what's reported, so your program runs the same way. To turn it off, write
 `(language :types :loose)` at the top of a file. Strict mode still
-[misses some mistakes](strict-mode.md#what-it-doesnt-find), such as a misspelled key of a dictionary.
+[misses some mistakes](strict-mode-limits.md), such as a misspelled key of a dictionary.
 
 ## nil
 

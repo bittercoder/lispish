@@ -87,6 +87,5 @@ public sealed class TypeSoundnessTests
     [InlineData("(defn a [] (map-of (hash-map :a \"x\" :a 1)))")]
     [InlineData("(defn a<A> [(x :type A)] :returns Int32 x)")]
     [InlineData("(defn a [x (s :type String)] :returns Int32 (if x s 1))")]
-    [InlineData("(defn-async one [] :returns Int32 1)\n(defn-async a [] :returns Int32 (one))")]
     public void Nothing_is_said_of_what_may_fit(string source) => Assert.Empty(Found(Names + source));
 }

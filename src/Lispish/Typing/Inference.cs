@@ -3,8 +3,11 @@ namespace Lispish;
 // A type that was worked out, and why it is what it is, for an error to say.
 internal sealed record Inferred(TypeExpr Type, string? Why = null, SourcePosition At = default)
 {
-    // That a (matches? type name) which has held says so, rather than a declaration.
-    public bool Matched { get; init; }
+    // That .NET made the value, so a sequence of it is not one of Lispish's.
+    public bool DotNetHeld { get; init; }
+
+    // What found the type where none was declared, as a matches? or the pattern of a match, or null.
+    public string? FoundBy { get; init; }
 
     // The type that first, get or the like gave. A copy with another type has nil from elsewhere too, or none.
     public TypeExpr? LookedUp { get; init; }
@@ -24,6 +27,12 @@ internal sealed record Inferred(TypeExpr Type, string? Why = null, SourcePositio
 
     // How many items each item of a written collection has at least.
     public int ItemsAtLeast { get; init; }
+
+    // That branches were joined to make it, so its choices are the program's but no declaration says the type.
+    public bool Branched { get; init; }
+
+    // Whether a declaration says the type, rather than what was worked out.
+    public bool Stated => OwnChoices && !Branched;
 
     // The map that was written, for as long as the value is that map: a copy with another type is another value.
     public (MapValue Map, TypeExpr Type)? Literal { get; init; }
@@ -110,7 +119,7 @@ internal interface ITypeSource
         IReadOnlyList<string> near, Inferred origin);
 
     void Report(string message, SourcePosition at, string label, Inferred origin, string hint,
-        Question raised = Question.NeverFits);
+        Question raised = Question.NeverFits, string? headline = null);
 
     // The parameter and the body of a function of one parameter whose body is a single expression. The body has no
     // positions.
@@ -126,7 +135,7 @@ internal interface ITypeSource
     TypeExpr? GraphType { get; }
 
     // Whether a type given where another is taken is to be reported.
-    Question? Raises(SExprBase site, TypeExpr given, TypeExpr wanted, bool fromLookup);
+    Question? Raises(SExprBase site, TypeExpr given, TypeExpr wanted, bool fromLookup, bool declared = false);
 
     // A key that some cases of a union do not have.
     void MayLackKey(string message, SourcePosition at, string label, Inferred origin, string hint);
@@ -356,7 +365,11 @@ internal sealed partial class Inference(ITypeSource source)
                     // One worked out of the body is in terms of the type variables, as a declared one is.
                     var worked = closure.Returns is null ? source.ResultOf(head) : null;
                     return Generically(head.Name, ParametersOf(closure), closure.Returns?.Type ?? worked?.Type, arguments, call) is { } solved
-                        ? solved with { OwnChoices = solved.OwnChoices || closure.Returns?.Type is UnionType }
+                        ? solved with
+                            {
+                                OwnChoices = solved.OwnChoices || closure.Returns?.Type is UnionType,
+                                Branched = solved.Branched && closure.Returns?.Type is not UnionType
+                            }
                         : worked is not null && !Unify.HasVariables(worked.Type) ? worked : null;
                 }
                 if (closure.Returns is { Type.Spelling.Match: { } match } all && match.ResultOf(closure, all.Type, call) is { } chosen)
@@ -367,6 +380,8 @@ internal sealed partial class Inference(ITypeSource source)
                     : source.ResultOf(head);
             case Callable.Library { Signature: var signature }:
                 if (!signature.Accepts(arguments.Length)) return null;
+                if (head.Name == "sort-by" && arguments.Length > 1 && source.IsLanguage(head))
+                    JudgeKey(arguments[0], arguments[^1], call);
                 if (Special(head.Name, arguments) is { } special) return special;
                 if (head is { Package: "ch", Name: "split" } or { Package: null, Name: "ch/split" }
                     && SplitPorts(arguments) is { } ports) return ports;
@@ -651,7 +666,11 @@ internal sealed partial class Inference(ITypeSource source)
                     var found = origin with { Type = given };
                     // A union that only comes of joining what is given is not one that the program declared.
                     _found[variable.Name] = _found.TryGetValue(variable.Name, out var held)
-                        ? held with { Type = Unify.Join(held.Type, given), OwnChoices = HasOwnUnion(held) || HasOwnUnion(found) }
+                        ? held with
+                        {
+                            Type = Unify.Join(held.Type, given), OwnChoices = HasOwnUnion(held) || HasOwnUnion(found),
+                            Branched = held.Branched || found.Branched
+                        }
                         : found;
                     break;
                 case UnionType union:
@@ -755,7 +774,10 @@ internal sealed partial class Inference(ITypeSource source)
         // What is taken from a union that the program declared is still the program's, unless a predicate chose it,
         // which may have left only one of the choices.
         return new(type_, from?.Why ?? $"{name} gives {Unify.Show(type_)}", from?.At ?? default)
-            { OwnChoices = from is { OwnChoices: true, Type: UnionType } && !parameters.Any(TakesPredicate) };
+        {
+            OwnChoices = from is { OwnChoices: true, Type: UnionType } && !parameters.Any(TakesPredicate),
+            Branched = from?.Branched == true
+        };
     }
 
     private static Inferred? OriginIn(TypeExpr type, Bindings bindings) => type switch
@@ -877,15 +899,29 @@ internal sealed partial class Inference(ITypeSource source)
     private bool ReportGiven(string caller, string called, SExprBase site, TypeExpr type, TypeExpr given, Inferred? origin, SourcePosition at,
         bool items)
     {
-        if (Unify.HasVariables(type) || Raises(site, ImplicitConversion.Arriving(given, type), type) is not { } raised) return true;
+        if (Unify.HasVariables(type)
+            || Raises(site, ImplicitConversion.Arriving(given, type), type, declared: origin?.Stated == true) is not { } raised)
+            return true;
         Report(
             $"{caller}: {called} takes {Article(Unify.Show(type))}, but is given {Article(Unify.Show(given))}",
             at, items ? "this is called with each item" : $"this is called with {Article(Unify.Show(given))}",
             new Inferred(given, origin?.Why, origin?.At ?? default),
             items
                 ? $"Give {caller} items of {Unify.Show(type)}, or a function that takes {Article(Unify.Show(given))}."
-                : $"Give {caller} a function that takes {Article(Unify.Show(given))}.", raised);
+                : $"Give {caller} a function that takes {Article(Unify.Show(given))}.", raised,
+            $"`{caller}` gives {Article(Unify.Show(given))} to a function that takes {Article(Unify.Show(type))}");
         return false;
+    }
+
+    // sort-by's signature says nothing of what its key is given, which is each item.
+    private void JudgeKey(SExprBase key, SExprBase collection, List call)
+    {
+        if (TypeOf(collection) is not { } whole || ItemsOf(whole.Type, "Seq") is not { } item) return;
+        if (key is List { Count: >= 3, First: Symbol { Name: "fn" or "lambda" } } lambda)
+            TakesWhatIsGiven("sort-by", lambda, [item], whole, true);
+        else if (key is Symbol name && source.CalleeOf(name) is Callable.Program
+            && ParameterAt(TakenBy(name), 0) is { } taken)
+            ReportGiven("sort-by", name.Name, name, taken.Type, item, whole, PositionOf(name, call), true);
     }
 
     private Inferred? ResultOfNamed(string caller, Symbol name, Callable callee, List<TypeExpr> given, Inferred? origin, List call,
@@ -909,7 +945,8 @@ internal sealed partial class Inference(ITypeSource source)
         {
             var parameter = i < parameters.Count && !parameters[i].IsRest ? parameters[i] : parameters.LastOrDefault(p => p.IsRest);
             if (parameter?.Type is not { } type) continue;
-            var from = new Inferred(given[i], origin?.Why, origin?.At ?? default);
+            var from = new Inferred(given[i], origin?.Why, origin?.At ?? default) 
+                { OwnChoices = origin?.OwnChoices == true, Branched = origin?.Branched == true };
             if (callee is Callable.Program)
                 ReportGiven(caller, name.Name, name, type, given[i], origin, PositionOf(name, call), items);
             bindings.Match(type, given[i], from);
@@ -931,7 +968,7 @@ internal sealed partial class Inference(ITypeSource source)
         {
             if (shape.Entries.FirstOrDefault(e => e.Key == key.Name) is not { } entry) return null;
             var left = entry.Optional && !HoldsNil(entry.Type);
-            var field = new Inferred(Read(left ? TypeSubstitution.Union(entry.Type, TypeExpr.Nil) : entry.Type), target.Why, target.At) { OwnChoices = target.OwnChoices };
+            var field = new Inferred(Read(left ? TypeSubstitution.Union(entry.Type, TypeExpr.Nil) : entry.Type), target.Why, target.At) { OwnChoices = target.OwnChoices, Branched = target.Branched };
             // Where nil comes only of a target that a lookup gave, it is that lookup's.
             return absent && target.Lookup && !left && !HoldsNil(entry.Type) ? LookedUpNil(field) : field;
         }

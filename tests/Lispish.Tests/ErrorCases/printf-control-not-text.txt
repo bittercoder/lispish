@@ -1,0 +1,15 @@
+error: Bad argument
+  ┌─ printf-control-not-text.lsp:1:9
+  │
+1 │ (printf 42 "a")
+  │         ^^ this is an Integer
+
+The printf function expects this argument to be:
+
+    a string
+
+But this argument has this value:
+
+    42
+
+Write the text to format first, as in (printf "~a items" count).

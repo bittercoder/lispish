@@ -450,6 +450,7 @@ public sealed partial class Completer(Evaluator evaluator)
 
     private static string FirstLineOf(string text, Node form)
     {
+        if (TextDefinition.Header(text, form) is { } header) return header;
         var line = text[form.Start..Math.Min(form.End, text.Length)];
         var newline = line.IndexOf('\n');
         return (newline < 0 ? line : line[..newline]).TrimEnd();
@@ -521,13 +522,31 @@ public sealed partial class Completer(Evaluator evaluator)
         var start = SourceReaders.Of(text).NameStart(cursor);
         foreach (var local in NearestLocals(text, cursor, start))
         {
-            if (local.Name != name) continue;
-            var from = written.LastIndexOf('\n', local.At.Start) + 1;
-            var end = written.IndexOf('\n', local.At.Start);
-            return new(null, "local", $"A {local.Detail}.", written[from..(end < 0 ? written.Length : end)].Trim()) { Line = LineOf(written, local.At.Start) };
+            if (local.Name == name) return Described(local.Detail, written, local.At.Start);
         }
 
         return null;
+    }
+
+    // What is said of a local, of which the line that binds it is the example.
+    private static NameHelp Described(string binding, string text, int declaration)
+    {
+        var from = text.LastIndexOf('\n', declaration) + 1;
+        var end = text.IndexOf('\n', declaration);
+        return new(null, "local", $"A {binding}.", text[from..(end < 0 ? text.Length : end)].Trim()) { Line = LineOf(text, declaration) };
+    }
+
+    // The local declared at an offset, unless it is a definition, which is described as others are. The bindings are asked
+    // for from the end of each form around the declaration, innermost first, as a name is only in scope after it.
+    internal NameHelp? LocalDeclaredAt(string text, int declaration)
+    {
+        var syntax = Syntax.Of(text);
+        var binding = CompletionScope.Around(syntax, declaration).AsEnumerable().Reverse()
+            .SelectMany(form => CompletionScope.Locals(text, syntax, form.End - 1, -1, Forms))
+            .Where(local => local.At.Start == declaration)
+            .Select(local => local.Detail)
+            .FirstOrDefault();
+        return binding is null or CompletionScope.DefinedAround ? null : Described(binding, text, declaration);
     }
 
     // One binding for each name: the one that the cursor sees.

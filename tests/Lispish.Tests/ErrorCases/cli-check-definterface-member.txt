@@ -1,0 +1,8 @@
+error: Unknown member
+  ┌─ main.lsp:1:22
+  │
+1 │ (definterface IShape (area))
+  │                      ^^^^^^ definterface has no area member here
+
+A member here starts with :meta, :extends, property, event or static.
+Checked 1 file: 1 error.

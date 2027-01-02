@@ -79,6 +79,65 @@ public class TypeSignatureHelpTests
         Assert.StartsWith(doc, help?.Doc);
     }
 
+    // A bare type that can take bounds says how they are written.
+    [Theory]
+    [InlineData("(defn f [(x :type Integer|)] x)", "Integer", "(Integer [:min n] [:max n])")]
+    [InlineData("(defn f [(x :type String|", "String", "(String [:min-length n] [:max-length n] [:matches pattern])")]
+    [InlineData("(defrecord Integer [x])\n(defn f [(x :type Integer|)] x)", "Integer", "(defrecord Integer [x])")]
+    public void A_bare_type_has_the_signature_of_its_bracketed_form(string source, string name, string? signature)
+    {
+        using var evaluator = new Evaluator();
+        var cursor = source.IndexOf('|');
+
+        var help = new Completer(evaluator).Help(name, source.Remove(cursor, 1), cursor);
+
+        Assert.Equal(signature, help?.Signature);
+    }
+
+    [Theory]
+    [InlineData("(defn f [(x :type (Integer :min |", ":min")]
+    [InlineData("(defn f [(x :type (Integer :min |))] x)", ":min")]
+    [InlineData("(defn f [(x :type (String :min-length 1 :max-length 2|))] x)", ":max-length")]
+    public void A_constraint_has_its_card_while_its_value_is_written(string source, string name)
+    {
+        using var evaluator = new Evaluator();
+        var cursor = source.IndexOf('|');
+
+        var help = new Completer(evaluator).Help(name, source.Remove(cursor, 1), cursor);
+
+        Assert.Equal("constraint", help?.Kind);
+    }
+
+    [Theory]
+    [InlineData("(defn f [(x :type (one-of :min |))] x)")]
+    [InlineData("(defn f [(x :type (suggest :min |))] x)")]
+    [InlineData("(defn f [(r :type {:min| Integer})] r)")]
+    [InlineData("(deftype R {:min Integer})\n(defn f [(r :type (Pick R :min|))] r)")]
+    public void A_value_of_a_set_is_no_constraint(string source)
+    {
+        using var evaluator = new Evaluator();
+        var cursor = source.IndexOf('|');
+
+        var help = new Completer(evaluator).Help(":min", source.Remove(cursor, 1), cursor);
+
+        Assert.NotEqual("constraint", help?.Kind);
+    }
+
+    [Theory]
+    [InlineData("(defn f [(n :type Integer)] n)", "(defn f [(n :type Integer)]")]
+    [InlineData("(defn f [x] :returns Integer x)", "(defn f [x] :returns Integer")]
+    [InlineData("(defn f\n  \"Doc.\"\n  [x & more]\n  x)", "(defn f [x & more]")]
+    [InlineData("(defn f<A> [(x :type A)] :returns A x)", "(defn f<A> [(x :type A)] :returns A")]
+    [InlineData("(defn f [x\n  (+ x 1)", "(defn f [x")]
+    public void A_function_of_the_programs_own_is_shown_by_its_header(string definition, string header)
+    {
+        using var evaluator = new Evaluator();
+
+        var help = new Completer(evaluator).Help("f", definition);
+
+        Assert.Equal(header, help?.Signature);
+    }
+
     [Theory]
     [InlineData("(chan 1 :drop |")]
     [InlineData("(defn f [host &key port secure] host)\n(f \"a\" :port 1 :|")]
