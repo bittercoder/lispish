@@ -21,7 +21,7 @@
   (check-arg coll (%seqable? coll) "a collection" :hint (%collection-hint coll))
   (let [items (%assume (or Seq nil) (cached-seq coll))]
     (cond (empty? items) nil
-          (vector? items) (%at items (- (count items) 1) nil)
+          (vector? items) (%at items (- (%assume Integer (count items)) 1) nil)
           (empty? (rest items)) (first items)
           :else (%last (rest items)))))
 
@@ -133,10 +133,11 @@
 
 ; Lispish's own collections are counted where they are, as a .NET method is given a copy of one.
 (defmethod count [x]
-  (let [size (%size x)]
-    (if (equals size nil)
-        (check-on-error x (some? (as System.Collections.IEnumerable x)) "a collection" (System.Linq.Enumerable:Count x))
-        (%assume Integer size))))
+  (%assume Integer
+           (let [size (%size x)]
+             (if (equals size nil)
+                 (check-on-error x (some? (as System.Collections.IEnumerable x)) "a collection" (System.Linq.Enumerable:Count x))
+                 size))))
 
 (defmethod count [(x nil)] 0)
 

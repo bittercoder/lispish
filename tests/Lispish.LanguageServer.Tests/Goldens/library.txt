@@ -223,11 +223,11 @@ strict 87:7-87:18 hint strict: stop-server returns (List Keyword), as worked out
 strict 148:7-148:11 hint strict: tell returns Keyword, as worked out | Write it, so that it is checked and stays so.
 == src/Lispish/lib/core/sequences.lsp
 strict 5:7-5:23 hint strict: %collection-hint returns (or String nil), as worked out | Write it, so that it is checked and stays so.
-strict 211:7-211:13 hint strict: remove returns (LazySeq Any), as worked out | Write it, so that it is checked and stays so.
-strict 246:7-246:19 hint strict: %mapcat-part returns (or Seq nil), as worked out | Write it, so that it is checked and stays so.
-strict 304:7-304:20 hint strict: %pattern-rest returns (or (LazySeq Any) nil), as worked out | Write it, so that it is checked and stays so.
-strict 309:7-309:23 hint strict: %pattern-options returns (or (Map Any Any) Map), as worked out | Write it, so that it is checked and stays so.
-strict 325:7-325:25 hint strict: %pattern-field-key returns (or Nothing nil), as worked out | Write it, so that it is checked and stays so.
+strict 217:7-217:13 hint strict: remove returns (LazySeq Any), as worked out | Write it, so that it is checked and stays so.
+strict 252:7-252:19 hint strict: %mapcat-part returns (or Seq nil), as worked out | Write it, so that it is checked and stays so.
+strict 310:7-310:20 hint strict: %pattern-rest returns (or (LazySeq Any) nil), as worked out | Write it, so that it is checked and stays so.
+strict 315:7-315:23 hint strict: %pattern-options returns (or (Map Any Any) Map), as worked out | Write it, so that it is checked and stays so.
+strict 331:7-331:25 hint strict: %pattern-field-key returns (or Nothing nil), as worked out | Write it, so that it is checked and stays so.
 == src/Lispish/lib/core/servers.lsp
 strict 106:7-106:22 hint strict: %server-article returns String, as worked out | Write it, so that it is checked and stays so.
 strict 110:7-110:20 hint strict: %server-shape returns String, as worked out | Write it, so that it is checked and stays so.

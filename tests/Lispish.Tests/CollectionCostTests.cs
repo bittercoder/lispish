@@ -1,3 +1,5 @@
+using Lispish.LanguageServer;
+
 namespace Lispish.Tests;
 
 /// <summary>What reading a collection allocates does not grow with its size.</summary>
@@ -66,4 +68,15 @@ public class CollectionCostTests
         using var evaluator = new Evaluator();
         Assert.Same(evaluator.EvalAll(code), evaluator.EvalAll(code));
     }
+
+    [Fact]
+    public void ACountIsStillAnIntegerInStrictMode()
+    {
+        Assert.Empty(Errors("(defn f [(v :type (Vector Integer)) (x :type (List Integer))] :returns Integer (+ (count v) (count x)))"));
+        Assert.Single(Errors("(defn f [(v :type (Vector Integer))] :returns String (count v))"));
+    }
+
+    private static List<Finding> Errors(string source) =>
+        [.. Server.ForCheck(() => new Evaluator()).CheckText("file:///check.lsp", "(language :types :strict)\n" + source)
+            .Where(f => f.Severity == 1)];
 }
