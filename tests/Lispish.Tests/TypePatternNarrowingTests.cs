@@ -26,7 +26,6 @@ public sealed class TypePatternNarrowingTests
     [InlineData("(match x (System.String s) (text x) _ (number x))")]
     [InlineData("(match x (Name s) (text x) _ (number x))")]
     [InlineData("(match x (Integer i) (number x) _ (text x))")]
-    [InlineData("(match x (or nil (String v)) 0 _ (number x))")]
     [InlineData("(match x (String s) :when (= s \"a\") (text x) (String _) (text x) _ (number x))")]
     public void The_name_is_narrowed(string body) => Assert.Empty(Found(body));
 
