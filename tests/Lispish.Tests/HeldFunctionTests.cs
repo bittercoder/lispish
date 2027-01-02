@@ -112,4 +112,48 @@ public sealed class HeldFunctionTests
     [Fact]
     public void A_held_function_keeps_what_is_said_of_it() => Assert.Equal("\"1\"", Run(
         "(defn old (:meta (since \"1\")) [x] x)\n(def (f :type (fn [Integer] Integer)) old)\n(:version (meta-of f since))"));
+    private const string Inside = """
+        (defunion Box<T> (Box (item :type T)))
+        (defn in-vector [(gs :type (Vector (fn [Integer] Integer)))] :returns Any ((nth gs 0) 1))
+        (defn in-seq [(gs :type (Seq (fn [Integer] Integer)))] :returns Any ((first (rest gs)) 1))
+        (defn in-box [(x :type (Box (fn [Integer] Integer)))] :returns Any ((:item x) 1))
+        (defn in-shape [(x :type {:f (fn [Integer] Integer)})] :returns Any ((:f x) 1))
+        (defn in-tuple [(x :type (Tuple (fn [Integer] Integer) Integer))] :returns Any ((nth x 0) 1))
+        (defn in-map [(x :type (Map Keyword (fn [Integer] Integer)))] :returns Any ((:a x) 1))
+        (defn in-atom [(x :type (Atom (fn [Integer] Integer)))] :returns Any (@x 1))
+        (defn in-nested [(x :type (Atom (Vector (fn [Integer] Integer))))] :returns Any ((nth @x 0) 1))
+        (defrecord holder [(all :type (Vector (fn [Integer] Integer)))])
+
+        """;
+
+    [Theory]
+    [InlineData("(in-vector [name-of])", "an item of gs")]
+    [InlineData("(in-seq [inc name-of])", "an item of gs")]
+    [InlineData("(in-seq (list inc name-of))", "an item of gs")]
+    [InlineData("(in-seq (cons inc (list name-of)))", "an item of gs")]
+    [InlineData("(in-seq (map identity [inc name-of]))", "an item of gs")]
+    [InlineData("(in-box (Box name-of))", ":item of x")]
+    [InlineData("(in-shape {:f name-of})", ":f of x")]
+    [InlineData("(in-tuple [name-of 1])", "item 1 of x")]
+    [InlineData("(in-map {:a name-of})", "a value of x")]
+    [InlineData("(in-atom (atom name-of))", "the value of x")]
+    [InlineData("(in-nested (atom [name-of]))", "an item of x")]
+    [InlineData("((nth (:all (holder [name-of])) 0) 1)", "an item of all")]
+    [InlineData("((nth (expect (Vector (fn [Integer] Integer)) [name-of]) 0) 1)", "an item of the value")]
+    public void A_function_inside_a_value_is_held(string call, string held) =>
+        Assert.Contains($"{held} must give an Integer, but name-of gave", Fails(Inside + call));
+
+    [Theory]
+    [InlineData("(in-vector [inc])", "2")]
+    // The copy holds functions that are equal to what it was given.
+    [InlineData("(def all [inc])\n(= all (expect (Vector (fn [Integer] Integer)) all))", "true")]
+    // A lookup is not made into a function there, as it would no longer be equal.
+    [InlineData("(def all [:a])\n(= all (expect (Vector (fn [Any] Integer)) all))", "true")]
+    // A choice that says nothing of a function wins.
+    [InlineData("(defn two [(g :type (or (Vector (fn [Integer] Integer)) (Vector Function)))] :returns Any ((nth g 0) 1))\n(two [name-of])", "\"a\"")]
+    // Passing on the rest of a sequence neither checks it again nor overflows.
+    [InlineData("(defn all-of [(gs :type (Seq (fn [Integer] Integer))) (n :type Integer)] :returns Integer (if (empty? gs) n (all-of (rest gs) ((first gs) n))))\n(all-of (reduce (fn [v _] (conj v inc)) [] (range 5000)) 0)", "5000")]
+    public void What_is_inside_a_value_keeps_what_it_was(string source, string result) =>
+        Assert.Equal(result, Run(Inside + source));
+
 }
