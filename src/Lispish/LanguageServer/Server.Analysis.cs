@@ -1113,6 +1113,43 @@ internal sealed partial class Server
 
 internal sealed partial class Server
 {
+    // After a value that is written out and converted on the way in, what it arrives as.
+    private static void AddConversionHints(string text, TextIndex index, List<Node> arguments, CallSignature signature,
+        int from, int to, JsonArray result)
+    {
+        var takers = signature.Parameters.Where(p => p.Kind == ParameterKind.Positional).ToList();
+        for (var i = 0; i < arguments.Count && i < takers.Count; i++)
+        {
+            var argument = arguments[i];
+            if (argument.Kind != NodeKind.Atom && argument.Kind != NodeKind.String || argument.Start < from || argument.Start > to
+                || takers[i].Type is not { } type || ConvertedTo(takers[i], type, text[argument.Start..argument.End]) is not { } arrives)
+                continue;
+            var (line, character) = index.PositionOf(argument.End);
+            result.Add(new JsonObject
+            {
+                ["position"] = Diagnostics.Position(line, character),
+                ["label"] = "\u2192 " + arrives,
+                ["tooltip"] = $"{text[argument.Start..argument.End]} is converted to {arrives} as it is passed.",
+                ["kind"] = 1,
+                ["paddingLeft"] = true
+            });
+        }
+    }
+
+    private static string? ConvertedTo(Parameter parameter, TypeExpr type, string written)
+    {
+        try
+        {
+            return parameter.Admission is { } admission && Parser.ParseAll(written) is [var value] && TypeSyntax.IsLiteral(value)
+                ? Evaluator.ConvertedTo(value, type, admission)
+                : null;
+        }
+        catch (Exception e) when (e is ParseException or EvalException)
+        {
+            return null;
+        }
+    }
+
     private JsonNode? InlayHints(JsonNode? parameters)
     {
         var text = TextOf(parameters);
@@ -1140,6 +1177,7 @@ internal sealed partial class Server
             // With several definitions, the one that takes this many arguments; a single one is hinted however many are given.
             var names = signatures.Count == 1 ? signatures[0] : signatures.FirstOrDefault(s => s.Accepts(arguments.Count));
             if (names is null) continue;
+            AddConversionHints(text, index, arguments, names, from, to, result);
             var words = names.Words;
             for (var i = 0; i < arguments.Count && i < words.Count; i++)
             {

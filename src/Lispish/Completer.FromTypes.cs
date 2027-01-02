@@ -218,7 +218,9 @@ public sealed partial class Completer
             .Distinct().Where(n => n.StartsWith(text[start..cursor], StringComparison.OrdinalIgnoreCase)).ToList();
         if (names.Count == 0) return [];
         var types = TypesWritten(text, list, names);
-        return [.. names.Where((_, i) => types[i] is { } held && Fits(held, wanted))];
+        var converts = Signatures.Converts(text, cursor);
+        return [.. names.Where((_, i) => types[i] is { } held
+            && (Fits(held, wanted) || converts && Fits(ImplicitConversion.Arriving(held, wanted), wanted)))];
     }
 
     private static bool Fits(TypeExpr held, TypeExpr wanted)

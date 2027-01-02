@@ -128,7 +128,7 @@ public sealed partial class Evaluator
         {
             DeclaredPure = declaration?.Rest.Any(DeclaredRules.IsPure) == true,
             Rules = rules,
-            IsHelper = isHelper, IsVariadic = rest, OptionalCount = optional, KeyCount = keys, Defaults = defaults.DrainToImmutable(), Doc = OptionNotes.AddTo(doc, (shownParameters, written)),
+            IsHelper = isHelper, IsVariadic = rest, OptionalCount = optional, KeyCount = keys, Defaults = defaults.DrainToImmutable(), Doc = OptionNotes.AddTo(doc, (shownParameters, written), annotated),
             Types = declared is null ? null : new ParameterTypes(declared.DrainToImmutable(), env),
             Returns = returns,
             TypeVariables = typeVariables ?? []

@@ -244,6 +244,16 @@ public sealed partial class Evaluator
         return ImplicitConversion.Of(code, wanted);
     }
 
+    // The type that a literal arrives as, where it is converted and the parameter lets it; null otherwise.
+    internal static string? ConvertedTo(SExprBase code, TypeExpr type, Admission admission)
+    {
+        if (admission.Accepting(code) is not null)
+            return Admit.Accepts(code, type) ? null : type.ToString();
+        return admission.Converted && !Admit.Accepts(code, type) && Arrival(code, type) is { } arrived
+            ? TypeOf(arrived).ToSyntax()
+            : null;
+    }
+
     // What a literal is converted to, where the type takes the result; null where it does not.
     private static SExprBase? Arrival(SExprBase code, TypeExpr wanted)
     {

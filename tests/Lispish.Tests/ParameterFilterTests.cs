@@ -120,3 +120,29 @@ public class ParameterFilterTests
     public void Strict_mode_reports_what_is_refused(string code, string said) =>
         Assert.Contains(said, Assert.Single(Errors(Area + code)));
 }
+
+/// <summary>What an editor says of what a parameter converts from.</summary>
+public class ConversionHelpTests
+{
+    [Theory]
+    [InlineData("(w :type Double)", true)]
+    [InlineData("(w :type Double :strict true)", false)]
+    public void Completion_offers_a_name_that_would_be_converted(string parameter, bool offered)
+    {
+        var source = $"(def (tot-a :type String) \"\")\n(def (tot-b :type Integer) 3)\n(defn area [{parameter}] w)\n(area tot";
+        using var evaluator = new Evaluator();
+        var found = new Completer(evaluator).Complete(source, source.Length)!;
+        Assert.Equal(offered ? "tot-b" : "tot-a", found.Items[0]);
+    }
+
+    [Theory]
+    [InlineData("(w :type Double)", "w - Also takes an Integer or a Single, converted")]
+    [InlineData("(w :type Integer :accepts (:type String :converter (fn [s] (count s))))", "w - Also takes a String, converted")]
+    public void The_doc_says_what_a_parameter_converts_from(string parameter, string said)
+    {
+        var source = $"(defn f \"Does it.\" [{parameter}] w) (f";
+        using var evaluator = new Evaluator();
+        var shown = new Completer(evaluator).Documentation("f", source)!;
+        Assert.Contains(said, shown);
+    }
+}

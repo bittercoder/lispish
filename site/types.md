@@ -247,7 +247,11 @@ type, and isn't converted again.
 
 A converter can't print, change anything or read anything that can change. `lispish check` doesn't run it.
 
-`:strict`, `:filter`, `:rejects` and `:accepts` work on a record's field too. `lispish check` reports an argument that they refuse, where it can tell before the
+`:strict`, `:filter`, `:rejects` and `:accepts` work on a record's field too.
+
+The editor shows `→ Double` after a value that you write out and that is converted. Completion offers an `Integer` where a
+`Double` is wanted. The doc of a function with a docstring says what its `Double` and `Decimal` parameters, and those
+with `:accepts`, also take. `lispish check` reports an argument that they refuse, where it can tell before the
 program runs. A keyword that names an enum member counts as converted.
 
 A .NET type in a signature works the same way. It accepts a value of that type, or of a type that derives from it or
