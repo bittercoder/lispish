@@ -138,7 +138,7 @@ Here both return a `Boolean`:
 ```
 
 A function with type variables can be worked out too. `(defn pair<T> [(x :type T)] [x x])` returns a `(Vector T)`,
-so `(pair 1)` is a vector of integers.
+so `(pair 1)` is a vector of integers. A function that has type variables and is also recursive needs `:returns`.
 
 If Lispish can't work it out, that's an error. This happens with a function that returns an untyped parameter, and can
 happen with a function that does more with the result of calling itself. If a function can return anything, write

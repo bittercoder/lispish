@@ -95,4 +95,24 @@ public sealed class InferredResultTests
         Assert.Empty(Found(cycle));
         Assert.Equal("wrong-type", Assert.Single(Found(cycle + "(defn f [] :returns Boolean (a 1))")).Code);
     }
+
+    [Fact]
+    public void A_cycle_solved_within_another_leaves_its_calls_marked()
+    {
+        const string source = "(defn g [] :returns String (need (a 1)))\n"
+                              + "(defn a [(n :type Integer)] (if (= n 0) (c n) (a (- n 1))))\n"
+                              + "(defn c [(n :type Integer)] (if (= n 0) 0 (c (- n 1))))";
+        Assert.Equal("wrong-type", Assert.Single(Found(source)).Code);
+    }
+
+    [Fact]
+    public void An_async_function_given_to_map_has_its_parameters_judged() =>
+        Assert.Equal("wrong-type",
+            Assert.Single(Found("(defn-async later [(n :type Integer)] (+ n 1))\n(defn f [] (map later [\"a\"]))")).Code);
+
+    [Theory]
+    [InlineData("(need (first (filter string? v))))")]
+    [InlineData("(need (first (remove integer? v))))")]
+    public void An_item_that_a_predicate_chose_is_not_asked_about(string body) =>
+        Assert.DoesNotContain(Found(Items + body), f => f.Code == "other-case");
 }

@@ -103,8 +103,11 @@ internal sealed partial class Server
                 foreach (var (member, body) in bodies)
                 {
                     results[member] = null;
-                    recursing.UnionWith(CallsOf(body!, cycle));
                 }
+
+                // Another cycle may be solved while this one is, so only these calls are unmarked afterwards.
+                var marked = bodies.SelectMany(m => CallsOf(m.Body!, cycle)).ToList();
+                recursing.UnionWith(marked);
 
                 // Typed apart, as what these calls give here is not what they give anywhere else.
                 var joined = Inference.Assuming(() =>
@@ -118,7 +121,7 @@ internal sealed partial class Server
 
                     return all;
                 });
-                recursing.Clear();
+                recursing.ExceptWith(marked);
                 foreach (var (member, _) in bodies) results[member] = Given(member, joined);
             }
 

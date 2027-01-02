@@ -705,9 +705,10 @@ internal sealed partial class Inference(ITypeSource source)
         var type_ = bindings.Apply(result);
         if (type_.Equals(TypeExpr.Any)) return null;
         var from = OriginIn(result, bindings);
-        // What is taken from a union that the program declared is still the program's.
+        // What is taken from a union that the program declared is still the program's, unless a predicate chose it,
+        // which may have left only one of the choices.
         return new(type_, from?.Why ?? $"{name} gives {Unify.Show(type_)}", from?.At ?? default)
-            { OwnChoices = from is { OwnChoices: true, Type: UnionType } };
+            { OwnChoices = from is { OwnChoices: true, Type: UnionType } && !parameters.Any(TakesPredicate) };
     }
 
     private static Inferred? OriginIn(TypeExpr type, Bindings bindings) => type switch
@@ -717,6 +718,10 @@ internal sealed partial class Inference(ITypeSource source)
         UnionType u => u.Choices.Select(c => OriginIn(c, bindings)).FirstOrDefault(o => o is not null),
         _ => null
     };
+
+    // A function whose result says nothing of any type, as filter takes.
+    private static bool TakesPredicate(Wanted wanted) =>
+        wanted.Type is { } type && FunctionOf(type) is { } function && !Unify.HasVariables(function.Result);
 
     private static FunctionType? FunctionOf(TypeExpr type) => type switch
     {
@@ -845,11 +850,9 @@ internal sealed partial class Inference(ITypeSource source)
             Callable.Library { Signature: var signature } => ParametersOf(signature, given.Count),
             _ => null
         };
-        // What an async function gives to a call is a task, which is not said here.
-        if (callee is Callable.Program { Closure.IsAsync: true }) return null;
         var result = callee switch
         {
-            Callable.Program { Closure: var closure } => closure.Returns?.Type ?? source.ResultOf(name)?.Type,
+            Callable.Program { Closure: var closure } => closure.Returns?.Type ?? (closure.IsAsync ? null : source.ResultOf(name)?.Type),
             Callable.Library { Signature: var signature } => signature.Result,
             Callable.Constructor made => made.Record,
             _ => null
@@ -865,7 +868,8 @@ internal sealed partial class Inference(ITypeSource source)
             bindings.Match(type, given[i], from);
         }
 
-        if (result is null) return null;
+        // What an async function gives to a call is a task, which is not said here.
+        if (result is null || callee is Callable.Program { Closure.IsAsync: true }) return null;
         var gives = bindings.Apply(result);
         return gives.Equals(TypeExpr.Any) ? null : new(gives, $"{name.Name} returns {Unify.Show(gives)}");
     }
