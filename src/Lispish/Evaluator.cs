@@ -160,7 +160,7 @@ public sealed partial class Evaluator
         DefineBuiltin("byte", args => Convert(args, "byte", x =>
         {
             var n = Truncate(x);
-            return n >= 0 && n <= 255 ? new ByteValue((byte)n) : throw new EvalException($"byte: {n} is out of range (0-255)", default);
+            return n >= 0 && n <= 255 ? Numbers.Byte((byte)n) : throw new EvalException($"byte: {n} is out of range (0-255)", default);
         }), signature: ["x"], doc: "Converts a number to a byte, dropping any fraction. It fails outside 0 to 255.");
 
         DefineComparisons();

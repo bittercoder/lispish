@@ -14,14 +14,32 @@ public sealed partial class Evaluator : ISequenceProtocol
 
     private void DefineSequenceProtocol()
     {
-        _empty = DefineSequenceAccessor("empty?", "True if coll is nil or has no items. A type of your own is a sequence when it has this, first and rest.", sequence => Boolean(!sequence.TryUncons(out _, out _)));
+        // A map or set is asked itself, as reading it as a sequence copies every item.
+        _empty = DefineSequenceAccessor("empty?", "True if coll is nil or has no items. A type of your own is a sequence when it has this, first and rest.", sequence => Boolean(!sequence.TryUncons(out _, out _)),
+            unordered: value => value switch { MapValue map => Boolean(map.Count == 0), SetValue set => Boolean(set.Count == 0), _ => null });
         _first = DefineSequenceAccessor("first", "The first item of coll, or nil if there is none.", sequence =>
-            sequence.TryUncons(out var first, out _) ? first : NilValue.Instance);
+            sequence.TryUncons(out var first, out _) ? first : NilValue.Instance,
+            unordered: FirstUnordered);
         _rest = DefineSequenceAccessor("rest", "Everything but the first item of coll, which is () if there is none.", sequence =>
             sequence.TryUncons(out _, out var rest) ? (SExprBase)rest : List.Empty);
     }
 
-    private GenericFunction DefineSequenceAccessor(string name, string doc, Func<ISequence, SExprBase> body)
+    private static SExprBase? FirstUnordered(SExprBase value)
+    {
+        switch (value)
+        {
+            case MapValue map:
+                foreach (var entry in map.Items) return VectorValue.Of([entry.Key, entry.Value]);
+                return NilValue.Instance;
+            case SetValue set:
+                foreach (var item in set.Items) return item;
+                return NilValue.Instance;
+            default: return null;
+        }
+    }
+
+    private GenericFunction DefineSequenceAccessor(
+        string name, string doc, Func<ISequence, SExprBase> body, Func<SExprBase, SExprBase?>? unordered = null)
     {
         var generic = new GenericFunction(name, 1)
         {
@@ -30,7 +48,7 @@ public sealed partial class Evaluator : ISequenceProtocol
             ArityError = $"{name} takes exactly one argument",
             NoMethodError = args => NotAList(args[0], name, 0)
         };
-        var builtin = new BuiltinFunction(name, (args, _) => body(AsSequence(args[0], name, 0)));
+        var builtin = new BuiltinFunction(name, (args, _) => unordered?.Invoke(args[0]) ?? body(AsSequence(args[0], name, 0)));
         foreach (var type in BuiltInSequenceTypes) generic.Add(new Method([type], builtin, default));
         _core.Define(name, generic);
         return generic;
