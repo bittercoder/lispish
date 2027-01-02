@@ -55,6 +55,11 @@ The syntax change in 0.6 is an exception: the old forms were removed without bei
 So upgrade one minor version at a time. `lispish check` then shows each deprecated name you use, with its replacement,
 while your program still runs.
 
+## From 0.9
+
+A [queue](transaction-queues.md) from `lispish.stm` isn't a record in {{next}}. Code that reads `(:items queue)` or
+`(:limit queue)` stops working. Use the functions of `lispish.stm` to work with a queue.
+
 ## From 0.8
 
 [Strict mode](strict-mode.md) is on by default in 0.9.0. `lispish check` and your editor now report what they can't
