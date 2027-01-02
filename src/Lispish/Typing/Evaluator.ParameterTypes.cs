@@ -672,10 +672,17 @@ public sealed partial class Evaluator
         out SExprBase bound)
     {
         _justRefused = null;
-        var fits = Fits(value, declared.Type, scope, at);
+        // A type that a matches? found only asked, so it claims nothing.
+        var fits = Fits(value, declared.Type, scope, at)
+                   && (declared.Matched || Claim(value, declared.Type, declared, scope, at));
         bound = fits ? Checking(name, declared, Converted(value, declared.Type), scope, at) : value;
         return fits;
     }
+
+    // A write to something that keeps a type, which is admitted as an argument of a parameter is (ADR 0013).
+    private bool TryWrite(string name, TypeExpr type, SExprBase value, Environment scope, SourcePosition at,
+        out SExprBase held) =>
+        TryAdmit(name, new DeclaredParameter("item", type, type.ToString(), default), value, scope, at, out held);
 
     // The arguments that are given by their place, as they are to be bound, which is a copy where any is converted. Named
     // ones are checked as they are matched to their names.
@@ -802,6 +809,10 @@ public sealed partial class Evaluator
                 ? ($"{Inference.Article(actual)} of an earlier defrecord", expected)
                 : (Inference.Article(Qualified(made.Type)), Qualified(own));
         }
+        else if (KeptFor(given, declared.Type) is var (container, kept))
+        {
+            kind = $"{(container == "Atom" ? "an" : "a")} ({container} {kept.Type})";
+        }
         else if (given is LazySeq && AsksForList(declared.Type))
         {
             if (shown == "(...)") shown = "a lazy sequence, with no items made yet";
@@ -846,6 +857,32 @@ public sealed partial class Evaluator
 
     private static bool AsksForList(TypeExpr type) =>
         TypeSubstitution.WithoutNil(type) is NamedType { Name: "List" };
+
+    // The type that a container keeps, where one of its kind was asked for with another.
+    private static (string Container, KeptType Kept)? KeptFor(SExprBase given, TypeExpr asked) =>
+        TypeSubstitution.WithoutNil(asked) is not NamedType { Arguments.Count: > 0 } named ? null
+        : named.Name == "Atom" && given is AtomCell { Kept: { } atom } ? ("Atom", atom)
+        : named.Name == "TRef" && given is TRefCell cell && KeptOf(cell) is { } tref ? ("TRef", tref)
+        : null;
+
+    private static string? DictionaryAdvice(DeclaredParameter declared, SExprBase given)
+    {
+        if (TypeSubstitution.WithoutNil(declared.Type) is not NamedType { Name: DictionaryTypes.Name, Arguments: [var key, var value] }
+            || !DictionaryTypes.IsHeld(given, out var held))
+            return null;
+        if (held is not IKeptDictionary made)
+            return DictionaryTypes.Matches(held, key, value)
+                ? null
+                : "A dictionary that new or .NET made has the types that .NET gave it. "
+                  + $"Declare {declared.Name} with those, or make the dictionary with mutable-dict.";
+        if (made.Keeps is not { } keeps
+            || !(keeps.Key is { } keys && KeptType.Asks(key) && !keys.Is(key)
+                 || keeps.Value is { } values && KeptType.Asks(value) && !values.Is(value)))
+            return null;
+        var kept = $"({DictionaryTypes.Name} {keeps.Key?.Type ?? TypeExpr.Any} {keeps.Value?.Type ?? TypeExpr.Any})";
+        return "A dictionary keeps the types it was first declared with. "
+               + $"Declare {declared.Name} as {kept}, or pass another dictionary.";
+    }
 
     // A value of the right type that a constraint or a test refuses is not one of the wrong type.
     private static string TitleFor(TypeExpr type, SExprBase given) =>
@@ -916,6 +953,10 @@ public sealed partial class Evaluator
     private static string Advice(DeclaredParameter declared, SExprBase given) =>
         declared.BuiltIn
         ? BuiltInAdvice(declared)
+        : DictionaryAdvice(declared, given) is { } dictionary
+        ? dictionary
+        : KeptFor(given, declared.Type) is var (container, kept)
+        ? $"{(container == "Atom" ? "An atom" : "A tref")} keeps the type it was first declared with. Declare {declared.Name} as ({container} {kept.Type}), or pass another {(container == "Atom" ? "atom" : "tref")}."
         : given is LazySeq or VectorTail or ConsSequence
         && TypeSubstitution.WithoutNil(declared.Type) is NamedType { Name: "List" } list
         ? $"Declare {declared.Name} as {SeqInPlaceOf(declared.Type, list)}, which takes any sequence."

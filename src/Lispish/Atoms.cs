@@ -11,19 +11,75 @@ public sealed record AtomCell : AtomBase
 {
     internal override string KindName => "Atom";
 
-    private SExprBase _value;
+    // The value, or, once a type has been claimed, a Claimed that holds both, so that they change together.
+    private object _state;
 
-    public AtomCell(SExprBase value) => _value = value;
+    public AtomCell(SExprBase value) => _state = value;
+
+    private sealed record Claimed(SExprBase Value, KeptType Kept);
+
+    /// <summary>What the atom holds now, to pass to <see cref="Replace"/>.</summary>
+    internal object State => Volatile.Read(ref _state);
+
+    internal static SExprBase ValueIn(object state) => state is Claimed claimed ? claimed.Value : (SExprBase)state;
+
+    internal static KeptType? KeptIn(object state) => (state as Claimed)?.Kept;
+
+    internal KeptType? Kept => KeptIn(State);
+
+    // Puts the value in the atom if it is still as it was seen, keeping its type.
+    internal bool Replace(object seen, SExprBase value) => ReferenceEquals(
+        Interlocked.CompareExchange(ref _state, seen is Claimed claimed ? claimed with { Value = value } : value, seen), seen);
+
+    // Gives the atom the type, if it has none and what it holds is of it. True where it then keeps that type.
+    internal bool Claim(KeptType kept, Func<SExprBase, bool> admits)
+    {
+        while (true)
+        {
+            var state = State;
+            if (state is Claimed already) return already.Kept.Is(kept.Type);
+            if (!admits((SExprBase)state)) return false;
+            // A keyword held for an enum becomes its value, as it would on a write.
+            var held = Evaluator.AsHeld((SExprBase)state, kept);
+            if (ReferenceEquals(Interlocked.CompareExchange(ref _state, new Claimed(held, kept), state), state))
+                return true;
+        }
+    }
 
     internal Watching Watching { get; } = new();
 
-    public SExprBase Value => Volatile.Read(ref _value);
+    public SExprBase Value => ValueIn(State);
 
     /// <summary>Puts <paramref name="value"/> in the cell if it still holds <paramref name="expected"/> (the very object).</summary>
-    public bool CompareAndSet(SExprBase expected, SExprBase value) =>
-        ReferenceEquals(Interlocked.CompareExchange(ref _value, value, expected), expected);
+    /// <exception cref="InvalidOperationException">The value is not of the type that the atom keeps.</exception>
+    public bool CompareAndSet(SExprBase expected, SExprBase value)
+    {
+        while (true)
+        {
+            var state = State;
+            if (!ReferenceEquals(ValueIn(state), expected)) return false;
+            Require(KeptIn(state), value);
+            if (Replace(state, value)) return true;
+        }
+    }
 
-    public void Set(SExprBase value) => Volatile.Write(ref _value, value);
+    /// <summary>Puts <paramref name="value"/> in the cell.</summary>
+    /// <exception cref="InvalidOperationException">The value is not of the type that the atom keeps.</exception>
+    public void Set(SExprBase value)
+    {
+        while (true)
+        {
+            var state = State;
+            Require(KeptIn(state), value);
+            if (Replace(state, value)) return;
+        }
+    }
+
+    private static void Require(KeptType? kept, SExprBase value)
+    {
+        if (kept is not null && !Admit.Accepts(value, kept.Type))
+            throw new InvalidOperationException($"This atom holds {kept.Type}, but was given {value.ToSyntax()}");
+    }
 
     // A cell is the same as itself only: reading it twice may give different values.
     public bool Equals(AtomCell? other) => ReferenceEquals(this, other);
@@ -76,17 +132,25 @@ public sealed partial class Evaluator
             if (args.Count != 2) throw EvalException.Misused("reset! takes an atom or a tref, and a value");
             if (args[0] is TRefCell tref)
             {
-                ChangeInTransaction("reset!", tref, args[1], at);
-                return args[1];
+                return ChangeInTransaction("reset!", tref, args[1], 1, at);
             }
 
             var cell = Cell("reset!", args[0], 0);
             RefuseInTransaction("reset! of an atom", at);
-            Validate("reset!", cell.Watching, args[1], at);
-            var old = cell.Value;
-            while (!cell.CompareAndSet(old, args[1])) old = cell.Value;
-            Notify(cell, cell.Watching, old, args[1], at);
-            return args[1];
+            var state = cell.State;
+            var value = Written("reset!", "Atom", AtomCell.KeptIn(state), args[1], 1, at);
+            Validate("reset!", cell.Watching, value, at);
+            while (!cell.Replace(state, value))
+            {
+                // Claimed since the value was admitted.
+                var next = cell.State;
+                if (AtomCell.KeptIn(next) != AtomCell.KeptIn(state))
+                    value = Written("reset!", "Atom", AtomCell.KeptIn(next), args[1], 1, at);
+                state = next;
+            }
+
+            Notify(cell, cell.Watching, AtomCell.ValueIn(state), value, at);
+            return value;
         },
             signature: ["atom-or-tref", "value"], doc: "Puts the value in the atom or tref, and gives it. A tref can only be changed in dosync, and an atom only outside it.");
         DefineBuiltin("compare-and-set!", (args, at) =>
@@ -94,19 +158,27 @@ public sealed partial class Evaluator
             if (args.Count != 3) throw EvalException.Misused("compare-and-set! takes an atom or a tref, the value it should hold, and a new one");
             if (args[0] is TRefCell tref)
             {
-                if (!CurrentTransaction("compare-and-set!", at).Read(tref).Equals(args[1])) return Boolean(false);
-                ChangeInTransaction("compare-and-set!", tref, args[2], at);
+                var transaction = CurrentTransaction("compare-and-set!", at);
+                if (!transaction.Read(tref).Equals(AsHeld(args[1], transaction.KeptOf(tref)))) return Boolean(false);
+                ChangeInTransaction("compare-and-set!", tref, args[2], 2, at);
                 return Boolean(true);
             }
 
             var cell = Cell("compare-and-set!", args[0], 0);
             RefuseInTransaction("compare-and-set! of an atom", at);
             var current = cell.Value;
-            if (!current.Equals(args[1])) return Boolean(false);
-            Validate("compare-and-set!", cell.Watching, args[2], at);
-            if (!cell.CompareAndSet(current, args[2])) return Boolean(false);
-            Notify(cell, cell.Watching, current, args[2], at);
-            return Boolean(true);
+            if (!current.Equals(AsHeld(args[1], cell.Kept))) return Boolean(false);
+            while (true)
+            {
+                var state = cell.State;
+                if (!ReferenceEquals(AtomCell.ValueIn(state), current)) return Boolean(false);
+                var value = Written("compare-and-set!", "Atom", AtomCell.KeptIn(state), args[2], 2, at);
+                Validate("compare-and-set!", cell.Watching, value, at);
+                // Only a claim can stop this while the value stays, and then the new value is admitted again.
+                if (!cell.Replace(state, value)) continue;
+                Notify(cell, cell.Watching, current, value, at);
+                return Boolean(true);
+            }
         },
             signature: ["atom-or-tref", "expected", "value"], doc: "Puts the value in the atom or tref if it holds the expected one, and says whether it did.");
 
@@ -124,20 +196,20 @@ public sealed partial class Evaluator
             {
                 var seen = CurrentTransaction("swap!", at).Read(tref);
                 var changed = Invoke(args[1], [seen, .. args.Skip(2)], at);
-                ChangeInTransaction("swap!", tref, changed, at);
-                return changed;
+                return ChangeInTransaction("swap!", tref, changed, 1, at);
             }
 
             RefuseInTransaction("swap! of an atom", at);
             while (true)
             {
-                var old = cell!.Value;
+                var state = cell!.State;
+                var old = AtomCell.ValueIn(state);
                 var call = new SExprBase[args.Count - 1];
                 call[0] = old;
                 for (var i = 2; i < args.Count; i++) call[i - 1] = args[i];
-                var value = Invoke(args[1], call, at);
+                var value = Written("swap!", "Atom", AtomCell.KeptIn(state), Invoke(args[1], call, at), 1, at);
                 Validate("swap!", cell.Watching, value, at);
-                if (!cell.CompareAndSet(old, value)) continue;
+                if (!cell.Replace(state, value)) continue;
                 Notify(cell, cell.Watching, old, value, at);
                 return value;
             }
@@ -161,7 +233,7 @@ public sealed partial class Evaluator
             {
                 var changed = Invoke(function, [value, .. rest], at);
                 RequireTransactional("commute!", changed, at);
-                return changed;
+                return Written("commute!", "TRef", KeptOf(tref), changed, 1, at);
             });
             return NilValue.Instance;
         },

@@ -66,6 +66,13 @@ both 2:15-2:22 warning bad-form: this waits, and the function around it cannot |
 both 1:14-1:19 error wrong-type: this is a String | Pass a value of type Number in its place.
 == tests/Lispish.Tests/ErrorCases/async-unawaited-go.lsp
 both 1:22-1:23 error wrong-type: this is an Integer | Pass a value of type (or Seq nil) in its place.
+== tests/Lispish.Tests/ErrorCases/atom-kept-type.lsp
+strict 1:7-1:11 hint strict: bump returns Integer, as worked out | Write it, so that it is checked and stays so.
+strict 2:7-2:12 hint strict: total returns Number, as worked out | Write it, so that it is checked and stays so.
+== tests/Lispish.Tests/ErrorCases/atom-reset-wrong-type.lsp
+strict 1:7-1:11 hint strict: bump returns Integer, as worked out | Write it, so that it is checked and stays so.
+== tests/Lispish.Tests/ErrorCases/atom-swap-wrong-type.lsp
+strict 1:7-1:11 hint strict: bump returns Integer, as worked out | Write it, so that it is checked and stays so.
 == tests/Lispish.Tests/ErrorCases/atom-timeout.lsp
 both 1:8-1:9 error wrong-type: this is an Integer | Pass a value of type (or Atom TRef) in its place.
 == tests/Lispish.Tests/ErrorCases/atom-validator-not-function.lsp

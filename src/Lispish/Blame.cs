@@ -104,6 +104,10 @@ internal static class Blamed
         if (text.Length > MaxValue) return;
         switch (value)
         {
+            // Shown with what it holds, as println shows it, and not by the long name of its class.
+            case DotNetObject { Value: IKeptDictionary } held when held.CollectionText() is { } entries:
+                text.Append(entries);
+                break;
             case ISequence or RecordValue when nesting >= MaxNesting:
                 text.Append("...");
                 break;
@@ -198,6 +202,7 @@ internal static class Blamed
     internal static string ObjectTypeName(Type type)
     {
         if (typeof(Task).IsAssignableFrom(type)) return "Task";
+        type = DotNet.Unmarked(type);
         if (type.IsGenericType && type.GetGenericArguments()[0] == typeof(object))
         {
             if (type.GetGenericTypeDefinition() == typeof(Dictionary<,>)) return "MutableDictionary";

@@ -1188,7 +1188,8 @@ internal static class MessageCopy
     internal static bool IsCollection(object value) =>
         value.GetType() is { IsGenericType: true } type
         && type.GetGenericTypeDefinition() is var definition
-        && (definition == typeof(Dictionary<,>) || definition == typeof(HashSet<>));
+        && (definition == typeof(Dictionary<,>) || definition == typeof(MutableDictionary<,>)
+            || definition == typeof(HashSet<>));
 
     private static object? CopyOf(object? item, int depth) => item switch
     {
@@ -1215,6 +1216,8 @@ internal static class MessageCopy
         {
             var target = (System.Collections.IDictionary)copy;
             foreach (System.Collections.DictionaryEntry entry in dictionary) target[entry.Key] = CopyOf(entry.Value, depth);
+            // Filled first, as what it holds has already been admitted.
+            if (value is IKeptDictionary { Keeps: { } keeps }) ((IKeptDictionary)copy).Keep(null, keeps);
             return copy;
         }
 

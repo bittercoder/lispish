@@ -1,0 +1,19 @@
+error: Bad argument
+  ┌─ dictionary-put-wrong-key.lsp:2:62
+  │
+2 │ (defn add [(x :type MutableDictionary)] :returns Any (put! x :a 1))
+  │                                                              ^^ this is a Keyword
+
+The put! function expects this argument to be:
+
+    a key of type String
+
+But this argument has this value:
+
+    :a
+
+The dictionary was first declared with keys of type String, and keeps that type. Write a key of that type, or use another dictionary.
+
+Called from:
+
+    dictionary-put-wrong-key.lsp:5:1, calling add

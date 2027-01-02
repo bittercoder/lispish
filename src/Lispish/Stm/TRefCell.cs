@@ -20,6 +20,9 @@ public sealed record TRefCell : AtomBase
         public SExprBase Value { get; } = value;
         public long Version { get; } = version;
 
+        /// <summary>The type that the tref keeps, which every later state has too.</summary>
+        public KeptType? Kept { get; init; }
+
         /// <summary>What it replaced, if a snapshot transaction may still have to read that.</summary>
         public Versioned? Older { get; set; }
     }

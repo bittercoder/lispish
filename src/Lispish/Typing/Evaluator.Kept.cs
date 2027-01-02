@@ -1,0 +1,213 @@
+namespace Lispish;
+
+// The type that a container keeps, which is the one it was first declared with (ADR 0013). Scope is where its tests are
+// run, and At and Name say which declaration gave it.
+internal sealed record KeptType(TypeExpr Type, Environment Scope, string Name, SourcePosition At)
+{
+    // Any asks nothing, and a variable stands for whatever the container has.
+    public static bool Asks(TypeExpr declared) => !declared.Equals(TypeExpr.Any) && !Unify.HasVariables(declared);
+
+    // Types have to match exactly: a (Atom Integer) is not a (Atom Number).
+    public bool Is(TypeExpr asked) => QueueValue.Holds(Type, asked);
+
+    // What a write is admitted as, made the first time one is.
+    private DeclaredParameter? _declared;
+    public DeclaredParameter Declared => _declared ??= new("item", Type, Type.ToString(), At);
+}
+
+public sealed partial class Evaluator
+{
+    // Whether a value of the type may hold a container that the type says the contents of.
+    private static bool HoldsCell(TypeExpr type) => type switch
+    {
+        NamedType { Name: "Atom" or "TRef", Arguments.Count: > 0 } => true,
+        NamedType { Name: DictionaryTypes.Name, Arguments.Count: 2 } => true,
+        NamedType named => AnyHoldsCell(named.Arguments),
+        RunType declared => AnyHoldsCell(declared.Arguments),
+        UnionType union => AnyHoldsCell(union.Choices),
+        IntersectionType all => AnyHoldsCell(all.All),
+        TupleType tuple => AnyHoldsCell(tuple.Items),
+        ShapeType shape => AnyHoldsCell(shape),
+        BoundedType bounded => HoldsCell(bounded.Type),
+        WhereType where => HoldsCell(where.Type),
+        _ => false
+    };
+
+    private static bool AnyHoldsCell(IReadOnlyList<TypeExpr> types)
+    {
+        for (var i = 0; i < types.Count; i++)
+            if (HoldsCell(types[i]))
+                return true;
+        return false;
+    }
+
+    private static bool AnyHoldsCell(ShapeType shape)
+    {
+        for (var i = 0; i < shape.Entries.Count; i++)
+            if (HoldsCell(shape.Entries[i].Type))
+                return true;
+        return false;
+    }
+
+    // Gives each container in a value that has been admitted its type, if it has none yet. False where one keeps another
+    // type, as where one atom is in two places that are declared differently.
+    private bool Claim(SExprBase value, TypeExpr type, DeclaredParameter declared, Environment scope, SourcePosition at) =>
+        !HoldsCell(type) || ClaimWithin(value, type, declared, scope, at);
+
+    // Apart, as what the local function reads is allocated on entry to the method that declares it.
+    private bool ClaimWithin(SExprBase value, TypeExpr type, DeclaredParameter declared, Environment scope,
+        SourcePosition at)
+    {
+        bool Of(SExprBase held, TypeExpr asked) => Claim(held, asked, declared, scope, at);
+        switch (value, type)
+        {
+            case (AtomCell atom, NamedType { Name: "Atom", Arguments: [var item] }):
+                return ClaimAtom(atom, item, declared, scope, at) && Of(atom.Value, item);
+            case (TRefCell tref, NamedType { Name: "TRef", Arguments: [var item] }):
+                return ClaimTRef(tref, item, declared, scope, at)
+                       // Reading it makes a transaction depend on it, so only where there is more to claim inside.
+                       && (!HoldsCell(item) || Of(Transaction.Current?.Read(tref) ?? tref.Value, item));
+            case (DotNetObject { Value: IKeptDictionary dictionary },
+                NamedType { Name: DictionaryTypes.Name, Arguments: [var key, var of] }):
+                return ClaimDictionary(dictionary, key, of, declared, scope, at)
+                       && (!HoldsCell(key) && !HoldsCell(of)
+                           || DictionaryTypes.Entries(dictionary).All(e => Of(e.Key, key) && Of(e.Value, of)));
+            case (_, UnionType union):
+                // A choice that claims nothing is taken before one that does.
+                var chosen = union.Choices.FirstOrDefault(c => !HoldsCell(c) && Fits(value, c, scope, at))
+                             ?? union.Choices.FirstOrDefault(c => Fits(value, c, scope, at));
+                return chosen is null || Of(value, chosen);
+            case (_, IntersectionType all):
+                return all.All.All(t => Of(value, t));
+            case (_, BoundedType bounded):
+                return Of(value, bounded.Type);
+            case (_, WhereType where):
+                return Of(value, where.Type);
+            case (MapValue map, ShapeType shape):
+                return shape.Entries.All(e =>
+                    !map.Items.TryGetValue(new KeywordValue(e.Key), out var held) || Of(held, e.Type));
+            case (MapValue map, NamedType { Arguments: [var key, var of] }):
+                return map.Items.All(e => Of(e.Key, key) && Of(e.Value, of));
+            case (VectorValue vector, TupleType tuple):
+                return vector.Items.Zip(tuple.Items).All(p => Of(p.First, p.Second));
+            case (RecordValue { Type.Sum: not null } record, _) when TypeArguments.Applied(type) is (_, { Count: > 0 } arguments):
+                return TypeArguments.Plan(record.Type, arguments).All(f => Of(record.Values[f.Index], f.Type));
+            case (VectorValue vector, NamedType { Arguments: [var item] }):
+                return vector.Items.All(held => Of(held, item));
+            case (SetValue set, NamedType { Arguments: [var item] }):
+                return set.Items.All(held => Of(held, item));
+            case (DotNetObject, NamedType { Name: "Array" or "Seq", Arguments: [var item] }) when TypeRules.Items(value) is { } items:
+                return items.All(held => Of(held, item));
+            case (ISequence sequence, NamedType { Arguments: [var item] }):
+                // What is yet to be made is claimed as it is checked.
+                while (sequence is ConsSequence cons)
+                {
+                    if (!Of(cons.Head, item)) return false;
+                    sequence = cons.Tail;
+                }
+
+                return sequence switch
+                {
+                    List list => list.All(held => Of(held, item)),
+                    VectorValue rest => rest.Items.All(held => Of(held, item)),
+                    VectorTail tail => tail.Items.Skip(tail.Start).All(held => Of(held, item)),
+                    _ => true
+                };
+            default:
+                return true;
+        }
+    }
+
+    // Asked first in each, so that a container that has its type costs nothing more.
+    private bool ClaimAtom(AtomCell atom, TypeExpr item, DeclaredParameter declared, Environment scope, SourcePosition at) =>
+        !KeptType.Asks(item) || (atom.Kept?.Is(item) ?? false) || ClaimNew(atom, item, declared, scope, at);
+
+    private bool ClaimTRef(TRefCell tref, TypeExpr item, DeclaredParameter declared, Environment scope, SourcePosition at) =>
+        !KeptType.Asks(item) || (KeptOf(tref)?.Is(item) ?? false) || ClaimNew(tref, item, declared, scope, at);
+
+    private bool ClaimDictionary(IKeptDictionary dictionary, TypeExpr key, TypeExpr value, DeclaredParameter declared,
+        Environment scope, SourcePosition at)
+    {
+        while (true)
+        {
+            var seen = dictionary.Keeps;
+            var (keys, values) = (seen?.Key, seen?.Value);
+            if (KeptType.Asks(key) && keys is not null && !keys.Is(key)
+                || KeptType.Asks(value) && values is not null && !values.Is(value))
+                return false;
+            var newKey = keys is null && KeptType.Asks(key);
+            var newValue = values is null && KeptType.Asks(value);
+            if (!newKey && !newValue) return true;
+            if (!AllEntriesFit(dictionary, newKey ? key : null, newValue ? value : null, scope, at)) return false;
+
+            var keeps = new DictionaryKeeps(
+                newKey ? Keeping(key, declared, scope) : keys,
+                newValue ? Keeping(value, declared, scope) : values,
+                (kept, given, operation, argument, isKey) => TryAdmit(operation, kept.Declared, given, kept.Scope, default,
+                    out var held)
+                    ? held
+                    : throw WrongWrite(operation, DictionaryTypes.Name, kept, given, argument, isKey ? "key" : "value"),
+                (kept, given) => TryAdmit("put!", kept.Declared, given, kept.Scope, default, out _));
+            if (!dictionary.Keep(seen, keeps)) continue;
+            dictionary.HoldAsWritten();
+            return true;
+        }
+    }
+
+    private bool AllEntriesFit(IKeptDictionary dictionary, TypeExpr? key, TypeExpr? value, Environment scope,
+        SourcePosition at) =>
+        DictionaryTypes.Entries(dictionary).All(e => (key is null || Fits(e.Key, key, scope, at))
+                                                     && (value is null || Fits(e.Value, value, scope, at)));
+
+    // The scope is kept only for a test, as it holds on to all that is bound where the type is declared.
+    private KeptType Keeping(TypeExpr type, DeclaredParameter declared, Environment scope) =>
+        new(type, RunsNoTest(NilValue.Instance, type) ? _global : scope, declared.Name, declared.At);
+
+    // Apart, as what the test reads is allocated on entry to the method that declares it.
+    private bool ClaimNew(SExprBase cell, TypeExpr item, DeclaredParameter declared, Environment scope, SourcePosition at)
+    {
+        var kept = Keeping(item, declared, scope);
+        bool Admits(SExprBase held) => Fits(held, item, scope, at);
+        return cell switch
+        {
+            AtomCell atom => atom.Claim(kept, Admits),
+            TRefCell tref when Transaction.Current is { } transaction => transaction.Claim(tref, kept, Admits),
+            TRefCell tref => Transaction.ClaimNow(tref, kept, Admits),
+            _ => true
+        };
+    }
+
+    internal static KeptType? KeptOf(TRefCell cell) =>
+        Transaction.Current is { } transaction ? transaction.KeptOf(cell) : Transaction.Settled(cell).Kept;
+
+    // A value written to an atom or a tref, as it is to hold it. Argument is the one of the call that the value comes from.
+    private SExprBase Written(string name, string container, KeptType? kept, SExprBase value, int argument,
+        SourcePosition at)
+    {
+        if (kept is null) return value;
+        if (TryAdmit(name, kept.Declared, value, kept.Scope, at, out var held)) return held;
+        throw WrongWrite(name, container, kept, value, argument);
+    }
+
+    // A value as a container of the type would hold it, such as the enum value that a keyword stands for.
+    internal static SExprBase AsHeld(SExprBase value, KeptType? kept) =>
+        kept is null ? value : Converted(value, kept.Type);
+
+    private static EvalException WrongWrite(string name, string container, KeptType kept, SExprBase given, int argument,
+        string? part = null)
+    {
+        var it = container == "Atom" ? "atom" : container == "TRef" ? "tref" : "dictionary";
+        var (shown, kind, expected, _) = Said(kept.Declared, given);
+        var holds = part is null ? $"holds {kept.Type}" : $"has {part}s of type {kept.Type}";
+        return EvalException.Blaming($"{name}: this {it} {holds}, but was given {shown}, {kind}",
+            new Blame(argument, name, expected, given)
+            {
+                Fault = (TitleFor(kept.Type, given), $"this gives {kind}"),
+                Wanted = (part is null ? $"{name} expects the {it}'s new value to be:" : $"{name} expects the {part} to be:",
+                    WithDefinition(kept.Type, expected), shown),
+                Hint = (part is null ? $"The {it} was first declared ({container} {kept.Type}), and keeps that type. "
+                        : $"The dictionary was first declared with {part}s of type {kept.Type}, and keeps that type. ")
+                    + $"Write a {part ?? "value"} of that type, or use another {it}."
+            });
+    }
+}

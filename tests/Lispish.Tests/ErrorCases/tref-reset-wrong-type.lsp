@@ -1,0 +1,5 @@
+(defn add [(a :type (TRef Integer))] :returns Any (dosync (swap! a inc)))
+(defn clear [(a :type TRef)] :returns Any (dosync (reset! a "none")))
+(def stock (tref 0))
+(add stock)
+(clear stock)

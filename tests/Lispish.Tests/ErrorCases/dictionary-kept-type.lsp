@@ -1,0 +1,5 @@
+(defn add [(d :type (MutableDictionary String Integer))] :returns Any (put! d "a" 1))
+(defn total [(d :type (MutableDictionary String Number))] :returns Any d)
+(def visits (mutable-dict))
+(add visits)
+(total visits)

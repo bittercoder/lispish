@@ -1,0 +1,12 @@
+error: Wrong type
+  ┌─ cli-check-strict-atom-two-types.lsp:6:10
+  │
+5 │ (ints hits)
+  │       ---- it is passed here first
+6 │ (numbers hits)
+  │          ^^^^ this is also passed as (Atom Integer)
+
+numbers: a must be (Atom Number), but hits is also passed as (Atom Integer)
+
+hits keeps the first type that it is declared with. Declare the same type in both places, or pass another one here.
+Checked 1 file: 1 error.

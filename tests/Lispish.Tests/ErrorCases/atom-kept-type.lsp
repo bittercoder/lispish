@@ -1,0 +1,5 @@
+(defn bump [(a :type (Atom Integer))] (swap! a inc))
+(defn total [(a :type (Atom Number))] @a)
+(def hits (atom 0))
+(bump hits)
+(total hits)

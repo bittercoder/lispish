@@ -1,0 +1,18 @@
+error: Wrong type
+  ┌─ atom-kept-type.lsp:5:8
+  │
+2 │ (defn total [(a :type (Atom Number))] @a)
+  │                       ------------- a is declared here
+  ⋮
+5 │ (total hits)
+  │        ^^^^ this is an (Atom Integer)
+
+total expects a to be:
+
+    (Atom Number)
+
+But it was given:
+
+    #<atom 1>
+
+An atom keeps the type it was first declared with. Declare a as (Atom Integer), or pass another atom.

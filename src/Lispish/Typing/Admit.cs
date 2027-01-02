@@ -141,9 +141,8 @@ internal static partial class Admit
         "Map" => value is MapValue map && (type.Arguments is not [var key, var held]
             || AcceptsMap(map, type, key, held, passes)),
         "Function" => Evaluator.IsCallable(value),
-        "Atom" => value is AtomCell atom && (type.Arguments is not [var item] || Accepts(atom.Value, item, passes)),
-        "TRef" => value is TRefCell tref && (type.Arguments is not [var item]
-            || Accepts(Transaction.Current?.Read(tref) ?? tref.Value, item, passes)),
+        "Atom" => value is AtomCell atom && (type.Arguments is not [var item] || AcceptsCell(atom, item, passes)),
+        "TRef" => value is TRefCell tref && (type.Arguments is not [var item] || AcceptsCell(tref, item, passes)),
         "Pid" => value is PidValue pid && (type.Arguments is not [ServerType server]
             || pid.Server is { } runs && server.Definition.IsSame(runs)),
         QueueValue.TypeName => value is QueueValue queue
@@ -163,6 +162,15 @@ internal static partial class Admit
         _ => AcceptsFound(value, type.Name)
     };
 
+    // An atom that keeps a type is judged by that type, and one that keeps none by what it holds now.
+    private static bool AcceptsCell(AtomCell atom, TypeExpr item, Func<SExprBase, SExprBase, bool>? passes) =>
+        atom.Kept is { } kept && KeptType.Asks(item) ? kept.Is(item) : Accepts(atom.Value, item, passes);
+
+    private static bool AcceptsCell(TRefCell tref, TypeExpr item, Func<SExprBase, SExprBase, bool>? passes) =>
+        Evaluator.KeptOf(tref) is { } kept && KeptType.Asks(item)
+            ? kept.Is(item)
+            : Accepts(Transaction.Current?.Read(tref) ?? tref.Value, item, passes);
+
     private static bool AcceptsSet(SetValue set, NamedType type, Func<SExprBase, SExprBase, bool>? passes)
     {
         if (Remembered.IsMarked(set.Items, type)) return true;
@@ -179,6 +187,21 @@ internal static partial class Admit
     {
         if (type.Arguments is not [var key, var value]) return true;
         var (keys, values) = DictionaryTypes.Guaranteed(held, key, value);
+        var kept = (held as IKeptDictionary)?.Keeps;
+        if (kept?.Key is { } keptKey && KeptType.Asks(key))
+        {
+            if (!keptKey.Is(key)) return false;
+            keys = true;
+        }
+
+        if (kept?.Value is { } keptValue && KeptType.Asks(value))
+        {
+            if (!keptValue.Is(value)) return false;
+            values = true;
+        }
+
+        // One that new or .NET made has the type that .NET gave it, which a declaration has to match.
+        if (held is not IKeptDictionary && !DictionaryTypes.Matches(held, key, value)) return false;
         return keys && values || DotNetCollections.Entries(held).All(e =>
             (keys || Accepts(DotNet.ToLispish(e.Key), key, passes))
             && (values || Accepts(DotNet.ToLispish(e.Value), value, passes)));

@@ -62,7 +62,8 @@ internal static class DotNetCollections
         while (entries.MoveNext()) yield return entries.Entry;
     }
 
-    private static Type Definition(Type type) => type.IsGenericType ? type.GetGenericTypeDefinition() : type;
+    private static Type Definition(Type type) =>
+        DotNet.Unmarked(type) is { IsGenericType: true } shown ? shown.GetGenericTypeDefinition() : type;
 
     // What makes a frozen collection returns one of many classes of .NET's own that derive from the named type.
     private static bool IsFrozen(Type type, Type frozen)

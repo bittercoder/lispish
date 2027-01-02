@@ -1,0 +1,19 @@
+error: Bad argument
+  ┌─ dictionary-put-wrong-type.lsp:2:68
+  │
+2 │ (defn spoil [(d :type MutableDictionary)] :returns Any (put! d "a" "once"))
+  │                                                                    ^^^^^^ this is a String
+
+The put! function expects this argument to be:
+
+    a value of type Integer
+
+But this argument has this value:
+
+    "once"
+
+The dictionary was first declared with values of type Integer, and keeps that type. Write a value of that type, or use another dictionary.
+
+Called from:
+
+    dictionary-put-wrong-type.lsp:5:1, calling spoil

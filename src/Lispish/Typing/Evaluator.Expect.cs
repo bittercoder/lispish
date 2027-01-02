@@ -13,7 +13,8 @@ public sealed partial class Evaluator
         var declared = read is null ? null : read.Declared ??= Declare(TheValue, type, asked, type) with { At = default };
         var value = Eval(written, env);
         // What a lazy sequence holds is checked as it is used, which only TryAdmit sets up.
-        if (LazyItemsOf(asked) is null && RunsNoTest(value, asked) && Admit.Accepts(value, asked))
+        if (LazyItemsOf(asked) is null && RunsNoTest(value, asked) && !HoldsCell(asked)
+            && Admit.Accepts(value, asked))
             return Converted(value, asked);
         declared ??= Declare(TheValue, type, asked, type) with { At = default };
         if (TryAdmit("expect", declared, value, env, written.Position, out var bound)) return bound;
@@ -134,7 +135,7 @@ public sealed partial class Evaluator
         LazySeq Wrapped(ISequence rest, int index) => new(() =>
         {
             if (!rest.TryUncons(out var first, out var next)) return List.Empty;
-            if (Fits(first, item, scope, at)) return new ConsSequence(first, Next(next, index + 1));
+            if (Fits(first, item, scope, at) && Claim(first, item, declared, scope, at)) return new ConsSequence(first, Next(next, index + 1));
             var wrong = Admit.FirstRefusal(first, item, written: false, Passes(scope, at))
                         ?? new Mismatch(Trouble.Wrong, [], first, item);
             throw Inside(name, declared.Name, declared, wrong with { Path = [new PathStep(index), .. wrong.Path] }, at,

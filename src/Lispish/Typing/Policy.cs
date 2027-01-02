@@ -35,6 +35,9 @@ internal enum Question
     /// <summary>A branch of a match on an indexed union that gives what the matched case does not say.</summary>
     ResultOfBranch,
 
+    /// <summary>A container passed where its type is declared, which may already keep another one.</summary>
+    UnkeptContainer,
+
     /// <summary>A set! that gives a let or loop name another type than it started with.</summary>
     ChangedType
 }
