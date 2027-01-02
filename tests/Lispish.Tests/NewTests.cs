@@ -1,4 +1,3 @@
-using Lispish.Site;
 namespace Lispish.Tests;
 
 /// <summary><c>lispish new</c>: a project that works as it is made.</summary>

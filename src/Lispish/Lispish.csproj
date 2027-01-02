@@ -17,6 +17,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Lispish.Playground" />
     <InternalsVisibleTo Include="Lispish.Site" />
+    <InternalsVisibleTo Include="Lispish.Site.Tests" />
     <InternalsVisibleTo Include="lispish-web" />
     <InternalsVisibleTo Include="Lispish.LanguageServer.Tests" />
     <InternalsVisibleTo Include="Lispish.Tests" />
