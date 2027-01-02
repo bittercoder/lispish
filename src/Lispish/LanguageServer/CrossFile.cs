@@ -244,6 +244,28 @@ internal sealed class CrossFile(Workspace workspace)
     }
 
     /// <summary>
+    /// A loaded file among those edited that takes the name from whoever loads it, and a program that gives it another
+    /// definition by the name, which renaming the origin would leave behind.
+    /// </summary>
+    public (FileInfo Shared, FileInfo Other)? SharedWithAnother(Origin origin, IEnumerable<FileInfo> edited)
+    {
+        foreach (var shared in edited)
+        {
+            if (shared == origin.File || OriginOf(shared, origin.Name) is not null) continue;
+            var seen = new HashSet<FileInfo> { shared };
+            var pending = new Queue<FileInfo>([shared]);
+            while (pending.TryDequeue(out var next))
+                foreach (var loader in workspace.Loaders(next).Where(seen.Add))
+                {
+                    if (OriginOf(loader, origin.Name) is { } other && other.File != origin.File) return (shared, loader);
+                    pending.Enqueue(loader);
+                }
+        }
+
+        return null;
+    }
+
+    /// <summary>
     /// The names that a file has from files that are not modules, by <c>load</c> or a plain require, however far these go,
     /// or null if one cannot be followed.
     /// </summary>

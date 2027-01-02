@@ -333,3 +333,45 @@ public class RenamedImportLocalTests
         Assert.False(result.ContainsKey("mod.lsp"));
     }
 }
+
+public class SharedLoadedFileRenameTests
+{
+    private const string Shared = "(defn run [] (hook))\n";
+    private const string One = "(defn hook [] 1)\n(load \"shared.lsp\")\n(run)\n";
+    private const string Two = "(defn hook [] 2)\n(load \"shared.lsp\")\n(run)\n";
+
+    [Fact]
+    public void RenamingWhatASharedFileUsesIsRefusedWhereAnotherProgramDefinesTheNameToo()
+    {
+        using var ws = new TempWorkspace(("shared.lsp", Shared), ("one.lsp", One), ("two.lsp", Two));
+        using var client = Ws.Start(ws, "shared.lsp", "one.lsp", "two.lsp");
+        var p = Ws.At(ws, "one.lsp", 0, 7);
+        p["newName"] = "greet";
+        var error = (string?)client.Request("textDocument/rename", p)["error"]?["message"];
+        Assert.Equal("Cannot rename 'hook' to 'greet': shared.lsp uses 'hook', and two.lsp, which loads shared.lsp, "
+            + "gets a different 'hook', so renaming it would break two.lsp; rename that one by hand, or give one of them another name first", error);
+    }
+
+    [Fact]
+    public void AProgramFurtherUpThatGetsTheNameFromAnotherFileAlsoCounts()
+    {
+        using var ws = new TempWorkspace(("shared.lsp", Shared), ("one.lsp", One), ("hooks.lsp", "(defn hook [] 2)\n"),
+            ("middle.lsp", "(load \"shared.lsp\")\n"), ("two.lsp", "(load \"hooks.lsp\")\n(load \"middle.lsp\")\n(run)\n"));
+        using var client = Ws.Start(ws, "one.lsp");
+        var p = Ws.At(ws, "one.lsp", 0, 7);
+        p["newName"] = "greet";
+        Assert.Contains("two.lsp, which loads shared.lsp", (string?)client.Request("textDocument/rename", p)["error"]?["message"]);
+    }
+
+    [Fact]
+    public void ProgramsThatShareOneDefinitionAreAllRenamed()
+    {
+        using var ws = new TempWorkspace(("shared.lsp", Shared), ("hooks.lsp", "(defn hook [] 1)\n"),
+            ("one.lsp", "(load \"hooks.lsp\")\n(load \"shared.lsp\")\n(hook)\n"),
+            ("two.lsp", "(load \"hooks.lsp\")\n(load \"shared.lsp\")\n(run)\n"));
+        using var client = Ws.Start(ws, "hooks.lsp");
+        var result = Ws.Rename(client, ws, "hooks.lsp", 0, 7, "greet");
+        Assert.Equal("(defn run [] (greet))\n", result["shared.lsp"]);
+        Assert.Equal("(load \"hooks.lsp\")\n(load \"shared.lsp\")\n(greet)\n", result["one.lsp"]);
+    }
+}

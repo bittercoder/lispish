@@ -72,7 +72,10 @@ A [built-in module](loading.md#built-in-modules) such as `lispish.frames` has co
 has no file, so you can't go to its definitions, find references or rename them.
 
 A rename that would change what some code means is refused. So is renaming a built-in, keyword, literal, .NET name or
-a name that a module doesn't export. A quick fix is often a guess, so check it. The editor marks one as preferred
+a name that a module doesn't export.
+
+Two programs can `load` the same file, and each can define a name that the file uses. The editor refuses to rename that
+name in one program, as the other would no longer run. A quick fix is often a guess, so check it. The editor marks one as preferred
 only when nothing else could have been meant.
 
 A file is read one top-level form at a time, so a definition that you haven't finished doesn't stop help with the rest
