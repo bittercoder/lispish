@@ -103,5 +103,9 @@ Test which type it is first, with [`match`](pattern-matching.md) or `matches?`:
   (if (matches? String id) id (str "#" id)))
 ```
 
-These errors have the code `other-case`. This is only reported for a name whose type you declared, or for a copy of that name. Both `(let [shown id] ...)` and the
-`match` pattern `shown` make a copy.
+These errors have the code `other-case`. Strict mode reports them when the `(or ...)` comes from a type that you
+declared. The value can be the declared name or a copy of it, such as `shown` in `(let [shown id] ...)`. It can also be
+a record field such as `(:id order)`, or a call to a function with an `(or ...)` in its `:returns`.
+
+A test narrows the type in the code that it guards. This works on a field too, so after `(matches? String (:id order))`,
+`(:id order)` is a string.

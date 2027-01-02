@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ add-dotnet-dictionary-value.lsp:2:18
+  │
+2 │ (.Add ages "Ada" "36")
+  │                  ^^^^ this is a String
+
+.Add expects this argument to be:
+
+    a value of type Int32
+
+But it was given:
+
+    "36"

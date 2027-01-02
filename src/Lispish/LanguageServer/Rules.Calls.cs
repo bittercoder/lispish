@@ -40,26 +40,29 @@ internal sealed partial class Server
             }
         }
 
-        // A request that no call clause takes crashes the server.
+        // A request or a message that no clause takes crashes the server.
         private void JudgeRequest(List call, TextRange span)
         {
             if (Thrown.Holds(span)) return;
-            if (Inference.CalledServer(call) is not var (server, clauses) || clauses.Count > 0) return;
+            if ((Inference.CalledServer(call) ?? Inference.ToldServer(call)) is not var (server, clauses) || clauses.Count > 0)
+                return;
+            var kind = ((Symbol)call.First).Name;
             var request = call[2];
             var at = request.Position.IsKnown ? request.Position : call.First.Position;
             if (!at.IsKnown) return;
-            var problem = $"{server.Name} has no call clause that takes {request.ToSyntax()}";
-            var taken = server.Calls.Select(c => c.Pattern.ToSyntax()).ToList();
+            var problem = $"{server.Name} has no {kind} clause that takes {request.ToSyntax()}";
+            var taken = server.Clauses(kind).Select(c => c.Pattern.ToSyntax()).ToList();
             var patterns = string.Join(" ", taken);
             var near = Suggest.DidYouMean(Suggest.Similar(request.ToSyntax(), taken)) is { } meant ? $"{meant} " : "";
             Emit(new Diagnostic("No clause fits")
             {
-                Primary = new Label(at, $"{server.Name} has no call clause for this"),
-                Text = $"call: {problem}",
+                Primary = new Label(at, $"{server.Name} has no {kind} clause for this"),
+                Text = $"{kind}: {problem}",
                 Hint = patterns.Length == 0
-                    ? $"Add a call clause to {server.Name}, such as (call {request.ToSyntax()} state (reply value state))."
-                    : $"{near}The call clauses take {patterns}. Send one of those, or add a clause to {server.Name} for this one."
-            }, at, $"call: {problem}", "wrong-type");
+                    ? $"Add a {kind} clause to {server.Name}, such as ({kind} {request.ToSyntax()} state "
+                      + (kind == "call" ? "(reply value state))." : "(noreply state)).")
+                    : $"{near}The {kind} clauses take {patterns}. Send one of those, or add a clause to {server.Name} for this one."
+            }, at, $"{kind}: {problem}", "wrong-type");
         }
 
         private void JudgeCall(string name, List written, TextRange span)

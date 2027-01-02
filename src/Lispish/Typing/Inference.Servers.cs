@@ -1,6 +1,6 @@
 namespace Lispish;
 
-// What spawn of a server and a call of one give.
+// What spawn of a server and a call of one give, and which of its clauses a call or a tell reaches.
 internal sealed partial class Inference
 {
     private enum Fit
@@ -26,15 +26,22 @@ internal sealed partial class Inference
     }
 
     // The server that a call is of, and the clauses of it that the request may reach; null where it is no call of one.
-    public (ServerDefinition Server, IReadOnlyList<ReplyClause> Clauses)? CalledServer(List code)
+    public (ServerDefinition Server, IReadOnlyList<ReplyClause> Clauses)? CalledServer(List code) =>
+        code is { Count: 3 or 4 } ? Reached(code, "call") : null;
+
+    // The same of a tell.
+    public (ServerDefinition Server, IReadOnlyList<ReplyClause> Clauses)? ToldServer(List code) =>
+        code is { Count: 3 } ? Reached(code, "tell") : null;
+
+    private (ServerDefinition Server, IReadOnlyList<ReplyClause> Clauses)? Reached(List code, string kind)
     {
-        if (code is not { Count: 3 or 4, First: Symbol { Name: "call" } head } || !source.IsLanguage(head)
+        if (code.First is not Symbol head || head.Name != kind || !source.IsLanguage(head)
             || TypeOf(code[1]) is not { } target
             || TypeSubstitution.WithoutNil(target.Type) is not NamedType { Name: "Pid", Arguments: [ServerType { Definition: var server }] })
             return null;
 
         var reached = new List<ReplyClause>();
-        foreach (var clause in server.Calls)
+        foreach (var clause in server.Clauses(kind))
         {
             var fit = Takes(clause.Pattern, code[2]);
             if (fit == Fit.Never) continue;

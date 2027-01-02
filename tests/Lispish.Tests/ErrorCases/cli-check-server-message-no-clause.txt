@@ -1,0 +1,10 @@
+error: No clause fits
+  ┌─ cli-check-server-message-no-clause.lsp:7:11
+  │
+7 │   (tell c :rest))
+  │           ^^^^^ counter has no tell clause for this
+
+tell: counter has no tell clause that takes :rest
+
+Did you mean :reset? The tell clauses take :reset. Send one of those, or add a clause to counter for this one.
+Checked 1 file: 1 error.

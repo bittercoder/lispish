@@ -113,6 +113,7 @@ the return value.
 
 (doc area-of-circle)
 ;out> (area-of-circle (r :type Number))
+;out> Returns Number.
 ;out> Effect: pure.
 ;out> The area of a circle of radius r.
 ;out> It uses pi from System.Math.
