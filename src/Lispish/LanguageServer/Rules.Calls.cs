@@ -91,6 +91,8 @@ internal sealed partial class Server
             else if (!Skipped.Holds(span))
             {
                 var made = Context.Made(name);
+                if (made is null && written.First is Symbol head && TypeSource.IsLanguage(head))
+                    JudgeArray(head.Name, written);
                 var library = made ?? Context.LibraryOnce(name);
                 if (library is null) return;
                 foreach (var wrong in Evaluator.UnfitArguments(library, written, KnownAs, TypeSource.IsLanguage, Context.Judgements,
@@ -99,6 +101,63 @@ internal sealed partial class Server
                 if (library.Rules.Count > 0 && Evaluator.BrokenRule(library, written) is { } broken)
                     Emit(broken.Diagnostic, broken.Position, broken.Detail, "argument-rule");
             }
+        }
+
+        // .NET arrays are of a fixed size, and = compares them with nothing but another array or nil.
+        private void JudgeArray(string name, List call)
+        {
+            if (name == "conj")
+            {
+                if (call.Count >= 2 && ArrayType(call[1]) is { } array)
+                    ReportArray(call[1], array, "Type mismatch", $"conj can't add to {call[1].ToSyntax()}, which is an array",
+                        "an array can't be added to");
+            }
+            else if (name is "=" or "/=" or "!=" or "not=")
+            {
+                for (var i = 2; i < call.Count; i++)
+                {
+                    var (at, other) = ArrayType(call[i - 1]) is not null ? (call[i - 1], call[i]) : (call[i], call[i - 1]);
+                    if (ArrayType(at) is not { } array || KindOther(other) is not { } kind) continue;
+                    var inSequence = kind is "Vector" or "List" or "LazySeq";
+                    ReportArray(at, array, "Values of different kinds",
+                        $"{name} can't compare the array {at.ToSyntax()} with a {kind}", $"this is an {array}",
+                        inSequence ? null : $"(equals a b) is false for two kinds, and never an error.");
+                    return;
+                }
+            }
+        }
+
+        private TypeExpr? ArrayType(SExprBase given) =>
+            KnownAs(given)?.Type is { } type && TypeSubstitution.WithoutNil(type) is NamedType { Name: "Array" } array
+                ? array
+                : null;
+
+        // The kind of a value that = refuses to compare with an array, or null where it may not.
+        private string? KindOther(SExprBase given) => given switch
+        {
+            VectorValue => "Vector",
+            SetValue => "Set",
+            MapValue => "Map",
+            StringValue => "String",
+            KeywordValue => "Keyword",
+            IntValue => "Integer",
+            _ => KnownAs(given)?.Type is NamedType { Name: "Vector" or "List" or "LazySeq" or "Set" or "Map" or "String" or "Integer" } known
+                ? known.Name
+                : null
+        };
+
+        private void ReportArray(SExprBase at, TypeExpr array, string title, string message, string label, string? hint = null)
+        {
+            var position = at.Position;
+            if (!position.IsKnown) return;
+            var copy = $"(vec {at.ToSyntax()})";
+            Emit(new Diagnostic(title)
+            {
+                Primary = new Label(position, label),
+                Text = $"{message}. Its type is {array}.",
+                Hint = hint ?? $"Make a vector of its items, with {copy}.",
+                Fixes = hint is null && at is Symbol && Fix.Replace(position, copy, null, Confidence.Suggestion) is { } fix ? [fix] : []
+            }, position, message, "wrong-type");
         }
 
         // A function given where one that is called with another number of arguments is declared.

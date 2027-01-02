@@ -106,4 +106,17 @@ reported before the program runs.
 
 The `expect` is there because the map starts empty. Lispish can't tell from `{}` what the map will hold.
 
+An array has a fixed size, so `conj` can't add to one. `=` can't compare an array with a list or a vector either. Use
+`vec` to make a vector of its items:
+
+```lisp
+(def parts (.Split "red fish" " "))
+
+(conj (vec parts) "blue")
+;=> ["red" "fish" "blue"]
+
+(= (vec parts) ["red" "fish"])
+;=> true
+```
+
 Other collections, such as a .NET `List<T>`, have no known type. Say what one holds with [`expect`](checking-values.md).
