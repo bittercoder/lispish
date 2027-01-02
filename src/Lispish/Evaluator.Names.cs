@@ -1,3 +1,4 @@
+using Lispish.LanguageServer;
 namespace Lispish;
 
 public sealed partial class Evaluator
@@ -201,7 +202,9 @@ public sealed partial class Evaluator
                 : [];
         var definedAt = value is ClosureValue closure ? closure.DefinedAt
             : value is GenericFunction generic ? generic.DefinedAt : default;
-        return [.. ways.Select(s => s with { Doc = doc, DefinedAt = definedAt })];
+        return [.. ways.Select(s => (value is ClosureValue untyped
+            ? s.WorkedBy(() => new Checker(() => this, session: untyped.Environment).ResultShown(name, untyped))
+            : s) with { Doc = doc, DefinedAt = definedAt })];
     }
 
     // Whether a value is what the language itself has by a name.

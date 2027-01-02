@@ -16,11 +16,30 @@ internal sealed partial class Server
         const string uri = "file:///session.lsp";
         _workspace.SetOpen(uri, text);
         var found = _workspace.Find(uri) is { } file
-            ? Ask(file, text, (context, lists) => Body(file, lists, name) is { } body ? context.TypeOf(body) : null)
+            ? Ask(file, text, (context, lists) =>
+            {
+                if (Body(file, lists, name) is not { } body) return null;
+                context.Entering(name, body);
+                return context.TypeOf(body);
+            })
             : null;
         _across.Remove(("session", name));
         return found is null ? null : found with { At = default };
     }
+
+    // How what a function of a text gives is shown, where it declares nothing. The text may be half written.
+    public string? ResultWorked(string uri, string text, string name)
+    {
+        using var lent = _workspace.Lend(uri, HalfWritten.Of(text).Readable);
+        return _workspace.Find(uri) is { } file ? Shown(ResultElsewhere(file, name)) : null;
+    }
+
+    public string? ResultShown(string name, ClosureValue closure) => Shown(ResultOfClosure(name, closure));
+
+    private static string? Shown(Inferred? found) =>
+        found is null || found.Type.IsUnknown || found.Type.Equals(TypeExpr.Any) || found.Type is NamedType { Name: "Nothing" }
+            ? null
+            : Unify.Show(SumTypes.Widened(found.Type));
 
     private Inferred? ResultInSession(string name) =>
         // What a closure has of its own cannot be read from its text.
@@ -157,7 +176,12 @@ internal sealed partial class Server
     {
         if (!_across.Add((file.Uri, name))) return null;
         var found = Ask(file, file.Text,
-            (context, lists) => Body(file, lists, name) is { } body ? context.TypeOf(body) : null);
+            (context, lists) =>
+            {
+                if (Body(file, lists, name) is not { } body) return null;
+                context.Entering(name, body);
+                return context.TypeOf(body);
+            });
         _across.Remove((file.Uri, name));
         // A place in another file cannot be shown beside this one.
         return found is null ? null : found with { At = default };

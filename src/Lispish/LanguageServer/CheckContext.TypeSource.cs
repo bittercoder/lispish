@@ -40,16 +40,14 @@ internal sealed partial class Server
             _typeSource.IsLanguage = head =>
                 !(head.Position.IsKnown && byStart.TryGetValue(_index.Offset(head.Position), out var use) && use.IsLocal)
                 && languages(head.Name);
-            var results = new Dictionary<string, Inferred?>(StringComparer.Ordinal);
             var byName = file.Definitions.Where(d => d.SymbolKind != 6).ToLookup(d => d.Name, StringComparer.Ordinal);
             _typeSource.ResultOf = head =>
             {
                 if (!head.Position.IsKnown || !byStart.TryGetValue(_index.Offset(head.Position), out var use)
                     || use.IsLocal || _reassigned.Contains(use.Name))
                     return null;
-                if (results.TryGetValue(use.Name, out var known)) return known;
-                // A function in terms of itself gives nothing that is known from that call.
-                results[use.Name] = null;
+                if (_results.TryGetValue(use.Name, out var known)) return known;
+                Entering(use.Name, byName[use.Name].Any() ? Body(byName[use.Name], lists) : null);
                 var origin = server._crossFile.OriginOf(file, use.Name);
                 var (defining, own) = origin is { } found ? (found.File, found.Name) : (file, use.Name);
                 // What a module that ships with Lispish gives is in its types, not in how it is written.
@@ -58,7 +56,7 @@ internal sealed partial class Server
                     : defining.Uri != file.Uri ? server.ResultElsewhere(defining, own)
                     : Body(byName[own], lists) is { } body ? TypeOf(body)
                     : null;
-                return results[use.Name] = gives is null || gives.Type.Equals(TypeExpr.Any) || gives.Type is NamedType { Name: "Nothing" }
+                return _results[use.Name] = gives is null || gives.Type.Equals(TypeExpr.Any) || gives.Type is NamedType { Name: "Nothing" }
                     ? null
                     : new(SumTypes.Widened(gives.Type), $"{use.Name} gives {Unify.Show(SumTypes.Widened(gives.Type))}");
             };
@@ -95,6 +93,40 @@ internal sealed partial class Server
                 Fixes = FixEdits.Renames(at, name, near)
             }, at, message, "unknown-column");
         }
+
+        private readonly Dictionary<string, Inferred?> _results = new(StringComparer.Ordinal);
+
+        // A function in terms of itself gives nothing that is known from that call, but for one that only ends in it,
+        // which gives what its other ends do.
+        public void Entering(string name, SExprBase? body) =>
+            _results[name] = body is not null && OnlyEndsIn(body, name) ? new(new NamedType("Nothing")) : null;
+
+        // Whether every mention of a name in some code is a call that gives the code's own value.
+        private static bool OnlyEndsIn(SExprBase code, string name)
+        {
+            if (code is not List { IsEmpty: false, First: Symbol head } list) return !Mentions(code, name);
+            var items = list.ToArray();
+            if (head.Name == name) return items.Skip(1).All(a => !Mentions(a, name));
+            var ends = Evaluator.Unprefixed(head.Name) switch
+            {
+                "if" => (Func<int, bool>)(i => i >= 2),
+                "when" or "unless" => i => i >= 2 && i == items.Length - 1,
+                "do" or "let" => i => i == items.Length - 1,
+                "cond" => i => i % 2 == 0,
+                _ => static _ => false
+            };
+            return Enumerable.Range(1, items.Length - 1).All(i => ends(i) ? OnlyEndsIn(items[i], name) : !Mentions(items[i], name));
+        }
+
+        private static bool Mentions(SExprBase code, string name) => code switch
+        {
+            Symbol symbol => symbol.Name == name,
+            List list => list.Any(item => Mentions(item, name)),
+            VectorValue vector => vector.Items.Any(item => Mentions(item, name)),
+            SetValue set => set.Items.Any(item => Mentions(item, name)),
+            MapValue map => map.Items.Any(e => Mentions(e.Key, name) || Mentions(e.Value, name)),
+            _ => false
+        };
 
         private void SetUpCalls()
         {

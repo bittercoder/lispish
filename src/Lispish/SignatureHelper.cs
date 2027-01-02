@@ -1,3 +1,4 @@
+using Lispish.LanguageServer;
 namespace Lispish;
 
 /// <summary>How the call being written at the cursor is written: its signature, and which part the cursor is at.</summary>
@@ -103,6 +104,13 @@ public sealed partial class SignatureHelper(Evaluator evaluator)
     // The type of the parameter that the argument at the cursor is for, in the innermost call around it.
     internal TypeExpr? ParameterTypeAt(string text, int cursor) =>
         CallAt(text, cursor) is var (way, list) ? ValueHelp.ParameterAt(way, text, list, cursor)?.Type : null;
+
+    // Who is asked what a function of the text gives, where the editor has no check of its own to ask.
+    internal Func<string, string, string?>? Worked { get; init; }
+
+    private CallSignature? Own(string text, Syntax syntax, string name) =>
+        DefinedIn(text, syntax, name)?.WorkedBy(() =>
+            Worked is null ? new Checker(() => evaluator).ResultWorked(text, name) : Worked(text, name));
 
     private (CallSignature Way, Node List)? CallAt(string text, int cursor)
     {
@@ -210,7 +218,7 @@ public sealed partial class SignatureHelper(Evaluator evaluator)
             }
 
             // A function of the program's own, in this file or another.
-            var own = DefinedIn(text, syntax, name) ?? Elsewhere?.Invoke(name, head.Start);
+            var own = Own(text, syntax, name) ?? Elsewhere?.Invoke(name, head.Start);
             var ways = seen.Find(name) is { FromMacro: true } macro
                 ? CallSignature.ReadAll(MacroShape.Named(macro, name).Signature)
                 : WaysOf(text, list, name, own);
@@ -229,7 +237,7 @@ public sealed partial class SignatureHelper(Evaluator evaluator)
             // A function of the program's own that has the name passes nothing on that is known of.
             var forwarded = own is not null ? null
                 : Forwarding.Of(name, text, list, cursor, function => text[function.Start..function.End] is var target && !locals.Contains(target)
-                    ? DefinedIn(text, syntax, target) ?? Elsewhere?.Invoke(target, function.Start) ?? RequiredOrSession(text, target)
+                    ? Own(text, syntax, target) ?? Elsewhere?.Invoke(target, function.Start) ?? RequiredOrSession(text, target)
                     : null);
             if (forwarded is { } passed) (ways, chosenWay) = ([passed.Signature], 0);
             ways = [.. ways.Select(way => Filled(way, text, list, cursor))];
