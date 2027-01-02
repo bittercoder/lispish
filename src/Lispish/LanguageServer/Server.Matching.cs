@@ -157,7 +157,8 @@ internal sealed partial class Server
                 return new PatternHead.Named(new NamedType(head.Name));
             var use = TypeDefs.Of(type);
             var name = head.Name[(head.Name.LastIndexOf('/') + 1)..];
-            var isCase = use is { Definition.Kind: TypeDefKind.Sum };
+            // A pattern of a whole union is a type's, and needs no test in scope.
+            var isCase = use is { Definition.Kind: TypeDefKind.Sum, CaseName: not null };
             if (use is not null && (isCase || type is DeclaredType { IsRecord: true }) && !seesTest(head.Name))
             {
                 hidden.Add((head, pattern, use.CaseName ?? use.Definition.Name, use.Definition));

@@ -25,6 +25,13 @@ public sealed partial class Evaluator
     // again at every call, so when it is large it is the expanding that does not end.
     [ThreadStatic] private static int _nestedExpansions;
     private const int RunawayExpansions = 100;
+
+    // A small stack is full long before that, after a number of expansions that depends on how big the platform's frames
+    // are. So the program's macro calls among the first of them are kept too: a call that comes again inside its own
+    // expansion does not end. Deep recursion may write such a macro as well, so this is only asked near the top.
+    [ThreadStatic] private static (string? Name, SourcePosition At)[]? _expanding;
+    private const int ExpansionsKept = 64;
+    private const int RecursionDepth = 8;
     // The latest macro call of a long run of expansions, for a stack check that has no call of its own to name. Only its
     // name and position are kept, so the thread does not keep the macro loaded.
     [ThreadStatic] private static string? _lastMacro;
@@ -362,7 +369,10 @@ public sealed partial class Evaluator
                     {
                         expandingOutside ??= _nestedExpansions;
                         _nestedExpansions++;
+                        Keep(null, default);
                     }
+
+                    if (!IsBuiltInMacro(macro)) Keep(macro.Name, list.Position);
 
                     // A macro that a macro's body or the language uses along the way is not the one that does not end.
                     if (_nestedExpansions > RunawayExpansions
@@ -373,11 +383,10 @@ public sealed partial class Evaluator
                     // catches a macro that never stops expanding, whether it does so in tail position or by nesting.
                     if (++expansions > MaxExpansions || !RuntimeHelpers.TryEnsureSufficientExecutionStack())
                     {
-                        // Out of stack inside calls, it is more likely that they are what has used it, unless expansions
-                        // have nested a long way since the last one.
-                        if (expansions <= MaxExpansions && _depth > 0 && _nestedExpansions <= RunawayExpansions)
-                            throw StackFull(list.Position);
-                        throw Runaway() ?? EndlessExpansion(macro.Name, list.Position);
+                        // Out of stack inside calls, it is more likely that they are what has used it, unless the
+                        // expansions since the last one show that they do not end.
+                        if (expansions > MaxExpansions) throw Runaway() ?? EndlessExpansion(macro.Name, list.Position);
+                        throw Runaway() ?? (_depth > 0 ? StackFull(list.Position) : EndlessExpansion(macro.Name, list.Position));
                     }
 
                     expr = Expand(macro, list, env);

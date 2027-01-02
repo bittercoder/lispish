@@ -185,12 +185,25 @@ public sealed partial class Evaluator
             }
         };
 
-    // Returns the endless-expansion error if the stack filled during a long run of expansions, else null. The stack checks
-    // of a run call it, because which of them fails first varies.
-    private static EvalException? Runaway(in (string Name, SourcePosition At, bool BuiltIn)? expanded = null) =>
-        _nestedExpansions > RunawayExpansions && (expanded?.Name ?? _lastMacro) is { } macro
-            ? EndlessExpansion(macro, expanded?.At ?? _lastMacroAt)
-            : null;
+    // Returns the endless-expansion error if the stack filled during expansions that do not end, else null. The stack
+    // checks of a run call it, because which of them fails first varies.
+    private static EvalException? Runaway(in (string Name, SourcePosition At, bool BuiltIn)? expanded = null)
+    {
+        if (_nestedExpansions > RunawayExpansions && (expanded?.Name ?? _lastMacro) is { } macro)
+            return EndlessExpansion(macro, expanded?.At ?? _lastMacroAt);
+        if (_depth >= RecursionDepth || _expanding is not { } kept) return null;
+
+        for (var i = Math.Min(_nestedExpansions, kept.Length) - 1; i > 0; i--)
+            if (kept[i].Name is { } name && Array.IndexOf(kept, kept[i], 0, i) >= 0)
+                return EndlessExpansion(name, kept[i].At);
+        return null;
+    }
+
+    private static void Keep(string? macro, SourcePosition at)
+    {
+        if (_nestedExpansions is > 0 and <= ExpansionsKept)
+            (_expanding ??= new (string?, SourcePosition)[ExpansionsKept])[_nestedExpansions - 1] = (macro, at);
+    }
 
     // For code outside any function, where it is the source or what a macro made that nests.
     // By reference, to keep Eval's frame small: it is what nests.

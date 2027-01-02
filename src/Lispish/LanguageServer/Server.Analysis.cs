@@ -584,30 +584,44 @@ internal sealed partial class Server
         // What an extension lists may be a form or a macro, whose arguments are not code.
         var unread = new HashSet<string>(libraries?.ListedNames ?? []);
 
-        foreach (var require in file.Requires)
+        Bring(file);
+        // A module that loads a file does not share its own names with it.
+        foreach (var loader in Reached(file, Loaders).Where(f => f.ModuleName is null))
         {
-            known.UnionWith(require.Refer.Select(r => r.Local));
-            var plain = require.Alias is null && require.Refer.Count == 0 && !require.IsLoad;
-            // Without a file to read, a require that names what it brings in is still understood; a plain one is not.
-            if (_workspace.Resolve(file, require) is not { } module)
-            {
-                if (plain) complete = false;
-                unread.UnionWith(require.Refer.Select(r => r.Local));
-                continue;
-            }
-
-            if (plain && module.ModuleName is null) known.UnionWith(module.Exports);
+            known.UnionWith(loader.Definitions.Select(d => d.Name));
+            // Its macros are not read from here, so what is written in a call of one is not judged.
+            unread.UnionWith(loader.Definitions.Where(d => d.Form == "defmacro").Select(d => d.Name));
+            Bring(loader);
         }
-
-        // What loaded files define is known if every load can be followed; any other load brings in definitions that cannot be.
-        if (_crossFile.LoadedNames(file) is { } loaded) known.UnionWith(loaded);
-        else complete = false;
 
         known.UnionWith(ImportedNames(text, syntax.Top));
         known.UnionWith(ProtocolText.All(text, syntax).Keys);
         // The words that the expressions of a data frame's verbs are written with.
         if (FrameRequires(file).Any()) known.UnionWith(["col", "desc", "lit", "sum", "mean", "median", "n-distinct"]);
         return new ProgramNames(known, complete, unread);
+
+        // What the requires and loads of a file put within its reach.
+        void Bring(FileInfo from)
+        {
+            foreach (var require in from.Requires)
+            {
+                known.UnionWith(require.Refer.Select(r => r.Local));
+                var plain = require.Alias is null && require.Refer.Count == 0 && !require.IsLoad;
+                // Without a file to read, a require that names what it brings in is still understood; a plain one is not.
+                if (_workspace.Resolve(from, require) is not { } module)
+                {
+                    if (plain) complete = false;
+                    unread.UnionWith(require.Refer.Select(r => r.Local));
+                    continue;
+                }
+
+                if (plain && module.ModuleName is null) known.UnionWith(module.Exports);
+            }
+
+            // What loaded files define is known if every load can be followed; any other load brings in definitions that cannot be.
+            if (_crossFile.LoadedNames(from) is { } loaded) known.UnionWith(loaded);
+            else complete = false;
+        }
     }
 
     private void UndefinedNames(FileInfo file, string text, Syntax syntax, SymbolResolver resolver, List<SymbolResolver.Use> uses, Spans opaque, Report add, ProgramNames names)

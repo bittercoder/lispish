@@ -511,6 +511,10 @@ internal sealed class Workspace
         _files.Values.SelectMany(f => f.Requires.Select(r => (File: f, Require: r)))
             .Where(x => x.File != target && Resolve(x.File, x.Require)?.Uri == target.Uri);
 
+    /// <summary>Every file that loads a file.</summary>
+    public IEnumerable<FileInfo> Loaders(FileInfo target) =>
+        _files.Values.Where(f => f != target && f.Requires.Any(r => r.IsLoad && Resolve(f, r)?.Uri == target.Uri));
+
     /// <summary>The definitions of the workspace whose names contain the query's letters in order, ignoring case.</summary>
     public IEnumerable<(FileInfo File, Definition Definition)> Symbols(string query) =>
         Files.OrderBy(f => f.Uri, StringComparer.Ordinal)

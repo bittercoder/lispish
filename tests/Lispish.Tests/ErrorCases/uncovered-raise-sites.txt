@@ -279,7 +279,6 @@ src/Lispish/Evaluator.Unions.cs | throw new EvalException("defunion: union types
 src/Lispish/Evaluator.Unions.cs | throw new EvalException("defunion: write the members of the union once, in one (:members ...)", members[1].Position)
 src/Lispish/Evaluator.Unions.cs | throw new EvalException($"defunion: expected the name of a type, got {written.ToSyntax()}", written.Position)
 src/Lispish/Evaluator.cs | throw PlaceIn(error, call, list.Position)
-src/Lispish/Evaluator.cs | throw StackFull(list.Position)
 src/Lispish/Evaluator.cs | throw Unexpected(e, null, expr.Position)
 src/Lispish/Evaluator.cs | throw WithTargetType(e, call, count, args[0], env)
 src/Lispish/Evaluator.cs | throw error.Placed(list.Position, ExplainShape(call, list.Position, applied))

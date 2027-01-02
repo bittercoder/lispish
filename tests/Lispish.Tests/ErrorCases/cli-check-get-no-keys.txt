@@ -1,0 +1,13 @@
+error: Nothing to get by key
+  ┌─ cli-check-get-no-keys.lsp:2:8
+  │
+2 │   (get scores 1))
+  │        ^^^^^^ this is (List Integer)
+
+get reads a dictionary or a set by key, and a vector or a string by index.
+
+To read an item by its position, use nth.
+
+    (defn second-score [(scores :type (List Integer))] :returns Any
+      (nth scores 1))
+Checked 1 file: 1 error.
