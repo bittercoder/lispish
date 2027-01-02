@@ -569,13 +569,42 @@ internal sealed partial class Inference
                 }
 
                 break;
+            case List { IsEmpty: false, First: Symbol { Name: "and" } } all:
+                foreach (var part in all.Rest) BindPattern(part, given, bind, matching);
+                break;
+            case List { IsEmpty: false, First: Symbol { Name: "or" } } any:
+                BindAlternatives(any, given, bind, matching);
+                break;
             // A type pattern binds a value of the type that it names, and each property that follows.
-            case List { Count: >= 2, First: Symbol named } typed when typed.Count % 2 == 0 && PatternType(named) is var (of, dotNet):
-                BindPattern(typed[1], () => new(new NamedType(of), $"the pattern takes a {of}"), bind, matching);
+            case List { Count: >= 2, First: Symbol named } typed when TypeOfPattern(typed) is { } of:
+                BindPattern(typed[1], () => new(of, $"the pattern takes {Article(Unify.Show(of))}"), bind, matching);
+                if (PatternType(named) is not var (owner, dotNet)) break;
                 for (var i = 2; i + 1 < typed.Count; i += 2)
                     if (typed[i] is KeywordValue property && PropertyTypeName(dotNet, property.Name) is { } held)
-                        BindPattern(typed[i + 1], () => new(new NamedType(held), $"{of}'s {property.Name} is a {held}"), bind, matching);
+                        BindPattern(typed[i + 1], () => new(new NamedType(held), $"{owner}'s {property.Name} is a {held}"), bind, matching);
                 break;
+        }
+    }
+
+    // Every alternative of an or pattern binds the same names, and a name may hold what any of them gives it.
+    private void BindAlternatives(List any, Func<Inferred?> given, Action<Symbol, Func<Inferred?>> bind, bool matching)
+    {
+        var bound = new System.Collections.Generic.List<(Symbol Name, Func<Inferred?> Type)>();
+        foreach (var alternative in any.Rest)
+            BindPattern(alternative, given, (name, type) => bound.Add((name, type)), matching);
+        foreach (var named in bound.GroupBy(b => b.Name.Name))
+        {
+            var types = named.Select(b => b.Type).ToList();
+            Inferred? Either()
+            {
+                var each = types.Select(type => type()).ToList();
+                if (each.Contains(null)) return null;
+                var first = each[0]!;
+                var joined = each.Skip(1).Aggregate(first.Type, (so, next) => Unify.Join(so, next!.Type));
+                return joined.Equals(first.Type) ? first : new(joined) { OwnChoices = joined is UnionType };
+            }
+
+            foreach (var (name, _) in named) bind(name, Either);
         }
     }
 
