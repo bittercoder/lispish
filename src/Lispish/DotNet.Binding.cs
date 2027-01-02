@@ -316,7 +316,10 @@ internal static partial class DotNet
                 call.chosen.Method is ConstructorInfo constructor
                     ? constructor.Invoke(BindingFlags.OptionalParamBinding, null, call.chosen.Arguments, null)
                     : call.chosen.Method.Invoke(
-                        call.receiver, BindingFlags.OptionalParamBinding, null, call.chosen.Arguments, null));
+                        call.receiver, BindingFlags.OptionalParamBinding, null, call.chosen.Arguments, null),
+                static call => call.chosen.Method is MethodInfo { IsGenericMethod: true } generic
+                    ? generic.GetGenericArguments()[0]
+                    : null);
         if (chosen.Outputs.Length == 0) return CheckResult(chosen.Method, ToLispish(result), name);
 
         // The return value, if there is one, then what was left in each out and ref parameter.
@@ -619,33 +622,30 @@ internal static partial class DotNet
         return member is not null;
     }
 
-    private static EvalException Failed(string name, Exception thrown)
+    private static EvalException Failed(string name, Exception thrown, Type? asked = null)
     {
         var cause = Unwrapped(thrown);
         // What .NET gathered from functions of the program, as Parallel.For does, is shown as the first of them says.
         var own = (thrown as AggregateException)?.Flatten().InnerExceptions.Select(FromLispish)
             .FirstOrDefault(e => e is not null);
-        if (own is null && (WithoutCase(name, cause) ?? UnknownCase(name, cause)) is { } unnamed) return unnamed;
+        if (own is null && (WithoutCase(name, cause) ?? UnknownCase(name, cause, asked)) is { } unnamed) return unnamed;
         return own is null
             ? new EvalException($"{name} failed: {Worded(cause)}", default, cause)
             : new EvalException($"{name} failed: {own.Detail}", default, cause) { Details = own.Diagnostic };
     }
 
-    private static EvalException? UnknownCase(string name, Exception e)
+    private static EvalException? UnknownCase(string name, Exception e, Type? asked)
     {
         if (e is not (JsonException or NotSupportedException)
             || UnrecognizedDiscriminator().Match(e.Message) is not { Success: true } found)
             return null;
         var (written, path) = (found.Groups[1].Value, found.Groups[2].Value);
         var at = path == "$" ? "" : $" at {path}";
-        // .NET does not say which union it was reading, so its cases are known only where the call names it. Two of one
-        // name, as a redefinition leaves, are told apart by nothing, so neither is listed.
-        var asked = TypeNames.TrySplitGeneric(name, out _, out var arguments) ? GenericName.Bare(arguments[0]) : null;
-        var unions = RecordClasses.Select(r => r.Value.Union).OfType<RecordUnion>().Distinct().ToList();
-        var named = unions.Where(u => u.Name == asked).ToList();
+        // .NET does not say which union it was reading, so its cases are known only where the call names it.
+        var unions = RecordClasses.Select(r => r.Value.Union).OfType<RecordUnion>();
+        var union = path == "$" && asked is not null ? unions.FirstOrDefault(u => u.Base == asked) : null;
         // Nor whether it was a union at all, which another library's hierarchy is not.
-        if (unions.Count == 0 || path == "$" && asked is not null && named.Count == 0) return null;
-        var union = path == "$" && named is [var only] ? only : null;
+        if (path == "$" && asked is not null ? union is null : !unions.Any()) return null;
         return new($"{name} failed: \"$type\"{at} is \"{written}\", which is no case of the union", default, e)
         {
             Details = new Diagnostic("Unknown union case")
@@ -729,7 +729,8 @@ internal static partial class DotNet
         Guard((name, use), static guarded => guarded.name, static guarded => guarded.use());
 
     // For what is run often: with its parts passed as state, a caller needs no closure and no name until it fails.
-    private static T Guard<TState, T>(TState state, Func<TState, string> named, Func<TState, T> use)
+    private static T Guard<TState, T>(
+        TState state, Func<TState, string> named, Func<TState, T> use, Func<TState, Type?>? asked = null)
     {
         try
         {
@@ -743,7 +744,7 @@ internal static partial class DotNet
         catch (TargetInvocationException e) when (e.InnerException is { } inner)
         {
             var name = named(state);
-            throw Failed(name, inner);
+            throw Failed(name, inner, asked?.Invoke(state));
         }
         catch (AggregateException e)
         {
