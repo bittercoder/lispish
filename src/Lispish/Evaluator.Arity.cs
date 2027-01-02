@@ -46,7 +46,7 @@ public sealed partial class Evaluator
     internal static string CountOfArguments(string count) =>
         count is "1" or "at least 1" ? $"{count} argument" : $"{count} arguments";
 
-    private static string Arguments(int n) => CountOfArguments($"{n}");
+    internal static string Arguments(int n) => CountOfArguments($"{n}");
 
     /// <summary>
     /// What running a call of the wrong number of arguments says, for a definition that is read and not run.
