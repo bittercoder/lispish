@@ -32,6 +32,9 @@ public sealed class StrictDelegateTests
     [InlineData("(cast System.Action<System.String> (fn [x] (text x)))")]
     [InlineData("(.Where (list s) (fn [x] (= (text x) \"a\")))")]
     [InlineData("(.Sum [s] (fn [x] (count (text x))))")]
+    [InlineData("(cast System.Func<System.String,System.Xml.Linq.XName> (fn [x] x))")]
+    [InlineData("(cast System.Action<System.String,System.Int32> (fn [& args] (count args)))")]
+    [InlineData("(cast System.Action<System.String,System.Int32> (fn [&optional a b] (text a)))")]
     public void Parameters_are_what_the_delegate_takes(string body) => Assert.Empty(Errors(body));
 
     [Theory]
@@ -47,6 +50,7 @@ public sealed class StrictDelegateTests
     [InlineData("(.ForEach n (fn [(x :type String)] x))", ".ForEach")]
     [InlineData("(.Where (list s) (fn [x] (= (inc x) 1)))", "inc")]
     [InlineData("(.Select [1 2] (fn [x] (text x)))", "text")]
+    [InlineData("(cast System.Action<System.String,System.Int32> (fn [&optional a b] (text b)))", "text")]
     public void A_parameter_used_as_another_type_is_reported(string body, string by) =>
         Assert.StartsWith($"{by}:", Assert.Single(Errors(body)));
 
@@ -65,6 +69,16 @@ public sealed class StrictDelegateTests
     [InlineData("(.Sum n (fn [x] \"one\"))")]
     [InlineData("(.ConvertAll n (fn [x] \"one\"))")]
     public void What_overloads_disagree_on_is_left_unknown(string body) => Assert.Empty(Errors(body));
+
+    [Theory]
+    [InlineData("(do (def v w) (set! v n) (v.ForEach (fn [x] (inc x))))")]
+    [InlineData("(do (import Acme.Unknown) (.Where w (fn [x] (= (inc x) 1))))")]
+    public void A_parameter_stays_unknown_where_the_method_is_not_known(string body) =>
+        Assert.Contains("unknown", Assert.Single(Errors(body)));
+
+    [Fact]
+    public void A_named_function_is_judged_where_overloads_differ_in_size() =>
+        Assert.StartsWith(".Where: text takes a String", Errors("(.Where n text)")[0]);
 
     [Fact]
     public void A_parameter_stays_unknown_where_the_function_fits_delegates_of_two_sizes() =>

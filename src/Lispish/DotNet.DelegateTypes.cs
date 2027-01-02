@@ -9,7 +9,7 @@ internal static partial class DotNet
     // The function that an argument of a member is, where every overload that the run may pick agrees. Any stands for
     // what they disagree on or what Lispish has no type for. The arity is how many arguments the function takes.
     internal static (string Name, FunctionType Function)? DelegateTaken(Type type, string member, bool instance, int count,
-        int argument, (int Least, int Most)? arity, string[] imports, TypeExpr? item = null)
+        int argument, (int Least, int Most)? arity, string[]? imports, TypeExpr? item = null)
     {
         MethodBase[] own = member == "new"
             ? type.GetConstructors()
@@ -21,8 +21,9 @@ internal static partial class DotNet
             .ToList();
         var found = Functions(taken, argument, arity, item);
 
-        // As at run time, extension methods are for what no method of the type's own can take.
-        if (found.Count == 0 && instance)
+        // As at run time, extension methods are for what no method of the type's own can take. Where the imports are not
+        // known, neither is which of them the run picks.
+        if (found.Count == 0 && instance && imports is not null)
             found = Functions(
                 [
                     .. Extensions(member, imports).OfType<MethodInfo>()
@@ -88,7 +89,8 @@ internal static partial class DotNet
             : PassedType(closed);
 
         var result = Closed(signature.ReturnType);
-        var given = result is null || result == typeof(void) ? TypeExpr.Any : Said(signature.ReturnType);
+        // What a function returns is converted by a type's implicit operators, whose sources are not all listed here.
+        var given = result is null || result == typeof(void) || ConvertsImplicitly(result) ? TypeExpr.Any : Said(signature.ReturnType);
         // A reference that the function gives may be nil.
         if (result is { IsValueType: false } && result != typeof(Item) && given != TypeExpr.Any)
             given = TypeSubstitution.Union(given, TypeExpr.Nil);
@@ -97,6 +99,10 @@ internal static partial class DotNet
             given = TypeSubstitution.Union(given, new NamedType("Integer"));
         return new FunctionType([.. signature.GetParameters().Select(p => Said(p.ParameterType))], given);
     }
+
+    private static bool ConvertsImplicitly(Type type) =>
+        type != typeof(decimal) && type.GetMethods(BindingFlags.Public | BindingFlags.Static)
+            .Any(m => m.Name == "op_Implicit" && m.ReturnType == type);
 
     // The type in Lispish of a value that .NET passes as a type, or Any where that says too little of it.
     private static TypeExpr PassedType(Type type)

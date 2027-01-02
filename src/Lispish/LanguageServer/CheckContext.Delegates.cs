@@ -21,7 +21,7 @@ internal sealed partial class Server
             var found = new System.Collections.Generic.List<DelegateArgument>();
             foreach (var at in functions.Where(i => i >= taken))
                 if (DotNet.DelegateTaken(type, member, instance, call.Count - 1 - taken, at - taken, Arity(call[at + 1]),
-                        Imports ?? [], item) is var (name, function))
+                        Imports, item) is var (name, function))
                     found.Add(new(at, name, function));
             return found;
         }
@@ -30,9 +30,11 @@ internal sealed partial class Server
             code is List { Count: >= 3, First: Symbol { Name: "fn" or "lambda" } }
             || code is Symbol symbol && _typeSource.CalleeOf(symbol) is { };
 
-        // How many arguments a fn that is written here takes.
-        private static (int Least, int Most)? Arity(SExprBase code)
+        // How many arguments a function takes, where that is told by how it is written.
+        private (int Least, int Most)? Arity(SExprBase code)
         {
+            if (code is Symbol symbol && _typeSource.CalleeOf(symbol) is Callable.Program { Closure: var closure })
+                return (closure.Required, closure.TakesMore ? int.MaxValue : closure.Required + closure.OptionalCount);
             if (code is not List { Count: >= 3, First: Symbol { Name: "fn" or "lambda" } } lambda
                 || BindingList.Items(lambda[1]) is not { } parameters)
                 return null;
@@ -70,7 +72,9 @@ internal sealed partial class Server
                 (receiver, member, taken) = (Inference.TypeOf(call[1])?.Type, head.Name[1..], 1);
             }
             else if (Evaluator.MayBeChain(head) && !file.Named(head.Name).Any()
-                     && Evaluator.DotParts(head.Name.TrimStart('?')) is { Count: > 1 } parts)
+                     && Evaluator.DotParts(head.Name.TrimStart('?')) is { Count: > 1 } parts
+                     && !_reassigned.Contains(parts[0].Text)
+                     && !(head.Position.IsKnown && resolver.Resolve(_index.Offset(head.Position)) is { Declaration: not null }))
             {
                 var owner = new Symbol(string.Join('.', parts.Take(parts.Count - 1).Select(p => p.Text))) { Position = head.Position };
                 (receiver, member, taken) = (parts.Count == 2 ? KnownAs(owner)?.Type : WalkChain(owner, 0), parts[^1].Text, 0);
