@@ -130,7 +130,7 @@ To limit the number of items, add `:min-length` or `:max-length`, as in `(List I
 Lispish can't look inside a function to see what it returns. So a function type such as `(fn [Integer] Integer)` accepts
 anything that can be called. The types are checked later, at each call.
 
-```lisp no-check
+```lisp
 (defn apply-once [(step :type (fn [Integer] Integer))] :returns Integer
   (step 1))
 
@@ -140,7 +140,7 @@ anything that can be called. The types are checked later, at each call.
 (apply-once inc)
 ;=> 2
 (apply-once label)
-;=> error: apply-once: step must give an Integer, but label gave "item 1", a String
+;error> apply-once: step must give an Integer, but label gave "item 1", a String
 ```
 
 The error points at `label`, where you passed it in. An argument that doesn't fit, as in `(step "a")` inside
