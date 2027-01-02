@@ -72,8 +72,23 @@ functions:
   (* n 2))   ; error: the type of n is unknown until it runs
 ```
 
-The same applies to the items that `apply`, `map`, `mapcat`, `filter` or `remove` give a typed function. So
-`(map double xs)` is reported where `xs` is declared `List`, and fixed by declaring it `(List Integer)`.
+The same applies to the items that a function passes to your typed function. So `(map double xs)` is reported where
+`xs` is declared `List`. Declaring it `(List Integer)` fixes it. This covers `apply`, `map`, `mapcat`, `filter`,
+`remove`, `reduce`, `some`, `every?`, `any?`, `take-while` and `sort-by`.
+
+Your own function is covered when a type variable links its parameters, as `A` does here. So is a call of a parameter
+that has a function type, such as `(h (first xs))`:
+
+```lisp no-run
+(defn each<A> [(h :type (fn [A] A)) (xs :type (List A))] :returns Any
+  (map h xs))
+
+(defn double [(n :type Integer)] :returns Integer
+  (* n 2))
+
+(defn run [(xs :type List)] :returns Any
+  (each double xs))   ; error: the type of each item of xs is unknown until it runs
+```
 
 A parameter of type `Object` takes anything but `nil`, so it can't be given a value of unknown type either.
 

@@ -12,15 +12,21 @@ internal sealed partial class Server
         public override void Run()
         {
             if (!Policy.Asks(Question.UnknownValue)) return;
-            var forms = Context.Judged.Where(j => !j.HeadIsLocal && !Context.Skipped.Holds(j.Span)
+            var forms = Context.Judged.Where(j => !Context.Skipped.Holds(j.Span)
                                                    // The names that a server's clauses bind cannot be given types.
                                                    && !Context.Servers.Holds(j.Span))
-                .Select(j => (j.Form, j.IsStep)).ToList();
-            CollectBare(forms);
-            foreach (var (form, isStep) in forms)
+                .Select(j => (j.Form, j.IsStep, j.HeadIsLocal)).ToList();
+            CollectBare(forms.Where(j => !j.HeadIsLocal).Select(j => j.Form));
+            foreach (var (form, isStep, headIsLocal) in forms)
             {
                 // A step is written without what it is threaded, so it is read with the form that threads it.
                 if (isStep || form.First is not Symbol head || !form.Position.IsKnown) continue;
+                if (headIsLocal)
+                {
+                    Held(head, form);
+                    continue;
+                }
+
                 var word = Evaluator.Unprefixed(head.Name);
                 // A declaration of metadata is written like a function and is none.
                 if (word == "defmeta") continue;
@@ -31,9 +37,9 @@ internal sealed partial class Server
             }
         }
 
-        private void CollectBare(System.Collections.Generic.List<(List Form, bool IsStep)> forms)
+        private void CollectBare(IEnumerable<List> forms)
         {
-            foreach (var (form, _) in forms)
+            foreach (var form in forms)
             {
                 if (form.First is not Symbol head) continue;
                 var word = Evaluator.Unprefixed(head.Name);
@@ -164,7 +170,80 @@ internal sealed partial class Server
             }
 
             if (TypeSource.IsLanguage(head) && GivesItems.Contains(head.Name)) Called(head, call, threaded);
+            else Linked(head, call, threaded);
         }
+
+        // A call of a parameter whose declared type says what it takes.
+        private void Held(Symbol head, List call)
+        {
+            if (KnownAs(head)?.Type is not FunctionType function) return;
+            var arguments = call.Rest.ToArray();
+            for (var i = 0; i < arguments.Length && i < function.Parameters.Count; i++)
+                Unknown(head, $"argument {i + 1}", function.Parameters[i], arguments[i], null);
+        }
+
+        // A signature that names one type variable for the items of a collection and for what a function takes says that
+        // the function is given those items.
+        private void Linked(Symbol head, List call, SExprBase? threaded)
+        {
+            var arguments = call.Rest.ToArray();
+            var language = TypeSource.IsLanguage(head);
+            // sort-by declares no such variable, and reduce with no start takes its start from the items.
+            if (language && head.Name == "sort-by")
+            {
+                if (arguments.Length is 2 or 3) Each(head, Inference.TakenBy(arguments[0]), 0, arguments[^1], threaded);
+                return;
+            }
+
+            if (language && head.Name == "reduce" && arguments.Length == 2)
+            {
+                var taken = Inference.TakenBy(arguments[0]);
+                Each(head, taken, 0, arguments[1], threaded);
+                Each(head, taken, 1, arguments[1], threaded);
+                return;
+            }
+
+            var placed = TypeSource.CalleeOf(head) switch
+            {
+                Callable.Program { Closure: { Types: { } declared } closure } => Evaluator.Placed(closure, call)
+                    .Where(p => declared.Each[p.Parameter] is not null)
+                    .Select(p => (Wanted: declared.Each[p.Parameter]!.Type, p.Argument)).ToList(),
+                // Read from the signature, as Placed leaves out the type variables.
+                Callable.Library { Signature: var signature } when signature.Accepts(arguments.Length) => arguments
+                    .Zip(signature.Parameters)
+                    .Where(p => p.Second.Type is not null && p.Second.Kind != ParameterKind.Key)
+                    .Select(p => (Wanted: p.Second.Type!, Argument: p.First)).ToList(),
+                _ => []
+            };
+            foreach (var (wanted, function) in placed)
+            {
+                if (TypeSubstitution.WithoutNil(wanted) is not FunctionType { Parameters: var parameters }) continue;
+                var taken = Inference.TakenBy(function);
+                for (var i = 0; i < parameters.Count; i++)
+                {
+                    if (parameters[i] is not TypeVariable variable) continue;
+                    foreach (var (other, argument) in placed)
+                    {
+                        if (ItemVariable(other) == variable.Name) Each(head, taken, i, argument, threaded);
+                        else if (other.Equals(variable) && Inference.ParameterAt(taken, i) is { } own)
+                            Unknown(head, own.Name, own.Type, argument, threaded);
+                    }
+                }
+            }
+        }
+
+        private void Each(Symbol head, IReadOnlyList<Inference.TakenParameter> parameters, int at, SExprBase collection,
+            SExprBase? threaded)
+        {
+            if (Inference.ParameterAt(parameters, at) is { } taken) UnknownItems(head, taken, collection, threaded);
+        }
+
+        private static string? ItemVariable(TypeExpr type) => TypeSubstitution.WithoutNil(type) is NamedType
+        {
+            Name: "List" or "Vector" or "Set" or "Seq" or "LazySeq" or "Array", Arguments: [TypeVariable item]
+        }
+            ? item.Name
+            : null;
 
         // The functions of the language that call the function that they are given with items.
         private static readonly HashSet<string> GivesItems = new(StringComparer.Ordinal)

@@ -356,6 +356,8 @@ internal sealed partial class Inference(ITypeSource source)
                     : source.ResultOf(head);
             case Callable.Library { Signature: var signature }:
                 if (!signature.Accepts(arguments.Length)) return null;
+                if (head.Name == "sort-by" && arguments.Length > 1 && source.IsLanguage(head))
+                    JudgeKey(arguments[0], arguments[^1], call);
                 if (Special(head.Name, arguments) is { } special) return special;
                 if (head is { Package: "ch", Name: "split" } or { Package: null, Name: "ch/split" }
                     && SplitPorts(arguments) is { } ports) return ports;
@@ -881,6 +883,17 @@ internal sealed partial class Inference(ITypeSource source)
                 : $"Give {caller} a function that takes {Article(Unify.Show(given))}.", raised,
             $"`{caller}` gives {Article(Unify.Show(given))} to a function that takes {Article(Unify.Show(type))}");
         return false;
+    }
+
+    // sort-by's signature says nothing of what its key is given, which is each item.
+    private void JudgeKey(SExprBase key, SExprBase collection, List call)
+    {
+        if (TypeOf(collection) is not { } whole || ItemsOf(whole.Type, "Seq") is not { } item) return;
+        if (key is List { Count: >= 3, First: Symbol { Name: "fn" or "lambda" } } lambda)
+            TakesWhatIsGiven("sort-by", lambda, [item], whole, true);
+        else if (key is Symbol name && source.CalleeOf(name) is Callable.Program
+            && ParameterAt(TakenBy(name), 0) is { } taken)
+            ReportGiven("sort-by", name.Name, name, taken.Type, item, whole, PositionOf(name, call), true);
     }
 
     private Inferred? ResultOfNamed(string caller, Symbol name, Callable callee, List<TypeExpr> given, Inferred? origin, List call,
