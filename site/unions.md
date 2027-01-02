@@ -163,5 +163,8 @@ can share its name, as in `(defunion point (point x y))`.
 Defining a union again in the same module replaces its cases. A case you leave out is still a record.
 
 Two modules can use the same union or case names, and `match` checks each against its own cases. In a pattern, write a
-case's name as your code would call it, such as `s/circle` after `(require "shapes.lsp" :as s)`. If you use `:refer`
-instead, refer the case's test, such as `circle?`.
+case's name as your code would call it, such as `s/circle` after `(require "shapes.lsp" :as s)`.
+
+To match a case from another module, that module has to export the case's test, such as `circle?`. If you use `:refer`,
+refer the test too. Without the test, `match` reads `(circle r)` as a [type pattern](pattern-matching.md), which binds
+the whole value to `r`. `lispish check` reports this.

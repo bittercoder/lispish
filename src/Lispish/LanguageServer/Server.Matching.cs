@@ -6,11 +6,11 @@ internal sealed partial class Server
 {
     private sealed record MatchForm(
         string Text, TextIndex Index, List Form, IReadOnlyDictionary<string, TypeExpr> Types, TypeExpr? Subject,
-        TypeExpr? Declared, Func<string, HashSet<string>?> Extended, Policy Policy);
+        TypeExpr? Declared, Func<string, HashSet<string>?> Extended, Func<string, bool> SeesTest, Policy Policy);
 
     private void MatchRules(MatchForm match, List<Finding> findings, HashSet<(TextRange, string, string)> seen)
     {
-        var (text, index, form, types, subject, parameter, extended, policy) = match;
+        var (text, index, form, types, subject, parameter, extended, seesTest, policy) = match;
         var byInferred = policy.Asks(Question.CaseOfInferredType);
         var written = Inference.MatchClauses(form);
         // A form with a part left over is reported as that.
@@ -18,11 +18,18 @@ internal sealed partial class Server
             || written.Sum(c => c.Guard is null ? 2 : 4) != form.Count - 2)
             return;
 
+        var hidden = new System.Collections.Generic.List<(Symbol Head, int Parts, TypeDef Union)>();
         var clauses = written.Select(c => c.Pattern is KeywordValue { Name: "else" }
             ? new CoverClause(CoverPattern.Wild.Instance, c.Guard is not null, Else: true)
             : new CoverClause(CoverPatterns.Read(c.Pattern, Head), c.Guard is not null, Else: false)).ToList();
-        if (!clauses.All(c => c.Pattern.IsReadable)) return;
         var keyword = (Symbol)form.First;
+        if (hidden.Count > 0)
+        {
+            ReportHidden(hidden[0].Head, hidden[0].Parts, hidden[0].Union);
+            return;
+        }
+
+        if (!clauses.All(c => c.Pattern.IsReadable)) return;
 
         void Add(Diagnostic diagnostic, SourcePosition at, int severity, string code)
         {
@@ -117,7 +124,26 @@ internal sealed partial class Server
             }, keyword.Position, Error, code);
         }
 
-        PatternHead? Head(Symbol head)
+        // The pattern of a case is read as a type's where its test is not in scope. That stops the program where another
+        // pattern is read as a case, and otherwise binds the whole value.
+        void ReportHidden(Symbol head, int parts, TypeDef union)
+        {
+            // A type pattern has one name, so any other number of parts is refused when it runs.
+            var wrong = parts == 1 ? MatchShape.Wrong(clauses) : $"{head.Name} is not read as a case";
+            var name = head.Name;
+            var said = wrong is null
+                ? $"({name} x) binds the whole value to x, as {name}? is not in scope"
+                : $"{wrong}{(parts == 1 ? " here" : "")}, as {name}? is not in scope";
+            var at = head.Position.IsKnown ? head.Position : keyword.Position;
+            Add(new Diagnostic("Case read as a type")
+            {
+                Primary = new Label(at, said),
+                Text = $"match: {said}",
+                Hint = MatchShape.HowToSee(name[(name.LastIndexOf('/') + 1)..], union.Module is { Length: > 0 } module ? module : null)
+            }, at, wrong is null ? Warning : Error, "bad-form");
+        }
+
+        PatternHead? Head(Symbol head, int parts)
         {
             var type = types.GetValueOrDefault(head.Name) ?? Evaluator.TypeWithoutRunning(head, Session);
             if (type is null) return null;
@@ -129,6 +155,12 @@ internal sealed partial class Server
                 return new PatternHead.Named(new NamedType(head.Name));
             var use = TypeDefs.Of(type);
             var name = head.Name[(head.Name.LastIndexOf('/') + 1)..];
+            if (use is { Definition.Kind: TypeDefKind.Sum } && !seesTest(head.Name))
+            {
+                hidden.Add((head, parts, use.Definition));
+                return new PatternHead.Named(type);
+            }
+
             return use is { Definition.Kind: not TypeDefKind.Choice }
                 && use.Definition.Case(use.CaseName ?? use.Definition.Name) is { } found
                 && (found.Name == name || type is DeclaredType { IsRecord: true })

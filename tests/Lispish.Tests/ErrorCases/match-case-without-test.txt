@@ -1,0 +1,15 @@
+error: Wrong pattern
+  ┌─ main.lsp:4:3
+  │
+4 │ ╭   (match shape
+5 │ │     (circle r) r
+6 │ │     (sq s) s))
+  │ ╰─────────────^ sq is not a case of Shape here, as sq? is not in scope
+
+match: sq is not a case of Shape here, as sq? is not in scope
+
+Export sq? from shapes, and name it in :refer if the require has one.
+
+Called from:
+
+    main.lsp:8:10, calling side

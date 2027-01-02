@@ -29,6 +29,9 @@ internal static class MatchShape
         return twice is null ? null : $"{twice} is matched twice";
     }
 
+    public static string HowToSee(string test, string? module) =>
+        $"Export {test}? from {module ?? "the module that defines it"}, and name it in :refer if the require has one.";
+
     private static string? Twice(IEnumerable<string> names)
     {
         var seen = new HashSet<string>(StringComparer.Ordinal);

@@ -12,12 +12,21 @@ public sealed partial class Evaluator
         {
             var parts = clause.ToArray();
             var isElse = parts[0] is KeywordValue { Name: "else" };
-            clauses.Add(new(isElse ? CoverPattern.Wild.Instance : CoverPatterns.Read(parts[0], HeadOfPattern),
+            clauses.Add(new(isElse ? CoverPattern.Wild.Instance : CoverPatterns.Read(parts[0], (head, _) => HeadOfPattern(head)),
                 parts[2] is List { IsEmpty: false }, isElse));
         }
 
         if (MatchShape.Wrong(clauses) is { } wrong)
-            return new List([new StringValue("wrong"), new StringValue(wrong)]);
+        {
+            var typed = clauses.SelectMany(c => c.Pattern.Alternated).OfType<CoverPattern.OfType>()
+                .FirstOrDefault()?.Name;
+            if (typed is null || HiddenCase(typed, _expandingIn ?? _global) is not { } hidden)
+                return new List([new StringValue("wrong"), new StringValue(wrong)]);
+            return new List([
+                new StringValue("wrong"), new StringValue($"{wrong} here, as {typed}? is not in scope"),
+                new StringValue(hidden.HowToSee)
+            ]);
+        }
         TypeExpr? declared = null;
         if (args is [_, Symbol matched] && _expandingIn is { } scope)
         {
@@ -39,6 +48,13 @@ public sealed partial class Evaluator
     {
         if (PatternRefusal.Of((List)args[^1]) is not var (label, message, hint)) return Boolean(false);
         if (args.Count == 1) return Boolean(true);
+        if (args[^1] is List { First: Symbol head } && HiddenCase(head.Name, _expandingIn ?? _global) is { } hidden)
+        {
+            label = $"{head.Name} is not read as a case, as {head.Name}? is not in scope";
+            message = $"match: {label}";
+            hint = hidden.HowToSee;
+        }
+
         throw new EvalException(message, args[0].Position)
         {
             Explain = _ => new Diagnostic("Unknown pattern") { Primary = new Label(default, label), Hint = hint }
@@ -86,6 +102,16 @@ public sealed partial class Evaluator
         && TypedByLispishOnly(head) is NamedType { Name: var name } && BuiltInType.All[name].Carrier is { } carrier
             ? new Symbol(carrier.FullName!)
             : NilValue.Instance);
+
+    // A case of a union whose constructor is in scope without its test, so that a pattern reads its name as a type's.
+    private (string Union, string HowToSee)? HiddenCase(string name, Environment scope) =>
+        FindRecord(new Symbol(name)) is null
+        && ValueWithoutRunning(name, scope) is BuiltinFunction
+        {
+            Makes: { Retired: false, Use.Definition: { Kind: TypeDefKind.Sum } union } made
+        }
+            ? (union.Name, MatchShape.HowToSee(made.Name, made.Scope?.ModuleName))
+            : null;
 
     // match has rewritten what it can, so a head that is no record's is a type's.
     private PatternHead HeadOfPattern(Symbol head)

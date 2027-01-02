@@ -1,0 +1,13 @@
+error: Unknown pattern
+  ┌─ main.lsp:4:3
+  │
+4 │ ╭   (match shape
+5 │ │     (rect w h) w
+6 │ │     :else 0))
+  │ ╰────────────^ rect is not read as a case, as rect? is not in scope
+
+Export rect? from shapes, and name it in :refer if the require has one.
+
+Called from:
+
+    main.lsp:8:10, calling width

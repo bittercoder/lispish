@@ -61,7 +61,7 @@ internal abstract record PatternHead
 // Reads patterns, as they are written or as match has rewritten them.
 internal static class CoverPatterns
 {
-    public static CoverPattern Read(SExprBase written, Func<Symbol, PatternHead?> resolve)
+    public static CoverPattern Read(SExprBase written, Func<Symbol, int, PatternHead?> resolve)
     {
         CoverPattern Next(SExprBase part) => Read(part, resolve);
 
@@ -100,7 +100,7 @@ internal static class CoverPatterns
                         return CoverPattern.Opaque.Instance;
                 }
 
-                switch (resolve(head))
+                switch (resolve(head, parts.Length))
                 {
                     case PatternHead.Case found:
                         var family = CoverFamily.Of(found.Definition, head.Name[..(head.Name.LastIndexOf('/') + 1)],
