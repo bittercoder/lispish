@@ -25,6 +25,8 @@ It uses the invariant culture. To use another one, pass it first.
 Values are shown as .NET shows them, so a boolean is `True` and your [`to-str`](strings.md#your-own-types) methods
 aren't called. Pass `(str x)` to get what `str` shows. `nil` shows as nothing.
 
+A `Double` differs too. `format` and `$` show `6.0` as `6`, as .NET does. `str` shows `6.0`.
+
 ```lisp
 (format "{0} {1}|{2}|" true (str true) nil)
 ;=> "True true||"
