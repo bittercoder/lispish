@@ -432,9 +432,11 @@ internal sealed partial class Server
 
         private void SetUpReports()
         {
-            void JudgedWith(string title, string code, string message, SourcePosition at, string label, Inferred origin, string hint) =>
+            void JudgedWith(string title, string code, string message, SourcePosition at, string label, Inferred origin, string hint,
+                string? headline = null) =>
                 Emit(new Diagnostic(title)
                 {
+                    Headline = headline,
                     Primary = new Label(at, label),
                     Secondary = origin.At.IsKnown && origin.Why is not null ? [new Label(origin.At, origin.Why)] : [],
                     Text = message,
@@ -442,8 +444,8 @@ internal sealed partial class Server
                 }, at, message, code);
 
             _typeSource.Raises = (site, given, wanted, fromLookup) => judgements.Raised(site, given, wanted, fromLookup);
-            _typeSource.Report = (message, at, label, origin, hint, raised) =>
-                JudgedWith(Evaluator.TitleOf(raised), CodeOf(raised), message, at, label, origin, hint);
+            _typeSource.Report = (message, at, label, origin, hint, raised, headline) =>
+                JudgedWith(Evaluator.TitleOf(raised), CodeOf(raised), message, at, label, origin, hint, headline);
             _typeSource.MayLackKey = (message, at, label, origin, hint) =>
             {
                 if (Policy.Asks(Question.SomeCasesLackKey)) JudgedWith("Unknown field", "strict", message, at, label, origin, hint);

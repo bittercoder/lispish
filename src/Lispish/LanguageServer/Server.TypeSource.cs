@@ -44,8 +44,8 @@ internal sealed partial class Server
             set;
         } = static (_, _, _, _, _, _, _) => { };
 
-        public Action<string, SourcePosition, string, Inferred, string, Question> Report { get; set; } =
-            static (_, _, _, _, _, _) => { };
+        public Action<string, SourcePosition, string, Inferred, string, Question, string?> Report { get; set; } =
+            static (_, _, _, _, _, _, _) => { };
 
         public Action<string, SourcePosition, string, Inferred, string> MayLackKey { get; set; } = static (_, _, _, _, _) => { };
 
@@ -104,7 +104,7 @@ internal sealed partial class Server
             IReadOnlyList<string> near, Inferred origin) => UnknownColumn(message, at, label, hint, name, near, origin);
 
         void ITypeSource.Report(string message, SourcePosition at, string label, Inferred origin, string hint,
-            Question raised) => Report(message, at, label, origin, hint, raised);
+            Question raised, string? headline) => Report(message, at, label, origin, hint, raised, headline);
 
         void ITypeSource.MayLackKey(string message, SourcePosition at, string label, Inferred origin, string hint) =>
             MayLackKey(message, at, label, origin, hint);

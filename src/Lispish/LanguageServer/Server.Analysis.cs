@@ -822,9 +822,14 @@ internal sealed partial class Server
         Dictionary<int, SymbolResolver.Use> byStart, SymbolResolver resolver, Spans opaque, Report add)
     {
         var syntaxOf = new Dictionary<string, Syntax> { [file.Uri] = syntax };
-        void Wrong(TextRange range, string subject, string count, int given, Func<Diagnostic?> whole) =>
-            add(range, $"{subject} takes {Evaluator.CountOfArguments(count)} but is given {given}", Warning,
-                "wrong-arity", whole: whole);
+        void Wrong(TextRange range, string subject, string count, int given, Func<Diagnostic?> whole)
+        {
+            var takes = Evaluator.CountOfArguments(count);
+            add(range, $"{subject} takes {takes} but is given {given}", Warning, "wrong-arity", whole: () =>
+                whole() is not { } said ? null
+                : said.Headline is not null ? said
+                : said with { Headline = $"{subject.Replace('\'', '`')} takes {takes}, not {given}" });
+        }
 
         var thrown = ExpectedToThrow(file, text, syntax);
         foreach (var (call, use) in CallSites(file, text, syntax, byStart, resolver, opaque))

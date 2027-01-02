@@ -51,6 +51,11 @@ public class ProblemCardTests
     [InlineData("(defn f [(n :type (List Integer))] n)\n(f :a)", "`n` must be of type `(List Integer)`")]
     [InlineData("(defn f [n] :returns Integer n)\n(defn g [] :returns Integer (f 1 2))", "`f` takes 1 argument, not 2")]
     [InlineData("(first 5)", "`coll` must be a sequence or nil")]
+    [InlineData("(defrecord Circle [r])\n(Circle?)", "`Circle?` takes 1 argument, not 0")]
+    [InlineData("(defn f [x] (inc x))", "The type of `x` is unknown")]
+    [InlineData("(defn f [x] x)", "What `f` returns is unknown")]
+    [InlineData("(defn f [(s :type String)] :returns Integer 1)\n(map f (list 1 2))",
+        "`map` gives an Integer to a function that takes a String")]
     [InlineData("(defn f [(n :type Integer)] n)\n(defn g [(s :type String)] (f s))", "`n` must be an Integer")]
     [InlineData("(defn f [] :returns Integer \"a\")", "`f` must return an Integer")]
     [InlineData("(def (x :type Integer) \"a\")", "`x` must be an Integer")]
@@ -59,6 +64,11 @@ public class ProblemCardTests
     [InlineData("(defn f [(v :type (List Integer))] v)\n(f (list 1 \"b\"))", "Item 2 of v must be an Integer")]
     public void A_problem_has_a_plain_headline(string program, string headline) =>
         Assert.Contains(headline, _checker.Check(program).Select(p => p.Headline));
+
+    [Fact]
+    public void A_type_in_the_advice_is_code() =>
+        Assert.Equal("Pass a value of type `(or Seq String nil)` in its place.",
+            Assert.Single(_checker.Check("(count 5)")).Hint);
 
     [Fact]
     public void A_headline_is_never_only_about_this()

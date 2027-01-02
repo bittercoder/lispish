@@ -17,9 +17,9 @@ internal sealed partial class Inference
     private List<int>? _probedBindings;
 
     private void Report(string message, SourcePosition at, string label, Inferred origin, string hint,
-        Question raised = Question.NeverFits)
+        Question raised = Question.NeverFits, string? headline = null)
     {
-        if (_probedBindings is null) source.Report(message, at, label, origin, hint, raised);
+        if (_probedBindings is null) source.Report(message, at, label, origin, hint, raised, headline);
     }
 
     private void MayLackKey(string message, SourcePosition at, string label, Inferred origin, string hint)
