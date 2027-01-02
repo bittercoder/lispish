@@ -138,7 +138,7 @@ Some sets of patterns have to be complete. If a case is missing and there's no `
 ```
 
 A single clause such as `true` or `(list a b)` isn't checked. It throws `NoMatchingClause` if the value doesn't fit.
-[Strict mode](strict-mode.md#every-case), which is on by default, does check it before the program runs.
+[Strict mode](strict-mode-values.md#every-case), which is on by default, does check it before the program runs.
 
 Patterns inside a case count too. The error shows each pattern that nothing fits, with `_` for any value:
 
@@ -176,7 +176,7 @@ A parameter that's declared as some cases of a union, such as `circle`, needs cl
 ```
 
 `lispish check` and the editor report a missing case without running the program. They also warn about a clause that
-never runs, because the clauses before it fit all that it does. In [strict mode](strict-mode.md#every-case) they ask
+never runs, because the clauses before it fit all that it does. In [strict mode](strict-mode-values.md#every-case) they ask
 more, from the declared type of the value.
 
 To choose with tests that aren't about the shape of a value, see [`cond` and `case`](conditionals.md#cond-and-case).

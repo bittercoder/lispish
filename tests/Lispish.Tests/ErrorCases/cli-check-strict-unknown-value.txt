@@ -10,3 +10,4 @@ Check it with expect, or ask with matches? before the call.
 
     (box (expect Integer (:size order)))
 Checked 1 file: 1 error.
+To turn strict mode off, write (language :types :loose) at the top of a file.

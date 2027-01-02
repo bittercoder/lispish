@@ -9,3 +9,4 @@ first-name: the result must be String, but (first names) may be nil
 
 Give a value for nil, as in (?? (first names) fallback), or declare :returns (or String nil).
 Checked 1 file: 1 error.
+To turn strict mode off, write (language :types :loose) at the top of a file.

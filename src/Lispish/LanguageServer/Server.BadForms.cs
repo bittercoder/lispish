@@ -7,7 +7,7 @@ internal sealed partial class Server
     // What running a form would refuse of how it is written, for each list that stands where code does. The resolver
     // says which those are, and each form's own check says what is wrong, so what is said here is what running says.
     private void BadForms(FileInfo file, string text, SourceLists lists, SymbolResolver resolver, ProgramNames names,
-        Spans skipped, Spans opaque, List<Finding> findings, Report add, Spans thrown)
+        Spans skipped, Spans opaque, List<Finding> findings, Report add, Spans thrown, Spans oldForms)
     {
         IReadOnlyList<SExprBase> forms;
         try
@@ -36,6 +36,7 @@ internal sealed partial class Server
         {
             if (check(list) is not { } found) return false;
             if (SeverityOf("bad-form", found.IsOldForm || found.IsImpossibleType && !thrown.Holds(RangeOf(list)) ? Error : Warning) is not (> 0 and var severity)) return false;
+            if (found.IsOldForm) oldForms.Add(RangeOf(list));
             var error = lists.At(index.Offset(list.Position)) is { } same ? check(same) ?? found : found;
             findings.Add(Diagnostics.From(text, error.Diagnostic, error.Position, error.Detail, severity, "bad-form"));
             // What is in a form of the wrong shape may not be what it looks to be, so nothing more is said of it. An old

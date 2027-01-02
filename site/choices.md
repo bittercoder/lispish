@@ -67,7 +67,7 @@ Narrowing works in `if`, `when` and `cond`. The tests can be `nil?`, `some?`, `m
 ## Covering every member
 
 If you add a type to a choice, you want to find every `match` that doesn't handle it yet. In
-[strict mode](strict-mode.md#every-case), `lispish check` and your editor report a `match` on a declared choice that
+[strict mode](strict-mode-values.md#every-case), `lispish check` and your editor report a `match` on a declared choice that
 leaves out one of its types:
 
 ```lisp no-run

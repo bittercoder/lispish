@@ -83,6 +83,47 @@ public sealed class UpgradeLibraryTests : IDisposable
         Assert.Equal(said, output.Contains("upgrading.html#from-07"));
     }
 
+    private const string Kept = "<AssemblyMetadata Include=\"LispishLanguage\" Value=\":types :loose\" />";
+
+    [Theory]
+    [InlineData("0.8", "0.9.0", true)]
+    [InlineData("0.9", "0.9.1", false)]
+    public void Keeps_a_library_from_before_strict_mode_was_the_default_loose(string from, string running, bool added)
+    {
+        Library($"    <AssemblyMetadata Include=\"Lispish\" Value=\"{from}\" />");
+
+        var output = Upgrade(running: running).Output;
+
+        Assert.Equal(added, Csproj.Contains($"\n    {Kept}\n"));
+        Assert.Equal(added, output.Contains($"Acme.Words.csproj: added {Kept}"));
+    }
+
+    [Theory]
+    [InlineData("  <ItemGroup><AssemblyMetadata Include='Lispish' Value='0.8' /></ItemGroup>")]
+    [InlineData("  <ItemGroup>\n    <AssemblyMetadata Include=\"Lispish\" Value=\"0.8\"></AssemblyMetadata>\n  </ItemGroup>")]
+    [InlineData("  <!--\n    <AssemblyMetadata Include=\"Lispish\" Value=\"0.7\" />\n  -->\n"
+                + "  <ItemGroup>\n    <AssemblyMetadata Include=\"Lispish\"\n      Value=\"0.8\" />\n  </ItemGroup>")]
+    public void Adds_the_setting_however_the_marker_is_written(string body)
+    {
+        _folder.Write("Acme.Words.csproj", $"<Project Sdk=\"Microsoft.NET.Sdk\">\n{body}\n</Project>\n");
+
+        Upgrade(running: "0.9.0");
+
+        var added = LibraryCheck.Load(Path.Combine(_folder.Path, "Acme.Words.csproj"))!;
+        Assert.NotNull(Lispish.Library.LanguageOf(added));
+    }
+
+    [Fact]
+    public void Leaves_a_library_that_says_how_types_are_judged()
+    {
+        Library("    <AssemblyMetadata Include=\"Lispish\" Value=\"0.8\" />\n"
+                + "    <AssemblyMetadata Include=\"LispishLanguage\" Value=\":types :strict\" />");
+
+        Upgrade(running: "0.9.0");
+
+        Assert.DoesNotContain(":loose", Csproj);
+    }
+
     private const string Marker = "    <AssemblyMetadata Include=\"Lispish\" Value=\"0.4\" />\n";
 
     // Only what the templates write marks a library.

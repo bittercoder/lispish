@@ -195,8 +195,9 @@ internal sealed partial class Server
         // The arguments of fstr and $ are run as they are written, so a form among them fails as any other does.
         var badlyFormed = Unjudged(file, text, syntax, byStart, names,
             name => !RunsItsArguments(file, name) && opaque(name));
+        var oldForms = new Spans();
         BadForms(file, text, lists, resolver, names, badlyFormed, unjudged, result, Add,
-            ExpectedToThrow(file, text, syntax));
+            ExpectedToThrow(file, text, syntax), oldForms);
         ShadowedForms(file, text, resolver, result, Add);
         TypeNamings(text, lists, syntax, result, Add);
         UndefinedNames(file, text, syntax, resolver, uses, unjudged, Add, names);
@@ -216,6 +217,8 @@ internal sealed partial class Server
         UnusedDefinitions(file, resolver, Add);
         UnawaitedTasks(text, syntax, unjudged, Add);
         if (expansion is not null) AnalyseExpansion(expansion, text, result, Add);
+        // An old form is to be written anew first: what strict mode asks of it is asked of what that makes.
+        result.RemoveAll(f => f.IsOfStrictMode && f.Severity <= Warning && oldForms.Holds(f.Range));
         return result;
     }
 

@@ -99,7 +99,7 @@ internal static partial class Upgrade
             : (text, false);
     }
 
-    private const string LooseClause = "(:language :types :loose)";
+    internal const string LooseClause = "(:language :types :loose)";
 
     // Whether an upgrade goes from before a release to it or past it.
     private static bool Crosses(string from, string to, int major, int minor) =>
@@ -157,7 +157,19 @@ internal static partial class Upgrade
 
             foreach (var (from, length, to) in edits.OrderByDescending(e => e.From))
                 text = text[..from] + to + text[(from + length)..];
-            if (edits.Count > 0) Folders.Rewrite(file, text);
+            var wanted = file == library.Csproj && moved.Any(m => Crosses(m.From, m.To, 0, 9))
+                         && Parsed(text) is { } edited && Library.LanguageOf(edited) is null;
+            var loose = wanted ? WithLooseMetadata(text) : null;
+            if (wanted && loose is null)
+                others.Add($"{name}: add {Library.LooseMetadata} to keep strict mode off");
+            if (loose is not null)
+            {
+                text = loose;
+                changes.Add($"{name}: added {Library.LooseMetadata}, so that check and editors report what they did "
+                            + "before. Remove it to use strict mode.");
+            }
+
+            if (edits.Count > 0 || loose is not null) Folders.Rewrite(file, text);
         }
 
         foreach (var change in changes) output.WriteLine(change);
@@ -173,6 +185,35 @@ internal static partial class Upgrade
         output.WriteLine("Next: lispish test, then lispish pack.");
         return 0;
     }
+
+    // The text with the setting on the line after the element that marks the library; null where its end is not found.
+    private static string? WithLooseMetadata(string text)
+    {
+        var marker = Parsed(text)?.Descendants().FirstOrDefault(x =>
+            x.Name.LocalName == "AssemblyMetadata" && (string?)x.Attribute("Include") == "Lispish");
+        if (marker is null) return null;
+        var (line, name) = Place(text, marker);
+        // The < is before the name.
+        var start = name - 1;
+        var tag = Tag().Match(text, start);
+        if (!tag.Success) return null;
+        var end = tag.Index + tag.Length;
+        if (!tag.Value.EndsWith("/>", StringComparison.Ordinal))
+        {
+            const string Closing = "</AssemblyMetadata>";
+            var closed = text.IndexOf(Closing, end, StringComparison.Ordinal);
+            if (closed < 0) return null;
+            end = closed + Closing.Length;
+        }
+
+        var indent = text[line..(line + text[line..start].TakeWhile(c => c is ' ' or '\t').Count())];
+        var ending = text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
+        return text.Insert(end, ending + indent + Library.LooseMetadata);
+    }
+
+    // A start tag, whose attributes may hold a >.
+    [GeneratedRegex("""\G<(?:[^<>"']|"[^"]*"|'[^']*')*>""")]
+    private static partial Regex Tag();
 
     // What check cannot find is said here, as it would change what a program does without an error, or stop it as it runs.
     private const string SyntaxChange =
@@ -195,8 +236,8 @@ internal static partial class Upgrade
     private const string StrictByDefault09 =
         """
         Lispish 0.9 makes strict mode the default: lispish check and editors also report what they can't tell, such as a
-        value of unknown type. Programs run the same. To keep a script or a library as it was, write
-        (language :types :loose) at the top of each file.
+        value of unknown type. Programs run the same. To keep a script as it was, write (language :types :loose) at the
+        top of it.
         See https://lispish.bittercoder.net/upgrading.html#from-08
         """;
 
@@ -241,13 +282,19 @@ internal static partial class Upgrade
         }
     }
 
-    // Where in the text the value of an attribute or an element is, so that only it is changed.
-    private static (int From, int Length)? Span(string text, XObject written)
+    // Where in the text the line of an attribute or an element starts, and where its name is.
+    private static (int Line, int Name) Place(string text, XObject written)
     {
         var at = (IXmlLineInfo)written;
         var line = 0;
         for (var number = 1; number < at.LineNumber; number++) line = text.IndexOf('\n', line) + 1;
-        var name = line + at.LinePosition - 1;
+        return (line, line + at.LinePosition - 1);
+    }
+
+    // Where in the text the value of an attribute or an element is, so that only it is changed.
+    private static (int From, int Length)? Span(string text, XObject written)
+    {
+        var name = Place(text, written).Name;
         var (opens, closes) = written is XAttribute
             ? (text.IndexOfAny(['"', '\''], name), '\0')
             : (text.IndexOf('>', name), '<');

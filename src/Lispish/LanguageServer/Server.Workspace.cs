@@ -59,8 +59,9 @@ internal sealed partial class Server
             var changed = parameters!["changes"]!.AsArray().Select(change => (string)change!["uri"]!).ToList();
             foreach (var uri in changed) _workspace.DiskChanged(uri);
             if (changed.Any(IsReadForLibraries)) _editorLibraries.Forget();
-            // A build of a library may have changed which names its C# adds.
-            if (changed.Any(uri => uri.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)
+            // A build of a library may have changed which names its C# adds, and its .csproj says how types are judged.
+            if (changed.Any(uri => (uri.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)
+                                    || uri.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase))
                                    && Uri.TryCreate(uri, UriKind.Absolute, out var parsed)
                                    && _editorLibraries.IsOfALibrary(parsed.LocalPath)))
                 RepublishAll();

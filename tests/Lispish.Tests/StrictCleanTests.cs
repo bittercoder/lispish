@@ -1,7 +1,7 @@
 namespace Lispish.Tests;
 
 /// <summary>Strict mode reports nothing in the programs that the repository offers to copy.</summary>
-public sealed class StrictCleanTests : IDisposable
+public sealed class StrictCleanTests(Feed feed) : IClassFixture<Feed>, IDisposable
 {
     private readonly ScriptFolder _folder = new();
     public void Dispose() => _folder.Dispose();
@@ -56,6 +56,22 @@ public sealed class StrictCleanTests : IDisposable
             if (Path.GetFileName(file) != "project.lsp") MakeStrict(file);
 
         Assert.Empty(Look(made));
+    }
+
+    // Its C# is built against the abstractions that the feed holds, and for the .NET that runs the tests.
+    [PackageFact]
+    public void What_lispish_new_extension_makes_is_strict_clean()
+    {
+        feed.AddAbstractions();
+        var name = $"{feed.Id}.Strict";
+        var made = Path.Combine(feed.Path, name);
+        Assert.Equal(0, New.Run("extension", made, TextWriter.Null, TextWriter.Null));
+        var csproj = Path.Combine(made, $"{name}.csproj");
+        File.WriteAllText(csproj,
+            File.ReadAllText(csproj).Replace("net10.0", $"net{System.Environment.Version.Major}.0"));
+        foreach (var file in Directory.GetFiles(made, "*.lsp", SearchOption.AllDirectories)) MakeStrict(file);
+
+        Assert.Equal((0, "Checked 2 files: no problems.", ""), feed.Lispish(name, ["check"]));
     }
 
     // A library has no project.lsp to say it for every file.

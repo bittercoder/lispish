@@ -8,3 +8,4 @@ To ask whether there is a value, write (some? done).
 
     (defn mark [(done :type (or Boolean nil))] :returns String (if (some? done) "x" " "))
 Checked 1 file: 1 error.
+To turn strict mode off, write (language :types :loose) at the top of a file.

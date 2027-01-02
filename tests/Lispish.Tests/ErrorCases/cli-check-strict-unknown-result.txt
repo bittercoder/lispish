@@ -8,3 +8,4 @@ id: strict mode needs to know what it returns
 
 Write :returns and a type after its parameters.
 Checked 1 file: 1 error.
+To turn strict mode off, write (language :types :loose) at the top of a file.

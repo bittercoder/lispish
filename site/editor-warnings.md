@@ -17,16 +17,16 @@ It's cautious, so a file with no warnings can still use a name that isn't define
 | `wrong-arity` | A call with the wrong number of arguments | warning |
 | `wrong-keyword` | A keyword that the function does not take, or the same one twice | warning |
 | `wrong-type` | A value that [a parameter's type](typed-parameters.md#before-it-runs) refuses | error |
-| `may-be-nil` | In [strict mode](strict-mode.md#values-that-may-be-nil), a value that may be `nil` where `nil` isn't taken | error |
-| `other-case` | In [strict mode](strict-mode.md#another-member-of-an-or), a value of a declared `(or ...)` of which only some members are taken | error |
-| `nil-lookup` | In [strict mode](strict-mode.md#values-that-may-be-nil), the `nil` of a lookup such as `first` or `get` where `nil` isn't taken | error |
+| `may-be-nil` | In [strict mode](strict-mode-values.md#values-that-may-be-nil), a value that may be `nil` where `nil` isn't taken | error |
+| `other-case` | In [strict mode](strict-mode-values.md#another-member-of-an-or), a value of a declared `(or ...)` of which only some members are taken | error |
+| `nil-lookup` | In [strict mode](strict-mode-values.md#values-that-may-be-nil), the `nil` of a lookup such as `first` or `get` where `nil` isn't taken | error |
 | `argument-rule` | A call that breaks a [rule between arguments](argument-rules.md) | error |
 | `not-pure` | A function that is [declared pure](effects.md#saying-a-function-is-pure) and isn't | error |
 | `dosync-effect` | An effect in `dosync` that [a retry repeats](effects.md#in-a-transaction) | warning |
 | `declarations-differ` | Two packages [declare different effects](dotnet-effects.md#type-packages) for a .NET member | warning |
 | `unknown-type` | A type that doesn't exist | error for a parameter's type, otherwise warning |
 | `unknown-member` | A [.NET member](#net-members) or static member that doesn't exist | warning |
-| `bad-form` | A [form that would fail](#forms-and-modules) when it runs | warning, or error for an [old form](upgrading.md#from-05) |
+| `bad-form` | A [form that would fail](#forms-and-modules) when it runs | warning, or error for an [old form](upgrading-earlier.md#from-05) |
 | `strict` | What [strict mode](strict-mode.md), on by default, reports | error |
 | `shadowed-form` | A definition that hides a [built-in form](names.md#built-in-forms) | warning |
 | `unknown-field` | A field name that `with` is given and the record does not have | error |
