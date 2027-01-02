@@ -48,8 +48,12 @@ export const prompt = module => module ? `${module}> ` : '> ';
 export const applyCompletion = (text, start, cursor, item) =>
     ({ text: text.slice(0, start) + item + text.slice(cursor), cursor: start + item.length });
 
+const typeKinds = new Set(['record-type', 'class', 'built-in-type', 'type', 'protocol']);
+
 /** A suggestion's detail without the doc that follows it, for where a doc card says that. */
-export const briefOf = detail => {
+export const briefOf = (detail, kind) => {
+    // A type's detail is how it is written or, as for the built-in ones, only its doc.
+    if (typeKinds.has(kind) && !detail.startsWith('(')) return '';
     const brief = detail.split(' - ')[0];
     // A " - " inside brackets is code, as in a definition's first line.
     return brief.split(/[([{]/).length === brief.split(/[)\]}]/).length ? brief : detail;

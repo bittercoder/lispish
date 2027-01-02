@@ -286,13 +286,13 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
         chosen = false;
         suggestionList.replaceChildren(...found.items.map((item, i) => {
             const kind = found.kinds?.[i];
-            const detail = found.details?.[i];
+            const said = found.details?.[i];
+            const detail = said && runtime.documentation ? briefOf(said, kind) : said;
             const entry = create('li', { role: 'option', id: `${listId}-${i}` },
                 create('span', { class: 'lispish-suggestion-name' },
                     ...kind ? [create('span', { class: 'lispish-kind-mark', title: kind.replace(/-/g, ' '), 'aria-hidden': 'true' }, kindMark(kind))] : [],
                     item),
-                ...detail ? [create('small', { class: 'lispish-suggestion-detail' },
-                    runtime.documentation ? briefOf(detail) : detail)] : []);
+                ...detail ? [create('small', { class: 'lispish-suggestion-detail' }, detail)] : []);
             // Mouse down, not click, so that the input keeps its focus.
             entry.addEventListener('mousedown', event => {
                 event.preventDefault();

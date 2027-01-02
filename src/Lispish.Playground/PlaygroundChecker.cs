@@ -58,6 +58,11 @@ public sealed record PlaygroundHover(int Start, int Length, string Markdown);
 /// </summary>
 public sealed class PlaygroundChecker
 {
+    private readonly SameText _editing = new();
+
+    private readonly List<PlaygroundHover> _hovered = [];
+    private string? _hoveredIn;
+
     private readonly Lazy<Checker> _checker = new(() =>
     {
         var evaluator = new Evaluator();
@@ -68,6 +73,7 @@ public sealed class PlaygroundChecker
     /// <summary>What is wrong with the program, in the order of where it is.</summary>
     public IReadOnlyList<PlaygroundProblem> Check(string source)
     {
+        source = _editing.Of(source);
         return [.. _checker.Value.CheckText(source)
             .Where(f => f.Severity <= 2) // errors and warnings
             .OrderBy(f => f.Range.Start)
@@ -80,10 +86,24 @@ public sealed class PlaygroundChecker
     }
 
     /// <summary>What the name at an offset is, or null if there is nothing to say of what is there.</summary>
-    public PlaygroundHover? Hover(string source, int offset) =>
-        offset >= 0 && offset < source.Length && _checker.Value.Hover(source, offset) is var (range, markdown)
-            ? new PlaygroundHover(range.Start, range.End - range.Start, markdown)
-            : null;
+    public PlaygroundHover? Hover(string source, int offset)
+    {
+        if (offset < 0 || offset >= source.Length) return null;
+        var text = _editing.Of(source);
+        if (!ReferenceEquals(text, _hoveredIn))
+        {
+            _hovered.Clear();
+            _hoveredIn = text;
+        }
+
+        // A pointer moves about within a name and comes back to one, and what is said of it takes long to work out for a
+        // long program.
+        if (_hovered.Find(h => offset >= h.Start && offset < h.Start + h.Length) is { } said) return said;
+        if (_checker.Value.Hover(text, offset) is not var (range, markdown)) return null;
+        var hover = new PlaygroundHover(range.Start, range.End - range.Start, markdown);
+        _hovered.Add(hover);
+        return hover;
+    }
 
     // What is underlined. What is missing at the end of a line or of the program has no character of its own, so the one
     // before it is marked.
