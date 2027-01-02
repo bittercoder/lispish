@@ -199,8 +199,8 @@ internal sealed class CrossFile(Workspace workspace)
                     if (file.ExportList.Contains(referred.Local)) Visit(file, referred.Local, editable && referred.Local == name);
                 }
 
-                var global = MakesGlobal(require) && exporter.ModuleName is null;
-                if (global && !Defines(file, name))
+                var global = MakesGlobal(require) && exporter.ModuleName is null && !Defines(file, name);
+                if (global)
                     foreach (var o in resolver.Globals(name)) Add(file, o.Range, false, editable);
 
                 // A method in an extend is the protocol's, whether or not its name is in scope.
@@ -210,7 +210,7 @@ internal sealed class CrossFile(Workspace workspace)
                         Add(file, o.Range, false, editable);
 
                 // A global name is also there for whatever loads or requires the file that made it so.
-                if (global && !Defines(file, name)) Visit(file, name, editable);
+                if (global) Visit(file, name, editable);
 
                 var qualifier = isValue ? null : QualifierOf(file, require, exporter);
                 foreach (var prefix in new[] { require.Alias, qualifier })

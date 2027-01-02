@@ -274,7 +274,7 @@ internal sealed partial class Server
             }
 
         if (modules.Count == 0) return;
-        var values = ValuePositions(file, text, resolver);
+        var values = new Lazy<HashSet<int>>(() => ValuePositions(file, text, resolver));
         foreach (var use in resolver.Uses.Where(u => !u.IsLocal && !u.IsDeclaration && u.Kind == UseKind.Code))
         {
             var slash = use.Name.IndexOf('/');
@@ -294,7 +294,7 @@ internal sealed partial class Server
             }
 
             var called = text.AsSpan(0, use.Range.Start).TrimEnd().EndsWith("(");
-            var asValue = values.Contains(use.Range.Start);
+            var asValue = !called && values.Value.Contains(use.Range.Start);
             if (asValue && _crossFile.IsExportOf(module, bare, CrossFile.IsTypeOnly))
             {
                 AddTypeAsValue(use.Range, use.Name, add);

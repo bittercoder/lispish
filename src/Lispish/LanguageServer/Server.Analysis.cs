@@ -622,12 +622,17 @@ internal sealed partial class Server
         var defined = Workspace.Defined(_workspace.Files.Concat(
             file.Requires.Select(r => _workspace.Resolve(file, r)).OfType<FileInfo>()));
         var usesWebHost = file.UsesWebHost(defined) || _workspace.Files.Any(f => f.DeclaresWebHost);
-        var values = ValuePositions(file, text, resolver);
+        var values = new Lazy<HashSet<int>>(() => ValuePositions(file, text, resolver));
         foreach (var use in uses.Where(u => !u.IsLocal && !u.IsDeclaration && u.Kind == UseKind.Code))
         {
             var name = use.Name;
             if (!opaque.Holds(use.Range) && Specialised(file, name, use.Range, known, add)) continue;
-            if (!opaque.Holds(use.Range) && values.Contains(use.Range.Start) && TypeUsedAsValue(file, use, add)) continue;
+            if (!opaque.Holds(use.Range) && IsTypeName(file, name) && values.Value.Contains(use.Range.Start))
+            {
+                AddTypeAsValue(use.Range, name, add);
+                continue;
+            }
+
             if (known.Contains(name) || Session?.TryLookup(name, out _) == true || ClauseWords.Contains(name) || GlobalNames.Contains(Evaluator.Unprefixed(name))
                 || usesWebHost && WebHost.Names.Contains(name) || IsNotPlain(name) || typeNames.Any(name.Contains)) continue;
             if (opaque.Holds(use.Range)) continue;
@@ -641,17 +646,11 @@ internal sealed partial class Server
         }
     }
 
-    // A union, an enum, an interface, an exception or a class named where a value is wanted.
-    private bool TypeUsedAsValue(FileInfo file, SymbolResolver.Use use, Report add)
-    {
-        if (_crossFile.OriginOf(file, use.Name) is not { File.IsBuiltIn: false } origin
-            || Session?.TryLookup(use.Name, out _) == true
-            || !origin.File.Named(origin.Name).Any() || !origin.File.Named(origin.Name).All(CrossFile.IsTypeOnly))
-            return false;
-
-        AddTypeAsValue(use.Range, use.Name, add);
-        return true;
-    }
+    // A union, an enum, an interface, an exception or a class, none of which holds a value by its name.
+    private bool IsTypeName(FileInfo file, string name) =>
+        _crossFile.OriginOf(file, name) is { File.IsBuiltIn: false } origin
+        && Session?.TryLookup(name, out _) != true
+        && _crossFile.IsExportOf(origin.File, origin.Name, CrossFile.IsTypeOnly);
 
     private static void AddTypeAsValue(TextRange range, string name, Report add) =>
         add(range, $"'{name}' is a type, and has no value", Warning, "undefined-symbol",

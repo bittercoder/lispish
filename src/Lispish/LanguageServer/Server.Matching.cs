@@ -120,8 +120,8 @@ internal sealed partial class Server
             }, keyword.Position, Error, code);
         }
 
-        // The pattern of a case or a record is read as a type's where its test is not in scope. That stops the program where another
-        // pattern is read as a case or it is not written as a type's, and otherwise binds the whole value.
+        // The pattern of a case or a record is read as a type's where its test is not in scope. That stops the program
+        // where another pattern is read as a case or it is not written as a type's, and otherwise binds the whole value.
         bool ReportHidden()
         {
             if (hidden.Count == 0) return false;
