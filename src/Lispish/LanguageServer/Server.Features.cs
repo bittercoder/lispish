@@ -15,7 +15,7 @@ internal sealed partial class Server
         _requests["textDocument/documentHighlight"] = DocumentHighlight;
         _requests["textDocument/prepareRename"] = PrepareRename;
         _requests["textDocument/rename"] = Rename;
-        _requests["textDocument/hover"] = Hover;
+        _requests["textDocument/hover"] = HoverWithProblems;
         _requests["textDocument/completion"] = Completion;
         _requests["completionItem/resolve"] = ResolveCompletionItem;
         _requests["textDocument/signatureHelp"] = SignatureHelp;

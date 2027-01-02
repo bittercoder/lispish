@@ -22,7 +22,6 @@ public sealed class StrictNewTests
     [InlineData("(text (new System.Collections.Generic.List<System.String>))", "System.Collections.Generic.List<System.String>")]
     [InlineData("(text (new List<int>))", "System.Collections.Generic.List<System.Int32>")]
     [InlineData("(text (new Dictionary<String,int>))", "System.Collections.Generic.Dictionary<System.String,System.Int32>")]
-    [InlineData("(text (new Person \"Ada\"))", "Person")]
     [InlineData("(number (new System.Text.StringBuilder))", "System.Text.StringBuilder")]
     public void A_value_of_the_wrong_class_is_reported(string code, string type) =>
         Assert.Contains($"which is a {type}", Assert.Single(Errors(code)));

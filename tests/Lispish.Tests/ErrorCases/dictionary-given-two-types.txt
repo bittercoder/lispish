@@ -1,0 +1,9 @@
+error: Wrong type
+  ┌─ dictionary-given-two-types.lsp:3:18
+  │
+3 │ (merge-in scores scores)
+  │                  ^^^^^^ this dictionary would have two types
+
+into and from are given one dictionary, with values of type Integer and of type Number.
+
+A dictionary keeps one type. Declare the same type in both places, or pass another dictionary.

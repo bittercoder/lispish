@@ -71,6 +71,7 @@ public sealed class BuiltinType : LispType
     {
         RecordValue record => record.Type,
         ByteValue => Byte,
+        IntValue { Size: IntSize.Byte } => Byte,
         IntValue => Int,
         BigIntValue => BigInt,
         DecimalValue => Decimal,

@@ -1,0 +1,8 @@
+warning: '->Cup' is not defined
+  ┌─ cli-check-record-arrow-constructor.lsp:2:11
+  │
+2 │ (println (->Cup "big"))
+  │           ^^^^^
+
+A record's constructor is its name, as in (Cup ...).
+Checked 1 file: 1 warning.

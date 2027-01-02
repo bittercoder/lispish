@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+
 namespace Lispish;
 
 // The type that a container keeps, which is the one it was first declared with (ADR 0013). Scope is where its tests are
@@ -17,6 +19,109 @@ internal sealed record KeptType(TypeExpr Type, Environment Scope, string Name, S
 
 public sealed partial class Evaluator
 {
+    // The types that one call is about to give containers, so that one given two of them is refused before it keeps
+    // either. Deferred is what is claimed once the whole call has been accepted.
+    private sealed class ClaimPlan
+    {
+        // Made when first needed, as most calls are given containers that already keep their types.
+        private Dictionary<(object Cell, bool Key), (TypeExpr Type, string Name)>? _taken;
+        private System.Collections.Generic.List<(SExprBase Value, DeclaredParameter Declared, Environment Scope)>? _deferred;
+
+        public System.Collections.Generic.List<(SExprBase Value, DeclaredParameter Declared, Environment Scope)> Deferred =>
+            _deferred ??= [];
+
+        // The parameter or field that is being looked at, and what it clashes with.
+        public string Name { get; set; } = "";
+        public (string Container, bool Key, TypeExpr Type, TypeExpr Other, string Name)? Clash { get; private set; }
+
+        public bool Take(object cell, string container, TypeExpr type, bool key = false)
+        {
+            _taken ??= [];
+            if (!_taken.TryGetValue((cell, key), out var first))
+            {
+                _taken[(cell, key)] = (type, Name);
+                return true;
+            }
+
+            if (QueueValue.Holds(first.Type, type)) return true;
+            Clash = (container, key, type, first.Type, first.Name);
+            return false;
+        }
+
+        // A copy to try one choice of a union in.
+        public ClaimPlan Trial() => new() { Name = Name, _taken = _taken is null ? null : new(_taken) };
+
+        public void Adopt(ClaimPlan trial)
+        {
+            if (trial._taken is not null) _taken = trial._taken;
+        }
+    }
+
+    private static bool AnyHoldsCell(ImmutableArray<DeclaredParameter?> declared)
+    {
+        foreach (var each in declared)
+            if (each is not null && HoldsCell(each.Type))
+                return true;
+        return false;
+    }
+
+    // A container that already keeps the type asked, with none inside it, has nothing left to claim. Seen here without a
+    // walk, as most calls are given such a one.
+    private static bool Settled(SExprBase value, TypeExpr type) => (value, type) switch
+    {
+        (AtomCell atom, NamedType { Name: "Atom", Arguments: [var item] }) =>
+            !HoldsCell(item) && (atom.Kept?.Is(item) ?? false),
+        (TRefCell tref, NamedType { Name: "TRef", Arguments: [var item] }) =>
+            !HoldsCell(item) && (KeptOf(tref)?.Is(item) ?? false),
+        (DotNetObject { Value: IKeptDictionary { Keeps: { Key: { } keys, Value: { } values } } },
+            NamedType { Name: DictionaryTypes.Name, Arguments: [var key, var of] }) =>
+            !HoldsCell(key) && !HoldsCell(of) && keys.Is(key) && values.Is(of),
+        _ => false
+    };
+
+    private static string Noun(string container) =>
+        container == "Atom" ? "atom" : container == "TRef" ? "tref" : "dictionary";
+
+    // Looks at what a value would claim, and refuses the call where a container would be given two types.
+    private void Rehearse(ClaimPlan plan, string function, SExprBase value, DeclaredParameter declared, Environment scope,
+        SourcePosition at, SourcePosition written)
+    {
+        if (!HoldsCell(declared.Type) || Settled(value, declared.Type)) return;
+        plan.Name = declared.Name;
+        if (ClaimWithin(value, declared.Type, declared, scope, at, plan) || plan.Clash is not var (container, key, type, other, first))
+            return;
+        throw GivenTwoTypes(function, first, declared.Name, container, key, other, type, written.IsKnown ? written : at);
+    }
+
+    private static EvalException GivenTwoTypes(string function, string first, string second, string container, bool key,
+        TypeExpr one, TypeExpr other, SourcePosition at)
+    {
+        var it = Noun(container);
+        var who = first == second ? $"{second} is given" : $"{first} and {second} are given";
+        var types = container == DictionaryTypes.Name
+            ? $"with {(key ? "keys" : "values")} of type {one} and of type {other}"
+            : $"as ({container} {one}) and as ({container} {other})";
+        var article = it == "atom" ? "An" : "A";
+        return new EvalException($"{function}: {who} one {it}, {types}", at)
+        {
+            Explain = _ => new Diagnostic("Wrong type")
+            {
+                Primary = new Label(default, $"this {it} would have two types"),
+                Text = $"{who} one {it}, {types}.",
+                Hint = $"{article} {it} keeps one type. Declare the same type in both places, or pass another {it}."
+            }
+        };
+    }
+
+    // Gives the containers of a call what was put off until it had been accepted.
+    private void Commit(ClaimPlan plan, string function, SourcePosition at)
+    {
+        foreach (var (value, declared, scope) in plan.Deferred)
+            if (!Claim(value, declared.Type, declared, scope, at))
+                throw WrongType(function, declared, value, default, at);
+        plan.Deferred.Clear();
+    }
+
     // Whether a value of the type may hold a container that the type says the contents of.
     private static bool HoldsCell(TypeExpr type) => type switch
     {
@@ -56,26 +161,42 @@ public sealed partial class Evaluator
 
     // Apart, as what the local function reads is allocated on entry to the method that declares it.
     private bool ClaimWithin(SExprBase value, TypeExpr type, DeclaredParameter declared, Environment scope,
-        SourcePosition at)
+        SourcePosition at, ClaimPlan? plan = null)
     {
-        bool Of(SExprBase held, TypeExpr asked) => Claim(held, asked, declared, scope, at);
+        bool Of(SExprBase held, TypeExpr asked) =>
+            !HoldsCell(asked) || ClaimWithin(held, asked, declared, scope, at, plan);
         switch (value, type)
         {
             case (AtomCell atom, NamedType { Name: "Atom", Arguments: [var item] }):
-                return ClaimAtom(atom, item, declared, scope, at) && Of(atom.Value, item);
+                return (plan is null ? ClaimAtom(atom, item, declared, scope, at)
+                           : !KeptType.Asks(item) || (atom.Kept?.Is(item) ?? plan.Take(atom, "Atom", item)))
+                       && Of(atom.Value, item);
             case (TRefCell tref, NamedType { Name: "TRef", Arguments: [var item] }):
-                return ClaimTRef(tref, item, declared, scope, at)
+                return (plan is null ? ClaimTRef(tref, item, declared, scope, at)
+                           : !KeptType.Asks(item) || (KeptOf(tref)?.Is(item) ?? plan.Take(tref, "TRef", item)))
                        // Reading it makes a transaction depend on it, so only where there is more to claim inside.
                        && (!HoldsCell(item) || Of(Transaction.Current?.Read(tref) ?? tref.Value, item));
             case (DotNetObject { Value: IKeptDictionary dictionary },
                 NamedType { Name: DictionaryTypes.Name, Arguments: [var key, var of] }):
-                return ClaimDictionary(dictionary, key, of, declared, scope, at)
+                return (plan is null ? ClaimDictionary(dictionary, key, of, declared, scope, at)
+                           : Planned(dictionary, key, dictionary.Keeps?.Key, plan, key: true)
+                             && Planned(dictionary, of, dictionary.Keeps?.Value, plan, key: false))
                        && (!HoldsCell(key) && !HoldsCell(of)
                            || DictionaryTypes.Entries(dictionary).All(e => Of(e.Key, key) && Of(e.Value, of)));
             case (_, UnionType union):
                 // A choice that claims nothing is taken before one that does.
-                var chosen = union.Choices.FirstOrDefault(c => !HoldsCell(c) && Fits(value, c, scope, at))
-                             ?? union.Choices.FirstOrDefault(c => Fits(value, c, scope, at));
+                var chosen = union.Choices.FirstOrDefault(c => !HoldsCell(c) && Fits(value, c, scope, at));
+                // A choice that the call has already given another type is not the one taken.
+                if (chosen is null && plan is not null)
+                    foreach (var choice in union.Choices.Where(c => Fits(value, c, scope, at)))
+                    {
+                        var trial = plan.Trial();
+                        if (!ClaimWithin(value, choice, declared, scope, at, trial)) continue;
+                        plan.Adopt(trial);
+                        return true;
+                    }
+
+                chosen ??= union.Choices.FirstOrDefault(c => Fits(value, c, scope, at));
                 return chosen is null || Of(value, chosen);
             case (_, IntersectionType all):
                 return all.All.All(t => Of(value, t));
@@ -117,6 +238,9 @@ public sealed partial class Evaluator
                 return true;
         }
     }
+
+    private static bool Planned(IKeptDictionary dictionary, TypeExpr type, KeptType? kept, ClaimPlan plan, bool key) =>
+        !KeptType.Asks(type) || (kept?.Is(type) ?? plan.Take(dictionary, DictionaryTypes.Name, type, key));
 
     // Asked first in each, so that a container that has its type costs nothing more.
     private bool ClaimAtom(AtomCell atom, TypeExpr item, DeclaredParameter declared, Environment scope, SourcePosition at) =>
@@ -161,7 +285,8 @@ public sealed partial class Evaluator
 
     // The scope is kept only for a test, as it holds on to all that is bound where the type is declared.
     private KeptType Keeping(TypeExpr type, DeclaredParameter declared, Environment scope) =>
-        new(type, RunsNoTest(NilValue.Instance, type) ? _global : scope, declared.Name, declared.At);
+        new(type, RunsNoTest(NilValue.Instance, type) && !CallSignature.IsTested(type) ? _global : scope,
+            declared.Name, declared.At);
 
     // Apart, as what the test reads is allocated on entry to the method that declares it.
     private bool ClaimNew(SExprBase cell, TypeExpr item, DeclaredParameter declared, Environment scope, SourcePosition at)
@@ -203,7 +328,7 @@ public sealed partial class Evaluator
     private EvalException WrongWrite(string name, string container, KeptType kept, SExprBase given, int argument,
         string? part = null)
     {
-        var it = container == "Atom" ? "atom" : container == "TRef" ? "tref" : "dictionary";
+        var it = Noun(container);
         var (shown, kind, expected, _) = Said(kept.Declared, given);
         var holds = part is null ? $"holds {kept.Type}" : $"has {part}s of type {kept.Type}";
         var said = $"was given {shown}, {kind}";
