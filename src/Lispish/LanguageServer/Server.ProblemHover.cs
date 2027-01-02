@@ -45,13 +45,9 @@ internal sealed partial class Server
         var parts = new System.Collections.Generic.List<string>();
         if (headline != finding.Message) parts.Add($"**{AsMarkdown(headline)}**");
         if (whole.Text is { } more && more != headline) parts.Add(AsMarkdown(more));
-        if (whole.Actual is { } actual)
-        {
-            parts.Add("Found\n" + Fenced(actual));
-            parts.Add("Wanted\n" + Fenced(whole.Expected!));
-        }
-        else parts.Add(AsMarkdown(whole.ExpectedIntro) + "\n" + Fenced(whole.Expected!));
-
+        if (whole.Actual is { } actual) parts.Add("Found\n" + Fenced(actual));
+        var intro = whole.Actual is null ? AsMarkdown(whole.ExpectedIntro) : "Wanted";
+        parts.Add(intro + "\n" + Fenced(whole.Expected!));
         return string.Join("\n\n", parts);
     }
 
@@ -64,9 +60,8 @@ internal sealed partial class Server
 
     // What is in backticks or on an indented line is code already.
     private static string AsMarkdown(string text) => string.Join('\n', text.Split('\n').Select(line =>
-        line.StartsWith("    ", StringComparison.Ordinal)
-            ? line
-            : string.Join('`', line.Split('`').Select((part, i) => i % 2 == 1
-                ? part
-                : System.Text.RegularExpressions.Regex.Replace(part, @"[\\*_<>\[\]#]", @"\$&")))));
+        line.StartsWith("    ", StringComparison.Ordinal) ? line : EscapedOutsideCode(line)));
+
+    private static string EscapedOutsideCode(string line) => string.Join('`', line.Split('`').Select((part, i) =>
+        i % 2 == 1 ? part : System.Text.RegularExpressions.Regex.Replace(part, @"[\\*_<>\[\]#]", @"\$&")));
 }
