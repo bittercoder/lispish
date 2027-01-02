@@ -17,7 +17,7 @@ depends on what you're building.
 
 ## Why a Lisp?
 
-Lisp is one of the oldest programming languages still in use. John McCarthy designed it at MIT in 1958, and the name is
+[Lisp](https://en.wikipedia.org/wiki/Lisp_%28programming_language%29) is one of the oldest programming languages still in use. John McCarthy designed it at MIT in 1958, and the name is
 short for "LISt Processor". Its descendants include Common Lisp, Scheme, Emacs Lisp and Clojure.
 
 The name Lispish is a nod to those list-processing roots. The "ish" is for where it departs from a traditional Lisp. It
