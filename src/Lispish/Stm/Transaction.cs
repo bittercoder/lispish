@@ -305,12 +305,14 @@ internal sealed class Transaction
             var seen = Settled(cell);
             if (seen.Kept is { } already) return already.Is(kept.Type);
             if (!admits(seen.Value)) return false;
+            // Outside the lock, as it may run a type's test.
+            var held = Evaluator.AsHeld(seen.Value, kept);
             lock (cell.Gate)
             {
                 if (cell.State != seen) continue;
                 var keep = Volatile.Read(ref _snapshots) > 0;
                 if (keep && seen.Older is null) _keeping.Enqueue(cell);
-                cell.State = new(Evaluator.AsHeld(seen.Value, kept), Interlocked.Increment(ref _commits))
+                cell.State = new(held, Interlocked.Increment(ref _commits))
                 {
                     Older = keep ? Trimmed(seen) : null,
                     Kept = kept

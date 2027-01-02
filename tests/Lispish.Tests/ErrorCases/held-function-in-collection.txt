@@ -1,0 +1,24 @@
+error: Wrong result
+  ┌─ held-function-in-collection.lsp:4:13
+  │
+1 │ (defn run-first [(steps :type (Vector (fn [Integer] Integer)))] :returns Any
+  │                               ------------------------------- an item of steps is declared here
+2 │   ((first steps) 1))
+  │   ----------------- an item of steps is called here
+  ⋮
+4 │ (defn label [(n :type Integer)] :returns String
+  │             ^^^^^^^^^^^^^^^^^^^ label gave a String
+
+run-first declares that an item of steps gives:
+
+    Integer
+
+But label gave:
+
+    "item 1"
+
+Pass a function that gives an Integer, or change the declared type.
+
+Called from:
+
+    held-function-in-collection.lsp:7:1, calling run-first

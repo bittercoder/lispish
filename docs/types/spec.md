@@ -262,7 +262,14 @@ given: at every call, every return and every `set!`. From ADR 0002.
 - An async function gives a task, so its result is checked as one: it does not fit `(fn [A] Integer)`.
 - A function passed to .NET as a delegate is the same delegate each time that it's held the same way. A handler that
   `add!` takes is the same delegate however it's held, made from how it was first added, so that `remove!` finds it.
-- Status: gap. Functions inside a collection are not held. Test: `HeldFunctionTests`.
+- A function inside a vector, list, map, set, tuple, shape, record or the lazy items of a sequence is held too, where the
+  declared type says it is a function. So is one in an atom, a tref or a mutable dictionary that is given the type. The
+  immutable parts around it are made again, and are equal to what was given.
+- Exception P6-a: these are not held, as holding them would change equality or what other code sees. A keyword, map, set
+  or vector standing for a function inside a value. A function in a .NET array or collection. A function used as the key
+  of a map.
+- Exception P6-b: a value that is nested too deeply to walk keeps the functions that far down as they are.
+- Status: holds. Test: `HeldFunctionTests`.
 
 **P7. Checking runs nothing unsafe.** An editor runs code from a program only if Lispish can tell that it's pure. From
 [ADR 0006](../adr/0006-editors-run-only-what-lispish-knows-is-pure.md).
@@ -315,13 +322,10 @@ empty collection fits, which is reported as a No is (M4, P2-a).
   record's fields, of `def` and `set!` with a type, of a declared result, and of containers inside a type's arguments,
   a map, a shape or a tuple, such as a `(Vector (Atom Integer))`.
 - A container is claimed once a call is known to be accepted, so a call refused for an argument, a keyword argument or a
-  parameter rule claims none. One container given two types by one call is refused before it keeps either.
-  Tests: `KeptContainerClaimTests`.
-- A function held to a `fn` type claims each argument as it checks it, so a call that it refuses can leave an earlier
-  one with a type. Status: gap.
-- A lazy sequence of containers claims them as it makes them, as a parameter or as a record's field, but not inside
-  another type, such as a `(Vector (LazySeq (Atom Integer)))`. That needs a lazy sequence that keeps a type, as a
-  container does. Status: gap.
+  parameter rule claims none. A refused call of a held function claims none either. One container given two types by one
+  call is refused before it keeps either. Tests: `KeptContainerClaimTests`, `HeldFunctionTests`.
+- A lazy sequence of containers claims them as it makes them, wherever it is in the declared type. One inside a value
+  that a choice of two sequence types takes is neither checked nor claimed. Status: gap.
 
 **R6. Tuples.** No if the lengths differ or any place is No. Yes if every place is Yes.
 
