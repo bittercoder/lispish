@@ -30,6 +30,12 @@ public sealed class StrictAppliedTests
     public void Unknown_items_are_reported(string source) => Assert.Equal("strict", Assert.Single(Found(source)).Code);
 
     [Theory]
+    [InlineData("(defn f [(x :type List)] :returns Any (apply total 1 x))", "strict")]
+    [InlineData("(defn f [(x :type (List String))] :returns Any (apply total 1 x))", "wrong-type")]
+    public void Items_for_a_rest_parameter_are_judged(string source, string code) => Assert.Equal(code, Assert.Single(
+        Found("(defn total [& (ns :type Integer)] :returns Integer 1)\n" + source)).Code);
+
+    [Theory]
     [InlineData("(defn f [] :returns Any (apply number (list \"a\")))", "wrong-type")]
     [InlineData("(defn f [(x :type (List String))] :returns Any (apply number x))", "wrong-type")]
     [InlineData("(defn f [(x :type (List Number))] :returns Any (apply number x))", "other-case")]

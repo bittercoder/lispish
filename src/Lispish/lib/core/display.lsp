@@ -125,7 +125,7 @@
          (fn [(hooks :type (or (Seq (or Seq nil)) nil))] (append (filter (fn [(hook :type (or Seq nil))] (not (equals (second hook) bundle))) hooks) (list (list test bundle))))))
 
 (defn %display-hook [value] :returns (or Seq nil)
-  (first (filter (fn [(hook :type (or Seq nil))] ((first hook) value)) (expect (or (Seq (or Seq nil)) nil) (deref %display-hooks)))))
+  (first (filter (fn [(hook :type (or Seq nil))] ((first hook) value)) (%assume (or (Seq (or Seq nil)) nil) (deref %display-hooks)))))
 
 (defn %displayable? [value] :returns Boolean (or (some? (%display-hook value)) (satisfies? Displayable value)))
 

@@ -80,7 +80,6 @@ internal sealed class Policy
         ? why.Kind == ReasonKind.MayBeNil && union.Choices.Contains(TypeExpr.Nil)
         : why.Because is { } below && IsNil(below);
 
-    /// <param name="fromLookup">Whether the value judged is what a lookup gave.</param>
     // Whether the value may not be of the type wanted only because its own type takes more. The leaf says what differs.
     private static bool IsBroader(Reason why)
     {
@@ -102,7 +101,8 @@ internal sealed class Policy
             (NamedType { Name: "Map", Arguments.Count: 0 }, _) when why.Kind == ReasonKind.MissingKey => false,
             // Nor does a plain collection of its items.
             (NamedType { Arguments.Count: 0 } held, NamedType { Arguments.Count: > 0 } asked) =>
-                held.Name != asked.Name && !(held.Name == "Seq" && asked.Arguments.All(a => a.Equals(TypeExpr.Any))),
+                held.Name != asked.Name
+                && !(asked.Name == "Seq" && held.Name is "List" or "Vector" or "Set" or "LazySeq"),
             _ => true
         };
     }

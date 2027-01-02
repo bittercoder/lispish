@@ -1113,6 +1113,8 @@ both 3:19-3:20 hint unused: 'y' is never used
 both 3:17-3:23 error wrong-type: :fruit is a String, but a number is needed | Give a number, or convert it first.
 == tests/Lispish.Tests/ErrorCases/frames-write-path-type.lsp
 both 3:12-3:13 error wrong-type: this is an Integer | Pass a value of type String in its place.
+== tests/Lispish.Tests/ErrorCases/from-writer-nil.lsp
+both 1:14-1:17 error wrong-type: this is nil | Pass a value of type Object in its place.
 == tests/Lispish.Tests/ErrorCases/generic-type-arity.lsp
 strict 3:7-3:11 error strict: what swap returns is unknown | Write :returns and a type after its parameters.
 == tests/Lispish.Tests/ErrorCases/generic-type-items.lsp
@@ -1695,6 +1697,8 @@ both 1:9-1:17 error wrong-type: this gives Integer | To ask whether there is a v
 both 1:14-1:22 error wrong-type: this gives Integer | To ask whether there is a value, use some?.
 == tests/Lispish.Tests/ErrorCases/predicate-not-boolean.lsp
 both 1:14-1:22 error wrong-type: this gives Integer | To ask whether there is a value, use some?.
+== tests/Lispish.Tests/ErrorCases/printf-control-not-text.lsp
+both 1:9-1:11 error wrong-type: this is an Integer | Pass a value of type String in its place.
 == tests/Lispish.Tests/ErrorCases/process-crash-unbound.lsp
 strict 1:7-1:13 error strict: what worker returns is unknown | Write :returns and a type after its parameters.
 both 1:18-1:22 warning undefined-symbol: 'frob' is not defined

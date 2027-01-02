@@ -23,9 +23,12 @@ internal sealed partial class Inference
             : parts.Length;
         for (var i = 1; i < inSequence; i++)
             foreach (var (test, held) in Passed(parts[i]))
+            {
+                var facts = Facts(test, held).ToList();
                 foreach (var later in parts.Skip(i + 1))
                     if (later is not List { IsEmpty: false, First: Symbol { Name: "catch" or "finally" } })
-                        Say(Facts(test, held), later);
+                        Say(facts, later);
+            }
 
         switch (head.Name)
         {
@@ -70,7 +73,10 @@ internal sealed partial class Inference
         for (var i = 0; i < forms.Count; i++)
         {
             foreach (var (test, held) in Passed(forms[i]))
-                foreach (var later in forms.Skip(i + 1)) Say(Facts(test, held), later);
+            {
+                var facts = Facts(test, held).ToList();
+                foreach (var later in forms.Skip(i + 1)) Say(facts, later);
+            }
         }
     }
 
@@ -102,9 +108,11 @@ internal sealed partial class Inference
         var first = returning.Count > 0 ? returning[0] : clauses;
         for (var i = 0; i < first; i++) yield return (parts[2 * i + 1], false);
         if (returning.Count == 1
-            && Enumerable.Range(0, clauses).Any(i => parts[2 * i + 1] is KeywordValue { Name: "else" } or BooleanValue { Value: true }))
+            && Enumerable.Range(0, clauses).Any(i => IsCatchAll(parts[2 * i + 1])))
             yield return (parts[2 * first + 1], true);
     }
+
+    private static bool IsCatchAll(SExprBase test) => test is KeywordValue { Name: "else" } or BooleanValue { Value: true };
 
     private bool Throws(SExprBase code) =>
         Called(code, "throw") is not null || Called(code, "raise-error") is not null
@@ -126,17 +134,13 @@ internal sealed partial class Inference
             var values = parts[i] is List group ? group.ToArray() : [parts[i]];
             // What is not written out is a symbol or a collection, which says nothing of a type.
             if (!values.All(v => v is NilValue || TypeSyntax.IsLiteral(v))) continue;
-            var ways = values.Select(v => (IReadOnlyList<Fact>)[Compared(v, equal: true)]).ToList();
+            var ways = values.Select(v => (IReadOnlyList<Fact>)[Compared(v, equal: true, key)]).ToList();
             Say([(tested, ways is [[var only]] ? only : new Fact(Holds.Either, Ways: ways) { Key = key })], parts[i + 1]);
-            earlier.AddRange(values.Select(v => (tested, Compared(v, equal: false))));
+            earlier.AddRange(values.Select(v => (tested, Compared(v, equal: false, key))));
         }
 
         if (i < parts.Length) Say(earlier, parts[i]);
 
-        Fact Compared(SExprBase value, bool equal) =>
-            (value is NilValue
-                ? new Fact(equal ? Holds.Nil : Holds.Some)
-                : new Fact(equal ? Holds.Equal : Holds.Differ, Value: value)) with { Key = key };
     }
 
     // The tested name is null where a clause is given no name, as in receive.
@@ -220,7 +224,10 @@ internal sealed partial class Inference
             each.Add(found);
             joined = joined is null
                 ? found
-                : new(Unify.Join(joined.Type, found.Type)) { OwnChoices = HasOwnUnion(joined) || HasOwnUnion(found) };
+                : new(Unify.Join(joined.Type, found.Type))
+                {
+                    OwnChoices = HasOwnUnion(joined) || HasOwnUnion(found), Branched = joined.Branched || found.Branched
+                };
         }
 
         if (joined is null || joined.Type.Equals(TypeExpr.Any)) return null;
@@ -235,6 +242,8 @@ internal sealed partial class Inference
         && union.Choices.OfType<NamedType>().GroupBy(c => c.Name).All(same => same.Count() == 1)
         && !branches.Any(b => b.Type.Equals(joined.Type))
         && !branches.Any(b => b is { Type: UnionType, OwnChoices: false })
+        // Every member of one that was declared is asked about, whatever is joined to it.
+        && !branches.Any(b => b is { Type: UnionType, Stated: true })
             ? joined with { OwnChoices = true, Branched = true }
             : joined;
 
@@ -265,7 +274,7 @@ internal sealed partial class Inference
                 for (var i = 1; i + 1 < parts.Length; i += 2)
                 {
                     choices.Add(parts[i + 1]);
-                    covered |= parts[i] is KeywordValue { Name: "else" } or BooleanValue { Value: true };
+                    covered |= IsCatchAll(parts[i]);
                 }
 
                 if (!covered) choices.Add(null);
@@ -320,9 +329,11 @@ internal sealed partial class Inference
                 {
                     // Only the last of them can give its nil.
                     if (result is null || TypeOf(other) is not { } next) return (result = null) is null;
+                    var before = result;
                     // One that is always nil adds nothing.
-                    result = new(result.Type.Equals(TypeExpr.Nil) ? next.Type : Unify.Join(NotNil(result.Type), next.Type));
-                    result = FromBranches(result, [next]);
+                    result = new(result.Type.Equals(TypeExpr.Nil) ? next.Type : Unify.Join(NotNil(result.Type), next.Type))
+                        { OwnChoices = HasOwnUnion(before) || HasOwnUnion(next), Branched = before.Branched || next.Branched };
+                    result = FromBranches(result, [before, next]);
                     if (next.Lookup) result = LookedUpNil(result);
                 }
 

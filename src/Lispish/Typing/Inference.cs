@@ -321,7 +321,11 @@ internal sealed partial class Inference(ITypeSource source)
                     // One worked out of the body is in terms of the type variables, as a declared one is.
                     var worked = closure.Returns is null ? source.ResultOf(head) : null;
                     return Generically(head.Name, ParametersOf(closure), closure.Returns?.Type ?? worked?.Type, arguments, call) is { } solved
-                        ? solved with { OwnChoices = solved.OwnChoices || closure.Returns?.Type is UnionType }
+                        ? solved with
+                            {
+                                OwnChoices = solved.OwnChoices || closure.Returns?.Type is UnionType,
+                                Branched = solved.Branched && closure.Returns?.Type is not UnionType
+                            }
                         : worked is not null && !Unify.HasVariables(worked.Type) ? worked : null;
                 }
                 if (closure.Returns is { Type.Spelling.Match: { } match } all && match.ResultOf(closure, all.Type, call) is { } chosen)
@@ -613,7 +617,11 @@ internal sealed partial class Inference(ITypeSource source)
                     var found = origin with { Type = given };
                     // A union that only comes of joining what is given is not one that the program declared.
                     _found[variable.Name] = _found.TryGetValue(variable.Name, out var held)
-                        ? held with { Type = Unify.Join(held.Type, given), OwnChoices = HasOwnUnion(held) || HasOwnUnion(found) }
+                        ? held with
+                        {
+                            Type = Unify.Join(held.Type, given), OwnChoices = HasOwnUnion(held) || HasOwnUnion(found),
+                            Branched = held.Branched || found.Branched
+                        }
                         : found;
                     break;
                 case UnionType union:
@@ -714,7 +722,10 @@ internal sealed partial class Inference(ITypeSource source)
         // What is taken from a union that the program declared is still the program's, unless a predicate chose it,
         // which may have left only one of the choices.
         return new(type_, from?.Why ?? $"{name} gives {Unify.Show(type_)}", from?.At ?? default)
-            { OwnChoices = from is { OwnChoices: true, Type: UnionType } && !parameters.Any(TakesPredicate) };
+        {
+            OwnChoices = from is { OwnChoices: true, Type: UnionType } && !parameters.Any(TakesPredicate),
+            Branched = from?.Branched == true
+        };
     }
 
     private static Inferred? OriginIn(TypeExpr type, Bindings bindings) => type switch
@@ -869,7 +880,8 @@ internal sealed partial class Inference(ITypeSource source)
         {
             var parameter = i < parameters.Count && !parameters[i].IsRest ? parameters[i] : parameters.LastOrDefault(p => p.IsRest);
             if (parameter?.Type is not { } type) continue;
-            var from = new Inferred(given[i], origin?.Why, origin?.At ?? default) { OwnChoices = origin?.OwnChoices == true };
+            var from = new Inferred(given[i], origin?.Why, origin?.At ?? default) 
+                { OwnChoices = origin?.OwnChoices == true, Branched = origin?.Branched == true };
             if (callee is Callable.Program)
                 ReportGiven(caller, name.Name, name, type, given[i], origin, PositionOf(name, call), items);
             bindings.Match(type, given[i], from);
@@ -891,7 +903,7 @@ internal sealed partial class Inference(ITypeSource source)
         {
             if (shape.Entries.FirstOrDefault(e => e.Key == key.Name) is not { } entry) return null;
             var left = entry.Optional && !HoldsNil(entry.Type);
-            var field = new Inferred(Read(left ? TypeSubstitution.Union(entry.Type, TypeExpr.Nil) : entry.Type), target.Why, target.At) { OwnChoices = target.OwnChoices };
+            var field = new Inferred(Read(left ? TypeSubstitution.Union(entry.Type, TypeExpr.Nil) : entry.Type), target.Why, target.At) { OwnChoices = target.OwnChoices, Branched = target.Branched };
             // Where nil comes only of a target that a lookup gave, it is that lookup's.
             return absent && target.Lookup && !left && !HoldsNil(entry.Type) ? LookedUpNil(field) : field;
         }
@@ -964,8 +976,8 @@ internal sealed partial class Inference(ITypeSource source)
             ? FieldType(declared.Type, sum, made, arguments)
             : field.Type;
 
-    private static SourcePosition PositionOf(SExprBase written, List? call) =>
-        written.Position.IsKnown ? written.Position : call?.Position ?? default;
+    private static SourcePosition PositionOf(SExprBase written, List call) =>
+        written.Position.IsKnown ? written.Position : call.Position;
 
     private static string Said(SExprBase code) => Blame.ShownWithin(code, 60);
 

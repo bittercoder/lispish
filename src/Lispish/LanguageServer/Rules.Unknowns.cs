@@ -187,7 +187,7 @@ internal sealed partial class Server
                 if (Inference.ParameterAt(parameters, i) is { } taken)
                     Unknown(head, taken.Name, taken.Type, placed[i], threaded);
             if (spread is not null
-                && parameters.Skip(placed.Count).FirstOrDefault(p => (p.IsRequired || p.IsRest) && Asks(p.Type)) is { } first)
+                && Inference.Spreading(parameters, placed.Count).FirstOrDefault(p => Asks(p.Type)) is { } first)
                 UnknownItems(head, first, spread, threaded);
         }
 
@@ -200,7 +200,9 @@ internal sealed partial class Server
             var composed = ReferenceEquals(collection, threaded);
             var at = composed || !collection.Position.IsKnown ? head.Position : collection.Position;
             // One that is unknown as a whole may have been said already.
-            if (!at.IsKnown || Findings.Exists(f => f.Code == "strict" && f.Range.Start == Index.Offset(at))) return;
+            if (!at.IsKnown) return;
+            var offset = Index.Offset(at);
+            if (Findings.Exists(f => f.Code == "strict" && f.Range.Start == offset)) return;
             var said = composed ? "what is threaded in" : Blame.ShownWithin(collection, 60);
             var wanted = Unify.Show(taken.Type);
             var unknown = $"the type of each item of {said} is unknown until it runs";

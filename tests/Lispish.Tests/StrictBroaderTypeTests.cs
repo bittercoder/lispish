@@ -49,6 +49,7 @@ public sealed class StrictBroaderTypeTests
     [InlineData("(defn f [(x :type Map)] :returns Integer (named x))")]
     [InlineData("(defn f [(x :type List)] :returns Integer (listed x))")]
     [InlineData("(defn f [(x :type Seq)] :returns Integer (items x))")]
+    [InlineData("(defn total [(s :type (Seq Integer))] :returns Integer 1)\n(defn f [(x :type List)] :returns Integer (total x))")]
     [InlineData("(defn f [(x :type Number)] :returns Integer (if (integer? x) (whole x) 0))")]
     [InlineData("(defn f [(x :type Integer)] :returns Integer (thing x))")]
     public void What_is_an_exception_is_not_reported(string source) => Assert.Empty(Found(source));

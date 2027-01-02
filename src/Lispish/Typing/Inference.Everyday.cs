@@ -379,6 +379,10 @@ internal sealed partial class Inference
     internal static TakenParameter? ParameterAt(IReadOnlyList<TakenParameter> parameters, int at) =>
         at < parameters.Count && !parameters[at].IsRest ? parameters[at] : parameters.FirstOrDefault(p => p.IsRest);
 
+    // The parameters that the items of what apply spreads may reach, after as many arguments by place.
+    public static IEnumerable<TakenParameter> Spreading(IReadOnlyList<TakenParameter> parameters, int placed) =>
+        parameters.Where((p, i) => p.IsRest || p.IsRequired && i >= placed);
+
     // The arguments that apply gives by place, and then the items of the last where it is written out.
     public (IReadOnlyList<SExprBase> Placed, SExprBase? Spread) Spread(SExprBase[] arguments) =>
         ItemsWritten(arguments[^1]) is { } written
@@ -393,10 +397,10 @@ internal sealed partial class Inference
         var (placed, spread) = Spread(arguments);
         for (var i = 0; i < placed.Count; i++)
             if (ParameterAt(parameters, i) is { } taken && TypeOf(placed[i]) is { } given)
-                ReportGiven("apply", name.Name, placed[i], taken.Type, given.Type, given, PositionOf(placed[i], null), false);
+                ReportGiven("apply", name.Name, placed[i], taken.Type, given.Type, given, placed[i].Position, false);
         if (spread is null || TypeOf(spread) is not { } whole || ItemsOf(whole.Type, "Seq") is not { } item) return;
-        foreach (var taken in parameters.Skip(placed.Count).Where(p => p.IsRequired || p.IsRest))
-            if (!ReportGiven("apply", name.Name, spread, taken.Type, item, whole, PositionOf(spread, null), true)) break;
+        foreach (var taken in Spreading(parameters, placed.Count))
+            if (!ReportGiven("apply", name.Name, spread, taken.Type, item, whole, spread.Position, true)) break;
     }
 
     private Inferred? Applied(SExprBase function, SExprBase[] arguments)
@@ -533,6 +537,10 @@ internal sealed partial class Inference
         return held is null || held.Equals(TypeExpr.Any)
             ? null
             : new(held, $"{key.ToSyntax()} holds {Unify.Show(held)}", whole.At)
-                { OwnChoices = whole.OwnChoices || CaseOf(type) is not null };
+                
+                {
+                    OwnChoices = whole.OwnChoices || CaseOf(type) is not null,
+                    Branched = whole.Branched && CaseOf(type) is null
+                };
     }
 }
