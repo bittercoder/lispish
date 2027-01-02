@@ -33,7 +33,7 @@ internal sealed partial class Server
         // The uses in a file that does not parse cannot all be found, the definition among them.
         if (!resolution.IsLocal && NameOriginAt(uri, offset) is { } defined && !HalfWritten.Of(defined.File.Text).IsWhole)
             throw new RpcException(RpcException.RequestFailed,
-                $"'{resolution.Name}' cannot be renamed while {Path.GetFileName(new Uri(defined.File.Uri).LocalPath)}, which defines it, does not parse");
+                $"'{resolution.Name}' cannot be renamed while {FileName(defined.File)}, which defines it, does not parse");
         // A name that other files write is renamed in all of them, so its writing is just the name after any alias.
         if (!resolution.IsLocal && AcrossFiles(parameters, offset) is { } origin)
         {
@@ -98,6 +98,15 @@ internal sealed partial class Server
         {
             if (Evaluator.Describe(newName) is not null)
                 throw new RpcException(RpcException.RequestFailed, $"'{newName}' is a built-in name and cannot be used here");
+            if (_crossFile.SharedWithAnother(origin, edits.Select(g => g.Key)) is var (shared, other))
+            {
+                var (loaded, program) = (FileName(shared), FileName(other));
+                throw new RpcException(RpcException.RequestFailed,
+                    $"Cannot rename '{origin.Name}' to '{newName}': {loaded} uses '{origin.Name}', and {program}, which loads {loaded}, "
+                    + $"gets a different '{origin.Name}', so renaming it would break {program}; "
+                    + "rename that one by hand, or give one of them another name first");
+            }
+
             foreach (var group in edits)
             {
                 var whole = group.Select(s => s.Range).Where(r => group.Key.Text[r.Start..r.End] == origin.Name && !IsQualified(group.Key.Text, r)).ToList();
@@ -117,6 +126,8 @@ internal sealed partial class Server
 
         return new JsonObject { ["changes"] = changes };
     }
+
+    private static string FileName(FileInfo file) => Path.GetFileName(new Uri(file.Uri).LocalPath);
 
     // Whether a name is written after an alias and a slash.
     private static bool IsQualified(string text, TextRange range) => range.Start > 0 && text[range.Start - 1] == '/';

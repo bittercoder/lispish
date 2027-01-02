@@ -663,7 +663,7 @@ public sealed partial class Evaluator
             : null;
 
     // None of the built-in names is an enum, and looking for a .NET type by one of them is slow.
-    private static Type? EnumOf(TypeExpr type) =>
+    internal static Type? EnumOf(TypeExpr type) =>
         TypeSubstitution.WithoutNil(type) is NamedType { Name: var name } && !BuiltInType.All.ContainsKey(name)
         && DotNet.TryFindType(name, out var found) && found.IsEnum
             ? found

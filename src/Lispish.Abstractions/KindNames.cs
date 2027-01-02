@@ -7,7 +7,7 @@ internal static class KindNames
     public const string Ratio = "Ratio";
     public const string Decimal = "Decimal";
     public const string String = "String";
-    public const string Float = "Float";
+    public const string Single = "Single";
     public const string Double = "Double";
     public const string Byte = "Byte";
     public const string Character = "Character";

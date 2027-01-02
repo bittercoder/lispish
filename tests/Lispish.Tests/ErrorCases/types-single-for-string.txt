@@ -1,0 +1,17 @@
+error: Wrong type
+  ┌─ types-single-for-string.lsp:2:8
+  │
+1 │ (defn greet [(name :type String)] name)
+  │                          ------ name is declared here
+2 │ (greet 2.0f)
+  │        ^^^^ this is a Single
+
+greet expects name to be:
+
+    String
+
+But it was given:
+
+    2f
+
+Give name a value that fits, or change its declared type.

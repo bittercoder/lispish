@@ -389,7 +389,9 @@ What the table shows:
 exactly (R5), so they become an `(or ...)` too. A branch that isn't written gives `nil`, and one that only throws adds nothing. If a branch is
   unknown, so is the whole. More than three members become unknown.
 - **A name widens.** `(let [c (circle 1)] ...)` shows `c` as a `Shape`.
-- **A lookup adds `nil`** unless the key is known to be there, or a default is given.
+- **A lookup adds `nil`** unless the key is known to be there, or a default is given. Where the type that takes it
+  accepts the `nil` and no other member, as `count` does for `(or Integer nil)`, strict mode reports another type,
+  whether or not a declaration gave the items.
 - **Arithmetic** keeps the type if every argument is an `Integer`, a `Decimal` or a `Double`, and all are the same. It's a
   `Number` otherwise, as is every division.
 - **A call** gives what `:returns` says, or else what the body gives. A call of a protocol's function gives the

@@ -125,6 +125,20 @@ public sealed partial class Evaluator
         };
     }
 
+    /// <summary>What comparing a value of an enum with a keyword or set that stands for none of its values throws.</summary>
+    internal static EvalException? UnknownToEnum(Type type, SExprBase written, string form)
+    {
+        try
+        {
+            IsWrittenAs((Enum)Enum.ToObject(type, 0), written, form);
+            return null;
+        }
+        catch (EvalException unknown)
+        {
+            return unknown;
+        }
+    }
+
     // True if a value is the constant that a case or a match clause names.
     private static bool Matches(SExprBase value, SExprBase constant, string form) => value is DotNetObject { Value: Enum held }
         && constant is KeywordValue or SetValue

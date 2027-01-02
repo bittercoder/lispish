@@ -36,6 +36,7 @@ internal static class Blamed
             TypeCode.Char => KindNames.Character,
             TypeCode.Boolean => KindNames.Boolean,
             TypeCode.Int32 or TypeCode.Int64 => KindNames.Integer,
+            TypeCode.Single => KindNames.Single,
             TypeCode.Double => KindNames.Double,
             TypeCode.Decimal => KindNames.Decimal,
             _ => DotNet.NameOf(type)

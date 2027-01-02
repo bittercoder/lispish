@@ -77,6 +77,10 @@ internal sealed class Policy
         ? union.Choices.Any(c => Relations.Relate(c, why.Wanted).IsRefusal)
         : why.Because is { } below && HasRefused(below);
 
+    private static bool OnlyNilFits(Reason why) => why.Given is UnionType union
+        && union.Choices.Contains(TypeExpr.Nil)
+        && union.Choices.All(c => c.Equals(TypeExpr.Nil) || Relations.Relate(c, why.Wanted).IsRefusal);
+
     private static bool IsOtherChoice(Reason why) => why.Given is UnionType
         ? why.Kind == ReasonKind.SomeChoicesDoNot
         : why.Because is { } below && IsOtherChoice(below);
@@ -127,7 +131,8 @@ internal sealed class Policy
             // A lookup does not account for nil among what the value holds.
             && verdict.Why!.Given is UnionType union && union.Choices.Contains(TypeExpr.Nil)) question = Question.NilFromLookup;
         // The or that a library's result is typed as says less than one that was written.
-        if (question == Question.OtherChoice && !declared) return null;
+        // A lookup that only its nil gets past fails whenever there is something to give.
+        if (question == Question.OtherChoice && !declared && !(fromLookup && OnlyNilFits(verdict.Why!))) return null;
         // Branches make a union of whatever they give, so only a member that cannot fit is another type.
         if (question == Question.OtherChoice && branched && !HasRefused(verdict.Why!)) return null;
         return question is { } asked && Asks(asked) ? asked : null;

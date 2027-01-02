@@ -181,8 +181,15 @@ internal sealed partial class Server
             if (!IsEquality(name)) return;
             foreach (var (left, right) in ComparedPairs(name, call.Count))
             {
-                if (KindsOf(call[left]) is not var (first, firstKinds) || KindsOf(call[right]) is not var (second, secondKinds)
-                    || firstKinds.Overlaps(secondKinds)) continue;
+                if (KindsOf(call[left]) is not var (first, firstKinds) || KindsOf(call[right]) is not var (second, secondKinds))
+                    continue;
+                if ((UnknownMember(first, call[right], name) ?? UnknownMember(second, call[left], name)) is { } unknown)
+                {
+                    Report(unknown);
+                    return;
+                }
+
+                if (firstKinds.Overlaps(secondKinds)) continue;
                 var position = call[right].Position.IsKnown ? call[right].Position : call.First!.Position;
                 if (!position.IsKnown) return;
                 var (one, other) = (Inference.Article(Unify.Show(first)), Inference.Article(Unify.Show(second)));
@@ -249,6 +256,12 @@ internal sealed partial class Server
                 ? name
                 : null;
 
+        // = takes a keyword or a set for a value of an enum, and stops at one that stands for none.
+        private static EvalException? UnknownMember(TypeExpr type, SExprBase written, string name) =>
+            written is KeywordValue or SetValue && Evaluator.EnumOf(type) is { } found
+                ? Evaluator.UnknownToEnum(found, written, name)
+                : null;
+
         // The type of a value with the kinds that = tells apart in it, or null where it may be compared with anything.
         private (TypeExpr Type, HashSet<string> Kinds)? KindsOf(SExprBase given)
         {
@@ -258,6 +271,13 @@ internal sealed partial class Server
             var kinds = new HashSet<string>(StringComparer.Ordinal);
             foreach (var choice in type is UnionType union ? union.Choices : [type])
             {
+                if (Evaluator.EnumOf(choice) is not null)
+                {
+                    // Which = takes a keyword or a set for.
+                    kinds.UnionWith([".NET", "Keyword", "Set"]);
+                    continue;
+                }
+
                 if (KindOf(choice, held) is not { } kind) return null;
                 kinds.Add(kind);
             }
