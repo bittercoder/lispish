@@ -106,8 +106,24 @@ The same happens after a `when` or `unless` that throws. The code below it only 
 ```
 
 You don't need to declare everything. Lispish works out the types of `loop` variables, destructured names and rest
-parameters. It also knows what `nth`, `get`, `apply` and static .NET methods return. In a [`receive`](processes.md), if a
+parameters. It also knows what `nth`, `get`, `apply` and static .NET methods return. A static .NET method that returns
+nothing gives `nil`. A call to a [protocol](protocols.md) function gives the `:returns` that the protocol declares. In a [`receive`](processes.md), if a
 pattern names a [union](unions.md) case, its variables get the types of that case's fields.
+
+A variable of `let` that you change with `set!` has the types of every value that you give it. Here `total` is an
+`Integer`:
+
+```lisp
+(defn sum-to [(n :type Integer)] :returns Integer
+  (let [total 0]
+    (dotimes [i n]
+      (set! total (+ total i)))
+    total))
+
+(sum-to 4)   ;=> 6
+```
+
+Its type stays unknown if it starts as `nil`, or if one of the values is unknown.
 
 It knows what `deref` returns for an atom or [agent](atoms.md#agents), if the file only uses it through its name. This
 doesn't work for an agent created with options such as `:error-handler`.

@@ -9,7 +9,7 @@
     (while (not (nil? v))
       (set! sum (+ sum (expect Integer v)))
       (set! v (<! ch)))
-    (expect Integer sum)))
+    sum))
 
 (defn-async run [(n :type Integer)] :returns Integer
   (let [ch (chan)]
