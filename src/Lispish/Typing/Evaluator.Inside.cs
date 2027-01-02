@@ -28,7 +28,9 @@ public sealed partial class Evaluator
                         ? BuiltInAdvice(leaf)
                         : wrong.Value is NilValue
                         ? $"To let it be nil, declare it as (or {leaf.Written} nil)."
-                        : "Give a value that fits, or change the declared type."
+                        : ConvertingToFloat(wrong.Type, wrong.Value, pointsAtIt ? at : default)?.Hint
+                            ?? "Give a value that fits, or change the declared type.",
+                    Fixes = ConvertingToFloat(wrong.Type, wrong.Value, pointsAtIt ? at : default)?.Fixes ?? []
                 }
             };
         }

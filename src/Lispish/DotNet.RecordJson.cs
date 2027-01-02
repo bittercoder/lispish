@@ -152,6 +152,11 @@ internal static partial class DotNet
                     key => shape.Entries.FirstOrDefault(e => e.Key == key)?.Type, owner, options);
             case NamedType named:
                 return ReadNamed(ref reader, named, owner, options);
+            case UnionType union when reader.TokenType == JsonTokenType.Number:
+                var number = ReadNumber(ref reader);
+                // JSON writes 2.0 as 2.
+                var real = new DoubleValue(Evaluator.ToDouble(number));
+                return !Admit.Accepts(number, union) && Admit.Accepts(real, union) ? real : number;
             default:
                 return ReadUntyped(ref reader, owner, options);
         }

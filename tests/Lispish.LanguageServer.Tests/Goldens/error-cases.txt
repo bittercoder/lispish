@@ -2192,6 +2192,14 @@ both 1:17-1:26 warning bad-form: no type follows this | Write the type that it h
 both 1:17-1:25 warning bad-form: deftype has no :distint option | For a type of its own, write :distinct, as in (deftype Meters :distinct Double).
 == tests/Lispish.Tests/ErrorCases/types-distinct-variables.lsp
 both 1:10-1:15 warning bad-form: a distinct type is not generic | Leave out :distinct for a generic alias, or the variables for a distinct type.
+== tests/Lispish.Tests/ErrorCases/types-double-field-integer.lsp
+both 2:9-2:10 error wrong-type: this is an Integer | Convert the number to a Double:\n    (Circle 2.0)
+== tests/Lispish.Tests/ErrorCases/types-double-given-integer.lsp
+both 2:7-2:8 error wrong-type: this is an Integer | Convert the number to a Double:\n    (area 1.0 3.0)
+== tests/Lispish.Tests/ErrorCases/types-double-given-name.lsp
+both 3:7-3:12 error wrong-type: this is an Integer | Convert the number to a Double:\n    (half (double count))
+== tests/Lispish.Tests/ErrorCases/types-double-result-integer.lsp
+both 1:32-1:33 error wrong-type: this call of start gives an Integer | Convert the number to a Double first, as in (double n).
 == tests/Lispish.Tests/ErrorCases/types-fn-form.lsp
 both 1:7-1:12 warning shadowed-form: 'check' hides the built-in form 'check' here; lisp/check is still the built-in one
 both 1:26-1:45 warning bad-form: this is not a type | Write the parameter types in square brackets and then the result, as in (fn [String] Boolean).

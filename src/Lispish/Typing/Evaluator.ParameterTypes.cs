@@ -714,12 +714,14 @@ public sealed partial class Evaluator
         var because = declared.Type.Spelling.Because is { } why ? $". {why}" : "";
         // Only what is read and not run has a result judged as a value that was given.
         if (declared.Name == TheResult)
-            return WrongWrittenResult(name, declared, (shown, kind, expected, must), written.IsKnown ? written : at);
+            return WrongWrittenResult(name, declared, (shown, kind, expected, must), written.IsKnown ? written : at,
+                ConvertingToFloat(declared.Type, given, written));
         return new EvalException($"{name}: {declared.Name} {must}, but was given {shown}, {kind}{because}",
             written.IsKnown ? written : at)
         {
             Explain = _ => new Diagnostic(TitleFor(declared.Type, given))
             {
+                Fixes = ConvertingToFloat(declared.Type, given, written)?.Fixes ?? [],
                 Primary = new Label(default, written.IsKnown ? $"this is {kind}" : $"{name} is given {shown}, {kind}"),
                 Text = declared.Type.Spelling.Because is { } reason ? $"{reason}." : null,
                 Secondary = declared.At.IsKnown ? [new Label(declared.At, $"{declared.Name} is declared here")] : [],
@@ -727,13 +729,14 @@ public sealed partial class Evaluator
                 Expected = WithDefinition(declared.Type, expected),
                 ActualIntro = "But it was given:",
                 Actual = shown,
-                Hint = Advice(declared, given)
+                Hint = ConvertingToFloat(declared.Type, given, written)?.Hint ?? Advice(declared, given)
             }
         };
     }
 
     private static EvalException WrongWrittenResult(string name, DeclaredParameter returns,
-        (string Shown, string Kind, string Expected, string Must) said, SourcePosition at) =>
+        (string Shown, string Kind, string Expected, string Must) said, SourcePosition at,
+        (string Hint, IReadOnlyList<Fix> Fixes)? converting) =>
         new($"{name}: the result {said.Must}, but is {said.Shown}, {said.Kind}"
             + (returns.Type.Spelling.Because is { } because ? $". {because}" : ""), at)
         {
@@ -746,7 +749,8 @@ public sealed partial class Evaluator
                 Expected = WithDefinition(returns.Type, said.Expected),
                 ActualIntro = "But this gives:",
                 Actual = said.Shown,
-                Hint = $"Make {name} give a value that fits, or change its :returns."
+                Hint = converting?.Hint ?? $"Make {name} give a value that fits, or change its :returns.",
+                Fixes = converting?.Fixes ?? []
             }
         };
 
@@ -863,6 +867,8 @@ public sealed partial class Evaluator
         ? ExtendedName(given) is { } type && (protocol != "seq" || given is RecordValue)
             ? $"Pass a value that satisfies {protocol}, or give its type the methods with (extend {type} {protocol} ...)."
             : $"Pass a value that satisfies {protocol}."
+        : ConvertingToFloat(declared.Type, given, default) is { } converting
+        ? converting.Hint
         : given is NilValue && !Unify.HasVariables(declared.Type)
         ? $"To let {declared.Name} be nil, declare it as (or {declared.Written} nil)."
         : $"Give {declared.Name} a value that fits, or change its declared type.";
@@ -965,7 +971,8 @@ public sealed partial class Evaluator
                 Actual = shown,
                 Hint = given is NilValue
                     ? $"To let the result be nil, declare it as (or {returns.Written} nil)."
-                    : $"Make {name} give a value that fits, or change its :returns."
+                    : ConvertingToFloat(returns.Type, given, default)?.Hint
+                        ?? $"Make {name} give a value that fits, or change its :returns."
             }
         };
     }

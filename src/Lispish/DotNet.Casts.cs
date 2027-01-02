@@ -60,6 +60,17 @@ internal static partial class DotNet
         return true;
     }
 
+    /// <summary>Whether .NET turns what code gives, which is a whole number or a Single, into a wider floating-point type.</summary>
+    internal static bool WidensToFloat(SExprBase code, TypeExpr? known, Type target)
+    {
+        var wanted = Nullable.GetUnderlyingType(target) ?? target;
+        if (wanted != typeof(double) && wanted != typeof(float)) return false;
+        bool Gives(string type) => known is null
+            ? TypeSyntax.IsLiteral(code) && Admit.Accepts(code, new NamedType(type))
+            : Relations.Fits(known, new NamedType(type));
+        return Gives("Integer") || wanted == typeof(double) && Gives("Single");
+    }
+
     /// <summary>
     /// What a cast of the value to the type gives, converting it as C# would: numbers are truncated, enums and
     /// characters convert to and from numbers, and a type's own conversion operators are used.

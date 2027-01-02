@@ -32,7 +32,7 @@ public sealed class RelateTests
             Named("Map", Named("Keyword"), Named("List", String))));
 
     [Theory]
-    [InlineData("Double", "Integer", "Maybe")]
+    [InlineData("Double", "Integer", "No")]
     [InlineData("Decimal", "Number", "Yes")]
     [InlineData("Number", "String", "No")]
     [InlineData("Byte", "Int32", "Yes")]
