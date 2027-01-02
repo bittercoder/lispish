@@ -26,6 +26,9 @@ public class ImplicitConversionTests
     [InlineData("(defn f [(i :type System.Index)] i.Value) (defn g [(n :type Integer)] (f n)) (g 3)", "3")]
     [InlineData("(defn f [(x :type (or (where Double (fn [v] (< v 0.0)) \"low\") (where Double (fn [v] (> v 10.0)) \"high\")))] x) (f 20)", "20.0")]
     [InlineData("(defn f [&key (on true) (x :type Double)] (declare (limit x [1.0 2.0] :when on true)) x) (f :x 1)", "1.0")]
+    // A call or record that keeps a container's type looks at every argument first, and converts there too.
+    [InlineData("(defn f [(a :type (Atom Integer)) (x :type Double)] x) (f (atom 1) 4)", "4.0")]
+    [InlineData("(defrecord P [(a :type (Atom Integer)) (x :type Double)]) (:x (P (atom 1) 4))", "4.0")]
     public void What_csharp_would_convert_arrives_converted_and_strict_mode_allows_it(string source, string expected)
     {
         Assert.Equal(expected, Eval(source));
