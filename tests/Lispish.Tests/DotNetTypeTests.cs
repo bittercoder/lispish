@@ -21,6 +21,12 @@ public class DotNetTypeTests
     [InlineData("(matches? System.Int32 3000000000)", "false")]
     [InlineData("(matches? System.Byte 300)", "false")]
     [InlineData("(matches? System.Numerics.BigInteger 5)", "true")]
+    [InlineData("(matches? System.Int128 100000000000000000000N)", "true")]
+    [InlineData("(matches? System.UInt128 -1)", "false")]
+    [InlineData("(matches? System.Collections.Generic.IReadOnlyList<System.Nullable<Int32>> [1 nil])", "true")]
+#if NET11_0_OR_GREATER
+    [InlineData("(do (defunion V int string) (match (new V 5) (Int64 n) n (String s) 0))", "5")]
+#endif
     [InlineData("(matches? System.DayOfWeek :monday)", "true")]
     [InlineData("(matches? System.DayOfWeek 1)", "false")]
     [InlineData("(matches? System.Func<Int32,Int32> inc)", "true")]
