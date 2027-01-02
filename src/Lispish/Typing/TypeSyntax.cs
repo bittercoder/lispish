@@ -108,6 +108,12 @@ internal static class TypeSyntax
                     return Served(list, rest, naming);
                 if ((IsHolder(head.Name) || head.Name == DictionaryTypes.Name) && rest is not [] && IsBuiltInHolder(naming.Named, head))
                     return Applied(head, list, rest, naming);
+                // The type of lispish.stm's queue, by whatever name the module is required as.
+                if (rest is not [] && IsQueue(naming.Named, head))
+                    return rest is [var queued]
+                        ? new NamedType(QueueValue.TypeName, Read(queued, naming))
+                        : throw Bad($"{head.Name} takes one type", head.Position, "this takes one type",
+                            $"Write the type that the queue holds, as in ({head.Name} String).");
                 // A constraint of the program's own may narrow any other type.
                 if (rest is [KeywordValue, ..] && (char.IsUpper(head.Name[0]) || head.Name.Contains('.')))
                     return Bounded(named(head), list, rest, naming);
@@ -171,16 +177,23 @@ internal static class TypeSyntax
 
     private static bool IsHolder(string head) => head is "Atom" or "TRef" or "Task";
 
+    private static bool IsQueue(Func<Symbol, TypeExpr> named, Symbol head) =>
+        Meant(named, head) is NamedType { Name: QueueValue.TypeName, Arguments.Count: 0, Declared: null };
+
     // A program's own type may have one of these names, and then the name is that.
-    private static bool IsBuiltInHolder(Func<Symbol, TypeExpr> named, Symbol head)
+    private static bool IsBuiltInHolder(Func<Symbol, TypeExpr> named, Symbol head) =>
+        Meant(named, head) is NamedType { Arguments.Count: 0 } meant && (meant.Name == head.Name || meant.Name == TypeNames.Task);
+
+    // What a name is of as a type, if it is of any.
+    private static TypeExpr? Meant(Func<Symbol, TypeExpr> named, Symbol head)
     {
         try
         {
-            return named(head) is NamedType { Arguments.Count: 0 } meant && (meant.Name == head.Name || meant.Name == TypeNames.Task);
+            return named(head);
         }
         catch (EvalException)
         {
-            return false;
+            return null;
         }
     }
 

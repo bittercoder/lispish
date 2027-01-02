@@ -173,6 +173,7 @@ public sealed partial class Evaluator
         DefinePatternRefusal();
         DefinePatternExact();
         DefineProcesses();
+        DefineQueues();
         DefineChannels();
         DefineChannelInterop();
         DefineChannelProcesses();

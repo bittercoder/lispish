@@ -325,6 +325,7 @@ public sealed partial class Evaluator
         ClosureValue or BuiltinFunction or GenericFunction => new Symbol("Function"),
         AtomCell => new Symbol("Atom"),
         TRefCell => new Symbol("TRef"),
+        QueueValue => new Symbol(QueueValue.TypeName),
         PidValue => new Symbol("Pid"),
         RefValue => new Symbol("Ref"),
         ChanValue => new Symbol("Chan"),

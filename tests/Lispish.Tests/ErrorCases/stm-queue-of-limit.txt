@@ -1,0 +1,9 @@
+error: Bad limit
+  ┌─ stm-queue-of-limit.lsp:2:1
+  │
+2 │ (stm/queue-of String 0)
+  │ ^^^^^^^^^^^^^^^^^^^^^^^ this queue cannot be made
+
+queue-of: the limit must be a whole number above 0, but was 0
+
+Give the most it should hold, as in (queue-of String 10), or leave it out.

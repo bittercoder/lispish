@@ -261,7 +261,8 @@ strict 73:7-73:26 hint strict: %union-typed-field? returns Boolean, as worked ou
 strict 76:7-76:24 hint strict: %union-field-name returns String, as worked out | Write it, so that it is checked and stays so.
 strict 159:7-159:20 hint strict: %meta-clause? returns Boolean, as worked out | Write it, so that it is checked and stays so.
 == src/Lispish/lib/stm.lsp
-both 110:13-110:25 hint unused: '%with-permit' is defined but never used
+both 24:7-24:16 hint unused: '%queue-of' is defined but never used
+both 131:13-131:25 hint unused: '%with-permit' is defined but never used
 == src/Lispish/lib/testing.lsp
 both 8:7-8:16 hint unused: '%register' is defined but never used
 both 32:7-32:17 hint unused: '%not-equal' is defined but never used

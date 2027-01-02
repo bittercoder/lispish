@@ -56,8 +56,9 @@ internal enum ValueClasses : ulong
     GroupedFrame = 1UL << 43,
     Plan = 1UL << 44,
     NetObject = 1UL << 45,
+    Queue = 1UL << 46,
 
-    Everything = (1UL << 46) - 1,
+    Everything = (1UL << 47) - 1,
     Callable = Closure | Keyword | Map | Set | Vector,
     Seqable = List | Vector | Set | Map | LazySeq | Array | Collection | Sequence | Record | Frame,
 
