@@ -198,6 +198,7 @@ internal static class Blamed
     internal static string ObjectTypeName(Type type)
     {
         if (typeof(Task).IsAssignableFrom(type)) return "Task";
+        type = DotNet.Unmarked(type);
         if (type.IsGenericType && type.GetGenericArguments()[0] == typeof(object))
         {
             if (type.GetGenericTypeDefinition() == typeof(Dictionary<,>)) return "MutableDictionary";

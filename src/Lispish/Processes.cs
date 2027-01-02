@@ -1188,7 +1188,8 @@ internal static class MessageCopy
     internal static bool IsCollection(object value) =>
         value.GetType() is { IsGenericType: true } type
         && type.GetGenericTypeDefinition() is var definition
-        && (definition == typeof(Dictionary<,>) || definition == typeof(HashSet<>));
+        && (definition == typeof(Dictionary<,>) || definition == typeof(MutableDictionary<,>)
+            || definition == typeof(HashSet<>));
 
     private static object? CopyOf(object? item, int depth) => item switch
     {
