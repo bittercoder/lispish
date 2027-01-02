@@ -24,7 +24,7 @@ internal static partial class DotNet
                 || type == typeof(BigInteger),
             CharacterValue => type == typeof(Rune) && TryConvert(value, type, out _),
             KeywordValue or SetValue when type.IsEnum => TryConvert(value, type, out _),
-            _ when Evaluator.IsCallable(value) && CanBeDelegate(value, type) => true,
+            _ when Evaluator.IsCallable(value) && CanBeDelegate(value, type, out _) => true,
             _ => HoldsItemsOf(value, type)
         };
     }
@@ -32,7 +32,7 @@ internal static partial class DotNet
     // Apart, so that a value that is of the type allocates nothing for what reads it.
     private static bool IsOfCase(SExprBase value, Type union) => UnionCases(union).Any(held => IsOfType(value, held));
 
-    /// <summary>Whether every value of one whole number type is in the range of another, or of BigInteger.</summary>
+    // Whether every value of one whole number type is in the range of another, or of BigInteger.
     internal static bool HoldsEveryWhole(Type wanted, Type given) => RangeOf(given) is var (low, high)
         && (wanted == typeof(BigInteger) || RangeOf(wanted) is var (min, max) && low >= min && high <= max);
 

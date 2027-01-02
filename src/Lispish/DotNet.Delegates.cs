@@ -25,8 +25,6 @@ internal static partial class DotNet
         return true;
     }
 
-    private static bool CanBeDelegate(SExprBase function, Type target) => CanBeDelegate(function, target, out _);
-
     // Apart from making one, which takes an evaluator that checking before running does not have.
     private static bool CanBeDelegate(SExprBase function, Type target, out int cost)
     {

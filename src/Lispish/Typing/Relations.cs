@@ -349,7 +349,7 @@ internal static class Relations
         var kind = Partly(given, have, Some(wanted));
         if (DotNetNamed(given.Name) is not { } from || DotNetNamed(wanted.Name) is not { } to)
             return Maybe(kind, given, wanted);
-        // What fits the one need not fit the other, as a list or a number may fit either.
+        // Being assignable in .NET is not enough, where values of other kinds fit the one and not the other.
         if (to.IsAssignableFrom(from) && (have & ~ValueClasses.Held & ~Every(wanted)) == ValueClasses.None)
             return Verdict.Yes;
         var shared = have & Some(wanted);
