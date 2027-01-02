@@ -391,6 +391,9 @@ internal static partial class DotNet
         if (extensions.Length > 0)
         {
             var (candidates, all) = ApplicableExtensions(extensions, args.ToArray(), typeArguments);
+            if (candidates.Count == 0 && methods.Length == 0 && value is null && type is not null
+                && NotHeld(dotted, Closed(extensions, type), rest, skipped: 1) is { } unfit)
+                throw unfit;
             if (candidates.Count > 0 || methods.Length == 0 && value is null)
                 return Call(Choose(candidates, all, dotted, extensions), null, dotted, args);
         }

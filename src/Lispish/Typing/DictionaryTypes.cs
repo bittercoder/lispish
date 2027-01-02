@@ -51,13 +51,16 @@ internal static class DictionaryTypes
     public static string Wanted(bool key, Type held) =>
         $"a {(key ? "key" : "value")} of type {BuiltInType.Holding(held) ?? Blame.TypeName(held)}";
 
-    // The method as the generic type declares it, which says TKey where a made type says String.
+    // The method as its generic definition declares it, which says TKey where a made one says String.
     private static MethodBase? Open(MethodBase method) => method.IsStatic
-        ? method
-        : method.DeclaringType is { IsGenericType: true } type && type.GetInterfaces().Any(i => i.IsGenericType
-            && i.GetGenericTypeDefinition() == typeof(IReadOnlyDictionary<,>))
+        ? method is MethodInfo { IsGenericMethod: true } made ? made.GetGenericMethodDefinition() : method
+        : method.DeclaringType is { IsGenericType: true } type && type.GetInterfaces().Prepend(type).Any(IsDictionary)
             ? (MethodBase)type.GetGenericTypeDefinition().GetMemberWithSameMetadataDefinitionAs(method)
             : null;
+
+    private static bool IsDictionary(Type type) => type.IsGenericType
+        && (type.GetGenericTypeDefinition() == typeof(IReadOnlyDictionary<,>)
+            || type.GetGenericTypeDefinition() == typeof(IDictionary<,>));
 
     private static bool? IsKey(Type parameter) => !parameter.IsGenericParameter ? null : parameter.Name switch
     {

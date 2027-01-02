@@ -84,6 +84,9 @@ public sealed class TypedCollectionCheckTests
     [InlineData(Made + "(set! (.Item made \"a\") \"x\")", "value", "Int32", "\"x\")")]
     [InlineData(Made + "(set! (.Item made 1) 2)", "key", "String", "1) 2)")]
     [InlineData(Made + "(.ContainsKey made 1)", "key", "String", "1)")]
+    [InlineData(Extensions + Made + "(.GetValueOrDefault made 1)", "key", "String", "1)")]
+    [InlineData(Extensions + Made + "(.GetValueOrDefault made \"a\" \"x\")", "value", "Int32", "\"x\")")]
+    [InlineData(Made + "(.Add (as System.Collections.Generic.IDictionary<string,int> made) \"a\" \"x\")", "value", "Int32", "\"x\")")]
     public void A_member_of_a_dotnet_dictionary_says_what_is_at_fault(string source, string part, string type, string at)
     {
         using var evaluator = new Evaluator();

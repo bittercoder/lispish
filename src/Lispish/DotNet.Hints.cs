@@ -127,6 +127,16 @@ internal static partial class DotNet
         return null;
     }
 
+    // The extension methods of a dictionary, such as GetValueOrDefault, made for the types that this one holds.
+    private static MethodBase[] Closed(MethodBase[] extensions, Type type) =>
+        type.GetInterfaces().FirstOrDefault(i => i.IsGenericType
+            && i.GetGenericTypeDefinition() == typeof(IReadOnlyDictionary<,>)) is { } held
+            ? [.. extensions.OfType<MethodInfo>()
+                .Where(m => m.DeclaringType == typeof(System.Collections.Generic.CollectionExtensions)
+                    && m.GetGenericArguments().Length == 2)
+                .Select(m => m.MakeGenericMethod(held.GetGenericArguments()))]
+            : [];
+
     private static EvalException NoneTakes(
         string message, string name, IReadOnlyList<SExprBase> args, IEnumerable<MethodBase> methods) =>
         new(message, default)
