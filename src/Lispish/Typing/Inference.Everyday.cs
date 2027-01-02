@@ -79,13 +79,14 @@ internal sealed partial class Inference
     }
 
     // What an accumulator starts as. One that starts empty holds what is put in it, so its items start as nothing.
-    private TypeExpr Starting(SExprBase start, TypeExpr type) => SumTypes.Widened(type) switch
-    {
-        NamedType { Name: "Vector" or "Set" or "List", Arguments.Count: 1 } empty when ItemsWritten(start) is { } items && !items.Any()
-            || start is SetValue { Items.Count: 0 } => new NamedType(empty.Name, Never),
-        NamedType { Name: "Map" } when start is MapValue { Items.Count: 0 } => new NamedType("Map", Never, Never),
-        var other => other
-    };
+    private TypeExpr Starting(SExprBase start, TypeExpr type) =>
+        SumTypes.Widened(type) is var widened && StartsEmpty(start) && widened is NamedType { Arguments.Count: > 0 } empty
+            ? new NamedType(empty.Name, [.. empty.Arguments.Select(_ => Never)])
+            : widened;
+
+    private bool StartsEmpty(SExprBase code) =>
+        code is SetValue { Items.Count: 0 } or MapValue { Items.Count: 0 }
+        || ItemsWritten(code) is { } items && !items.Any();
 
     // Nothing was ever put in it, so nothing is known of its items.
     private static TypeExpr Filled(TypeExpr type) => type switch

@@ -787,8 +787,7 @@ internal sealed partial class Inference(ITypeSource source)
         if (name == "reduce" && arguments.Length == 2 && !(TypeOf(arguments[1]) is { AtLeast: > 0 }))
             type_ = TypeSubstitution.Union(type_, TypeExpr.Nil);
         // The signature reads what an empty start holds, and not what the function puts in it.
-        if (name == "reduce" && arguments.Length == 3 && TypeOf(arguments[1]) is { } start
-            && !Starting(arguments[1], start.Type).Equals(start.Type)
+        if (name == "reduce" && arguments.Length == 3 && StartsEmpty(arguments[1])
             && (Accumulated(call, 0)?.Type ?? AccumulatorOf(arguments[0])) is { } filled)
             type_ = filled;
         var from = OriginIn(result, bindings);
