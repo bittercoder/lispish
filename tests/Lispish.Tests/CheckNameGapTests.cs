@@ -104,4 +104,15 @@ public sealed class CheckNameGapTests : IDisposable
     [InlineData("(defrecord Held [v])", "Held")]
     public void A_dictionary_of_a_type_that_the_file_names_has_types(string declared, string name) =>
         Assert.DoesNotContain("'long' is not defined", Check($"{declared}\n(println (mutable-dict (long {name})))\n"));
+
+    [Theory]
+    [InlineData("(require pr)", "pr/Named")]
+    [InlineData("(require pr :as p)", "p/Named")]
+    public void A_method_of_extend_need_not_be_in_scope(string require, string protocol)
+    {
+        _folder.Write("pr.lsp", "(module pr (export Named label))\n(defprotocol Named (label [t] :returns Any))\n");
+
+        Assert.DoesNotContain("is not defined",
+            Check($"{require}\n(defrecord R [x])\n(extend R {protocol} (label [t] 1))\n"));
+    }
 }

@@ -56,6 +56,14 @@ internal sealed class SymbolResolver
     /// <summary>Whether the name starting at an offset is the head of a pattern, such as long or a defpattern.</summary>
     public bool IsPatternHead(int start) => _patternHeads.Contains(start);
 
+    private readonly HashSet<int> _extendMembers = [];
+
+    /// <summary>
+    /// Whether the name at an offset names a method in an extend, which is found through the protocol and need not be in
+    /// scope.
+    /// </summary>
+    public bool IsExtendMember(int start) => _extendMembers.Contains(start);
+
     private readonly HashSet<int> _typeOperands = [];
 
     /// <summary>Whether the name at an offset is written where a form takes a type, as in (expect T x).</summary>
@@ -126,7 +134,7 @@ internal sealed class SymbolResolver
             .OfType<Symbol>().Select(s => s.Name).ToHashSet();
         new Walker(text, index, resolver._written, resolver._qualified, resolver._chainRoots, resolver._patternHeads, resolver._typeOperands,
                 resolver._notCalls, resolver._clauseWords, resolver._data, resolver._calls, registry, seen, aliases, values,
-                Walker.TypesNamedBy(parsed.OfType<List>()))
+                Walker.TypesNamedBy(parsed.OfType<List>()), resolver._extendMembers)
             .WalkTopLevel(parsed);
         resolver._qualified.Sort((a, b) => a.Range.Start.CompareTo(b.Range.Start));
         resolver._written.Sort((a, b) => a.Range.Start.CompareTo(b.Range.Start));
@@ -201,7 +209,8 @@ internal sealed class SymbolResolver
         FormsInText seen,
         HashSet<string> aliases,
         HashSet<string> values,
-        HashSet<string> types)
+        HashSet<string> types,
+        HashSet<int> extendMembers)
     {
         // Definitions made in a body ahead of where they are written, so that the body can use them earlier.
         private readonly HashSet<int> _hoisted = [];
@@ -873,7 +882,9 @@ internal sealed class SymbolResolver
                     Walk(items[2], scope, top: false);
                     foreach (var item in items.Skip(3))
                     {
-                        if (item is List { Count: >= 2 } method) MethodBody(method.ToArray(), 0, 1, 2, scope, headKind: UseKind.Code);
+                        if (item is not List { Count: >= 2 } method) continue;
+                        if (method.First is Symbol name && RangeOf(name) is { } range) extendMembers.Add(range.Start);
+                        MethodBody(method.ToArray(), 0, 1, 2, scope, headKind: UseKind.Code);
                     }
 
                     return true;

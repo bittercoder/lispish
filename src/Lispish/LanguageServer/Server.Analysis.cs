@@ -631,6 +631,9 @@ internal sealed partial class Server
             if (known.Contains(name) || Session?.TryLookup(name, out _) == true || ClauseWords.Contains(name) || GlobalNames.Contains(Evaluator.Unprefixed(name))
                 || usesWebHost && WebHost.Names.Contains(name) || IsNotPlain(name) || typeNames.Any(name.Contains)) continue;
             if (opaque.Holds(use.Range)) continue;
+            if (resolver.IsExtendMember(use.Range.Start)
+                && file.Requires.Any(r => _workspace.Resolve(file, r)?.Exports.Contains(name) == true))
+                continue;
             // A pattern may be named by a type, or by a defpattern of any file, so what starts one is not judged.
             if (resolver.IsPatternHead(use.Range.Start)) continue;
             add(use.Range, $"'{name}' is not defined", Warning, "undefined-symbol",

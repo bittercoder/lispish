@@ -195,6 +195,10 @@ internal sealed class CrossFile(Workspace workspace)
                 if (global && !Defines(file, name))
                     foreach (var o in resolver.Globals(name)) Add(file, o.Range, false, editable);
 
+                if (exporter.ModuleName is not null)
+                    foreach (var o in resolver.Globals(name).Where(o => resolver.IsExtendMember(o.Range.Start)))
+                        Add(file, o.Range, false, editable);
+
                 // A global name is also there for whatever loads or requires the file that made it so.
                 if (global) Visit(file, name, editable);
 
