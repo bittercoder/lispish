@@ -36,8 +36,7 @@ isn't an error, and uses stack like any call.
 
 ## Records and dispatch
 
-A record's constructor has the record's own name, and each field gets a function to read it. A record isn't a map, so
-`(:title b)` doesn't work on it.
+A record's constructor has the record's own name. A keyword reads a field, as in Clojure.
 
 ```compare clojure
 (defrecord Book [title])

@@ -13,7 +13,7 @@ namespace Lispish.Tests;
 /// with no-sdk in it is run as where there is no .NET SDK. A folder whose name starts with cli-check- is
 /// given to lispish check, and of cli-test- to lispish test, cli-pack- to lispish pack (cli-upgrade- to lispish upgrade, with --to 9.0 or next where the name says
 /// to-later or to-word, cli-publish- to lispish publish, writing out unless the name says
-/// to-project, to-file, to-inside-file or to-mine, and cli-new- to lispish new, with the words that its main.lsp has in a comment): one with one-file in its name is asked for its main.lsp, one with no-path in its name is asked for a file that is not there, and one with no-files a
+/// to-project, to-file, to-inside-file or to-mine, and cli-new- to lispish new, with the words that its main.lsp has in a comment, as cli-doc- is to lispish doc): one with one-file in its name is asked for its main.lsp, one with no-path in its name is asked for a file that is not there, and one with no-files a
 /// folder that holds nothing. The main.lsp of a name that starts with cli-line- is a command line in a comment, which is
 /// read as the programs read theirs, and what is said of it is shown. A name that starts with native- is run with the forms
 /// of Lispish.Extension.Tests. A case folder's other files, such as a lock file, are there
@@ -288,6 +288,8 @@ public static partial class ErrorCaseRunner
                 var words = Words(File.ReadAllText(main));
                 return New.Run(words[0], Path.Combine(folder, string.Join(' ', words[1..])), said, said);
             };
+        if (name.StartsWith("cli-doc-", StringComparison.Ordinal))
+            return () => Documentation.Run(Words(File.ReadAllText(main)), false, said, said);
         if (name.StartsWith("cli-publish-", StringComparison.Ordinal))
             return () => Publish.Run(folder,
                 name.Contains("to-project") ? folder

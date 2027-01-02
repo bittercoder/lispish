@@ -42,7 +42,8 @@ internal static partial class New
                 obj/
 
                 """),
-            ("README.md", LibraryReadme(name, module, file))
+            ("README.md", LibraryReadme(name, module, file)),
+            ("AGENTS.md", Agents("lispish"))
         ];
         return csharp ? [.. files, ("Shouting.cs", Shouting(name, module))] : files;
     }

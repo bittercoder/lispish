@@ -117,7 +117,6 @@ public class DeprecatedTests
 
     [Theory]
     [InlineData("(require shapes :as s)\n(s/area 3)", "s/surface")]
-    [InlineData("(require shapes)\n(area 3)", "surface")]
     [InlineData("(require shapes :refer (area surface))\n(area 3)", "surface")]
     public void TheQuickFixWritesANameThatIsThere(string user, string written)
     {

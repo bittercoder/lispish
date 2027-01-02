@@ -124,7 +124,8 @@ internal static partial class New
                 """),
             (".dockerignore", string.Join('\n', [.. ProjectFiles.DockerIgnore, Testing.Folder + "/", ""])),
             ("Dockerfile", web ? WebDockerfile(ImageTag(version)) : ConsoleDockerfile(ImageTag(version))),
-            ("README.md", Readme(name, tool, web))
+            ("README.md", Readme(name, tool, web)),
+            ("AGENTS.md", Agents(tool))
         ];
     }
 
@@ -170,6 +171,28 @@ internal static partial class New
 
         FROM ghcr.io/bittercoder/lispish-web:{tag}
         COPY --from=build /app .
+
+        """;
+
+    // What a coding agent needs to be told, as it has seen little Lispish. The rest it can look up.
+    private static string Agents(string tool) => $"""
+        # Working in Lispish
+
+        Lispish is a Lisp on .NET with Clojure-style syntax. It is not Clojure, and you have probably seen little of it.
+        Before you write any, run `{tool} doc agents` and `{tool} doc agent-mistakes`.
+
+        After each change:
+
+        ```sh
+        {tool} check    # reports mistakes without running anything
+        {tool} test     # runs the tests
+        lispish fmt      # formats every file
+        ```
+
+        Don't guess a name or how it is called. Look it up with `{tool} doc <name>`, or
+        `{tool} doc --search <words>`.
+
+        Strict mode is on, so declare types: `(defn double [(n :type Integer)] :returns Integer (* n 2))`.
 
         """;
 

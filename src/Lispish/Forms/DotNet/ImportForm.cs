@@ -5,17 +5,60 @@ namespace Lispish;
 /// </summary>
 internal sealed class ImportForm() : BuiltInForm("import")
 {
+    private const string Usage =
+        "import expects (import Type :as Name), (import Type), (import Namespace) or (import (Namespace Type...))";
+
     protected override Evaluator.SpecialForm Describe() => new("(import Type :as Name), (import Type), (import Namespace) or (import (Namespace Type...))", "Lets a .NET type be written by its own name or another, or the extension methods of a namespace be called.", "Type")
     {
+        Check = static (_, form) => Check(form),
         Parts = [FormPart.Data("[type or namespace...]")],
         Arity = new(1, int.MaxValue, "type or namespace")
     };
 
+    // The shapes that Evaluate reads, so that check reports any other.
+    private static void Check(List form)
+    {
+        if (form.Count == 2 && form[1] is List { Count: >= 2, First: Symbol { Package: null } } names
+            && names.Rest.FirstOrDefault(n => !IsPlainName(n)) is { } bad)
+            throw Evaluator.Misshapen(Usage, form, bad, "this is not a type's own name");
+
+        var fits = form.Count switch
+        {
+            2 => form[1] is Symbol { Package: null } or List { Count: >= 2, First: Symbol { Package: null } },
+            4 => form[1] is Symbol { Package: null } && form[2] is KeywordValue { Name: "as" } && IsPlainName(form[3]),
+            _ => false
+        };
+        if (!fits) throw Misshapen(form);
+    }
+
+    private static bool IsPlainName(SExprBase code) =>
+        code is Symbol { Package: null } name && !name.Name.AsSpan().ContainsAny('.', '<');
+
+    private static EvalException Misshapen(List form)
+    {
+        if (form.Count != 2
+            || form[1] is not VectorValue { Items: [Symbol type, KeywordValue { Name: "as" }, Symbol alias] })
+            return Evaluator.Misshapen(Usage, form);
+
+        var corrected = new List([form.First, type, new KeywordValue("as"), alias]);
+        return new EvalException(Usage, form.Position)
+        {
+            Explain = where => new Diagnostic("Wrong part")
+            {
+                Primary = new Label(form[1].Position, "import takes no vector"),
+                Hint = "Write the type and its name without the square brackets:",
+                Fixes = FixEdits.Rewrite(where, form, corrected, "Take out the square brackets", Confidence.Certain) is { } fix
+                    ? [fix]
+                    : []
+            }
+        };
+    }
+
     public override Step Evaluate(EvalContext context, List list)
     {
-        const string usage = "import expects (import Type :as Name), (import Type), (import Namespace) or (import (Namespace Type...))";
+        Check(list);
         if (list.Count == 2 && list[1] is List { Count: >= 2, First: Symbol { Package: null } group } members)
-            return Step.Value(ImportTypes(context, group, members.Rest, usage));
+            return Step.Value(ImportTypes(context, group, members.Rest));
 
         if (list.Count == 2 && list[1] is Symbol { Package: null } space)
         {
@@ -29,11 +72,7 @@ internal sealed class ImportForm() : BuiltInForm("import")
             return Step.Value(ImportType(context, space, full));
         }
 
-        if (list.Count != 4 || list[1] is not Symbol { Package: null } type
-            || list[2] is not KeywordValue { Name: "as" }
-            || list[3] is not Symbol { Package: null } alias || alias.Name.AsSpan().ContainsAny('.', '<'))
-            throw new EvalException(usage, list.Position);
-
+        var (type, alias) = ((Symbol)list[1], (Symbol)list[3]);
         var name = context.ExpandAliases(type);
         DotNet.FindType(name, type.Position);
         Give(context, alias.Name, name, type, alone: false);
@@ -69,14 +108,11 @@ internal sealed class ImportForm() : BuiltInForm("import")
 
     // (import (Namespace Type...)) gives each type the name it has in the namespace, as Clojure's import does. A generic
     // type is imported open, so List stands for List<> and List<Todo> can be written.
-    private static List ImportTypes(EvalContext context, Symbol space, List names, string usage)
+    private static List ImportTypes(EvalContext context, Symbol space, List names)
     {
         var imported = new System.Collections.Generic.List<SExprBase>();
-        foreach (var item in names)
+        foreach (Symbol name in names)
         {
-            if (item is not Symbol { Package: null } name || name.Name.AsSpan().ContainsAny('.', '<'))
-                throw new EvalException(usage, item.Position);
-
             var full = $"{context.ExpandAliases(space)}.{name.Name}";
             var found = TypeAliases.Open(full);
             if (found is null) throw new EvalException($"Unknown .NET type: {full}", name.Position);

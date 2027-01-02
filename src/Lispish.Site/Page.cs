@@ -33,6 +33,9 @@ public sealed record Page(
     /// <summary>The section of the navigation that the chapter is in, or empty for a page that is in none.</summary>
     public string Area { get; init; } = "";
 
+    /// <summary>The Markdown the page was made from.</summary>
+    public string Source { get; init; } = "";
+
     /// <summary>The name of the icon of the page's section, or of the page where it is in none; or empty.</summary>
     public string Icon { get; init; } = "";
 
@@ -94,6 +97,7 @@ public sealed record Page(
 
         return new Page(path, title, writer.ToString(), fences.Examples, links)
         {
+            Source = markdown,
             Sections = sections,
             Compared = fences.Compared,
             Entries = SearchEntries(document)

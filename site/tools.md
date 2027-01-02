@@ -1,7 +1,7 @@
 # Tools
 
 This section is for when your code moves out of the browser or a single file. It covers how to organise a project, edit
-code comfortably and find out why something went wrong. A project is a folder with a `project.lsp` in it, and two
+code comfortably, find out why something went wrong and help a coding agent write it. A project is a folder with a `project.lsp` in it, and two
 commands check it:
 
 ```sh
@@ -38,6 +38,12 @@ REPL has its own [editing help](repl-editing.md). If you're building a tool of y
 The [debugger](debugging.md) lets you stop a program and look at its values as you step through it. There's more for
 [processes and async code](debugging-processes.md), [the standard library](debugging-library.md) and
 [flows](debugging-flows.md). You can also [watch a flow live](live-flows.md) in VS Code.
+
+## Coding agents
+
+If an agent writes your Lispish, give it [the primer](agents.md), which also lists
+[common mistakes](agent-mistakes.md). It can look names up with `lispish doc`. The site has each page as Markdown, and
+an index of them at [llms.txt](https://lispish.bittercoder.net/llms.txt).
 
 ## In the browser
 

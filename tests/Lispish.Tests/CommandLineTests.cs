@@ -194,7 +194,7 @@ public sealed class CommandLineTests
     [InlineData("--errors=json")]
     [InlineData("--errors=json", "repl")]
     public void Errors_used_wrongly_shows_the_usage(params string[] args) =>
-        Refused(Lispish(args), "lispish", "--errors is json or text, and comes before a file or project to run");
+        Refused(Lispish(args), "lispish", "--errors is json or text, and comes before check, or a file or project to run");
 
     [Fact]
     public void Errors_as_json_is_for_what_is_run()

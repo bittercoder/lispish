@@ -98,9 +98,9 @@ public class SignatureSourceTests
         Assert.Contains("(defn good", Ask("textDocument/hover", text)!.ToJsonString());
 
     [Theory]
-    [InlineData("(require \"lib.lsp\")\n(defn bad [a] (a :))\n(area 1 |)")]
-    [InlineData("(require \"lib.lsp\")\n(defn bad [a]\n  (a\n\n(area 1 |")]
-    [InlineData("(require \"lib.lsp\")\n(defn bad []\n  (area 1 :|")]
+    [InlineData("(require \"lib.lsp\" :refer (area))\n(defn bad [a] (a :))\n(area 1 |)")]
+    [InlineData("(require \"lib.lsp\" :refer (area))\n(defn bad [a]\n  (a\n\n(area 1 |")]
+    [InlineData("(require \"lib.lsp\" :refer (area))\n(defn bad []\n  (area 1 :|")]
     public void AFunctionOfAnotherFileKeepsItsHelp(string textWithCursor)
     {
         using var ws = new TempWorkspace(("lib.lsp", "(module lib (export area))\n(defn area [width &key (unit :m \"the unit\")] width)\n(defn broken [a] (a :))"));
@@ -123,7 +123,7 @@ public class SignatureSourceTests
         using var ws = new TempWorkspace(("lib.lsp", "(module lib (export area))\n(defn area [width] (width :))"));
         using var client = new TestClient();
         client.Initialize(ws.RootUri);
-        client.Open(ws.UriOf("main.lsp"), "(require \"lib.lsp\")\n(area 1 2 3)");
+        client.Open(ws.UriOf("main.lsp"), "(require \"lib.lsp\" :refer (area))\n(area 1 2 3)");
         var found = Assert.Single(client.Notification("textDocument/publishDiagnostics")["diagnostics"]!.AsArray());
         Assert.StartsWith("require: lib.lsp does not parse", (string?)found!["message"]);
     }
@@ -181,7 +181,7 @@ public class SignatureSourceTests
         using var client = new TestClient();
         client.Initialize(ws.RootUri);
         client.Open(ws.UriOf("lib.lsp"), module + "(defunion Shape (circle r) (square s))");
-        client.Open(ws.UriOf("main.lsp"), "(require \"lib.lsp\")\n(circle 1)");
+        client.Open(ws.UriOf("main.lsp"), "(require \"lib.lsp\" :refer (circle))\n(circle 1)");
         client.Notify("textDocument/didChange", new JsonObject
         {
             ["textDocument"] = new JsonObject { ["uri"] = ws.UriOf("lib.lsp"), ["version"] = 2 },

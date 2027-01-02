@@ -120,8 +120,8 @@ internal sealed partial class Server
             }, keyword.Position, Error, code);
         }
 
-        // The pattern of a case is read as a type's where its test is not in scope. That stops the program where another
-        // pattern is read as a case or it is not written as a type's, and otherwise binds the whole value.
+        // The pattern of a case or a record is read as a type's where its test is not in scope. That stops the program
+        // where another pattern is read as a case or it is not written as a type's, and otherwise binds the whole value.
         bool ReportHidden()
         {
             if (hidden.Count == 0) return false;
@@ -131,11 +131,12 @@ internal sealed partial class Server
             if (at < 0 && wrong is not null) return false;
             var (head, pattern, name, union) = hidden[Math.Max(at, 0)];
             var refused = PatternRefusal.Of(pattern) is not null;
-            var said = refused ? MatchShape.NotReadAsCase(head.Name)
+            var kind = union.Kind == TypeDefKind.Sum ? "case" : "record";
+            var said = refused ? MatchShape.NotReadAs(kind, head.Name)
                 : wrong is not null ? MatchShape.Unseen($"{wrong} here", head.Name)
                 : MatchShape.Unseen($"{pattern.ToSyntax()} binds the whole value to {pattern[1].ToSyntax()}", head.Name);
             var position = head.Position.IsKnown ? head.Position : keyword.Position;
-            Add(new Diagnostic("Case read as a type")
+            Add(new Diagnostic(kind == "case" ? "Case read as a type" : "Record read as a type")
             {
                 Primary = new Label(position, said),
                 Text = $"match: {said}",
@@ -156,7 +157,8 @@ internal sealed partial class Server
                 return new PatternHead.Named(new NamedType(head.Name));
             var use = TypeDefs.Of(type);
             var name = head.Name[(head.Name.LastIndexOf('/') + 1)..];
-            if (use is { Definition.Kind: TypeDefKind.Sum } && !seesTest(head.Name))
+            var isCase = use is { Definition.Kind: TypeDefKind.Sum };
+            if (use is not null && (isCase || type is DeclaredType { IsRecord: true }) && !seesTest(head.Name))
             {
                 hidden.Add((head, pattern, use.CaseName ?? use.Definition.Name, use.Definition));
                 return new PatternHead.Named(type);

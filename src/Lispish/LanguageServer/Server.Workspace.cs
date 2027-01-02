@@ -24,8 +24,16 @@ internal sealed partial class Server
     private Origin? OriginAt(string uri, int offset)
     {
         if (_workspace.Find(uri) is not { } file) return null;
-        if (EditingResolverOf(uri, file.Text)?.Resolve(offset) is { } resolution)
-            return resolution.IsLocal ? null : _crossFile.OriginOf(file, resolution.Name, offset);
+        var resolver = EditingResolverOf(uri, file.Text);
+        if (resolver?.Resolve(offset) is { } resolution)
+        {
+            if (resolution.IsLocal) return null;
+            if (_crossFile.OriginOf(file, resolution.Name, offset) is { } origin) return origin;
+            var written = resolution.Occurrences.FirstOrDefault(o => o.Range.Start <= offset && offset <= o.Range.End);
+            return written is not null && resolver.ExtendedProtocol(written.Range.Start) is { } protocol
+                ? _crossFile.ProtocolMethod(file, protocol, resolution.Name)
+                : null;
+        }
         // In a form that does not parse, the name is what is written there, unless the form binds it.
         if (!HalfWritten.Of(file.Text).IsBrokenAt(offset)
             || new TextIndex(file.Text).TokenAt(offset) is not var (start, end))

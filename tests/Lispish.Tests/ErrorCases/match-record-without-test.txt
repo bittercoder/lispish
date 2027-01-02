@@ -1,0 +1,13 @@
+error: Unknown pattern
+  ┌─ main.lsp:4:3
+  │
+4 │ ╭   (match pair
+5 │ │     (Pair a b) a
+6 │ │     :else 0))
+  │ ╰────────────^ Pair is not read as a record, as Pair? is not in scope
+
+Export Pair? from shapes, and name it in :refer if the require has one.
+
+Called from:
+
+    main.lsp:8:10, calling left
