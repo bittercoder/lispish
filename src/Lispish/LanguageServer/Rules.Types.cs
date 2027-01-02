@@ -356,10 +356,20 @@ internal sealed partial class Server
         private void CheckDotNet()
         {
             foreach (var (form, headIsLocal, isStep, span) in Judged)
-                if (!headIsLocal && !isStep && !Skipped.Holds(span) && !Thrown.Holds(span)
-                    && TypeSource.DotNetCall(form) is var (member, taken))
-                    foreach (var wrong in Evaluator.UnfitArguments(member, taken, KnownAs, TypeSource.IsLanguage, Context.Judgements, builtIn: true))
-                        Report(wrong);
+            {
+                if (headIsLocal || isStep || Skipped.Holds(span) || Thrown.Holds(span)) continue;
+                if (form is { Count: > 2, First: Symbol { Name: "->" or "->>" } thread } && TypeSource.IsLanguage(thread))
+                    foreach (var (_, call, _) in Steps(form, last: thread.Name == "->>"))
+                        CheckMember(call);
+                else CheckMember(form);
+            }
+        }
+
+        private void CheckMember(List call)
+        {
+            if (TypeSource.DotNetCall(call) is var (member, taken))
+                foreach (var wrong in Evaluator.UnfitArguments(member, taken, KnownAs, TypeSource.IsLanguage, Context.Judgements, builtIn: true))
+                    Report(wrong);
         }
 
         // What is wrong between the types that go through a call is found as its own type is worked out.

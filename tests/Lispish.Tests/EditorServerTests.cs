@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Lispish.LanguageServer;
 
@@ -35,6 +36,34 @@ public sealed class EditorServerTests : IDisposable
         server.Send("""{"jsonrpc":"2.0","method":"exit"}""");
 
         Assert.Equal(0, server.ExitCode());
+    }
+
+    [Fact]
+    public void A_loaded_file_is_looked_at_again_when_its_loader_changes()
+    {
+        const string main = "(load \"other.lsp\")", other = "(println limit)";
+        var loader = new Uri(_folder.Write("main.lsp", main)).AbsoluteUri;
+        var loaded = new Uri(_folder.Write("other.lsp", other)).AbsoluteUri;
+        using var server = new ServerProcess("lsp");
+
+        int Said() => server.Until(m => (string?)m["method"] == "textDocument/publishDiagnostics"
+            && (string?)m["params"]!["uri"] == loaded)["params"]!["diagnostics"]!.AsArray().Count;
+        void Notify(string method, object parameters) =>
+            server.Send(JsonSerializer.Serialize(new { jsonrpc = "2.0", method, @params = parameters }));
+        void Open(string uri, string text) =>
+            Notify("textDocument/didOpen", new { textDocument = new { uri, languageId = "lispish", version = 1, text } });
+
+        server.Send("""{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}""");
+        server.Until(m => (int?)m["id"] == 1);
+        Open(loader, main);
+        Open(loaded, other);
+        Assert.Equal(1, Said());
+        Notify("textDocument/didChange", new
+        {
+            textDocument = new { uri = loader, version = 2 },
+            contentChanges = new[] { new { text = "(def limit 3)\n" + main } }
+        });
+        Assert.Equal(0, Said());
     }
 
     [Fact]

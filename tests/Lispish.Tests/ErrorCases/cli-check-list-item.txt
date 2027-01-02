@@ -1,0 +1,16 @@
+error: Wrong type
+  ┌─ cli-check-list-item.lsp:2:18
+  │
+2 │ (-> scores (.Add "ten"))
+  │                  ^^^^^ this is a String
+
+.Add expects item to be:
+
+    Int32
+
+But it was given:
+
+    "ten"
+
+Pass a value of type Int32 in its place.
+Checked 1 file: 1 error.

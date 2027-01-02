@@ -70,6 +70,7 @@ internal sealed partial class Server
             _stale.Remove(uri);
             _definedNames.Remove(uri);
             _dependencyShape.Remove(uri);
+            _loadedBy.Remove(uri);
             _sharedWrites.Remove(uri);
             _workspace.Close(uri);
             _clientUris.Remove(Workspace.Canonical(uri));
@@ -84,6 +85,9 @@ internal sealed partial class Server
 
     // What importers depend on in each document, as of when they were last told.
     private readonly Dictionary<string, string> _dependencyShape = [];
+
+    // The open files that each document loaded, as of then, so that one it no longer loads is told too.
+    private readonly Dictionary<string, string[]> _loadedBy = [];
 
     private static string ApplyChange(string text, JsonNode change)
     {
@@ -134,17 +138,26 @@ internal sealed partial class Server
         }
     }
 
-    // What an open file exports may have changed, and with it the diagnostics of the open files that import it.
+    // What an open file exports may have changed, and with it the diagnostics of the open files that import or are loaded by it.
     private void RepublishDependents(string uri)
     {
         if (_workspace.Find(uri) is not { } file) return;
         // Importers only depend on what the file exports and on how each definition is declared, not on its body.
-        var seen = string.Join('\n', [file.ModuleName ?? "", .. file.Exports.Order(), .. file.Definitions.Select(d => $"{d.Name}|{d.Form}|{DeclaredAs(file.Text, d)}")]);
+        var seen = string.Join('\n', [file.ModuleName ?? "", .. file.Exports.Order(),
+            .. file.Requires.Select(r => $"{r.Target}|{r.Alias}|{r.IsLoad}|{string.Join(',', r.Refer.Select(x => x.Local))}"), .. file.Definitions.Select(d => $"{d.Name}|{d.Form}|{DeclaredAs(file.Text, d)}")]);
         if (_dependencyShape.TryGetValue(uri, out var before) && before == seen) return;
         _dependencyShape[uri] = seen;
         foreach (var dependent in _workspace.Importers(file).Select(i => i.File).Where(f => f.IsOpen).DistinctBy(f => f.Uri))
             if (DisplayUri(dependent.Uri) is var shown && _documents.ContainsKey(shown))
                 Stale(shown);
+        // What a file loads has its global names.
+        var loaded = file.ModuleName is null
+            ? Reached(file, Loaded).Where(f => f.IsOpen).Select(f => DisplayUri(f.Uri)).ToArray()
+            : [];
+        foreach (var shown in loaded.Union(_loadedBy.GetValueOrDefault(uri) ?? []))
+            if (_documents.ContainsKey(shown))
+                Stale(shown);
+        _loadedBy[uri] = loaded;
     }
 
     // For each open file that has atoms or agents of its own, which of them the files loaded with it name, as of when it
@@ -190,20 +203,23 @@ internal sealed partial class Server
     }
 
     // The other files that this one may run with: those that load it, and all that those and it load.
-    private IEnumerable<FileInfo> LoadedWith(FileInfo file)
+    private IEnumerable<FileInfo> LoadedWith(FileInfo file) =>
+        Reached(file, next => Loaded(next).Concat(Loaders(next)));
+
+    private IEnumerable<FileInfo> Loaded(FileInfo file) =>
+        file.Requires.Where(r => r.IsLoad).Select(r => _workspace.Resolve(file, r)).OfType<FileInfo>();
+
+    // What a module loads is in its own scope, which a file that loads the module does not share.
+    private IEnumerable<FileInfo> Loaders(FileInfo file) => file.ModuleName is null ? _workspace.Loaders(file) : [];
+
+    // The other files that are reached from a file, directly or through others.
+    private static IEnumerable<FileInfo> Reached(FileInfo file, Func<FileInfo, IEnumerable<FileInfo>> next)
     {
         var found = new Dictionary<string, FileInfo>(StringComparer.Ordinal) { [file.Uri] = file };
         var pending = new Queue<FileInfo>([file]);
-        while (pending.TryDequeue(out var next))
-        {
-            var loaded = next.Requires.Where(r => r.IsLoad).Select(r => _workspace.Resolve(next, r));
-            var loaders = next.ModuleName is null
-                ? _workspace.Importers(next).Where(i => i.Require.IsLoad).Select(i => i.File)
-                : [];
-            foreach (var other in loaded.Concat(loaders))
-                // What a module loads is in its own scope, which a file that loads the module does not share.
-                if (other is not null && found.TryAdd(other.Uri, other)) pending.Enqueue(other);
-        }
+        while (pending.TryDequeue(out var from))
+            foreach (var other in next(from))
+                if (found.TryAdd(other.Uri, other)) pending.Enqueue(other);
 
         found.Remove(file.Uri);
         return found.Values;
