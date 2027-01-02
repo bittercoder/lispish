@@ -100,9 +100,10 @@ knows what a collection holds, it also knows what `nth`, `get` and [destructurin
 knows what `apply` returns when it knows what the function returns. In a [`receive`](processes.md), if a pattern names a
 [union](unions.md) case, its variables get the types of that case's fields.
 
-A static .NET method has a known type when it returns a string, a character, a Boolean, an integer, a `Double` or a
-`Decimal`. It has none when it returns a collection, as `System.IO.File:ReadAllLines` does. Say what the collection
-holds with [`expect`](checking-values.md), as [text and files](text-and-files.md#strict-mode-and-arrays) shows.
+A .NET method has a known type when it returns a string, a character, a Boolean, an integer, a `Double` or a `Decimal`.
+So does a method that returns an array or an `IEnumerable<T>` of those, such as `System.IO.File:ReadAllLines`. For other
+collections, say what they hold with [`expect`](checking-values.md), as
+[text and files](text-and-files.md#strict-mode-and-arrays) shows.
 
 An empty `{}` doesn't say what the map will hold. In a `reduce` that starts with one, check what `get` returns, as in
 `(expect Integer (get counts word 0))`.

@@ -16,10 +16,10 @@
 (defmethod to-str [(x lazy-seq)] (pr-str x))
 
 ; numbers are written the same way wherever the program runs
-; a double keeps its point, so that it reads as one and not as an integer
+; a double keeps its point and a float its f, so that neither reads as an integer
 (defmethod to-str [(x double)] (pr-str x))
 
-(defmethod to-str [(x float)] (.ToString x System.Globalization.CultureInfo:InvariantCulture))
+(defmethod to-str [(x float)] (pr-str x))
 
 (defmethod to-str [(x decimal)] (.ToString x System.Globalization.CultureInfo:InvariantCulture))
 

@@ -6,7 +6,7 @@ file. It uses .NET's, so what you know from C# works here.
 ```lisp
 (System.IO.File:WriteAllText "poem.txt" "Red fish\nblue fish\n")
 
-(def lines (expect (Array String) (System.IO.File:ReadAllLines "poem.txt")))
+(def lines (System.IO.File:ReadAllLines "poem.txt"))
 
 (count lines)
 ;=> 2
@@ -15,8 +15,7 @@ file. It uses .NET's, so what you know from C# works here.
 ```
 
 `(.ToLower s)` calls the method `ToLower` on the string `s`, like `s.ToLower()` in C#. `System.IO.File:ReadAllLines`
-calls a static method, like `File.ReadAllLines` in C#. It returns an array, and [`expect`](#strict-mode-and-arrays)
-says what the array holds.
+calls a static method, like `File.ReadAllLines` in C#. It returns an array, so you can call `count` and `first` on it.
 
 ## Splitting a string
 
@@ -81,8 +80,8 @@ Use `ReadLines` for a large file, because it doesn't hold all of the lines in me
 ```lisp
 (System.IO.File:WriteAllLines "drinks.txt" (list "tea" "coffee" "cocoa"))
 
-(filter (fn [(line :type String)] (.StartsWith line "c"))
-  (expect (Seq String) (System.IO.File:ReadLines "drinks.txt")))
+(filter (fn [line] (.StartsWith line "c"))
+  (System.IO.File:ReadLines "drinks.txt"))
 ;=> ("coffee" "cocoa")
 ```
 
@@ -90,20 +89,21 @@ A relative path starts from the directory you run the program in.
 
 ## Strict mode and arrays
 
-In [strict mode](strict-mode.md), Lispish knows what a static .NET method returns when that's a value such as a string, a number or a Boolean. It doesn't
-know what's in an array or a sequence that .NET returns. Say what it holds with [`expect`](checking-values.md):
+In [strict mode](strict-mode.md), Lispish knows what's in many of the arrays that .NET returns. `.Split` returns an
+`(Array String)`, and `System.IO.File:ReadLines` returns a `(Seq String)`. A mistake with one of their items is
+reported before the program runs.
 
 ```lisp
-(defn words [(text :type String)] :returns (Seq String)
-  (expect (Array String) (.Split (.ToLower text))))
+(defn words [(text :type String)] :returns (Array String)
+  (.Split (.ToLower text)))
 
-(defn count-words [(words :type (Seq String))]
+(defn count-words [(words :type (Array String))]
   (reduce (fn [counts word] (assoc counts word (+ 1 (expect Integer (get counts word 0))))) {} words))
 
 (get (count-words (words "Red fish blue fish")) "fish")
 ;=> 2
 ```
 
-The second `expect` is there because the map starts empty. Lispish can't tell from `{}` what the map will hold.
+The `expect` is there because the map starts empty. Lispish can't tell from `{}` what the map will hold.
 
-`ReadLines` returns a sequence rather than an array, so write `(expect (Seq String) ...)` around it.
+Other collections, such as a .NET `List<T>`, have no known type. Say what one holds with [`expect`](checking-values.md).
