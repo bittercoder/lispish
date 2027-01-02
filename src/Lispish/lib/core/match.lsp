@@ -29,8 +29,8 @@
               `(matches? ~type ~value)
               `(or (instance? (typeof ~type) ~value) (matches? ~type ~value)))
          (let [~held ~(if own?
-                        value
-                        `(if (instance? (typeof ~type) ~value) (as ~type ~value) (expect ~type ~value)))]
+                          value
+                          `(if (instance? (typeof ~type) ~value) (as ~type ~value) (expect ~type ~value)))]
            ~(%match-test-properties pattern held bound k fail))
          ~fail)))
 
