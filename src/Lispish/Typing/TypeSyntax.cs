@@ -5,7 +5,7 @@ namespace Lispish;
 // Reads a type as a program writes it, and the ":type T" that ends an annotated parameter.
 internal static class TypeSyntax
 {
-    internal static readonly string[] Operators = ["or", "and", "one-of", "suggest", "where", "Integer", "Number", "String", "List", "Vector", "Set", "LazySeq", "Array", "Seq", "Map", "Atom", "TRef", "Task", "Tuple", "fn", "Optional",
+    internal static readonly string[] Operators = ["or", "and", "one-of", "suggest", "where", "Integer", "Number", "String", "List", "Vector", "Set", "LazySeq", "Array", "Seq", "Map", "Atom", "TRef", "Task", "Pid", "Tuple", "fn", "Optional",
         .. ComputedTypes.Operators, MatchType.Word, MatchArg.Word];
 
     public static bool IsTypeKeyword(SExprBase item) => item is KeywordValue { Name: "type" };
@@ -55,7 +55,13 @@ internal static class TypeSyntax
             case Symbol symbol when NullableOf(symbol) is { } held:
                 return TypeSubstitution.Union([Read(held, naming), TypeExpr.Nil]);
             case Symbol symbol:
-                return named(symbol) is var meant && meant is GenericType open ? open.Apply([]) : meant;
+                return named(symbol) switch
+                {
+                    GenericType open => open.Apply([]),
+                    ServerType server => throw Bad($"{symbol.Name} is a server, not a type", symbol.Position,
+                        "this is a server", $"Write (Pid {server}) for a process that runs it."),
+                    var meant => meant
+                };
             case MapValue map:
                 return Shape(map, naming);
             case List { IsEmpty: false, First: Symbol head } list:
@@ -98,6 +104,8 @@ internal static class TypeSyntax
                     return Bounded(named(head), list, rest, naming);
                 if (head.Name is "List" or "Vector" or "Set" or "LazySeq" or "Array" or "Seq" or "Map")
                     return Applied(head, list, rest, naming);
+                if (head.Name == "Pid" && rest is not [] && IsBuiltInHolder(naming.Named, head))
+                    return Served(list, rest, naming);
                 if (IsHolder(head.Name) && rest is not [] && IsBuiltInHolder(naming.Named, head))
                     return Applied(head, list, rest, naming);
                 // A constraint of the program's own may narrow any other type.
@@ -112,6 +120,32 @@ internal static class TypeSyntax
                     "Write the name of a type, such as String or Integer.");
         }
     }
+
+    // (Pid name), where the name is a server's.
+    private static NamedType Served(List list, SExprBase[] rest, Naming naming)
+    {
+        const string Example = "Write the name of a server that defserver defines, as in (Pid counter).";
+        if (rest is not [Symbol name]) throw Wrong(list, Example);
+        TypeExpr meant;
+        try
+        {
+            meant = naming.Named(name);
+        }
+        catch (EvalException)
+        {
+            throw Bad($"no server is named {name.Name}", name.Position, "no server has this name", Example);
+        }
+
+        // A name that nothing can tell of, as where the file that defines it is not read, says nothing of the pid. A
+        // reader that looks no name up gives it back as it was written.
+        return meant is ServerType || IsAsWritten(meant, name) ? new NamedType("Pid", meant)
+            : meant.Equals(TypeExpr.Any) ? new NamedType("Pid")
+            : throw Bad($"{name.Name} is not a server", name.Position, "this is not a server", Example);
+    }
+
+    private static bool IsAsWritten(TypeExpr meant, Symbol name) =>
+        meant is NamedType { Arguments.Count: 0, Declared: null } plain && plain.Name == name.Name
+        && !BuiltInType.All.ContainsKey(Canonical(name.Name)) && !DotNet.TryFindType(name.Name, out _);
 
     // The T of T?, Nullable<T> or System.Nullable<T>, or null where the name is none of these.
     internal static Symbol? NullableOf(Symbol written)

@@ -111,6 +111,9 @@ internal sealed partial class Server
                     foreach (var wrong in Evaluator.UnfitDefaults(started)) Report(wrong);
                 }
 
+                if (form is { Count: >= 2, First: Symbol { Name: "defserver" } } && form[1] is Symbol served)
+                    DeclareReplies(served.Name, form);
+
                 if (Function(file, lists, form, unknown: true) is not var (closure, parameters)) continue;
                 // A macro's body is what makes the code, not what a call of it gives.
                 if (form.First is Symbol { Name: var definer } && Evaluator.Unprefixed(definer) != "defmacro"
@@ -130,6 +133,24 @@ internal sealed partial class Server
                 if (closure is { Returns.Type: TypeVariable } && body.Last() is List branching)
                     VariableResults.Add((closure, body, branching));
                 DeclareTyped(closure, parameters);
+            }
+        }
+
+        // What a clause is written to reply with is judged against what it says it replies with.
+        private void DeclareReplies(string server, List form)
+        {
+            var named = Named(file, lists, unknown: true);
+            foreach (var clause in ReplyClause.In(form, named, ConstraintNamed))
+            {
+                if (clause.Replies is not { } replies) continue;
+                var written = clause.Written[4];
+                var declared = new DeclaredParameter(Evaluator.TheResult, replies, TypeSyntax.Written(written, replies),
+                    written.Position);
+                var closure = new ClosureValue($"{server}'s reply", [], [], new Environment()) { Returns = declared };
+                foreach (var value in clause.Written.Skip(5).SelectMany(ReplyClause.Replied))
+                    if (TypeSyntax.IsLiteral(value) && Evaluator.UnfitResult(closure, value) is { } wrong) Report(wrong);
+                    else if (value is Symbol or List or VectorValue or SetValue or MapValue)
+                        WrittenResults.Add((closure, clause.Written, value));
             }
         }
 

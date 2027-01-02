@@ -439,6 +439,7 @@ public sealed partial class Evaluator
         }
 
         var meant = MeaningsOf(written, env, name + "?");
+        if (meant.Value is { } defined && ServerOf(defined) is { } server) return new ServerType(server);
         if (meant.Value is TypeAliasValue alias && (!IsPrivateShape(name) || MayName(name, alias, ScopesOf(written, env).Item1)))
             return alias.Type;
         if (meant.Value is ProtocolValue protocol) return ProtocolType(name, protocol.Name, () => protocol);
@@ -749,7 +750,14 @@ public sealed partial class Evaluator
         var kind = Blame.Describe(given);
         var expected = Description(declared.Type) ?? declared.Written;
         var actual = Blame.TypeName(given);
-        if (given is RecordValue made && TypeSubstitution.WithoutNil(declared.Type) is RunRecord { Record: var own }
+        if (given is PidValue pid
+            && TypeSubstitution.WithoutNil(declared.Type) is NamedType { Name: "Pid", Arguments: [ServerType { Definition: var asked }] })
+        {
+            kind = pid.Server is not { } runs ? "a pid of no server"
+                : runs.Name == asked.Name ? $"a pid of an earlier defserver {runs.Name}"
+                : $"a (Pid {runs.Name})";
+        }
+        else if (given is RecordValue made && TypeSubstitution.WithoutNil(declared.Type) is RunRecord { Record: var own }
             && own != made.Type && own.Name == made.Type.Name)
         {
             static string Qualified(RecordType type) => type.Space is { } space ? $"{space}/{type.Name}" : type.Name;

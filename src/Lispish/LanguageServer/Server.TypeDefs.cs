@@ -213,6 +213,11 @@ internal sealed partial class Server
                     case "defunion":
                         Union(form, name, variables);
                         break;
+                    case "defserver":
+                        var served = form;
+                        types.TryAdd(name, new ServerType(new ServerDefinition(name, module,
+                            () => ReplyClause.In(served, Meaning, Rule))));
+                        break;
                     case "defclass" or "definterface" or "defexception":
                         types.TryAdd(name, TypeExpr.Any);
                         break;

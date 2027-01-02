@@ -26,6 +26,9 @@ public sealed record ClosureValue(
 
     internal bool IsAsync { get; init; }
 
+    // The defserver that made the function.
+    internal Aside<ServerDefinition?> Server { get; set; }
+
     // Told where it is applied, once it has been deprecated.
     internal Aside<Action<SourcePosition>?> Deprecated { get; init; }
 

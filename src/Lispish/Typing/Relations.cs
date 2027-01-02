@@ -314,6 +314,9 @@ internal static class Relations
 
     private static Verdict Named(NamedType given, NamedType wanted, ValueClasses have)
     {
+        // A process of one server is no process of another.
+        if (given is { Name: "Pid", Arguments: [ServerType one] } && wanted is { Name: "Pid", Arguments: [ServerType other] })
+            return one.Definition.IsSame(other.Definition) ? Verdict.Yes : No(given, wanted);
         var sameHead = given.Name == wanted.Name || wanted.Name == "Seq" && TypeRules.Sequences.Contains(given.Name);
         // A lazy sequence arrives whatever it holds, but each item is checked as it is used, so its items are compared too.
         if (sameHead && wanted.Arguments.Count > 0)

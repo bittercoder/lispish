@@ -160,8 +160,31 @@ public sealed partial class Evaluator
     // (spawn f a b) calls f as (f a b) would.
     private static List? Spawned(List? call) => call is { Count: > 1 } ? new List(call.Skip(1).ToArray()) : null;
 
+    internal static ServerDefinition? ServerOf(SExprBase function) => FunctionOfServer(function)?.Server.Value;
+
+    private static ClosureValue? FunctionOfServer(SExprBase function) =>
+        function as ClosureValue ?? (function as BuiltinFunction)?.Async;
+
+    // What defserver is made of.
+    private void DefineServers()
+    {
+        DefineBuiltin("%server-definition", args => new ServerDefinition(((StringValue)args[0]).Value));
+        DefineBuiltin("%server-mark", args =>
+        {
+            if (FunctionOfServer(args[0]) is { } function) function.Server = new((ServerDefinition)args[1]);
+            return args[0];
+        });
+        // A server that is run by a function that calls it is tagged as it starts.
+        DefineBuiltin("%server-enter", args =>
+        {
+            if (ProcessSystem.Current is { } process) process.Pid.Server = (ServerDefinition)args[0];
+            return NilValue.Instance;
+        });
+    }
+
     private void DefineProcesses()
     {
+        DefineServers();
         DefineSpawn("spawn", (args, at, call) =>
         {
             RequireFunction("spawn", args);
