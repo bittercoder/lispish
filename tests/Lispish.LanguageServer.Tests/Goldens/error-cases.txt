@@ -77,6 +77,8 @@ both 1:18-1:25 warning bad-form: await needs a task
 both 1:2-1:9 warning undefined-symbol: 'binding' is not defined | let names values for its body, as in (let [x 1] x).
 both 1:11-1:12 warning undefined-symbol: 'x' is not defined
 both 1:16-1:17 warning undefined-symbol: 'x' is not defined
+== tests/Lispish.Tests/ErrorCases/capital-fn-type.lsp
+both 1:28-1:30 warning bad-form: a function type is written with a lowercase fn | Write (fn [Integer] Integer).
 == tests/Lispish.Tests/ErrorCases/cast-generic-no-namespace.lsp
 both 1:16-1:25 error unknown-type: no type is named List<int> | Did you mean System.Collections.Generic.List<int>?
 == tests/Lispish.Tests/ErrorCases/cast-integer.lsp
@@ -169,6 +171,10 @@ both 1:29-1:43 warning bad-form: defclass has no gte member here | Did you mean 
 == tests/Lispish.Tests/ErrorCases/cli-check-and-unknown-key.lsp
 strict 2:7-2:12 hint strict: greet returns String, as worked out | Write it, so that it is checked and stays so.
 both 3:21-3:26 error wrong-type: the type of person does not allow a :nmae key | Its keys are :name.
+== tests/Lispish.Tests/ErrorCases/cli-check-array-conj/main.lsp
+both 2:7-2:12 error wrong-type: an array can't be added to | Make a vector of its items, with (vec words).
+== tests/Lispish.Tests/ErrorCases/cli-check-array-equals/main.lsp
+both 2:4-2:9 error wrong-type: this is an (Array String) | Make a vector of its items, with (vec words).
 == tests/Lispish.Tests/ErrorCases/cli-check-async-tail-task.lsp
 both 4:5-4:25 error wrong-type: this call gives a task | Use await, as (await (count-down (- n 1))).
 == tests/Lispish.Tests/ErrorCases/cli-check-broken-load/broken.lsp
@@ -179,6 +185,8 @@ both 1:7-1:19 warning module: load: broken.lsp does not parse: Unterminated list
 both 1:1-1:2 error parse: Unterminated list, missing ')'
 == tests/Lispish.Tests/ErrorCases/cli-check-broken-require/main.lsp
 both 1:10-1:22 warning module: require: broken.lsp does not parse: Unterminated list, missing ')' on line 1
+== tests/Lispish.Tests/ErrorCases/cli-check-capital-fn-type/main.lsp
+both 1:28-1:30 warning bad-form: a function type is written with a lowercase fn | Write (fn [Integer] Integer).
 == tests/Lispish.Tests/ErrorCases/cli-check-capitalised-name/main.lsp
 both 1:10-1:15 warning undefined-symbol: 'Total' is not defined
 == tests/Lispish.Tests/ErrorCases/cli-check-case-without-test/main.lsp
@@ -397,6 +405,8 @@ both 3:13-3:18 error wrong-type: this is a String | Give n a value that fits, or
 both 3:21-3:26 error wrong-type: this is a String | Give Seats a value that fits, or change its declared type.
 == tests/Lispish.Tests/ErrorCases/cli-check-types-written-fn-parameter.lsp
 both 4:13-4:29 error wrong-type: this is called with an Integer | Give twice a function that takes an Integer.
+== tests/Lispish.Tests/ErrorCases/cli-check-value-from-call/main.lsp
+both 2:6-2:14 error wrong-type: this is a String | Pass a value of type Number in its place.
 == tests/Lispish.Tests/ErrorCases/cli-pack-check-error/bad.lsp
 both 1:1-1:2 error parse: Unterminated list, missing ')'
 == tests/Lispish.Tests/ErrorCases/cli-publish-check-errors/main.lsp
