@@ -69,6 +69,9 @@ public sealed class Environment(Environment? parent = null)
         // Modules that a name has been given to by require, so that a name no module exports can be told apart.
         public ConcurrentDictionary<string, Module>? Modules;
 
+        // The modules that have been required, by their own names, which module/Type is written with.
+        public ConcurrentDictionary<string, Module>? Required;
+
         // Namespaces imported for their extension methods. Replaced rather than changed, so reading takes no lock.
         public volatile ImportSet? Imports;
 
@@ -187,6 +190,45 @@ public sealed class Environment(Environment? parent = null)
         return false;
     }
 
+    /// <summary>Makes <c>module/Type</c> a way to write the types that a required module exports, in this scope.</summary>
+    internal void DefineRequired(Module module)
+    {
+        if (!IsGuarded) LazyInitializer.EnsureInitialized(ref Extras.Required)[module.Name] = module;
+    }
+
+    // Asked only once a name has been found nowhere else, so that an alias or a definition of the same spelling wins.
+    private bool TryLookupQualified(string name, out Module module, out string member)
+    {
+        module = null!;
+        member = null!;
+        var slash = name.IndexOf('/');
+        if (slash <= 0 || slash == name.Length - 1) return false;
+
+        for (var scope = this; scope is not null; scope = scope.Parent)
+        {
+            if (scope._rare?.Required is not { } required) continue;
+            var prefix = name[..slash];
+            if (TryLookupModuleAlias(prefix, out _)) return false;
+            if (!required.TryGetValue(prefix, out module!)) continue;
+            member = name[(slash + 1)..];
+            return true;
+        }
+
+        return false;
+    }
+
+    // The values that stand for a type, or ask for one. A module's name gives no others.
+    private bool TryLookupQualifiedType(string name, out SExprBase value)
+    {
+        value = null!;
+        if (!TryLookupQualified(name, out var module, out var member)
+            || !module.Exports.TryGetValue(member, out var cell)) return false;
+        value = cell.Value;
+        if (value is TypeAliasValue or ProtocolValue) return true;
+        return member.EndsWith('?')
+               && (module.Scope.OwnType(member[..^1]) is not null || module.Scope.OwnDeclaration(member[..^1]) is not null);
+    }
+
     /// <summary>
     /// The binding this scope holds for a name, which others can be given too, so that they see it change. Null if
     /// the scope has no such name of its own.
@@ -241,7 +283,7 @@ public sealed class Environment(Environment? parent = null)
         for (var scope = this; scope is not null; scope = scope.Parent)
             if (scope._rare?.Aliases?.TryGetValue(name, out type!) == true) return true;
         type = null!;
-        return false;
+        return TryLookupQualified(name, out var module, out var member) && module.Types.TryGetValue(member, out type!);
     }
 
     /// <summary>The aliases known in this scope and those around it.</summary>
@@ -317,7 +359,7 @@ public sealed class Environment(Environment? parent = null)
             if (scope.TryGetOwnAlias(name, out _) || scope.OwnType(name) is not null) return null;
         }
 
-        return null;
+        return TryLookupQualified(name, out var module, out var member) ? module.Declarations.GetValueOrDefault(member) : null;
     }
 
     /// <summary>
@@ -351,7 +393,7 @@ public sealed class Environment(Environment? parent = null)
         for (var scope = this; scope is not null; scope = scope.Parent)
             if (scope._rare?.Types?.TryGetValue(name, out type!) == true) return true;
         type = null!;
-        return false;
+        return TryLookupQualified(name, out var module, out var member) && module.Records.TryGetValue(member, out type!);
     }
 
     /// <summary>
@@ -584,8 +626,7 @@ public sealed class Environment(Environment? parent = null)
             return true;
         }
 
-        value = null!;
-        return false;
+        return TryLookupQualifiedType(symbol.Name, out value);
     }
 
     // lisp/name is the outermost scope's name, which is the language's own, whatever is bound inside it.
@@ -625,8 +666,7 @@ public sealed class Environment(Environment? parent = null)
             return true;
         }
 
-        value = null!;
-        return false;
+        return TryLookupQualifiedType(name, out value);
     }
 
     /// <summary>
