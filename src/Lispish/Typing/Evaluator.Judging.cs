@@ -138,7 +138,8 @@ public sealed partial class Evaluator
         if (closure.Types is not { } types) yield break;
         var name = CalledName(closure, call);
         foreach (var (index, argument) in Placed(closure, call))
-            if (types.Each[index] is { } declared && Unfit(name, declared, argument, call, declaredAs, isLanguage, judgements) is { } wrong)
+            if (types.Each[index] is { } declared
+                && Unfit(name, declared, argument, call, declaredAs, isLanguage, judgements, converts: true) is { } wrong)
                 yield return wrong;
     }
 
@@ -166,9 +167,8 @@ public sealed partial class Evaluator
     // A rule looks at a value as it arrives, converted if the parameter's type calls for it.
     private static SExprBase? Arrived(CallSignature signature, string name, SExprBase? value) =>
         value is not null && signature.Parameters.FirstOrDefault(p => p.Name.TrimEnd() == name)?.Type is { } type
-        && Arrives(value, type) && !Admit.Accepts(value, type)
-        && TriedReading(value, type) is ImplicitConversion.Made made
-            ? made.Value
+        && !Admit.Accepts(value, type) && Arrival(value, type) is { } arrived
+            ? arrived
             : value;
 
     /// <summary>The error of a rule that a call, as it is written, breaks, or null.</summary>
@@ -223,7 +223,7 @@ public sealed partial class Evaluator
             return null;
         }
 
-        if (found is null || converts && Arrives(code, declared.Type)) return null;
+        if (found is null || converts && Arrival(code, declared.Type) is not null) return null;
         if (found is { Trouble: Trouble.Wrong, Path.Count: 0 }) return whole();
         var position = found.PositionIn(code, out var reached);
         return Inside(name, subject, declared, found, position.IsKnown ? position : at, reached && position.IsKnown);
@@ -237,16 +237,18 @@ public sealed partial class Evaluator
         return ImplicitConversion.Of(code, wanted);
     }
 
-    // Whether a literal is converted to what the type takes.
-    private static bool Arrives(SExprBase code, TypeExpr wanted)
+    // What a literal is converted to, where the type takes the result; null where it does not.
+    private static SExprBase? Arrival(SExprBase code, TypeExpr wanted)
     {
         try
         {
-            return TriedReading(code, wanted) is ImplicitConversion.Made made && Admit.Accepts(made.Value, wanted);
+            return TriedReading(code, wanted) is ImplicitConversion.Made made && Admit.Accepts(made.Value, wanted)
+                ? made.Value
+                : null;
         }
         catch (Exception e) when (e is EvalException or InvalidCastException or ArgumentException or RegexMatchTimeoutException)
         {
-            return false;
+            return null;
         }
     }
 
@@ -282,7 +284,7 @@ public sealed partial class Evaluator
             && declaredAs(call[1]) is { } cell
             && Inference.HeldBy(cell.Type) is { } held && !Unify.HasVariables(held)
             && Unfit(signature.Name, new DeclaredParameter("value", held, held.ToString(), cell.At), call.Last(), call,
-                declaredAs, isLanguage, judgements, converts: false) is { } written0)
+                declaredAs, isLanguage, judgements) is { } written0)
             yield return written0;
 
         if (signature.Name is "put!" && call.Count == 4 && declaredAs(call[1]) is { } dictionary
@@ -291,7 +293,7 @@ public sealed partial class Evaluator
                 if (!wanted.Equals(TypeExpr.Any) && !Unify.HasVariables(wanted)
                     && !DictionaryTypes.Widens(dictionary.Type, wanted, argument, declaredAs(argument)?.Type)
                     && Unfit(signature.Name, new DeclaredParameter(name, wanted, wanted.ToString(), dictionary.At), argument,
-                        call, declaredAs, isLanguage, judgements, converts: false) is { } refused)
+                        call, declaredAs, isLanguage, judgements) is { } refused)
                     yield return refused;
 
         if (signature.Name is "get" && builtIn && call.Count is 3 or 4 && declaredAs(call[1]) is { } target)
@@ -303,7 +305,7 @@ public sealed partial class Evaluator
                 // get gives the default for a nil key.
                 var taken = TypeSubstitution.Union(sought, TypeExpr.Nil);
                 if (Unfit(signature.Name, new DeclaredParameter("key", taken, taken.ToString(), target.At), call[2],
-                        call, declaredAs, isLanguage, judgements, converts: false) is { } unsought)
+                        call, declaredAs, isLanguage, judgements) is { } unsought)
                     yield return unsought;
             }
         }
@@ -311,7 +313,8 @@ public sealed partial class Evaluator
         foreach (var (name, written, argument) in Placed(signature, call))
         {
             var declared = new DeclaredParameter(name, written, written.ToString(), default) { BuiltIn = builtIn };
-            if (Unfit(signature.Name, declared, argument, call, declaredAs, isLanguage, judgements) is { } wrong) yield return wrong;
+            if (Unfit(signature.Name, declared, argument, call, declaredAs, isLanguage, judgements, converts: true) is { } wrong)
+                yield return wrong;
         }
     }
 
@@ -355,7 +358,7 @@ public sealed partial class Evaluator
     /// <param name="converts">Whether what is given there is converted as it arrives, as an argument of a function is.</param>
     internal EvalException? Unfit(string function, DeclaredParameter declared, SExprBase given, List call,
         Func<SExprBase, DeclaredParameter?> declaredAs, Func<Symbol, bool> isLanguage, Judgements judgements,
-        bool converts = true)
+        bool converts = false)
     {
         converts &= !declared.BuiltIn;
         return Judged(function, declared.Name, declared, given, call.Position,

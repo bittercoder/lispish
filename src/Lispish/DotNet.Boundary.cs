@@ -177,29 +177,39 @@ internal static partial class DotNet
 
     // As in C#, an implicit operator of either type, after a standard conversion of the value if it needs one.
     private static bool TryImplicit(
-        object value, Type source, Type target, out Converted converted, bool constant = true)
+        object value, Type source, Type target, out Converted converted, bool constant = true) =>
+        TryImplicit(value, source, target, out converted, out _, constant);
+
+    // thrown is what an operator threw, where one did.
+    private static bool TryImplicit(
+        object value, Type source, Type target, out Converted converted, out Exception? thrown, bool constant = true)
     {
+        thrown = null;
         converted = default;
         if (target == typeof(object) || target.IsInterface) return false;
-        foreach (var method in ConversionsOf(target).Concat(ConversionsOf(source)))
+        foreach (var (method, taken) in ImplicitOperators(source, target))
         {
-            if (method.Name != "op_Implicit" || !target.IsAssignableFrom(method.ReturnType)
-                || ProfileOf(method).Parameters is not [var parameter]
-                || !TryStandard(value, source, parameter.ParameterType, constant, out var from))
-                continue;
+            if (!TryStandard(value, source, taken, constant, out var from)) continue;
             try
             {
                 converted = new(method.Invoke(null, [from]), ImplicitCost);
                 return true;
             }
             // Overloads are still being chosen: one that cannot take the value does not stop the others.
-            catch (TargetInvocationException)
+            catch (TargetInvocationException e)
             {
+                thrown = e.InnerException ?? e;
             }
         }
 
         return false;
     }
+
+    // The op_Implicit methods of either type that give the target, each with what it takes.
+    private static IEnumerable<(MethodInfo Method, Type Taken)> ImplicitOperators(Type source, Type target) =>
+        ConversionsOf(target).Concat(ConversionsOf(source))
+            .Where(m => m.Name == "op_Implicit" && target.IsAssignableFrom(m.ReturnType) && ProfileOf(m).Parameters is [_])
+            .Select(m => (m, ProfileOf(m).Parameters[0].ParameterType));
 
     private static bool TryStandard(object value, Type source, Type target, bool constant, out object? result)
     {

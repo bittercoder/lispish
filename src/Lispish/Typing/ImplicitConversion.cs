@@ -22,6 +22,8 @@ internal static class ImplicitConversion
     internal static Outcome? Of(SExprBase value, TypeExpr wanted)
     {
         if (value is NilValue) return null;
+        // Most parameters name one type, which needs nothing gathered.
+        if (wanted is NamedType) return Targets(wanted).FirstOrDefault() is { Type: { } only } ? To(value, only) : null;
         var found = new System.Collections.Generic.List<(string Choice, Outcome Outcome)>();
         // Two choices of one type, which their constraints tell apart, are converted to once.
         foreach (var (choice, type) in Targets(wanted).DistinctBy(t => t.Type))
@@ -103,9 +105,7 @@ internal static class ImplicitConversion
     private static Type? Source(string name) => name == "Integer" ? typeof(long) : TypeRules.Find(name);
 
     private static bool Converts(Type source, Type target) =>
-        Admit.TakesOnlyItsOwn(target) && (IsWhole(source) || source == typeof(float) && target == typeof(double))
+        Admit.TakesOnlyItsOwn(target)
+        && (DotNet.WholeTypes.Contains(source) || source == typeof(float) && target == typeof(double))
         || DotNet.HasImplicit(source, target);
-
-    private static bool IsWhole(Type type) => type == typeof(BigInteger)
-        || Type.GetTypeCode(type) is >= TypeCode.SByte and <= TypeCode.UInt64 && !type.IsEnum;
 }

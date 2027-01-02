@@ -666,8 +666,8 @@ public sealed partial class Evaluator
 
     // Whether a value fits, and what is bound for it.
     private bool TryAdmit(string name, DeclaredParameter declared, SExprBase value, Environment scope, SourcePosition at,
-        out SExprBase bound, bool converts = false) =>
-        TryAdmit(name, declared, value, scope, at, out bound, converts, out _);
+        out SExprBase bound) =>
+        TryAdmit(name, declared, value, scope, at, out bound, converts: false, out _);
 
     // tried is what converting came to, so that an error does not run a conversion again.
     private bool TryAdmit(string name, DeclaredParameter declared, SExprBase value, Environment scope, SourcePosition at,
