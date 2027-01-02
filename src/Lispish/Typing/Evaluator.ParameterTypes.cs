@@ -739,7 +739,12 @@ public sealed partial class Evaluator
             Rehearse(plan, name, value, declared, scope, at, written);
             plan.Deferred.Add((value, declared, scope));
         }
-        else fits = fits && (declared.FoundBy is not null || Claim(value, declared.Type, declared, scope, at));
+        else if (fits && declared.FoundBy is null && HoldsCell(declared.Type))
+        {
+            // Looked at whole first, so that a value that is refused is left with no container typed.
+            Rehearse(new ClaimPlan(), name, value, declared, scope, at, written);
+            fits = Claim(value, declared.Type, declared, scope, at);
+        }
         bound = fits ? Checking(name, declared, Converted(value, declared.Type), scope, at) : value;
         // A type that a matches? or a pattern found only asked, so it holds a function to nothing.
         if (fits && declared.FoundBy is null) bound = HoldAll(name, declared, bound, scope);
