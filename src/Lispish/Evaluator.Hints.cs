@@ -160,6 +160,11 @@ public sealed partial class Evaluator
         if (_forms.Contains(name))
             return ($"{name} is a special form, so it has no value of its own. Wrap it in a function made with fn.", []);
 
+        // A union or a distinct type is declared under the name, and holds no value by it.
+        if (env.LookupDeclaration(name) is not null && !DotNet.TryFindType(ExpandAliases(name, env), out _))
+            return ($"{name} is a type, and has no value. Write a value of the type. The type's own name goes after "
+                + ":type, or where a form such as expect takes a type.", []);
+
         if (RequireHint(name, at) is { } required) return required;
         if (DotNet.TryFindType(ExpandAliases(name, env), out _))
             return TypeNameHint(name, at);

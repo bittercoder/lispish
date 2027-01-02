@@ -143,7 +143,7 @@ internal sealed partial class Server
                 if (results.TryGetValue(called, out var known)) return known;
                 // A function in terms of itself gives nothing that is known from that call.
                 results[called] = null;
-                var origin = server._crossFile.OriginOf(file, called);
+                var origin = OriginHere(called);
                 var (defining, own) = origin is { } found ? (found.File, found.Name) : (file, called);
                 // What a module that ships with Lispish gives is in its types, not in how it is written.
                 if (origin?.File.IsBuiltIn == true) return null;

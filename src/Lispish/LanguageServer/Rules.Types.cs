@@ -116,10 +116,48 @@ internal sealed partial class Server
                         PidTypesIn(node);
 
             foreach (var (form, headIsLocal, _, span) in Judged)
-                if (!headIsLocal && form is { Count: 3, First: Symbol { Name: "cast" or "as" } conversion, Rest.First: Symbol { Package: null, Position.IsKnown: true } type }
-                    && !Skipped.Holds(span) && !Thrown.Holds(span) && TypeSource.IsLanguage(conversion)
-                    && NoSuchType(type.Name, span))
+            {
+                // (typeof Type), (cast Type value) and (as Type value).
+                if (headIsLocal || Skipped.Holds(span) || Thrown.Holds(span)
+                    || form is not ({ Count: 2, First: Symbol { Name: "typeof" } } or { Count: 3, First: Symbol { Name: "cast" or "as" } })
+                    || form is not { First: Symbol conversion, Rest.First: Symbol { Package: null, Position.IsKnown: true } type }
+                    || !TypeSource.IsLanguage(conversion))
+                    continue;
+                if (OwnKind(type.Name) is { } kind) NotDotNet(conversion.Name, type, kind);
+                else if (NoSuchType(type.Name, span))
                     Emit(DotNet.UnknownType(type.Name, type.Position).Diagnostic, type.Position, $"unknown type {type.Name}", "unknown-type");
+            }
+        }
+
+        // What a name is, where the program makes it a type that .NET has no type for.
+        private string? OwnKind(string name)
+        {
+            if (DotNet.TryFindWritten(name, out _) || Context.Server._crossFile.OriginOf(File, name) is not { File.IsBuiltIn: false } origin)
+                return null;
+            return origin.File.Named(origin.Name).Where(d => d.SymbolKind != 6).ToList() switch
+            {
+                [{ Head: "deftype" } or { Form: "deftype" }] => "a type that deftype makes",
+                // A union of types alone, with no cases, is a .NET type.
+                [{ Form: "defunion", SymbolKind: Definitions.Interface } union] =>
+                    Context.Server.Parsed(origin.File).At(union.Start) is { } form
+                    && form.Skip(2).Any(part => part is List && !MetaClause.Is(part)) ? "a union" : null,
+                [{ Form: "defrecord" or "defunion" }] => "a record",
+                _ => null
+            };
+        }
+
+        private void NotDotNet(string form, Symbol type, string kind)
+        {
+            var message = $"{form}: {type.Name} is {kind}, which is not a .NET type";
+            var hint = form == "cast"
+                ? $"To fail for a value that is not one, write (expect {type.Name} value)."
+                : $"To ask whether a value is one, write (matches? {type.Name} value).";
+            Emit(new Diagnostic("Not a .NET type")
+            {
+                Primary = new Label(type.Position, $"{type.Name} is {kind}"),
+                Text = message,
+                Hint = hint
+            }, type.Position, message, "unknown-type");
         }
 
         private void PidTypesIn(Node node)
@@ -358,8 +396,8 @@ internal sealed partial class Server
             foreach (var (form, headIsLocal, isStep, span) in Judged)
             {
                 if (headIsLocal || isStep || Skipped.Holds(span) || Thrown.Holds(span)) continue;
-                if (form is { Count: > 2, First: Symbol { Name: "->" or "->>" } thread } && TypeSource.IsLanguage(thread))
-                    foreach (var (_, call, _) in Steps(form, last: thread.Name == "->>"))
+                if (form is { Count: > 2, First: Symbol { Name: "->" or "->>" or "doto" } thread } && TypeSource.IsLanguage(thread))
+                    foreach (var call in ThreadedCalls(form))
                         CheckMember(call);
                 else CheckMember(form);
             }
