@@ -141,7 +141,7 @@ public sealed partial class Evaluator
         LazySeq Wrapped(ISequence rest, int index) => new(() =>
         {
             if (!rest.TryUncons(out var first, out var next)) return List.Empty;
-            if (Fits(first, item, scope, at) && Claim(first, item, declared, scope, at)) return new ConsSequence(first, Next(next, index + 1));
+            if (Fits(first, item, scope, at) && Claim(first, item, declared, scope, at)) return new ConsSequence(Sizes.Apply(first, item), Next(next, index + 1));
             var wrong = Admit.FirstRefusal(first, item, written: false, Passes(scope, at))
                         ?? new Mismatch(Trouble.Wrong, [], first, item);
             throw Inside(name, declared.Name, declared, wrong with { Path = [new PathStep(index), .. wrong.Path] }, at,

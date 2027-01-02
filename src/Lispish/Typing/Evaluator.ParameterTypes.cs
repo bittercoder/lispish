@@ -228,6 +228,12 @@ public sealed partial class Evaluator
         });
         DefineBuiltin("%union-generics", args => UnionGenerics(args[0], args[1], args[2] is StringValue module ? module.Value : ""));
         DefineBuiltin("%matches", args => Boolean(Matches(args[0], args[1], ((StringValue)args[2]).Value)));
+        DefineBuiltin("%sized-type?", args =>
+        {
+            _expansionAsked = true;
+            var type = ReadType(args[0], _expandingIn ?? _global);
+            return Boolean(type is NamedType named && Sizes.Named(named.Name) != IntSize.None);
+        });
         DefineBuiltin("type-of", args => args is [var value]
                 ? TypeOf(value)
                 : throw EvalException.Misused("type-of expects (type-of value)"),
@@ -689,7 +695,7 @@ public sealed partial class Evaluator
     // Keywords, written for a value of an enum, are made that value where one is asked for.
     private static SExprBase Converted(SExprBase value, TypeExpr type)
     {
-        if (value is IntValue or ByteValue) return Sizes.Declared(value, type);
+        value = Sizes.Apply(value, type);
         if (value is not (KeywordValue or SetValue)) return value;
         return TypeSubstitution.WithoutNil(type) is UnionType union ? ToChoice(value, union) : ToEnum(value, type) ?? value;
     }

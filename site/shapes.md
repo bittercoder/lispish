@@ -13,6 +13,8 @@ the items of a list, or the keys of a dictionary. The error then names the item 
 ;error> item 2 of prices must be Int32, but is "three", a String
 ```
 
+The function gets the prices as [sized integers](numbers.md#sizes-in-collections), in a copy of the list.
+
 ## Shapes
 
 A *shape* is a type for a dictionary. You write it like a dictionary, with a type in place of each value. Any
