@@ -847,6 +847,7 @@ internal sealed partial class Server
                 || SignaturesOfCallee(file, text, use, resolver, syntaxOf, builtIns: false) is not { } callee
                 || lists.At(call.Start) is not { } written)
                 continue;
+            if (Misread(callee)) continue;
             if (callee.Signatures.Any(s => s.Accepts(written.Count - 1)))
             {
                 // With more than one definition, which keywords are taken depends on which of them runs.
@@ -924,7 +925,7 @@ internal sealed partial class Server
                 string subject, count;
                 if (SignaturesOfCallee(file, text, use, resolver, syntaxOf, builtIns: false) is { } callee)
                 {
-                    if (callee.Signatures.Any(s => s.Accepts(given))) continue;
+                    if (Misread(callee) || callee.Signatures.Any(s => s.Accepts(given))) continue;
                     (subject, count) = (SubjectOf(callee.Kind, callee.Name, use.Name), Range(callee.Signatures));
                 }
                 else
@@ -954,6 +955,9 @@ internal sealed partial class Server
                     : null);
         }
     }
+
+    // A :returns among the parameters, which is reported where it is written, is counted as parameters would be.
+    private static bool Misread(Callee callee) => callee.Signatures.Any(s => s.Words.Contains(":returns"));
 
     private static string SubjectOf(string? kind, string? name, string written) => kind switch
     {

@@ -224,7 +224,8 @@ internal sealed partial class Server
                     && DefinitionHeads.IsLambda(Evaluator.Unprefixed(lambda.Name)) => (form[1] as Symbol, made[1], made.Last()),
                 _ => (null, null, null)
             };
-            if (name is null || !name.Position.IsKnown || !parameters!.Position.IsKnown || ResultIn(word, form) is not null)
+            if (name is null || !name.Position.IsKnown || !parameters!.Position.IsKnown || ResultIn(word, form) is not null
+                || BindingList.Items(parameters) is { } items && Evaluator.MisplacedReturns(items) is not null)
                 return;
 
             var variables = GenericName.Split(name.Name).Variables;

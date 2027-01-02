@@ -21,6 +21,7 @@ public sealed partial class Evaluator
         Func<Symbol, TypeExpr>? named = null, IReadOnlyList<string>? typeVariables = null,
         Func<string, Constraint?>? constraints = null)
     {
+        if (MisplacedReturns(parameters) is { } misplaced) throw misplaced;
         var doc = TakeDoc(ref body);
         var result = TakeReturns(ref body);
         if (body.IsEmpty) throw new EvalException("A function needs at least one body expression", at);
@@ -300,6 +301,34 @@ public sealed partial class Evaluator
         var type = body.Rest.First;
         body = body.Rest.Rest;
         return type;
+    }
+
+    /// <summary>The refusal of a ":returns T" that is written among the parameters, or null where there is none.</summary>
+    internal static EvalException? MisplacedReturns(List parameters)
+    {
+        var items = parameters.ToArray();
+        // After :type or :meta the word is what they take.
+        var at = Array.FindIndex(items, item => item is KeywordValue { Name: "returns" });
+        if (at < 0 || at > 0 && items[at - 1] is KeywordValue { Name: "type" or "meta" }) return null;
+
+        var marker = items[at].Position;
+        var type = at + 1 < items.Length ? items[at + 1] : null;
+        var written = type is null ? ":returns" : $":returns {type.ToSyntax()}";
+        return new EvalException($":returns goes after the parameters, got {written} among them", marker)
+        {
+            Explain = _ => new Diagnostic("Return type among the parameters")
+            {
+                Primary = new Label(default, "this is inside the [ ]"),
+                Hint = type is null
+                    ? "Write :returns and its type after the ], as in [a b] :returns Integer."
+                    : $"Write it after the ]: [...] {written}.",
+                Fixes = type is not null && FixEdits.MoveOut(parameters.Position, marker, type.Position,
+                    $"Move {written} after the parameters",
+                    // With a parameter after it, the type may have been meant to be that one's.
+                    at + 2 == items.Length ? Confidence.Certain : Confidence.Likely) is { } fix
+                    ? [fix] : []
+            }
+        };
     }
 
     private enum Section { Required, Optional, Key, Rest }

@@ -1,0 +1,7 @@
+error: Return type among the parameters
+  ┌─ defn-returns-in-parameters-no-type.lsp:1:16
+  │
+1 │ (defn add [a b :returns]
+  │                ^^^^^^^^ this is inside the [ ]
+
+Write :returns and its type after the ], as in [a b] :returns Integer.
