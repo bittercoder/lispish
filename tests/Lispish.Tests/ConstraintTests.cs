@@ -26,17 +26,17 @@ public sealed class ConstraintTests
     [Theory]
     [InlineData("(defn f [(x :type (Integer :multiple-of 5 :min 1))] x) (f 10)", "10")]
     [InlineData("(deftype Age Integer) (defn f [(x :type (Age :min 3))] x) (f 4)", "4")]
-    [InlineData("(defconstraint among :on String [(all :type (Vector String))] :check (fn [v all] true)) (defn f [(x :type (String :among [\"a\"]))] x) (f \"a\")", "\"a\"")]
+    [InlineData("(defconstraint among :on String [(all :type (Vector String))] :check (fn [v all] true) :error (fn [v & more] \"is refused\")) (defn f [(x :type (String :among [\"a\"]))] x) (f \"a\")", "\"a\"")]
     [InlineData("(deftype Even (Integer :multiple-of 2)) (defn f [(x :type (List Even))] (count x)) (f (list 2 4))", "2")]
-    [InlineData("(defconstraint short :on [String List] [] :check (fn [v] (< (count v) 3))) (defn f [(x :type (String :short))] x) (f \"ab\")", "\"ab\"")]
-    [InlineData("(defrecord Order [total]) (defconstraint paid :on Order [] :check (fn [o] true)) (defn f [(x :type (Order :paid))] 1) (f (Order 1))", "1")]
-    [InlineData("(deftype Even (Integer :multiple-of 2)) (defconstraint small :on Even [] :check (fn [v] true)) (defn f [(x :type (Even :small))] x) (f 2)", "2")]
-    [InlineData("(deftype Side (one-of :l :r)) (defconstraint left :on Side [] :check (fn [v] true)) (defn f [(x :type (Side :left))] x) (f :l)", ":l")]
+    [InlineData("(defconstraint short :on [String List] [] :check (fn [v] (< (count v) 3)) :error (fn [v & more] \"is refused\")) (defn f [(x :type (String :short))] x) (f \"ab\")", "\"ab\"")]
+    [InlineData("(defrecord Order [total]) (defconstraint paid :on Order [] :check (fn [o] true) :error (fn [v & more] \"is refused\")) (defn f [(x :type (Order :paid))] 1) (f (Order 1))", "1")]
+    [InlineData("(deftype Even (Integer :multiple-of 2)) (defconstraint small :on Even [] :check (fn [v] true) :error (fn [v & more] \"is refused\")) (defn f [(x :type (Even :small))] x) (f 2)", "2")]
+    [InlineData("(deftype Side (one-of :l :r)) (defconstraint left :on Side [] :check (fn [v] true) :error (fn [v & more] \"is refused\")) (defn f [(x :type (Side :left))] x) (f :l)", ":l")]
     public void A_value_that_the_check_takes_is_taken(string code, string value) =>
         Assert.Equal(value, Value(Multiple + code));
 
     [Theory]
-    [InlineData("(defconstraint divides :on Integer [(n :type Integer)] :check (fn [v n] (= 0 (mod n v)))) (defn f [(x :type (Integer :min 1 :divides 100))] x) (f 0)", "f: x must be (Integer :min 1 :divides 100), but was given 0, an Integer")]
+    [InlineData("(defconstraint divides :on Integer [(n :type Integer)] :check (fn [v n] (= 0 (mod n v))) :error (fn [v & more] \"is refused\")) (defn f [(x :type (Integer :min 1 :divides 100))] x) (f 0)", "f: x must be (Integer :min 1 :divides 100), but was given 0, an Integer")]
     [InlineData("(defrecord O [(n :type (Integer :multiple-of 6))]) (O 7)", "O: n has to be a multiple of 6, but was given 7, an Integer")]
     [InlineData("(defrecord O [(n :type (Integer :mni 0))])", "(Integer :mni 0) is not a type")]
     [InlineData("(deftype Name String) (defn f [(x :type (Name :min 1))] x)", ":min bounds a number, and Name is not one")]
@@ -44,14 +44,15 @@ public sealed class ConstraintTests
     [InlineData("(def (x :type (or (Integer :multiple-of 2) nil)) 3)", "def: x has to be a multiple of 2, or be nil, but was given 3, an Integer")]
     [InlineData("(defn f [x] :returns (Integer :multiple-of 2) x) (f 1)", "f: the result has to be a multiple of 2, but is 1, an Integer")]
     [InlineData("(defn f [(x :type (List (Integer :multiple-of 2)))] x) (f (list 2 3))", "f: item 2 of x has to be a multiple of 2, but is 3, an Integer")]
-    [InlineData("(defconstraint yes :on Integer [] :check (fn [v] false)) (defn f [(x :type (Integer :yes))] x) (f 1)", "f: x must be (Integer :yes), but was given 1, an Integer")]
+    [InlineData("(defconstraint yes :on Integer [] :check (fn [v] false) :error (fn [v & more] \"is refused\")) (defn f [(x :type (Integer :yes))] x) (f 1)", "f: x is refused, but was given 1, an Integer")]
     [InlineData("(defn f [(x :type (Int32 :min 5))] x) (f 1)", ":min bounds a number, and Int32 is not one")]
     [InlineData("(defn f [(x :type (String :multiple-of 2))] x)", ":multiple-of is a constraint on Integer, and String is not one")]
     [InlineData("(defn f [(x :type (Integer :multiple-of \"2\"))] x)", ":multiple-of takes a value of type Integer for n, but was given \"2\"")]
     [InlineData("(defn f [(x :type (Integer :multiple-of))] x)", ":multiple-of takes 1 value")]
     [InlineData("(defconstraint min :on Integer [] :check even?)", "defconstraint: min is a built-in constraint")]
     [InlineData("(defconstraint c :on Integer [])", "defconstraint: c needs :check")]
-    [InlineData("(defconstraint c :on Integer [] :check 1)", "defconstraint: the :check of c must be a function")]
+    [InlineData("(defconstraint c :on Integer [] :check even?)", "defconstraint: c needs :error")]
+    [InlineData("(defconstraint c :on Integer [] :check 1 :error (fn [v] \"no\"))", "defconstraint: the :check of c must be a function")]
     public void What_cannot_be_is_said(string code, string message) =>
         Assert.Equal(message, Fails(Multiple + code));
 
@@ -74,7 +75,7 @@ public sealed class ConstraintTests
     public void A_constraint_on_a_named_type_is_completed_after_the_name(string named, string source)
     {
         using var evaluator = new Evaluator();
-        var before = Multiple + named + "\n(defconstraint left :on Side [] :check (fn [v] true))\n";
+        var before = Multiple + named + "\n(defconstraint left :on Side [] :check (fn [v] true) :error (fn [v & more] \"is refused\"))\n";
         var text = before + source.Replace("|", "");
 
         var completed = new Completer(evaluator).Complete(text, before.Length + source.IndexOf('|') switch { < 0 => source.Length, var at => at });
@@ -99,7 +100,7 @@ public sealed class ConstraintTests
     public void A_constraint_on_a_named_type_follows_a_new_definition_of_it()
     {
         using var evaluator = new Evaluator();
-        evaluator.EvalAll("(deftype Id Integer)\n(defconstraint short :on Id [] :check (fn [v] true))");
+        evaluator.EvalAll("(deftype Id Integer)\n(defconstraint short :on Id [] :check (fn [v] true) :error (fn [v & more] \"is refused\"))");
         evaluator.EvalAll("(deftype Id String)");
 
         evaluator.EvalAll("(defn f [(x :type (Id :short))] x)");
@@ -111,8 +112,8 @@ public sealed class ConstraintTests
     public void A_constraint_redefined_on_itself_is_still_read()
     {
         using var evaluator = new Evaluator();
-        evaluator.EvalAll("(defconstraint a :on Integer [] :check (fn [v] true))");
-        evaluator.EvalAll("(defconstraint a :on (Integer :a) [] :check (fn [v] true))");
+        evaluator.EvalAll("(defconstraint a :on Integer [] :check (fn [v] true) :error (fn [v & more] \"is refused\"))");
+        evaluator.EvalAll("(defconstraint a :on (Integer :a) [] :check (fn [v] true) :error (fn [v & more] \"is refused\"))");
 
         var refused = Assert.Throws<EvalException>(() => evaluator.EvalAll("(defn f [(x :type (Integer :a))] x)"));
 
@@ -164,7 +165,7 @@ public sealed class ConstraintTests
 
     [Theory]
     [InlineData("(defn f [(x :type (Integer :multiple-of 2))] x)\n(f 4)")]
-    [InlineData("(deftype Size Integer)\n(defconstraint c :on Size [(n :type Size)] :check (fn [v n] true))\n(defn f [(x :type (Integer :c 6))] x)\n(f 1)")]
+    [InlineData("(deftype Size Integer)\n(defconstraint c :on Size [(n :type Size)] :check (fn [v n] true) :error (fn [v & more] \"is refused\"))\n(defn f [(x :type (Integer :c 6))] x)\n(f 1)")]
     [InlineData("(defn g [&key type] type)\n(g :type (List :a :b))")]
     [InlineData("(deftype Age Integer)\n(defn f [(x :type (Age :min 3))] x)\n(f 4)")]
     public void The_editor_takes_a_value_that_fits_and_counts_a_use(string source) => Assert.Empty(Found(Multiple + source));

@@ -69,8 +69,8 @@ constraint named `even`, that is `(Integer :even)`.
 `:check` is a function that returns `true` to accept a value. Its first argument is the value being checked. The rest are
 the values from the vector, in the same order.
 
-`:error` is optional, and takes the same arguments as `:check`. It returns a string that says what the value has to do.
-Without it, the error shows the type, such as `(Integer :multiple-of 6)`, and no explanation.
+`:error` takes the same arguments as `:check`. It returns a string that says what the value has to do. The Try It! page
+puts the name of the parameter in front of it, as in "eggs has to be a multiple of 6".
 
 ## Using constraints
 

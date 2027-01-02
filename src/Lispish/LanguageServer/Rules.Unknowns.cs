@@ -90,7 +90,8 @@ internal sealed partial class Server
             if (name is null || !name.Position.IsKnown || !parameters!.Position.IsKnown || ResultIn(word, form) is not null)
                 return;
 
-            var worked = GenericName.Split(name.Name).Variables.Count > 0 ? null : Inference.TypeOf(body!);
+            var variables = GenericName.Split(name.Name).Variables;
+            var worked = Inference.TypeOf(body!);
             var said = Label(name);
             if (worked is null || worked.Type.Equals(TypeExpr.Any))
             {
@@ -106,7 +107,7 @@ internal sealed partial class Server
             }
 
             // A function that only throws has no result to write.
-            if (worked.Type is NamedType { Name: "Nothing" } || !Reads(worked.Type)) return;
+            if (worked.Type is NamedType { Name: "Nothing" } || !Reads(worked.Type, variables)) return;
             var end = Parser.EndOfExpression(Text, Index.Offset(parameters.Position));
             if (end is not { } after) return;
             Add(new Diagnostic("Result not written")
@@ -121,11 +122,11 @@ internal sealed partial class Server
         private static string Label(Symbol name) => GenericName.Split(name.Name).Name;
 
         // Whether a type that was worked out can be written back.
-        private bool Reads(TypeExpr type)
+        private bool Reads(TypeExpr type, IReadOnlyList<string>? variables = null)
         {
             try
             {
-                return Parser.ParseAll(type.ToString()) is [var written] && TypeSource.ReadType(written, []) is not null;
+                return Parser.ParseAll(type.ToString()) is [var written] && TypeSource.ReadType(written, variables ?? []) is not null;
             }
             catch (ParseException)
             {

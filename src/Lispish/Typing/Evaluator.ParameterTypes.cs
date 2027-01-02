@@ -710,30 +710,34 @@ public sealed partial class Evaluator
         if (ChoicesOf(declared.Type) is { } choices)
             return WrongChoice(name, declared, choices, given, written, at);
 
-        var (shown, kind, expected, must) = Said(declared, given);
+        var (shown, kind, expected, must) = Said(declared, given, out var bound);
         var because = declared.Type.Spelling.Because is { } why ? $". {why}" : "";
         // Only what is read and not run has a result judged as a value that was given.
         if (declared.Name == TheResult)
-            return WrongWrittenResult(name, declared, (shown, kind, expected, must), written.IsKnown ? written : at);
+            return WrongWrittenResult(name, declared, (shown, kind, expected, must), written.IsKnown ? written : at,
+                ConvertingToFloat(declared.Type, given, written));
         return new EvalException($"{name}: {declared.Name} {must}, but was given {shown}, {kind}{because}",
             written.IsKnown ? written : at)
         {
             Explain = _ => new Diagnostic(TitleFor(declared.Type, given))
             {
+                Fixes = ConvertingToFloat(declared.Type, given, written)?.Fixes ?? [],
                 Primary = new Label(default, written.IsKnown ? $"this is {kind}" : $"{name} is given {shown}, {kind}"),
+                Headline = bound is null ? null : $"{declared.Name} {bound}",
                 Text = declared.Type.Spelling.Because is { } reason ? $"{reason}." : null,
                 Secondary = declared.At.IsKnown ? [new Label(declared.At, $"{declared.Name} is declared here")] : [],
                 ExpectedIntro = $"{name} expects {declared.Name} to be:",
                 Expected = WithDefinition(declared.Type, expected),
                 ActualIntro = "But it was given:",
                 Actual = shown,
-                Hint = Advice(declared, given)
+                Hint = ConvertingToFloat(declared.Type, given, written)?.Hint ?? Advice(declared, given)
             }
         };
     }
 
     private static EvalException WrongWrittenResult(string name, DeclaredParameter returns,
-        (string Shown, string Kind, string Expected, string Must) said, SourcePosition at) =>
+        (string Shown, string Kind, string Expected, string Must) said, SourcePosition at,
+        (string Hint, IReadOnlyList<Fix> Fixes)? converting) =>
         new($"{name}: the result {said.Must}, but is {said.Shown}, {said.Kind}"
             + (returns.Type.Spelling.Because is { } because ? $". {because}" : ""), at)
         {
@@ -746,12 +750,18 @@ public sealed partial class Evaluator
                 Expected = WithDefinition(returns.Type, said.Expected),
                 ActualIntro = "But this gives:",
                 Actual = said.Shown,
-                Hint = $"Make {name} give a value that fits, or change its :returns."
+                Hint = converting?.Hint ?? $"Make {name} give a value that fits, or change its :returns.",
+                Fixes = converting?.Fixes ?? []
             }
         };
 
     // What was given, what it is, and what was asked for, with names in full where the short ones read alike.
-    private static (string Shown, string Kind, string Expected, string Must) Said(DeclaredParameter declared, SExprBase given)
+    private static (string Shown, string Kind, string Expected, string Must) Said(DeclaredParameter declared, SExprBase given) =>
+        Said(declared, given, out _);
+
+    // bound is what a broken constraint says a value must do, for an editor's headline.
+    private static (string Shown, string Kind, string Expected, string Must) Said(
+        DeclaredParameter declared, SExprBase given, out string? bound)
     {
         var shown = Blame.ShownWithin(given, 60);
         var kind = Blame.Describe(given);
@@ -792,7 +802,7 @@ public sealed partial class Evaluator
                 expected = (BuiltInType.All.ContainsKey(named.Name) ? "lispish/" : "") + named.Name;
         }
 
-        return Complaint(declared.Type, given) is { } complaint
+        return Complaint(declared.Type, given, out bound) is { } complaint
             ? (shown, kind, $"{expected}, which {complaint}", complaint)
             : (shown, kind, expected, $"must be {expected}");
     }
@@ -819,22 +829,31 @@ public sealed partial class Evaluator
     };
 
     // What the :error of a program's own constraint says, where that is what refuses the value.
-    private static string? Complaint(TypeExpr type, SExprBase given)
+    private static string? Complaint(TypeExpr type, SExprBase given, out string? bound)
     {
+        bound = null;
         if (TypeSubstitution.WithoutNil(type) is not BoundedType bounded || !Admit.Accepts(given, bounded.Type)) return null;
-        // The first that refuses, as a later check may rely on an earlier one.
-        // What an editor says of a value runs only what has been proven pure.
         var reading = EditorLimits.IsReading;
-        var broken = bounded.Bounds.FirstOrDefault(b => !(b.Constraint is { } held
-            && (held.Native ?? (reading ? held.Proven : held.Run)) is { } holds
-                ? !(b.Test is { } test && Refused(test, given)) && holds(given, b.Values)
-                : true));
+        var broken = BrokenBound(bounded, given);
         if (broken?.Constraint is not { } refused) return null;
+        if (refused.Must is { } must && broken.Values is [var limit]) bound = $"{must} {limit.ToSyntax()}";
         var said = reading && !refused.IsBuiltIn
             ? refused.ProvenSays?.Invoke(given, broken.Values)
             : refused.Says?.Invoke(given, broken.Values);
         if (said is null) return null;
-        return ReferenceEquals(bounded, type) ? said : said + ", or be nil";
+        bound = ReferenceEquals(bounded, type) ? said : said + ", or be nil";
+        return bound;
+    }
+
+    // The first that refuses, as a later check may rely on an earlier one.
+    private static Bound? BrokenBound(BoundedType bounded, SExprBase given)
+    {
+        // What an editor says of a value runs only what has been proven pure.
+        var reading = EditorLimits.IsReading;
+        return bounded.Bounds.FirstOrDefault(b => !(b.Constraint is { } held
+            && (held.Native ?? (reading ? held.Proven : held.Run)) is { } holds
+                ? !(b.Test is { } test && Refused(test, given)) && holds(given, b.Values)
+                : true));
     }
 
     // What a where test says it is, in place of how it is written.
@@ -863,6 +882,8 @@ public sealed partial class Evaluator
         ? ExtendedName(given) is { } type && (protocol != "seq" || given is RecordValue)
             ? $"Pass a value that satisfies {protocol}, or give its type the methods with (extend {type} {protocol} ...)."
             : $"Pass a value that satisfies {protocol}."
+        : ConvertingToFloat(declared.Type, given, default) is { } converting
+        ? converting.Hint
         : given is NilValue && !Unify.HasVariables(declared.Type)
         ? $"To let {declared.Name} be nil, declare it as (or {declared.Written} nil)."
         : $"Give {declared.Name} a value that fits, or change its declared type.";
@@ -965,7 +986,8 @@ public sealed partial class Evaluator
                 Actual = shown,
                 Hint = given is NilValue
                     ? $"To let the result be nil, declare it as (or {returns.Written} nil)."
-                    : $"Make {name} give a value that fits, or change its :returns."
+                    : ConvertingToFloat(returns.Type, given, default)?.Hint
+                        ?? $"Make {name} give a value that fits, or change its :returns."
             }
         };
     }

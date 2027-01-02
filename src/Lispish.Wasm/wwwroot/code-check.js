@@ -126,10 +126,34 @@ export function createCodeCheck(runtime, editor) {
         : part.split('\n\n').filter(p => p.trim()).map(p => create('p', {},
             ...p.trim().split(/`([^`]+)`/).map((piece, j) => j % 2 ? create('code', {}, piece) : piece))));
 
+    // Names are quoted or in backticks, or follow "Did you mean".
+    const marked = text => text.split(/'([^'\s]+)'|`([^`]+)`|(?<=Did you mean )([^\s?]+)(?=\?)/)
+        .flatMap((piece, i) => !piece ? [] : i % 4 ? [create('code', {}, piece)] : [piece]);
+
+    // Rows where there are both to compare, and otherwise the one under the sentence that introduces it.
+    function comparison({ expected, expectedIntro, actual, actualIntro }) {
+        const code = value => coded(runtime.highlight, value.includes('\n') ? 'pre' : 'code', 'lispish-problem-code', value);
+        if (expected && actual) {
+            return [create('dl', {},
+                create('dt', {}, 'Given'), create('dd', {}, code(actual)),
+                create('dt', {}, 'Wanted'), create('dd', {}, code(expected)))];
+        }
+
+        return [[expectedIntro, expected], [actualIntro, actual]]
+            .filter(([, value]) => value)
+            .flatMap(([intro, value]) => [create('p', {}, ...marked(intro)), create('pre', {}, code(value))]);
+    }
+
     function problemPart(problem) {
         const fixes = fresh ? problem.fixes : [];
         return create('div', { class: 'lispish-problem', 'data-severity': problem.severity },
-            create('p', { class: 'lispish-problem-message' }, problem.message),
+            create('div', { class: 'lispish-problem-head' },
+                create('span', { class: `lispish-kind-badge lispish-problem-badge-${problem.severity}` }, problem.severity),
+                create('span', { class: 'lispish-kind-badge-note' }, problem.title)),
+            create('p', { class: 'lispish-problem-headline' }, ...marked(problem.headline)),
+            ...problem.text ? problem.text.split('\n\n').map(p => create('p', {}, ...marked(p))) : [],
+            ...comparison(problem),
+            ...problem.hint ? [create('p', { class: 'lispish-problem-hint' }, ...marked(problem.hint))] : [],
             ...fixes.map(fix => {
                 const button = create('button', { type: 'button', class: 'lispish-fix' },
                     fixes.length === 1 ? 'Apply fix' : `Apply: ${fix.title}`);

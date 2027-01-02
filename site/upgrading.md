@@ -60,6 +60,9 @@ while your program still runs.
 A [queue](transaction-queues.md) from `lispish.stm` isn't a record in 0.10.0. Code that reads `(:items queue)` or
 `(:limit queue)` stops working. Use the functions of `lispish.stm` to work with a queue.
 
+`Double` and `Single` accept only a value of that type. A call that passes `3` where a `Double` is declared is an error.
+Write `3.0`, or `(double n)` for a number you already have. `lispish check` finds most of these calls.
+
 ## From 0.8
 
 [Strict mode](strict-mode.md) is on by default in 0.9.0. `lispish check` and your editor now report what they can't

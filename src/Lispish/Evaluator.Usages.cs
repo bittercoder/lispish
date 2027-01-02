@@ -505,7 +505,8 @@ public sealed partial class Evaluator
             (declare-dotnet-assembly "Wolverine.Http" :versions "[3.0,4.0)")
             """,
         ["defconstraint"] = """
-            (defconstraint short :on [String List] [] :check (fn [v] (< (count v) 3)))
+            (defconstraint short :on [String List] [] :check (fn [v] (< (count v) 3))
+              :error (fn [v] "must be shorter than 3"))
             (defconstraint multiple-of "The number has to divide by n." :on Integer [(n :type Integer)]
               :check (fn [value n] (= 0 (mod value n))) :error (fn [value n] (str "has to be a multiple of " n)))
             """,

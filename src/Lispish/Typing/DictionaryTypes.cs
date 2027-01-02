@@ -19,6 +19,11 @@ internal static class DictionaryTypes
         _ => null
     };
 
+    // A MutableDictionary may hold any object, and then keeps the number as it is given.
+    public static bool Widens(TypeExpr dictionary, TypeExpr held, SExprBase given, TypeExpr? known) =>
+        TypeSubstitution.WithoutNil(dictionary) is NamedType { Name: not Name }
+        && DotNet.WidensToFloat(given, known, TypeRules.Carry(held).Carrier);
+
     // The item type of a .NET List, or null where the type is not of one, or does not say.
     public static TypeExpr? ItemOfList(TypeExpr type) =>
         TypeSubstitution.WithoutNil(type) is NamedType { Arguments.Count: 0, Name: var written }
