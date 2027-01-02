@@ -63,38 +63,45 @@ internal sealed partial class Server
                 return;
 
             var said = Blame.ShownWithin(last, 60);
-            var what = $"{function}: the result must be {Unify.Show(wanted)}, and the type of {said} is unknown until it runs";
+            Report(last, last.Position, said, $"{function}: the result must be {Unify.Show(wanted)}", wanted, declaration, held,
+                composed: false, before: "", check: "Check it with expect.");
+        }
+
+        // One report of a value that nothing shows to be what is asked for, whether it is handed on or handed back.
+        private void Report(SExprBase value, SourcePosition at, string said, string asked, TypeExpr wanted,
+            int? declaration, TypeExpr? held, bool composed, string before, string check)
+        {
             var label = $"the type of {said} is unknown until it runs";
-            if (MissingReply(last) is var (hint, edits))
+            if (MissingReply(value) is var (hint, edits))
             {
-                Add(new Diagnostic("Unknown value") { Primary = new Label(last.Position, label), Text = what, Hint = hint, Fixes = edits },
-                    last.Position, Error);
+                Add(new Diagnostic("Unknown value") { Primary = new Label(at, label), Text = $"{asked}, and {label}", Hint = hint, Fixes = edits },
+                    at, Error);
                 return;
             }
 
-            var fixes = Remedies(wanted, last, declaration, composed: false);
+            var fixes = Remedies(wanted, value, declaration, composed);
             if (held is not null && SomeCaseOf(held, wanted) is var (union, one))
             {
                 var may = $"{said} is {Inference.Article(union)}, which may not be {Inference.Article(one)}";
                 Add(new Diagnostic("Value that may not fit")
                 {
-                    Primary = new Label(last.Position, may),
-                    Text = $"{function}: the result must be {Unify.Show(wanted)}, and {may}",
-                    Hint = $"Take it apart with match, or check it with {one}? or expect.",
+                    Primary = new Label(at, may),
+                    Text = $"{asked}, and {may}",
+                    Hint = $"Take it apart with match, or check it with {one}? or expect{before}.",
                     Fixes = fixes
-                }, last.Position, Error);
+                }, at, Error);
                 return;
             }
 
             Add(new Diagnostic("Unknown value")
             {
-                Primary = new Label(last.Position, label),
-                Text = what,
+                Primary = new Label(at, label),
+                Text = $"{asked}, and {label}",
                 Hint = declaration is { } own && _bare.ContainsKey(own)
-                    ? $"Declare what {said} takes, or check it with expect."
-                    : "Check it with expect.",
+                    ? $"Declare what {said} takes, or check it with expect{(before.Length > 0 ? " or matches?" : "")}{before}."
+                    : check,
                 Fixes = fixes
-            }, last.Position, Error);
+            }, at, Error);
         }
 
         // An async function gives what the task holds, whichever of its last forms gives the task.
@@ -307,43 +314,9 @@ internal sealed partial class Server
             var composed = ReferenceEquals(argument, threaded);
 
             var said = composed ? "what is threaded in" : Blame.ShownWithin(argument, 60);
-            if (MissingReply(argument) is var (hint, edits))
-            {
-                var at = composed ? function.Position : argument.Position;
-                Add(new Diagnostic("Unknown value")
-                {
-                    Primary = new Label(at, $"the type of {said} is unknown until it runs"),
-                    Text = $"{function.Name}: {parameter} takes {Inference.Article(Unify.Show(wanted))}, and the type of {said} is unknown until it runs",
-                    Hint = hint,
-                    Fixes = edits
-                }, at, Error);
-                return;
-            }
-
-            var shownAt = composed ? function.Position : argument.Position;
-            var fixes = Remedies(wanted, argument, declaration, composed);
-            if (held is not null && SomeCaseOf(held, wanted) is var (union, one))
-            {
-                var may = $"{said} is {Inference.Article(union)}, which may not be {Inference.Article(one)}";
-                Add(new Diagnostic("Value that may not fit")
-                {
-                    Primary = new Label(shownAt, may),
-                    Text = $"{function.Name}: {parameter} takes {Inference.Article(Unify.Show(wanted))}, and {may}",
-                    Hint = $"Take it apart with match, or check it with {one}? or expect before the call.",
-                    Fixes = fixes
-                }, shownAt, Error);
-                return;
-            }
-
-            Add(new Diagnostic("Unknown value")
-            {
-                Primary = new Label(shownAt, $"the type of {said} is unknown until it runs"),
-                Text = $"{function.Name}: {parameter} takes {Inference.Article(Unify.Show(wanted))}, and the type of {said} is unknown until it runs",
-                Hint = declaration is { } own && _bare.ContainsKey(own)
-                    ? $"Declare what {said} takes, or check it with expect or matches? before the call."
-                    : "Check it with expect, or ask with matches? before the call.",
-                Fixes = fixes
-            }, shownAt, Error);
+            Report(argument, composed ? function.Position : argument.Position, said,
+                $"{function.Name}: {parameter} takes {Inference.Article(Unify.Show(wanted))}", wanted, declaration, held,
+                composed, " before the call", "Check it with expect, or ask with matches? before the call.");
         }
 
         // What to say of a reply of a server whose clause does not say what it replies with, with the edit that would say

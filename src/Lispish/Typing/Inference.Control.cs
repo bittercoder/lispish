@@ -495,8 +495,8 @@ internal sealed partial class Inference
 
     // A name at a place that a sequence may not reach is nil there.
     private static Inferred? ItemOrNil(Inferred whole, int at) =>
-        ItemOf(whole, at) is not { } item || at < whole.AtLeast
-            ? ItemOf(whole, at)
+        ItemOf(whole, at) is not { } item ? null
+            : at < whole.AtLeast ? item
             : LookedUpNil(item with { Type = TypeSubstitution.Union(item.Type, TypeExpr.Nil) });
 
     // The type of each item that walking a value gives, or of the item at a place.
