@@ -56,3 +56,17 @@ public class ParameterFilterTests
     public void Strict_mode_reports_what_is_refused(string code, string said) =>
         Assert.Contains(said, Assert.Single(Errors(Area + code)));
 }
+
+/// <summary>Where a filter was once wrong.</summary>
+public class FilterEdgeTests
+{
+    [Theory]
+    [InlineData("(defrecord B [(w :type Double :filter :converted) n]) (:n (with (B 1 2) :n 3))", "3")]
+    [InlineData("(defn f [(s :type System.String :filter :exact)] s) (f \"a\")", "\"a\"")]
+    public void What_should_be_let_in_is(string source, string expected) => Assert.Equal(expected, Eval(source));
+
+    [Fact]
+    public void Strict_mode_reports_a_keyword_given_to_a_strict_enum() => Assert.Single(
+        Lispish.LanguageServer.Server.ForCheck(() => new Evaluator()).CheckText("file:///check.lsp",
+            "(defn f [(d :type System.DayOfWeek :strict true)] d)\n(f :monday)"), f => f.Severity == 1);
+}
