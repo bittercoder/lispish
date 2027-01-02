@@ -391,10 +391,10 @@ internal sealed partial class Inference
 
                 break;
             // A type pattern binds a value of the type that it names, and each property that follows.
-            case List { Count: >= 2, First: Symbol named } typed when typed.Count % 2 == 0 && PatternTypeName(named.Name) is { } of:
+            case List { Count: >= 2, First: Symbol named } typed when typed.Count % 2 == 0 && PatternType(named) is var (of, dotNet):
                 BindPattern(typed[1], () => new(new NamedType(of), $"the pattern takes a {of}"), bind);
                 for (var i = 2; i + 1 < typed.Count; i += 2)
-                    if (typed[i] is KeywordValue property && PropertyTypeName(named.Name, property.Name) is { } held)
+                    if (typed[i] is KeywordValue property && PropertyTypeName(dotNet, property.Name) is { } held)
                         BindPattern(typed[i + 1], () => new(new NamedType(held), $"{of}'s {property.Name} is a {held}"), bind);
                 break;
         }
@@ -404,13 +404,13 @@ internal sealed partial class Inference
     private static Func<Inferred?> Rest(Func<Inferred?> given) =>
         () => (given() is { } whole ? RestOf(whole) : null) ?? new(new NamedType("List", TypeExpr.Any));
 
-    // Read by name, as reading it as a written type would advise on how it is spelled.
-    private static string? PatternTypeName(string head)
+    // The type that a type pattern names: what it is called here, and the name that .NET has its properties under.
+    // A built-in name is not read as a written type, which would advise on how it is spelled.
+    private (string Name, string DotNet)? PatternType(Symbol head)
     {
-        var name = head == "double" ? "Double" : TypeSyntax.Canonical(head);
-        return name != head || BuiltInType.All.ContainsKey(head) ? name
-            : head.Contains('.') && DotNet.TryFindType(head, out _) ? head
-            : null;
+        var name = head.Name == "double" ? "Double" : TypeSyntax.Canonical(head.Name);
+        if (name != head.Name || BuiltInType.All.ContainsKey(head.Name)) return (name, head.Name);
+        return source.DotNetTypeName(head) is { } full ? (full, full) : null;
     }
 
     // Only a type that a value can plainly fail to be is given: a number, a string, a character or a Boolean.

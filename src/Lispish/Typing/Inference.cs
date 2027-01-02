@@ -53,6 +53,9 @@ internal interface ITypeSource
     // The type that a written type means, or null. The names listed are type variables.
     TypeExpr? ReadType(SExprBase type, IReadOnlyList<string> variables);
 
+    // The full name of the .NET type that a written name means here, by an import or otherwise, or null.
+    string? DotNetTypeName(Symbol written);
+
     // The shape of the macro that a name calls here, or null.
     Evaluator.SpecialForm? ShapeOf(Symbol head);
 
