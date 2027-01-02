@@ -6,6 +6,6 @@
         (set! total (+ total (- x y))))
       (await System.Threading.Tasks.Task:CompletedTask)
       (set! i (+ i 1)))
-    (expect Integer total)))
+    total))
 
 (defn main [] :returns Integer (.Result (run 100000)))
