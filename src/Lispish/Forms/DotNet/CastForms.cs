@@ -12,9 +12,12 @@ internal abstract class ConversionForm(string name) : BuiltInForm(name)
     public override Step Evaluate(EvalContext context, List form)
     {
         var converted = Convert(context, form);
-        // A sized integer type gives, or keeps, the size.
-        return Step.Value(Sizes.Cast(DotNet.ToLispish(converted.Value), converted.Type));
+        return Step.Value(Sized(converted));
     }
+
+    // A sized integer type gives, or keeps, the size.
+    protected static SExprBase Sized(TypedValue converted) =>
+        Sizes.Cast(DotNet.ToLispish(converted.Value), converted.Type);
 
     /// <summary>The value of the form, with the type it is to be passed as.</summary>
     public TypedValue Convert(EvalContext context, List form)
@@ -87,9 +90,9 @@ internal sealed class CastForm() : ConversionForm("cast")
     {
         var name = Check(context, form);
         var value = context.Eval(form[2]);
-        return TryOwn(context, form, name, value, out var made)
-            ? Step.Value(made)
-            : Step.Value(DotNet.ToLispish(Converting(context, form, TypeNamed(context, name, forPattern: true), value).Value));
+        if (TryOwn(context, form, name, value, out var made)) return Step.Value(made);
+        var converted = Converting(context, form, TypeNamed(context, name, forPattern: true), value);
+        return Step.Value(Sized(converted));
     }
 
     protected override bool TryConvert(SExprBase value, Type type, out object? result) =>
