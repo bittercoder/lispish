@@ -135,7 +135,9 @@ internal sealed partial class Server
             var given = arguments.Select(Given).ToList();
             if (types is null || !DotNet.NoneTakesGiven(types, of.Name, of.Instance, given, out var at)) return;
 
-            var name = of.Name == "new" && !of.Instance ? $"new {DotNet.NameOf(of.Type)}" : $"{DotNet.NameOf(of.Type)}.{of.Name}";
+            var name = of.Receiver is { } held ? $"{Unify.Show(TypeSubstitution.WithoutNil(held))}.{of.Name}"
+                : of.Name == "new" && !of.Instance ? $"new {DotNet.NameOf(of.Type)}"
+                : head.ToSyntax();
             var message = $"{name} cannot be given ({string.Join(' ', arguments.Select(a => a.ToSyntax()))})";
             var position = at >= 0 && arguments[at].Position.IsKnown ? arguments[at].Position : head.Position;
             var kind = at >= 0 ? Blame.Describe(given[at]!) : null;

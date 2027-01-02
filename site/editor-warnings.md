@@ -25,7 +25,7 @@ It's cautious, so a file with no warnings can still use a name that isn't define
 | `dosync-effect` | An effect in `dosync` that [a retry repeats](effects.md#in-a-transaction) | warning |
 | `declarations-differ` | Two packages [declare different effects](dotnet-effects.md#type-packages) for a .NET member | warning |
 | `unknown-type` | A type that doesn't exist | error for a parameter's type, otherwise warning |
-| `unknown-member` | A [.NET member](#net-members) or static member that doesn't exist | warning |
+| `unknown-member` | A [.NET member](#net-members) or static member that doesn't exist | warning, error in strict mode |
 | `bad-form` | A [form that would fail](#forms-and-modules) when it runs | warning, or error for an [old form](upgrading-earlier.md#from-05) |
 | `strict` | What [strict mode](strict-mode.md), on by default, reports | error |
 | `shadowed-form` | A definition that hides a [built-in form](names.md#built-in-forms) | warning |
@@ -47,12 +47,15 @@ Some warnings come with a quick fix, such as the name you probably meant. Parse 
 ## .NET members
 
 Where the type of a value is known, `(.Member value ...)` is checked against it. A member that doesn't exist is
-`unknown-member`, and a number of arguments that no overload takes is `wrong-arity`:
+`unknown-member`, and a number of arguments that no overload takes is `wrong-arity`. Arguments of a type that no
+overload takes are `wrong-type`:
 
 ```lisp no-run
 (defn shout [(name :type String)] :returns String
   (.ToUper name))   ; warning: String has no public instance member named ToUper
 ```
+
+[Strict mode](strict-mode.md) is on by default, and it counts these mistakes as errors. Without it they're warnings.
 
 The parts of a [chain](dotnet.md) such as `name?.Trim.Lenght` are checked the same way.
 
@@ -68,7 +71,11 @@ for both.
 ### Undefined names
 
 A name is reported if it isn't a local, isn't defined in the file or brought in by `require` or `load`, and isn't part
-of the language. Dotted and capitalized names are taken to be .NET types. Quoted data isn't checked.
+of the language. Dotted names are taken to be .NET types. Quoted data isn't checked.
+
+A capitalized name such as `Total` is reported only where it has to be a value. That's a function's argument, what `def`
+gives a name, the body of a `defn`, or a name on its own at the top level. It isn't reported if .NET or any file of your
+project has something by that name.
 
 A file gets no undefined-name warnings if the server can't know what it brings in. That happens with a plain `require`
 of a file it can't find, or a `load` inside a function or of a computed path.

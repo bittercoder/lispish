@@ -642,7 +642,7 @@ internal sealed partial class Server
             var name = use.Name;
             if (!opaque.Holds(use.Range) && !known.Contains(name) && IsCapitalised(name))
             {
-                Capitalised(file, use, values, add);
+                Capitalised(file, use, values, () => AdviseName(file, name, use.Range, syntax, resolver, known), add);
                 continue;
             }
 
@@ -678,7 +678,8 @@ internal sealed partial class Server
 
     // A capitalised name may be a type of .NET's or of the program's, so it is only judged where it has to be a value,
     // and nothing that is known has the name.
-    private void Capitalised(FileInfo file, SymbolResolver.Use use, Lazy<HashSet<int>> values, Report add)
+    private void Capitalised(
+        FileInfo file, SymbolResolver.Use use, Lazy<HashSet<int>> values, Func<Advice?> near, Report add)
     {
         var name = use.Name;
         if (!values.Value.Contains(use.Range.Start)
@@ -693,7 +694,7 @@ internal sealed partial class Server
                 [.. file.Requires.Where(r => _workspace.Resolve(file, r) == exporter)]), static (_, _) => []);
         // Anywhere else, a file that defines the name may be one that gives it to this one.
         else if (_workspace.Files.Any(f => f.Definitions.Any(d => d.Name == name))) return;
-        add(use.Range, $"'{name}' is not defined", Warning, "undefined-symbol", advice: advice);
+        add(use.Range, $"'{name}' is not defined", Warning, "undefined-symbol", advice: advice ?? near());
     }
 
     // A module that a plain require brings in, which exports a name that the file then cannot write alone.
