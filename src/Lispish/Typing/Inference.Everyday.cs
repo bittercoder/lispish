@@ -437,14 +437,12 @@ internal sealed partial class Inference
         {
             var fallback = name is Symbol && defaults.Items.TryGetValue(name, out var chosen) ? chosen : null;
             if (given() is not { } whole) return null;
-            if (whole.Written is { } written)
+            if (whole.Written is { } written && LiteralName(under) is not null)
             {
                 if (written.Items.ContainsKey(under)) return Entry(whole, under);
                 // A key that is worked out when the program runs may be the one asked for.
                 if (!written.Items.Keys.Any(k => k is Symbol or List))
-                    return fallback is null
-                        ? new(TypeExpr.Nil, $"the map has no {under.ToSyntax()}", whole.At)
-                        : TypeOf(fallback);
+                    return fallback is null ? new(TypeExpr.Nil) : TypeOf(fallback);
             }
 
             if (Under(whole, under, mayBeMissing: fallback is null) is not { } found) return null;

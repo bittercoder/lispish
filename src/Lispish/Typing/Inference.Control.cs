@@ -240,7 +240,8 @@ internal sealed partial class Inference
                 {
                     // Only the last of them can give its nil.
                     if (result is null || TypeOf(other) is not { } next) return (result = null) is null;
-                    result = new(Unify.Join(NotNil(result.Type), next.Type));
+                    // One that is always nil adds nothing.
+                    result = new(result.Type.Equals(TypeExpr.Nil) ? next.Type : Unify.Join(NotNil(result.Type), next.Type));
                     if (next.Lookup) result = LookedUpNil(result);
                 }
 

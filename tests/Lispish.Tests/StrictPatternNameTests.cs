@@ -57,6 +57,19 @@ public sealed class StrictPatternNameTests
             f => f.Code == "wrong-type");
 
     [Theory]
+    [InlineData("(def k :age)\n(defn f [] :returns Integer (let [{n k} {:age 36}] (need n)))")]
+    [InlineData("(defn f [] :returns Integer (let [{:keys [nick]} {:age 36}] (need (?? nick 0))))")]
+    [InlineData("(defn f [] :returns Integer (let [{:keys [nick]} {:age 36}] (if (some? nick) (need nick) 0)))")]
+    public void A_missing_or_worked_out_key_is_not_reported_where_it_cannot_fail(string source) =>
+        Assert.DoesNotContain(Found("(defn need [(n :type Integer)] :returns Integer n)\n" + source), f => f.Code == "wrong-type" || f.Code == "strict" && f.Message.Contains("nil"));
+
+    [Fact]
+    public void A_local_map_that_is_assigned_is_not_read_as_it_was_written() =>
+        Assert.DoesNotContain(
+            Found("(defn need [(n :type Integer)] :returns Integer n)\n(defn f [] :returns Integer (let [m {:a 1}] (set! m {:b 2}) (let [{:keys [b]} m] (need b))))"),
+            f => f.Code == "wrong-type");
+
+    [Theory]
     [InlineData("(import (System Uri))\n(defn f [(x :type Any)] :returns Integer (match x (Uri _ :Port p) (+ p 1) _ 0))")]
     [InlineData("(import System.Uri :as Address)\n(defn f [(x :type Any)] :returns Integer (match x (Address _ :Port p) (+ p 1) _ 0))")]
     [InlineData("(import (System Uri))\n(defn host [(u :type Uri)] :returns String (.Host u))\n(defn f [(x :type Any)] :returns String (match x (Uri u) (host u) _ \"\"))")]
