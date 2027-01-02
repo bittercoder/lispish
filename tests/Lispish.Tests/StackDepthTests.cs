@@ -47,6 +47,7 @@ public class StackDepthTests
     [InlineData("(defmacro forever [] `(+ 1 (+ 2 (forever)))) (forever)")]
     [InlineData("(defmacro forever [] `(+ 1 (forever))) (defn f [] (forever)) (f)")]
     [InlineData("(defn one [] 1) (defmacro forever [] (let [n (one)] `(+ ~n (forever)))) (defn f [] (forever)) (f)")]
+    [InlineData("(defmacro forever [] `(when true (+ 1 (forever)))) (defn f [] (forever)) (f)")]
     public void MacroThatExpandsWithoutEnd_IsSaidNotToEndWhereverTheStackRunsOut(string source)
     {
         var said = Enumerable.Range(0, 64)

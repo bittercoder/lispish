@@ -364,7 +364,10 @@ public sealed partial class Evaluator
                         _nestedExpansions++;
                     }
 
-                    if (_nestedExpansions > RunawayExpansions) (_lastMacro, _lastMacroAt) = (macro.Name, list.Position);
+                    // A macro that a macro's body or the language uses along the way is not the one that does not end.
+                    if (_nestedExpansions > RunawayExpansions
+                        && (_nestedExpansions == RunawayExpansions + 1 || _expandingIn is null && !IsBuiltInMacro(macro)))
+                        (_lastMacro, _lastMacroAt) = (macro.Name, list.Position);
 
                     // An expansion takes the place of the call, so it is in tail position if the call was. Counting them
                     // catches a macro that never stops expanding, whether it does so in tail position or by nesting.
@@ -374,7 +377,7 @@ public sealed partial class Evaluator
                         // have nested a long way since the last one.
                         if (expansions <= MaxExpansions && _depth > 0 && _nestedExpansions <= RunawayExpansions)
                             throw StackFull(list.Position);
-                        throw EndlessExpansion(macro.Name, list.Position);
+                        throw Runaway() ?? EndlessExpansion(macro.Name, list.Position);
                     }
 
                     expr = Expand(macro, list, env);
