@@ -208,8 +208,8 @@ public sealed partial class Evaluator
     internal static IEnumerable<(string Place, TypeExpr Type, SExprBase Argument)> HeldArguments(FunctionType type, SExprBase[] args)
     {
         var named = type.Keys is null ? args.Length : FirstKey(type, args);
-        var positional = Math.Min(type.Rest is null ? type.Parameters.Count : args.Length, named);
-        for (var i = 0; i < Math.Min(positional, args.Length); i++)
+        var positional = Math.Min(named, type.Rest is null ? Math.Min(type.Parameters.Count, args.Length) : args.Length);
+        for (var i = 0; i < positional; i++)
             yield return ($"argument {i + 1}", i < type.Parameters.Count ? type.Parameters[i] : type.Rest!, args[i]);
         for (var i = named; i + 1 < args.Length; i += 2)
             if (args[i] is KeywordValue keyword && type.Keys!.Entries.FirstOrDefault(e => e.Key == keyword.Name) is { } entry)

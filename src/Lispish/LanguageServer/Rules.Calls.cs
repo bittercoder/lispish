@@ -51,17 +51,17 @@ internal sealed partial class Server
                 || Context.Inference.HeldAs(head) is not { } type)
                 return;
             var arguments = call.Rest.ToArray();
+            var at = Context.DeclaredAs(head)?.At ?? default;
             var least = type.Parameters.Count;
             var most = type.Rest is null && type.Keys is null ? least : int.MaxValue;
             if (arguments.Length < least || arguments.Length > most)
             {
                 var wanted = Evaluator.CountOfArguments(Evaluator.ArgumentRange(least, most));
                 var message = $"{head.Name} takes {wanted}, but is called with {arguments.Length}";
-                var declared = KnownAs(head)?.At ?? default;
                 Emit(new Diagnostic("Wrong number of arguments")
                 {
                     Primary = new Label(head.Position, $"{Evaluator.Arguments(arguments.Length)} given"),
-                    Secondary = declared.IsKnown ? [new Label(declared, $"{head.Name} is declared here")] : [],
+                    Secondary = at.IsKnown ? [new Label(at, $"{head.Name} is declared here")] : [],
                     Text = message,
                     Hint = $"Call {head.Name} with {wanted}, or change its declared type."
                 }, head.Position, message, "arity");
@@ -70,7 +70,7 @@ internal sealed partial class Server
 
             foreach (var (place, wanted, argument) in Evaluator.HeldArguments(type, arguments))
                 if (KeptType.Asks(wanted))
-                    Judge(head.Name, new DeclaredParameter(place, wanted, wanted.ToString(), KnownAs(head)?.At ?? default),
+                    Judge(head.Name, new DeclaredParameter(place, wanted, wanted.ToString(), at),
                         argument, call);
         }
 
