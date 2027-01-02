@@ -102,15 +102,10 @@ knows what `apply` returns when it knows what the function returns. In a [`recei
 
 A static .NET method has a known type when it returns a string, a character, a Boolean, an integer, a `Double` or a
 `Decimal`. It has none when it returns a collection, as `System.IO.File:ReadAllLines` does. Say what the collection
-holds with [`expect`](checking-values.md):
-
-```lisp
-(defn line-count [(path :type String)] :returns Integer
-  (count (expect (Array String) (System.IO.File:ReadAllLines path))))
-```
+holds with [`expect`](checking-values.md), as [text and files](text-and-files.md#strict-mode-and-arrays) shows.
 
 An empty `{}` doesn't say what the map will hold. In a `reduce` that starts with one, check what `get` returns, as in
-`(expect Integer (get counts word 0))`. See [text and files](text-and-files.md#strict-mode-and-arrays).
+`(expect Integer (get counts word 0))`.
 
 It knows what `deref` returns for an atom or [agent](atoms.md#agents), if the file only uses it through its name. This
 doesn't work for an agent created with options such as `:error-handler`.
