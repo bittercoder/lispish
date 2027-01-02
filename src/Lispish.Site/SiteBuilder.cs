@@ -15,7 +15,7 @@ public static partial class SiteBuilder
     private const string Marker = ".lispish-site";
 
     // Embedded files that are written as they are.
-    private static readonly string[] Assets = ["theme.js", "search.js", "favicon.svg",
+    private static readonly string[] Assets = ["theme.js", "search.js", "carousel.js", "favicon.svg",
         "vendor/mermaid/mermaid.min.js", "vendor/mermaid/LICENSE", "vendor/mermaid/README.txt"];
 
     public static IReadOnlyList<Page> Load(
@@ -316,6 +316,8 @@ public static partial class SiteBuilder
         if (examples) script.Append(Mount("mountExamples", "lispish-example.js"));
         if (page.HasPlayground)
             script.Append(Mount("mountPlaygrounds", "lispish-playground.js", onError: PlaygroundFailed));
+        if (page.Body.Contains("class=\"carousel\""))
+            script.Append(Mount("mountCarousel", "carousel.js", "document.querySelector('.carousel')"));
 
         var (unlisted, banner) = released is null
             ? ("", "")

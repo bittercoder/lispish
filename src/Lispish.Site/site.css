@@ -553,15 +553,11 @@ details .lispish-code pre {
     line-height: 1.55;
 }
 
-pre.repl .lispish-head,
 .lispish-code .lispish-head { color: var(--coral); }
-pre.repl .lispish-string,
 .lispish-code .lispish-string { color: var(--teal); }
-pre.repl .lispish-type,
 .lispish-code .lispish-type { color: color-mix(in srgb, var(--teal) 55%, var(--ink)); }
 .lispish-code .lispish-comment { color: var(--muted); }
 .lispish-code .lispish-unmatched { color: var(--coral); text-decoration: underline wavy; }
-pre.repl .lispish-bracket1,
 .lispish-code .lispish-bracket1 { color: var(--iris); }
 .lispish-code .lispish-bracket2 { color: var(--amber); }
 .lispish-code .lispish-bracket3 { color: var(--teal); }
@@ -881,47 +877,92 @@ td code {
     filter: brightness(1.08);
 }
 
-pre.repl {
-    max-width: 640px;
-    margin: 32px auto;
-    padding: 12px 20px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--code-bg);
-    font-size: 14px;
-    line-height: 1.8;
-}
-
-pre.repl .p {
-    color: var(--teal);
-}
-
-pre.repl .o {
-    color: var(--muted);
+/* The home page's cards. Without a script they are a grid, with all of them on show. With one they are a row that
+   scrolls, which carousel.js moves along. */
+.carousel {
+    margin: 32px 0;
 }
 
 .courses {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
     gap: 14px;
-    margin: 32px 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
 }
 
-.courses > div {
+.courses > li {
     padding: 18px 20px;
     border: 1px solid var(--line);
     border-radius: var(--radius);
 }
 
-.courses small {
-    font-size: 12px;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: var(--coral);
+.courses h3 {
+    margin: 0 0 4px;
 }
 
-.courses h3 {
-    margin: 2px 0 4px;
+.courses h3 a {
+    color: var(--ink);
+}
+
+html[data-nav] .courses {
+    --shown: 3;
+    position: relative;
+    display: flex;
+    padding: 3px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 3px;
+}
+
+html[data-nav] .courses > li {
+    flex: 0 0 calc((100% - (var(--shown) - 1) * 14px) / var(--shown));
+    scroll-snap-align: start;
+}
+
+.courses:focus-visible {
+    outline: 2px solid var(--accent);
+    border-radius: var(--radius);
+}
+
+.carousel-controls {
+    display: flex;
+    justify-content: flex-end;
+    gap: 4px;
+    margin-bottom: 6px;
+    visibility: hidden;
+}
+
+html:not([data-nav]) .carousel-controls {
+    display: none;
+}
+
+.carousel.ready .carousel-controls {
+    visibility: visible;
+}
+
+.carousel .iconbtn[hidden],
+.carousel-play .play,
+.carousel-play[data-paused] .pause {
+    display: none;
+}
+
+.carousel-play[data-paused] .play {
+    display: block;
+}
+
+@media (max-width: 52em) {
+    html[data-nav] .courses {
+        --shown: 2;
+    }
+}
+
+/* One card, and the edge of the next, so that it is seen that there are more. */
+@media (max-width: 34em) {
+    html[data-nav] .courses > li {
+        flex-basis: 85%;
+    }
 }
 
 .courses p,
