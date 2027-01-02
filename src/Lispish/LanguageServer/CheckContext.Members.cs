@@ -5,17 +5,21 @@ internal sealed partial class Server
 {
     private sealed partial class CheckContext
     {
-        private Lazy<Environment>? _importedAliases;
+        private Environment? _imported;
 
         // What the file's top-level imports name a .NET type as.
-        private Lazy<Environment> _aliases => _importedAliases ??= new(() =>
+        private Environment Aliases
         {
-            var scope = new Environment();
-            foreach (var form in lists.Forms.OfType<List>())
-                foreach (var (written, type) in TypeAliases.In(form))
-                    TypeAliases.Define(scope, written.Name, type);
-            return scope;
-        });
+            get
+            {
+                if (_imported is not null) return _imported;
+                _imported = new Environment();
+                foreach (var form in lists.Forms.OfType<List>())
+                    foreach (var (written, type) in TypeAliases.In(form))
+                        TypeAliases.Define(_imported, written.Name, type);
+                return _imported;
+            }
+        }
 
         // Taken is how many parts after the head say which member it is. Item is the type of the items of a receiver that
         // is a collection of Lispish's, which .NET has no type for.
@@ -69,20 +73,29 @@ internal sealed partial class Server
             }
         }
 
-        // The .NET type that a written name means. As to the run, an alias of the file's comes first.
+        // What a written name means as a type. As to the run, an alias of the file's comes first, then a type of the
+        // program's, then the language's. Expanded is set where it is an alias of the file's.
+        private TypeExpr Meant(Symbol written, out string? expanded)
+        {
+            expanded = Evaluator.ExpandAliases(written.Name, Aliases);
+            if (expanded != written.Name) return TypeExpr.Any;
+            expanded = null;
+            return Named(file, lists, quiet: true)(written);
+        }
+
         private Type? DotNetNamed(SExprBase written)
         {
             if (written is not Symbol name) return null;
-            var expanded = Evaluator.ExpandAliases(name.Name, _aliases.Value);
-            if (expanded != name.Name) return MadeBy(Evaluator.ExpandGlobalAliases(expanded));
-            return Named(file, lists, quiet: true)(name) is NamedType { Name: var typeName } ? MadeBy(typeName) : null;
+            var read = Meant(name, out var alias);
+            return alias is not null ? MadeBy(Evaluator.ExpandGlobalAliases(alias))
+                : read is NamedType { Name: var typeName } ? MadeBy(typeName)
+                : null;
         }
 
         // What a call of a .NET member takes, where that is declared, with the call cut down to its arguments.
         private (CallSignature, List)? DotNetSignature(List call)
         {
             if (call.First is not Symbol head || _reassigned.Contains(head.Name)
-                || head.Package is null && head.Name != "new" && !DotNet.IsMemberName(head.Name) && !Evaluator.MayBeChain(head)
                 || MemberOf(head, call) is not { } of || call.Count <= of.Taken)
                 return null;
             var name = of.Name == "new" && !of.Instance ? $"new {DotNet.NameOf(of.Type)}" : head.ToSyntax();
@@ -97,16 +110,9 @@ internal sealed partial class Server
         {
             if (!of.Instance || of.Receiver is not { } receiver || DictionaryTypes.Of(receiver) is not var (key, value))
                 return null;
-            var count = (of.Name, given) switch
-            {
-                ("Item", 1 or 2) => given,
-                ("Add" or "TryAdd", 2) => 2,
-                _ => 0
-            };
-            return count == 0
-                ? null
-                : new CallSignature(name,
-                    new[] { (Parameter)"key" with { Type = key }, (Parameter)"value" with { Type = value } }.Take(count));
+            if ((of.Name, given) is not (("Item", 1 or 2) or ("Add" or "TryAdd", 2))) return null;
+            return new CallSignature(name,
+                new[] { (Parameter)"key" with { Type = key }, (Parameter)"value" with { Type = value } }.Take(given));
         }
     }
 }

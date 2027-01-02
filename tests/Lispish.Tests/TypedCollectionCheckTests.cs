@@ -59,18 +59,12 @@ public sealed class TypedCollectionCheckTests
     [InlineData("(println (get (new System.Collections.Generic.SortedDictionary<String,Int32>) \"a\"))")]
     public void Get_of_what_may_have_keys_is_not_reported(string source) => Assert.Empty(Errors(source));
 
-    private const string Aliases = """
-        (import [System.Array :as Arrays])
-        (import [System.Collections.Generic.List<string> :as Names])
-
-        """;
-
-    // Each needs the alias to find the member that takes the delegate.
+    // The receiver is made of a generic type by the name that an import gives it.
     [Theory]
-    [InlineData(Aliases + "(Arrays:Exists<string> (Arrays:Empty<string>) (fn [x] (+ x 1)))")]
-    [InlineData(Aliases + "(def names (new Names))\n(.ForEach names (fn [x] (+ x 1)))")]
-    [InlineData(Aliases + "(.ForEach (new Names) (fn [x] (+ x 1)))")]
-    public void A_member_is_found_through_an_import_alias(string source) => Assert.Single(Errors(source));
+    [InlineData("(import System.Collections.Generic.List :as Many)\n(.ForEach (new Many<string>) (fn [x] (+ x 1)))")]
+    [InlineData("(import System.Collections.Generic.List)\n(.ForEach (new List<string>) (fn [x] (+ x 1)))")]
+    public void A_member_is_found_through_an_imported_generic_type(string source) =>
+        Assert.Contains("String", Assert.Single(Errors(source)).Message);
 
     [Theory]
     [InlineData("(def d (new System.Collections.Generic.Dictionary<string,int>))\n(put! d \"a\" \"x\")", "value", "Integer")]

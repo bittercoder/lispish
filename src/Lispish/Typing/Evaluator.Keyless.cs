@@ -8,13 +8,15 @@ public sealed partial class Evaluator
     private static EvalException? GetByPosition(List call, TypeExpr type)
     {
         var target = call[1];
-        var (ordered, set) = TypeSubstitution.WithoutNil(type) switch
+        bool? isSet = TypeSubstitution.WithoutNil(type) switch
         {
-            NamedType { Name: "List" or "LazySeq" or "Array" } => (true, false),
-            NamedType { Arguments.Count: 0, Name: var name } when DotNet.TryFindType(name, out var found) => Keyless(found),
-            _ => (false, false)
+            NamedType { Name: "List" or "LazySeq" or "Array" } => false,
+            // A name of Lispish's is not looked for in .NET, which would load the whole framework to miss it.
+            NamedType { Arguments.Count: 0, Name: var name }
+                when !BuiltInType.All.ContainsKey(name) && DotNet.TryFindType(name, out var found) => KeylessSet(found),
+            _ => null
         };
-        if (!ordered && !set) return null;
+        if (isSet is not { } set) return null;
 
         var written = Unify.Show(TypeSubstitution.WithoutNil(type));
         var message = $"get: {written} has no keys";
@@ -28,19 +30,19 @@ public sealed partial class Evaluator
                 Hint = set
                     ? "To ask whether a .NET set holds an item, use has?."
                     : "To read an item by its position, use nth.",
-                Fixes = ordered && call[2] is IntValue && call.First is Symbol head
+                Fixes = !set && call[2] is IntValue && call.First is Symbol head
                     ? FixEdits.Renames(head.Position, head.Name, ["nth"])
                     : []
             }
         };
     }
 
-    // A .NET list or array, or a set, that is not read by key as well.
-    private static (bool Ordered, bool Set) Keyless(Type type)
+    // False for a .NET list or array and true for a set, where it is not read by key as well; otherwise null.
+    private static bool? KeylessSet(Type type)
     {
         var all = type.GetInterfaces().Prepend(type).ToList();
-        if (all.Any(t => t == typeof(IDictionary) || t.GetMethod("ContainsKey") is not null)) return (false, false);
-        bool Is(Type definition) => all.Any(t => t.IsGenericType && t.GetGenericTypeDefinition() == definition);
-        return all.Contains(typeof(IList)) ? (true, false) : (false, Is(typeof(ISet<>)));
+        if (all.Any(t => t == typeof(IDictionary) || t.GetMethod("ContainsKey") is not null)) return null;
+        if (all.Contains(typeof(IList))) return false;
+        return TypeRules.Is(type, typeof(ISet<>)) ? true : null;
     }
 }

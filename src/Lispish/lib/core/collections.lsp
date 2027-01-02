@@ -50,11 +50,9 @@
   (cond (hash-map? dictionary) (%map-get dictionary key default)
         (or (vector? dictionary) (%string? dictionary)) (%at dictionary key default)
         (set? dictionary) (if (%map-has? dictionary key) key default)
-        (%sequence-or-string? dictionary)
-        (raise-error nil :blame dictionary :expected "a dictionary" :hint "To read an item by its position, use nth.")
-        (%set-or-list? dictionary)
+        (or (%sequence-or-string? dictionary) (%set-or-list? dictionary))
         (raise-error nil :blame dictionary :expected "a dictionary"
-                     :hint (if (some? (as System.Collections.IList dictionary))
+                     :hint (if (or (%sequence-or-string? dictionary) (some? (as System.Collections.IList dictionary)))
                                "To read an item by its position, use nth."
                                "To ask whether a .NET set holds an item, use has?."))
         (check-on-error dictionary (some? (as System.Collections.IEnumerable dictionary)) "a dictionary"

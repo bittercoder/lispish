@@ -141,13 +141,11 @@ internal sealed partial class Server
             _typeSource.DotNetCall = DotNetSignature;
             _typeSource.Constructed = written =>
             {
-                // As to the run, an alias of the file's comes first, then a type of the program's, then the language's.
-                var expanded = Evaluator.ExpandAliases(written.Name, _aliases.Value);
-                var read = expanded == written.Name ? Named(file, lists, quiet: true)(written) : TypeExpr.Any;
+                var read = Meant(written, out var alias);
                 var type = read switch
                 {
                     // Also what an alias of the file's stands for, which was not looked up among the program's types.
-                    _ when read.Equals(TypeExpr.Any) => OfNew(Evaluator.ExpandGlobalAliases(expanded)),
+                    _ when read.Equals(TypeExpr.Any) => OfNew(Evaluator.ExpandGlobalAliases(alias ?? written.Name)),
                     NamedType { Name: var name } => OfNew(name),
                     _ => read
                 };
@@ -157,8 +155,7 @@ internal sealed partial class Server
             _typeSource.StaticResult = call =>
             {
                 if (call.First is not Symbol { Package: { } package } head || _reassigned.Contains(head.Name)
-                    || Named(file, lists, quiet: true)(new Symbol(package) { Position = head.Position }) is not NamedType { Name: var typeName }
-                    || BuiltInType.All.ContainsKey(typeName) || !DotNet.TryFindType(typeName, out var type)
+                    || DotNetNamed(new Symbol(package) { Position = head.Position }) is not { } type
                     || DotNet.StaticResult(type, head.Name, call.Count - 1) is not { } result)
                     return null;
                 return new(result, $"{head.ToSyntax()} returns {Unify.Show(result)}");
