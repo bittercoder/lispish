@@ -183,15 +183,16 @@ internal sealed partial class Inference
 
     // Says what a test found of names, in code that runs in the order given once it gave this.
     private void Say(SExprBase test, bool passed, params IEnumerable<SExprBase> codes) =>
-        // What is written later in the test undoes what an earlier part of it found.
-        Say(Facts(test, passed), Writes(test), codes);
+        Say(Facts(test, passed), test, codes);
 
-    private void Say(IEnumerable<(Symbol Name, Fact Fact)> facts, bool written, params IEnumerable<SExprBase> codes)
+    private void Say(IEnumerable<(Symbol Name, Fact Fact)> facts, SExprBase? test, params IEnumerable<SExprBase> codes)
     {
         foreach (var (name, fact) in facts)
         {
             if (IsAssigned(name)) continue;
-            var walk = new Walk(name, source.BindingOf(name), fact) { Stale = written };
+            var walk = new Walk(name, source.BindingOf(name), fact);
+            // What is written later in the test undoes what an earlier part of it found.
+            walk.Stale = walk.CanOutdate && test is not null && Writes(test);
             foreach (var code in codes) Mark(code, walk);
         }
     }
@@ -202,6 +203,9 @@ internal sealed partial class Inference
         public Symbol Tested => tested;
         public int? Declaration => declaration;
         public Fact Fact => fact;
+
+        // What a name itself is, nil or not, or which value, no write changes.
+        public bool CanOutdate => fact.Key is not null || fact.Kind is Holds.Is or Holds.IsNot or Holds.Either;
 
         // That what was tested may have been written to since.
         public bool Stale { get; set; }
@@ -241,9 +245,10 @@ internal sealed partial class Inference
                 var head = list is { IsEmpty: false, First: Symbol first } && source.IsLanguage(first) ? first.Name : "";
                 // A function may be run at any time, and a loop comes round again after what it wrote.
                 var later = head is "fn" or "lambda" || DefinitionHeads.IsDefn(Evaluator.Unprefixed(head));
-                walk.Stale |= later || head is "loop" or "for" or "doseq" or "dotimes" or "while" && Writes(list);
+                walk.Stale |= later || walk.CanOutdate && head is "loop" or "for" or "doseq" or "dotimes" or "while" && Writes(list);
                 foreach (var item in list) Mark(item, walk);
-                walk.Stale = later ? before || Writes(list) : walk.Stale || CallWrites(list);
+                walk.Stale = later ? before || walk.CanOutdate && Writes(list)
+                    : walk.Stale || walk.CanOutdate && CallWrites(list);
                 break;
             case VectorValue vector:
                 foreach (var item in vector.Items) Mark(item, walk);
@@ -307,9 +312,14 @@ internal sealed partial class Inference
         if (source.IsLanguage(head))
             return head.Package is not null || head.Name.Contains('.') || Changes(head.Name)
                 || Calling.Contains(head.Name) && call.Count > 1 && call[1] is Symbol function && MayChange(function);
-        if (source.DefinitionOf(head) is { } definition) return DefinitionWrites(head, definition);
-        return source.CalleeOf(head) is not Callable.Constructor && DeclaredPredicate(head) is null;
+        return MayWrite(head);
     }
+
+    // A function that the file does not define could write, unless it only makes or tests a record.
+    private bool MayWrite(Symbol function) =>
+        source.DefinitionOf(function) is { } definition
+            ? DefinitionWrites(function, definition)
+            : source.CalleeOf(function) is not Callable.Constructor && DeclaredPredicate(function) is null;
 
     private static bool Changes(string builtIn) => builtIn.EndsWith('!') || EffectTable.Of(builtIn) == "effects";
 
@@ -317,8 +327,7 @@ internal sealed partial class Inference
     private bool MayChange(Symbol function) =>
         source.IsLanguage(function)
             ? function.Package is not null || Changes(function.Name)
-            : source.DefinitionOf(function) is null && source.CalleeOf(function) is not Callable.Constructor
-              && DeclaredPredicate(function) is null;
+            : MayWrite(function);
 
     private bool DefinitionWrites(Symbol name, List definition)
     {
@@ -481,40 +490,32 @@ internal sealed partial class Inference
     private bool Passing(TypeExpr type, Fact fact, out TypeExpr left)
     {
         var asked = fact.Type!;
+        return Kept(type, m => Within(m, asked) ? m
+            : Relations.Refuses(m, asked) ? null
+            // A predicate such as list? names no type that says more than the member does.
+            : fact.Value is not null ? m : Keeping(asked, m), out left);
+    }
+
+    private bool Kept(TypeExpr type, Func<TypeExpr, bool> passes, out TypeExpr left) =>
+        Kept(type, m => passes(m) ? m : null, out left);
+
+    // What is left of a type where each thing that it can be is read as another, or dropped as null. False where that
+    // says nothing new: all of it stays as it is, or none does, which is code that does not run.
+    private bool Kept(TypeExpr type, Func<TypeExpr, TypeExpr?> read, out TypeExpr left)
+    {
         var kept = new System.Collections.Generic.List<TypeExpr>();
         var changed = false;
         foreach (var choice in type is UnionType union ? union.Choices : [type])
         {
             var members = Members(choice).ToList();
-            var passed = members.Where(m => Within(m, asked) || !Relations.Refuses(m, asked))
-                // A predicate such as list? names no type that says more than the member does.
-                .Select(m => fact.Value is not null || Within(m, asked) ? m : Keeping(asked, m))
-                .ToList();
+            var passed = members.Select(read).OfType<TypeExpr>().ToList();
             var same = passed.Count == members.Count && passed.Zip(members).All(p => ReferenceEquals(p.First, p.Second));
             changed |= !same;
+            // A choice that all stays keeps its own name.
             kept.AddRange(same ? [choice] : passed);
         }
 
         left = !changed || kept.Count == 0 ? type : TypeSubstitution.Union([.. kept]);
-        return !ReferenceEquals(left, type);
-    }
-
-    // What is left of a type where only some of what it can be passes. False where that says nothing new: all of it
-    // passes, or none does, which is code that does not run.
-    private bool Kept(TypeExpr type, Func<TypeExpr, bool> passes, out TypeExpr left)
-    {
-        var kept = new System.Collections.Generic.List<TypeExpr>();
-        var dropped = false;
-        foreach (var choice in type is UnionType union ? union.Choices : [type])
-        {
-            var members = Members(choice).ToList();
-            var passed = members.Where(passes).ToList();
-            dropped |= passed.Count < members.Count;
-            // A choice that all passes keeps its own name.
-            kept.AddRange(passed.Count == members.Count ? [choice] : passed);
-        }
-
-        left = !dropped || kept.Count == 0 ? type : TypeSubstitution.Union([.. kept]);
         return !ReferenceEquals(left, type);
     }
 

@@ -62,8 +62,7 @@ internal sealed partial class Server
             // Asked of every call, so remembered by name.
             var languages = Remembered(name => !file.Named(name).Any() && server._crossFile.OriginOf(file, name) is null);
             _typeSource.IsLanguage = head =>
-                !(head.Position.IsKnown && byStart.TryGetValue(_index.Offset(head.Position), out var use) && use.IsLocal)
-                && languages(head.Name);
+                !IsLocal(head) && languages(head.Name);
             var byName = file.Definitions.Where(d => d.SymbolKind != 6).ToLookup(d => d.Name, StringComparer.Ordinal);
             var results = new Dictionary<string, Inferred?>(StringComparer.Ordinal);
             // The calls that end a function in a cycle of them give nothing of their own, so that what each function
@@ -192,8 +191,7 @@ internal sealed partial class Server
                 return awaited[called] = gives is not null && Unify.HasVariables(gives.Type) ? null : Given(called, gives);
             };
             _typeSource.FrameVerb = head =>
-                head.Position.IsKnown && byStart.TryGetValue(_index.Offset(head.Position), out var use) && use.IsLocal
-                || file.Named(head.Name).Any()
+                IsLocal(head) || file.Named(head.Name).Any()
                     ? null
                     // What a session has required, the text of a line need not.
                     : FrameVerbNames.Named(head.Name, file.Requires,

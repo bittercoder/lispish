@@ -104,10 +104,10 @@ internal sealed partial class Inference
                 if (RecordOf(clause.Pattern) is { } record) facts.Add((tested, new(Holds.Is, record)));
             }
 
-            if (clause.Guard is null) Say(facts, false, clause.Result);
+            if (clause.Guard is null) Say(facts, null, clause.Result);
             else
             {
-                Say(facts, false, clause.Guard, clause.Result);
+                Say(facts, null, clause.Guard, clause.Result);
                 Say(clause.Guard, true, clause.Result);
             }
         }

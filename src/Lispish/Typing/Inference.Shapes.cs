@@ -75,7 +75,7 @@ internal sealed partial class Inference
 
             if (slot.Type is not { Kind: PartTypeKind.Body } body) continue;
             foreach (var test in shaped.Slots.Where(s => body.When is not null && s.Part.Name == body.When))
-                Say(Tested(test.Code), Writes(test.Code), slot.Code);
+                Say(Tested(test.Code), test.Code, slot.Code);
             foreach (var (name, type) in shaped.Typing.Introduces)
                 if (!IsAssigned(name))
                     // It is declared nowhere, and the shape's own writing of it may be of another file.
