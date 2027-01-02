@@ -188,7 +188,7 @@ internal sealed partial class Inference
         {
             if (TypeOf(start) is not { } first) return null;
             var made = first with { Type = SumTypes.Widened(first.Type), Literal = null, Why = first.Why ?? $"{name.Name} is {Said(start)}" };
-            return Widest(made, before =>
+            var held = Widest(made, before =>
             {
                 Inferred? next = before;
                 foreach (var value in written)
@@ -202,6 +202,10 @@ internal sealed partial class Inference
 
                 return next;
             });
+            // A test says nothing of a name that set! writes to, so one that may be nil could not be ruled out.
+            return held is not null && TypeSubstitution.WithoutNil(held.Type).Equals(held.Type) && !held.Type.Equals(TypeExpr.Nil)
+                ? held
+                : null;
         }));
 
     // Binds an atom or agent to what it is made of and what is written to it. The writes are every way that it changes.

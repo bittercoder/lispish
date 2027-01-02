@@ -29,21 +29,39 @@ internal sealed partial class Server
             });
     }
 
-    // For a name that a module exports, where the file requires the module without an alias or a :refer list.
+    // For a name that a module exports, where the file requires the module without an alias.
     private Advice? AdviseRefer(FileInfo file, string name, Syntax syntax)
     {
         foreach (var require in file.Requires)
         {
-            if (require.IsLoad || require.Alias is not null || require.Refer.Count > 0
+            if (require.IsLoad || require.Alias is not null || require.Refer.Any(r => r.Name == name || r.Local == name)
                 || _workspace.Resolve(file, require) is not { ModuleName: { } module } target
                 || !target.Exports.Contains(name))
                 continue;
             var written = require.ByName ? module : $"\"{require.Target}\"";
-            var corrected = $"(require {written} :refer ({name}))";
-            return new Advice($"The module {module} exports {name}: {corrected}", (text, _) =>
-                syntax.Top.FirstOrDefault(n => text[n.Start..n.End] == $"(require {written})") is { } old
-                    ? [new DocumentFix($"Write {corrected}", Confidence.Likely, [(old.Start, old.End, corrected)])]
-                    : []);
+            var referred = string.Join(' ', require.Refer.Select(r => r.Name).Append(name));
+            var corrected = $"(require {written} :refer ({referred}))";
+            // The require may also rename, which a require written out here would leave out.
+            var how = require.Refer.Any(r => r.Local != r.Name) ? $"Add {name} to the :refer list of the require." : corrected;
+            return new Advice($"The module {module} exports {name}: {how}", (text, _) => ReferEdit(text, syntax, written, name) is { } edit
+                ? [new DocumentFix($"Write {corrected}", Confidence.Likely, [edit])]
+                : []);
+        }
+
+        return null;
+    }
+
+    // Adds a name to the :refer list of a require, or the list to a require that has only a path.
+    private static (int Start, int End, string NewText)? ReferEdit(string text, Syntax syntax, string written, string name)
+    {
+        foreach (var node in syntax.Top)
+        {
+            if (node.Children is not [var head, var path, ..] || Word(text, head) != "require" || Word(text, path) != written)
+                continue;
+            if (node.Children.Count == 2) return (path.End, path.End, $" :refer ({name})");
+            for (var i = 2; i + 1 < node.Children.Count; i++)
+                if (Word(text, node.Children[i]) == ":refer" && node.Children[i + 1] is { Kind: NodeKind.List } list)
+                    return (list.End - 1, list.End - 1, list.Children.Count == 0 ? name : " " + name);
         }
 
         return null;

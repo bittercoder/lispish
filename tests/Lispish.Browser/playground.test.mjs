@@ -628,13 +628,23 @@ describe('the Playground', { timeout: 300_000 }, () => {
         await ends(')) ;');
         assert.equal(await marks.filter({ hasText: '"a"' }).getAttribute('data-severity'), 'error');
 
-        // The page may still be scrolling to the cursor, which closes the card, so it is pointed at until it stays.
+        // The page may still be scrolling to the cursor, which closes the card, so it is pointed at until it stays. A card
+        // opened before the program is checked again has no links, and is closed and opened again.
+        const link = card.getByRole('button', { name: /is declared here, line 1/ });
+        for (let tries = 0; tries < 20 && !await link.isVisible(); tries++) {
+            await page.mouse.move(0, 0);
+            await card.waitFor({ state: 'hidden' });
+            await pointAt('"a"');
+            await page.waitForTimeout(500);
+        }
+        await shows(card, 'n must be');
+        await link.click();
+        assert.equal(await program.evaluate(e => e.selectionStart < e.value.indexOf('\n')), true);
         for (let tries = 0; tries < 20 && !await card.isVisible(); tries++) {
             await page.mouse.move(0, 0);
             await pointAt('"a"');
             await page.waitForTimeout(500);
         }
-        await shows(card, 'f: n must be');
         await page.mouse.move(0, 0);
         await card.waitFor({ state: 'hidden' });
 
@@ -676,6 +686,29 @@ describe('the Playground', { timeout: 300_000 }, () => {
         await setProgram('(defn square [(n :type Integer)] (* n n))\n(square 2');
         await pointAt('square 2');
         await shows(page.locator('.lispish-hover-card'), '(defn square [(n :type Integer)]');
+        assert.deepEqual(errors, []);
+    });
+
+    test('a place link scrolls to a declaration that is out of view', async () => {
+        const card = page.locator('.lispish-hover-card');
+        const program = page.getByLabel('Lispish program');
+        await setProgram(`(defn f [(n :type Integer)] n)\n${'\n'.repeat(80)}(f "a")`);
+        await page.locator('.lispish-problem-mark').filter({ hasText: '"a"' }).waitFor();
+        await program.press('ControlOrMeta+End');
+        await program.press('ArrowLeft');
+        await program.press('ArrowLeft');
+        const link = card.getByRole('button', { name: /is declared here, line 1/ });
+        // The page may still be scrolling to the cursor, which closes the card, so it is asked for until it stays.
+        for (let tries = 0; tries < 20 && !await link.isVisible(); tries++) {
+            await program.press('F1');
+            await page.waitForTimeout(500);
+        }
+        await link.click();
+        assert.ok(await program.evaluate(e => {
+            const top = e.getBoundingClientRect().top;
+            const box = e.closest('.lispish-editor').getBoundingClientRect();
+            return top >= Math.max(0, box.top - 20) && top < Math.min(innerHeight, box.bottom);
+        }));
         assert.deepEqual(errors, []);
     });
 

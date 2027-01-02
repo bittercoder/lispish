@@ -7,11 +7,19 @@ internal sealed partial class Server
 
     private sealed partial class CheckContext
     {
+        // Found once, as it takes a look at every file of the workspace.
+        private System.Collections.Generic.List<FileInfo>? _loaders;
+
+        // Where a name that the file writes is from, which may be a file that loads it.
+        private Origin? OriginHere(string name) =>
+            server._crossFile.OriginOf(file, name)
+            ?? server.OriginInLoader(file, _loaders ??= [.. server.SharingLoaders(file)], name);
+
         // Null too where the name is defined more than once.
         public DeclaredType? RecordCalled(string name)
         {
             if (_called.TryGetValue(name, out var known)) return known;
-            var origin = server._crossFile.OriginOf(file, name);
+            var origin = OriginHere(name);
             var (defining, own) = origin is { } found ? (found.File, found.Name) : (file, name);
             var once = !defining.IsBuiltIn
                 && defining.Named(own).Where(d => d.SymbolKind != 6).Take(2).ToList()
@@ -164,7 +172,7 @@ internal sealed partial class Server
         private (Origin? Origin, FileInfo File, System.Collections.Generic.List<Definition> Definitions) DefinitionsOf(
             string name)
         {
-            var origin = server._crossFile.OriginOf(file, name);
+            var origin = OriginHere(name);
             var (defining, own) = origin is { } found ? (found.File, found.Name) : (file, name);
             return (origin, defining, defining.Named(own).Where(d => d.SymbolKind != 6).Take(2).ToList());
         }

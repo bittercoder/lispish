@@ -16,7 +16,7 @@ internal sealed partial class Server
                 if (form is { Count: > 2 } && IsThread(head.Name) && TypeSource.IsLanguage(head))
                     foreach (var (step, call, _) in Steps(form))
                     {
-                        if (step is Symbol member) Judge(member, call, imports);
+                        if (call.First is Symbol member) Judge(member, call, imports);
                     }
                 else Judge(head, form, imports);
             }

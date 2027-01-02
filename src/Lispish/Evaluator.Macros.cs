@@ -90,9 +90,14 @@ public sealed partial class Evaluator
     {
         for (var count = 0; TryExpandOnce(code, env, out var expansion); code = expansion)
             if (++count > MaxExpansions)
-                throw new EvalException("Macro expansion does not end", code.Position);
+                throw Endless(code);
         return code;
     }
+
+    private static EvalException Endless(SExprBase call) =>
+        call is List { IsEmpty: false, First: Symbol head }
+            ? EndlessExpansion(head.Name, call.Position)
+            : new EvalException("Macro expansion does not end", call.Position);
 
     // How deep in the code a call that cannot be expanded may be, for the rest of the code still to be looked at.
     private const int MaxDepthToKeep = 200;
@@ -102,8 +107,11 @@ public sealed partial class Evaluator
     internal SExprBase ExpandAll(SExprBase code, Environment env, ImmutableHashSet<string> bound, int depth)
     {
         if (depth > MaxExpansions || !RuntimeHelpers.TryEnsureSufficientExecutionStack())
-            throw new EvalException("Macro expansion does not end", code.Position);
+            throw _lastMacro is { } endless
+                ? EndlessExpansion(endless, _lastMacroAt)
+                : TooDeep(code.Position);
 
+        if (depth == 0) _lastMacro = null;
         for (var count = 0; !IsHidden(code, bound); )
         {
             // Read here, as a filter runs before the finally blocks inside the try have put the flag back.
@@ -121,8 +129,10 @@ public sealed partial class Evaluator
                 return code;
             }
 
-            if (++count > MaxExpansions)
-                throw new EvalException("Macro expansion does not end", code.Position);
+            if (++count > MaxExpansions) throw Endless(code);
+            // For the check of the depth above, which may be reached at a call that is not the macro's.
+            if (depth > RunawayExpansions && code is List { First: Symbol expanded })
+                (_lastMacro, _lastMacroAt) = (expanded.Name, code.Position);
             code = expansion;
         }
 

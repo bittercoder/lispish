@@ -19,6 +19,28 @@ internal sealed partial class Server
             SetUpReports();
         }
 
+        private bool IsLocal(Symbol name) =>
+            name.Position.IsKnown && byStart.TryGetValue(_index.Offset(name.Position), out var use) && use.IsLocal;
+
+        // Whether a local, or a definition of the program's own, has the name. A record's predicate is neither.
+        private bool Redefined(Symbol name)
+        {
+            if (IsLocal(name)) return true;
+            var origin = file.Named(name.Name).Any() ? file : server._crossFile.OriginOf(file, name.Name)?.File;
+            if (origin is null) return false;
+            var source = origin == file ? lists : new SourceLists(origin.Text);
+            return origin.Named(name.Name).Any(d => source.At(d.Start) is { First: Symbol head }
+                // A type's definition makes its predicate, and any other form that names it defines another.
+                && Evaluator.Unprefixed(head.Name) is not ("defrecord" or "defunion"));
+        }
+
+        private List? DefinitionOf(Symbol name) =>
+            !IsLocal(name) && file.Named(name.Name).Take(2).ToList() is [{ Broken: false } definition]
+            && lists.At(definition.Start) is { First: Symbol head } form
+            && DefinitionHeads.IsDefn(Evaluator.Unprefixed(head.Name))
+                ? form
+                : null;
+
         private void SetUpNames()
         {
             _typeSource.Declared = symbol => DeclaredAs(symbol) is { } declared
@@ -35,11 +57,12 @@ internal sealed partial class Server
                 head.Position.IsKnown && byStart.TryGetValue(_index.Offset(head.Position), out var use) && !use.IsLocal
                 && CalleeOnce(use.Name) is { Macro: true };
             _typeSource.BindingOf = DeclarationOf;
+            _typeSource.IsRedefined = Redefined;
+            _typeSource.DefinitionOf = DefinitionOf;
             // Asked of every call, so remembered by name.
             var languages = Remembered(name => !file.Named(name).Any() && server._crossFile.OriginOf(file, name) is null);
             _typeSource.IsLanguage = head =>
-                !(head.Position.IsKnown && byStart.TryGetValue(_index.Offset(head.Position), out var use) && use.IsLocal)
-                && languages(head.Name);
+                !IsLocal(head) && languages(head.Name);
             var byName = file.Definitions.Where(d => d.SymbolKind != 6).ToLookup(d => d.Name, StringComparer.Ordinal);
             var results = new Dictionary<string, Inferred?>(StringComparer.Ordinal);
             // The calls that end a function in a cycle of them give nothing of their own, so that what each function
@@ -59,7 +82,7 @@ internal sealed partial class Server
             // The name of the definition that a call is of, where it is one whose result can be worked out.
             string? Defined(Symbol head) =>
                 head.Position.IsKnown && byStart.TryGetValue(_index.Offset(head.Position), out var use)
-                && !use.IsLocal && !_reassigned.Contains(use.Name)
+                && !use.IsLocal && !IsAssigned(head)
                     ? use.Name
                     : null;
 
@@ -144,7 +167,7 @@ internal sealed partial class Server
                 if (results.TryGetValue(called, out var known)) return known;
                 // A function in terms of itself gives nothing that is known from that call.
                 results[called] = null;
-                var origin = server._crossFile.OriginOf(file, called);
+                var origin = OriginHere(called);
                 var (defining, own) = origin is { } found ? (found.File, found.Name) : (file, called);
                 // What a module that ships with Lispish gives is in its types, not in how it is written.
                 if (origin?.File.IsBuiltIn == true) return null;
@@ -169,8 +192,7 @@ internal sealed partial class Server
                 return awaited[called] = gives is not null && Unify.HasVariables(gives.Type) ? null : Given(called, gives);
             };
             _typeSource.FrameVerb = head =>
-                head.Position.IsKnown && byStart.TryGetValue(_index.Offset(head.Position), out var use) && use.IsLocal
-                || file.Named(head.Name).Any()
+                IsLocal(head) || file.Named(head.Name).Any()
                     ? null
                     // What a session has required, the text of a line need not.
                     : FrameVerbNames.Named(head.Name, file.Requires,
@@ -300,7 +322,7 @@ internal sealed partial class Server
             _typeSource.Delegates = Delegates;
             _typeSource.StaticResult = call =>
             {
-                if (call.First is not Symbol { Package: { } package } head || _reassigned.Contains(head.Name)
+                if (call.First is not Symbol { Package: { } package } head || IsAssigned(head)
                     || DotNetNamed(new Symbol(package) { Position = head.Position }) is not { } type
                     || DotNet.StaticResult(type, head.Name, call.Count - 1) is not { } result)
                     return null;
@@ -340,7 +362,7 @@ internal sealed partial class Server
         // The name that a head has, where it is not a local's and nothing is set! to it.
         private string? GlobalName(Symbol head) =>
             head.Position.IsKnown && byStart.TryGetValue(_index.Offset(head.Position), out var use)
-            && !use.IsLocal && !_reassigned.Contains(use.Name)
+            && !use.IsLocal && !IsAssigned(head)
                 ? use.Name
                 : null;
 
@@ -363,7 +385,7 @@ internal sealed partial class Server
             Imports = namespaces;
             _typeSource.MemberResult = call =>
             {
-                if (call.First is not Symbol head || _reassigned.Contains(head.Name)) return null;
+                if (call.First is not Symbol head || IsAssigned(head)) return null;
                 var result = !DotNet.IsMemberName(head.Name) ? WalkChain(head, call.Count - 1)
                     : call.Count > 1 && Inference.TypeOf(call[1]) is { } target
                       && DotNet.ExactTypes(target.Type) is { } types
@@ -380,7 +402,7 @@ internal sealed partial class Server
         {
             if (Imports is not { } imports || symbol.Package is not null || !Evaluator.MayBeChain(symbol)
                 || Evaluator.DotParts(symbol.Name.TrimStart('?')) is not { Count: > 1 } parts
-                || _reassigned.Contains(parts[0].Text)
+                || IsAssigned(new Symbol(parts[0].Text) { Position = symbol.Position })
                 // A name that is itself defined is that, as it is to the run.
                 || file.Named(symbol.Name).Any()
                 || symbol.Position.IsKnown && resolver.Resolve(_index.Offset(symbol.Position)) is { Declaration: not null })

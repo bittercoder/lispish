@@ -17,6 +17,8 @@ internal sealed partial class Server
         // The locals of a let that set! writes to, by where each is declared.
         private readonly Dictionary<int, (Symbol Name, SExprBase Start)> _setLocals = [];
         private readonly HashSet<int> _boundSetLocals = [];
+        // Those of them that every write to is seen, so have a type.
+        private readonly HashSet<int> _typedSetLocals = [];
 
 
         private static readonly HashSet<string> CellUses =
@@ -243,7 +245,7 @@ internal sealed partial class Server
         {
             if (!owner.Position.IsKnown || (DeclarationOf(owner) ?? SelfBefore(owner)) is not { } at) return null;
             var made = _selfClasses.GetValueOrDefault(at)
-                       ?? (_reassigned.Contains(owner.Name) ? null
+                       ?? (IsAssigned(owner) ? null
                            : _instances.GetValueOrDefault(at) ?? ClassWritten(at, property)
                              ?? (KnownAs(owner)?.Type as NamedType)?.Name);
             return made is not null && (_classes.TryGetValue(made, out var properties) || TryReadRequired(made, out properties))
@@ -511,7 +513,7 @@ internal sealed partial class Server
                 var waits = head.Name is "await" or "await-for";
                 var targets = waits ? form.Rest.Skip(head.Name == "await" ? 0 : 1) : [form[1]];
                 foreach (var target in targets.OfType<Symbol>())
-                    if (Resolved(target) is { } at && writes.TryGetValue(at, out var written)
+                    if (OnlyDeclaration(target) is { } at && writes.TryGetValue(at, out var written)
                         && (_cells[at].IsAgent
                             ? waits || head.Name is "deref" or "send" or "send-off" or "restart-agent" or "agent-error"
                             : head.Name is "deref" or "reset!" or "swap!" or "compare-and-set!"))
@@ -530,7 +532,7 @@ internal sealed partial class Server
         private void SetLocal(SExprBase name, SExprBase value)
         {
             // One that starts as nil is most often set before it is used, which the types cannot show.
-            if (value is not NilValue && name is Symbol { Position.IsKnown: true } symbol && _reassigned.Contains(symbol.Name)
+            if (value is not NilValue && name is Symbol { Position.IsKnown: true } symbol && IsAssigned(symbol)
                 && ResolutionOf(symbol) is { } resolution
                 && resolution.Occurrences.Count(o => o.IsDeclaration) == 1)
                 _setLocals[resolution.Declaration!.Range.Start] = (symbol, value);
@@ -549,7 +551,7 @@ internal sealed partial class Server
                 if (_typeSource.IsLanguage(head))
                 {
                     if (form is { Count: 3 } && head.Name == "set!" && form[1] is Symbol target
-                        && Resolved(target) is { } at && written.TryGetValue(at, out var values))
+                        && OnlyDeclaration(target) is { } at && written.TryGetValue(at, out var values))
                         values.Add(form[2]);
                 }
                 // A macro of the program's may set! a name that it is given.
@@ -557,7 +559,7 @@ internal sealed partial class Server
             }
 
             foreach (var (at, (name, start)) in locals)
-                if (!hidden.Contains(name.Name))
+                if (!hidden.Contains(name.Name) && _typedSetLocals.Add(at))
                     Inference.BindSetLocal(at, name, start, written[at]);
         }
 

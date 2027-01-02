@@ -123,7 +123,7 @@ A variable of `let` that you change with `set!` has the types of every value tha
 (sum-to 4)   ;=> 6
 ```
 
-Its type stays unknown if it starts as `nil`, or if one of the values is unknown.
+Its type stays unknown if one of the values is unknown or may be `nil`.
 
 It knows what `deref` returns for an atom or [agent](atoms.md#agents), if the file only uses it through its name. This
 doesn't work for an agent created with options such as `:error-handler`.

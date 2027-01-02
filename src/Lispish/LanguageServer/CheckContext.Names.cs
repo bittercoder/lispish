@@ -8,7 +8,7 @@ internal sealed partial class Server
         public int? DeclarationOf(Symbol symbol)
         {
             Need(symbol);
-            if (Resolved(symbol) is not { } declaration) return null;
+            if (OnlyDeclaration(symbol) is not { } declaration) return null;
             Need(declaration);
             return declaration;
         }
@@ -20,12 +20,10 @@ internal sealed partial class Server
             return resolver.ResolveChainRoot(at, symbol.Name) ?? resolver.Resolve(at);
         }
 
-        // Where a name is declared, without reading anything for it.
-        private int? Resolved(Symbol symbol) =>
-            symbol.Position.IsKnown
-            && ResolutionOf(symbol) is { } resolution
+        // Where a name is declared, without reading anything for it; null where there is not one place that does.
+        private int? OnlyDeclaration(Symbol symbol) =>
+            symbol.Position.IsKnown && ResolutionOf(symbol) is { } resolution
             && resolution.Occurrences.Count(o => o.IsDeclaration) == 1
-            && (!_reassigned.Contains(symbol.Name) || _setLocals.ContainsKey(resolution.Declaration!.Range.Start))
                 ? resolution.Declaration!.Range.Start
                 : null;
 
@@ -103,7 +101,7 @@ internal sealed partial class Server
             if (given is List { IsEmpty: false, First: Symbol head } made)
             {
                 if (!made.Position.IsKnown || !byStart.TryGetValue(_index.Offset(head.Position), out var use)
-                    || use.IsLocal || _reassigned.Contains(use.Name))
+                    || use.IsLocal || IsAssigned(head))
                     return null;
                 var found = CalleeOnce(use.Name);
                 // An async function gives a task, not what it declares.
@@ -114,7 +112,7 @@ internal sealed partial class Server
 
             if (given is not Symbol symbol) return null;
             Need(symbol);
-            if (!symbol.Position.IsKnown || _reassigned.Contains(symbol.Name)
+            if (!symbol.Position.IsKnown
                 || ResolutionOf(symbol) is not { } resolution
                 || resolution.Occurrences.Count(o => o.IsDeclaration) != 1)
                 return null;

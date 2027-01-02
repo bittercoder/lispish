@@ -37,6 +37,33 @@ internal sealed partial class Server
             .Where(c => c.Form is { Count: > 1, First: Symbol { Name: "set!" } } && c.Form[1] is Symbol)
             .Select(c => ((Symbol)c.Form[1]).Name));
 
+        private (HashSet<int> Declarations, HashSet<string> Unresolved)? _assigned;
+
+        // Where set! writes to: the one place that declares each target, or only its name where there is not one.
+        private (HashSet<int> Declarations, HashSet<string> Unresolved) Assignments
+        {
+            get
+            {
+                if (_assigned is { } read) return read;
+                var found = (Declarations: new HashSet<int>(), Unresolved: new HashSet<string>(StringComparer.Ordinal));
+                foreach (var call in resolver.Calls)
+                {
+                    if (call.Form is not { Count: > 1, First: Symbol { Name: "set!" } } || call.Form[1] is not Symbol target)
+                        continue;
+                    if (OnlyDeclaration(target) is { } at) found.Declarations.Add(at);
+                    else found.Unresolved.Add(target.Name);
+                }
+
+                return (_assigned = found).Value;
+            }
+        }
+
+        // Whether set! writes to what a name means where it is written, and not to another by the same spelling.
+        public bool IsAssigned(Symbol symbol) =>
+            _reassigned.Contains(symbol.Name)
+            && (Assignments.Unresolved.Contains(symbol.Name)
+                || OnlyDeclaration(symbol) is not { } at || Assignments.Declarations.Contains(at));
+
         private readonly Dictionary<string, CallSignature?> _libraries = new(StringComparer.Ordinal);
         private readonly Dictionary<string, CallSignature?> _made = new(StringComparer.Ordinal);
         private HashSet<string>? _members;
@@ -83,7 +110,8 @@ internal sealed partial class Server
             _constraints = server.JudgingConstraints(file, text, lists);
             Inference = new Inference(_typeSource)
             {
-                Reassigned = _reassigned,
+                IsAssigned = IsAssigned,
+                IsAssignedAt = at => Assignments.Declarations.Contains(at) && !_typedSetLocals.Contains(at),
                 TakesExpectedAny = Policy.Asks(Question.UnknownValue)
             };
             var calls = asking ? SetFunctionsAside() : resolver.Calls;

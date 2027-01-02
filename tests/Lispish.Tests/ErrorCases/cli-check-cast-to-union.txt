@@ -1,0 +1,10 @@
+error: Not a .NET type
+  ┌─ main.lsp:3:32
+  │
+3 │ (defn f [x] :returns Any (cast Shape x))
+  │                                ^^^^^ Shape is a union
+
+cast: Shape is a union, which is not a .NET type
+
+To fail for a value that is not one, write (expect Shape value).
+Checked 1 file: 1 error.

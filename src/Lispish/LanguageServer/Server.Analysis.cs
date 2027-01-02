@@ -590,7 +590,7 @@ internal sealed partial class Server
 
         Bring(file);
         // A module that loads a file does not share its own names with it.
-        foreach (var loader in Reached(file, Loaders).Where(f => f.ModuleName is null))
+        foreach (var loader in SharingLoaders(file))
         {
             known.UnionWith(loader.Definitions.Select(d => d.Name));
             // Its macros are not read from here, so what is written in a call of one is not judged.

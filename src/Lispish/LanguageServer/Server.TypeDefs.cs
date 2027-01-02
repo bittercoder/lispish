@@ -64,6 +64,19 @@ internal sealed partial class Server
         var result = seen[file.Uri] = new FileTypes(types, new(StringComparer.Ordinal), new(StringComparer.Ordinal));
         TypeExpr? Known(string name) => types.GetValueOrDefault(name) ?? loader?.GetValueOrDefault(name);
         var module = file.ModuleName ?? "";
+        // What a file that loads this one declares, or requires, is there when this one runs. Read first, as what is
+        // declared here may name it.
+        if (isRoot && SharingLoaders(file).ToList() is { Count: > 0 } sharing)
+        {
+            var theirs = sharing.SelectMany(from => TypesOf(from, Parsed(from), null, constraints, isRoot: false, seen, null).All)
+                .GroupBy(t => t.Key, StringComparer.Ordinal);
+            loader = new(StringComparer.Ordinal);
+            // A name that two of them give different meanings is left alone.
+            foreach (var named in theirs)
+                if (sharing.Select(from => _crossFile.OriginOf(from, named.Key)).OfType<Origin>().Distinct().Count() <= 1)
+                    loader[named.Key] = named.First().Value;
+        }
+
         Declared(source);
         result.Own.UnionWith(types.Keys);
         members?.UnionWith(result.Members);
@@ -72,8 +85,13 @@ internal sealed partial class Server
                 Require(require, required);
         // Followed through every file that this one reaches, so asked once.
         if (isRoot)
+        {
             foreach (var (alias, full) in _crossFile.ImportedAliases(file))
                 types.TryAdd(alias, new NamedType(full));
+            foreach (var (name, type) in loader ?? [])
+                types.TryAdd(name, type);
+        }
+
         return result;
 
         // A type's name goes with what a module exports of it, under the names that the require gives.

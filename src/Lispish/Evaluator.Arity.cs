@@ -27,6 +27,7 @@ public sealed partial class Evaluator
         var most = variadic ? int.MaxValue : required + signature.Optional;
         return new Diagnostic("Wrong number of arguments")
         {
+            Headline = $"`{name}` takes {CountOfArguments(ArgumentRange(required, most))}, not {given}",
             Primary = new Label(default, $"{Arguments(given)} given"),
             Secondary = definedAt.IsKnown ? [new Label(definedAt, $"{name} is defined here")] : [],
             ExpectedIntro = $"{subject} takes {CountOfArguments(ArgumentRange(required, most))}:",

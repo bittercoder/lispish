@@ -32,6 +32,27 @@ public class JsonFieldTests
             error.Diagnostic!.Hint);
     }
 
+    // Another program's union, or one that this JSON cannot reach, is nothing to the message.
+    [Fact]
+    public void AnUnknownCase_OfAnotherLibrarysHierarchy_IsNotCalledOneOfAUnion()
+    {
+        using var other = new Evaluator();
+        other.EvalAll("(defunion shape (blob) (blot))");
+        var error = Assert.Throws<EvalException>(() => Eval(
+            """(System.Text.Json.JsonSerializer:Deserialize<Lispish.Tests.BarnOwner> "{\"Pet\":{\"$type\":\"cow\"}}")"""));
+        Assert.DoesNotContain("union", error.Message);
+    }
+
+    [Theory]
+    [InlineData("(defrecord drawing [(main :type shape)]) (System.Text.Json.JsonSerializer:Deserialize<drawing> \"{\\\"Main\\\":{\\\"$type\\\":\\\"blob\\\"}}\")")]
+    [InlineData("(System.Text.Json.JsonSerializer:Deserialize<System.Collections.Generic.List<shape>> \"[{\\\"$type\\\":\\\"blob\\\"}]\")")]
+    [InlineData("(System.Text.Json.JsonSerializer:Deserialize \"{\\\"$type\\\":\\\"blob\\\"}\" (.BaseType (.GetType (cast object (dot)))))")]
+    public void AnUnknownCase_InsideWhatTheCallReads_IsSaidToBeNoCaseOfTheUnion(string source)
+    {
+        var error = Assert.Throws<EvalException>(() => Eval(source));
+        Assert.Contains("which is no case of the union", error.Message);
+    }
+
     [Theory]
     [InlineData("x", "1")]
     [InlineData("x", "\"a\"")]
@@ -161,4 +182,14 @@ public class JsonFieldTests
         Assert.DoesNotContain("_v", message);
         Assert.DoesNotContain("System.Int64", message);
     }
+}
+
+[System.Text.Json.Serialization.JsonDerivedType(typeof(Hound), "dog")]
+public class Beast;
+
+public class Hound : Beast;
+
+public class BarnOwner
+{
+    public Beast? Pet { get; set; }
 }
