@@ -21,11 +21,14 @@ Pick another when you need more than that:
 ## str and join
 
 `str` puts its arguments together. `nil` adds nothing, which helps with parts that may be missing. Numbers are written
-the same way whatever the culture of the machine.
+the same way whatever the culture of the machine. A `Double` keeps its point, so `6.0` doesn't look like the integer
+`6`.
 
 ```lisp
 (str "Ann" nil " owes " 2.5)
 ;=> "Ann owes 2.5"
+(str 6.0)
+;=> "6.0"
 (str (list 1 "a"))
 ;=> "(1 \"a\")"
 ```
