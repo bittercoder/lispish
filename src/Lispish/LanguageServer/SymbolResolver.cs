@@ -406,7 +406,31 @@ internal sealed class SymbolResolver
             if (TypeSyntax.IsTypeKeyword(items[^1])) return items[0];
             var (parameter, type) = TypeSyntax.Split(annotated);
             TypeReferences(type, outside);
+            for (var i = TypeSyntax.TypeAt(items) + 2; i + 1 < items.Length; i += 2) OptionReferences(items[i], items[i + 1], outside);
             return parameter;
+        }
+
+        // A filter and a converter are code, and the types of :rejects and :accepts are types.
+        private void OptionReferences(SExprBase option, SExprBase value, Scope outside)
+        {
+            switch (option)
+            {
+                case KeywordValue { Name: "filter" } when value is Symbol or List:
+                    Walk(value, outside, top: false);
+                    break;
+                case KeywordValue { Name: "rejects" }:
+                    foreach (var type in value is Symbol one ? [one] : BindingList.Items(value)?.ToArray() ?? [])
+                        TypeReferences(type, outside);
+                    break;
+                case KeywordValue { Name: "accepts" }:
+                    foreach (var each in value is List single ? [single] : BindingList.Items(value)?.ToArray() ?? [])
+                        if (each is List { Count: 4 } conversion)
+                        {
+                            TypeReferences(conversion[1], outside);
+                            Walk(conversion[3], outside, top: false);
+                        }
+                    break;
+            }
         }
 
         private void TypeReferences(SExprBase type, Scope outside)

@@ -22,7 +22,17 @@ internal sealed record Admission(bool Exact, bool Derived, bool Converted)
     public IReadOnlyList<TypeExpr> Rejected { get; init; } = [];
 
     // Whether an argument of this type is one that :rejects names.
-    public bool IsRejected(SExprBase value) => value is not NilValue && Rejected.Any(type => IsExactly(value, type));
+    public bool IsRejected(SExprBase value) => value is not NilValue && Rejected.Any(type => IsExactly(value, type)
+        // A case of a union is also of the union's type.
+        || value is RecordValue { Type.Union: { } union } && NameOf(type) == union.Name);
+
+    private static string? NameOf(TypeExpr type) => type switch
+    {
+        DeclaredType declared => declared.Name,
+        GenericType generic => generic.ToString(),
+        NamedType named => named.Name,
+        _ => null
+    };
 
     public bool Allows(Way way) => way switch
     {
@@ -87,7 +97,10 @@ internal sealed record Admission(bool Exact, bool Derived, bool Converted)
     // A rejected type that no argument has would refuse nothing.
     internal static void RequireArgumentType(TypeExpr type, Symbol written)
     {
-        var name = type is NamedType named ? named.Name : written.Name;
+        // Only a type that is told by its name can be compared with an argument's.
+        if (type is DeclaredProtocol || NameOf(type) is not { } name)
+            throw Bad($":rejects takes the name of a type, and {written.Name} stands for more than one", written,
+                "this is not the type of any argument", "Name the types that values have, such as Integer and Double.");
         var sized = name != "Integer" && TypeRules.Find(name) is { } found && found != typeof(byte) && found != typeof(decimal)
             && found != typeof(System.Numerics.BigInteger) && DotNet.WholeTypes.Contains(found);
         if (sized || name is "Number" or "Any" or "Seq")
@@ -125,7 +138,9 @@ internal sealed record Admission(bool Exact, bool Derived, bool Converted)
         if (Converted || Exact && Derived || type is not NamedType { Arguments.Count: 0 } named) return;
         var found = named.Name is "Integer" or "String" or "Boolean" or "Keyword" or "Char" ? typeof(string)
             : TypeRules.Find(named.Name);
-        if (Exact && (named.Name is "Number" or "Any" or "Seq" or "Function" || found is { IsAbstract: true }))
+        var sized = named.Name != "Integer" && found is not null && found != typeof(byte) && found != typeof(decimal)
+            && found != typeof(System.Numerics.BigInteger) && DotNet.WholeTypes.Contains(found);
+        if (Exact && (named.Name is "Number" or "Any" or "Seq" or "Function" || found is { IsAbstract: true } || sized && !Derived))
             throw Bad($":filter :exact lets nothing in, as no value is exactly {Inference.Article(named.Name)}", written,
                 "nothing can pass this filter", "Let derived types in too, as in :filter [:exact :derived].");
         if (!Exact && (!Derived || found is { IsSealed: true }))
@@ -143,12 +158,28 @@ internal sealed record Admission(bool Exact, bool Derived, bool Converted)
         UnionType union => union.Choices.Any(c => Admit.Accepts(value, c, static (_, _) => true) && IsExactly(value, c)),
         DeclaredProtocol or IntersectionType => false,
         RunRecord run => value is RecordValue record && record.Type == run.Record,
+        GenericType generic => value is RecordValue made && made.Type.Name == generic.ToString(),
         TestedType tested => value is RecordValue record && record.Type.Name == tested.Name,
         NamedType named => IsExactly(value, named.Name),
         _ => true
     };
 
-    private static bool IsExactly(SExprBase value, string name) => value switch
+    // A .NET or C# name of a type that Lispish calls something else.
+    private static string OwnName(string name) => TypeRules.Find(name) switch
+    {
+        { } found when found == typeof(string) => "String",
+        { } found when found == typeof(double) => "Double",
+        { } found when found == typeof(decimal) => "Decimal",
+        { } found when found == typeof(float) => "Single",
+        { } found when found == typeof(bool) => "Boolean",
+        { } found when found == typeof(char) => "Char",
+        { } found when found == typeof(System.Numerics.BigInteger) => "Integer",
+        _ => name
+    };
+
+    private static bool IsExactly(SExprBase value, string name) => IsOfName(value, OwnName(name));
+
+    private static bool IsOfName(SExprBase value, string name) => value switch
     {
         NilValue => true,
         IntValue or BigIntValue => name == "Integer",

@@ -226,7 +226,8 @@ public sealed partial class Evaluator
         var arrives = converts && Arrival(code, declared.Type) is not null;
         if (arrives && declared.Admission is { Converted: false }) return whole();
         if (converts && declared.Admission?.IsRejected(code) == true && (arrives || found is null)) return whole();
-        if (converts && found is null && declared.Admission is { } admission && !admission.Allows(Admission.WayOf(code, declared.Type)))
+        if (converts && found is null && declared.Admission is { } admission
+            && !admission.Allows(Converted(code, declared.Type) != code ? Way.Converted : Admission.WayOf(code, declared.Type)))
             return whole();
         if (found is null || arrives) return null;
         if (found is { Trouble: Trouble.Wrong, Path.Count: 0 }) return whole();

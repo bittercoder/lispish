@@ -10,7 +10,7 @@ public sealed partial class Evaluator
     {
         var made = Eval(written, env);
         if (made is not ClosureValue closure || closure.Required > 2 || !closure.IsVariadic && closure.Required + closure.OptionalCount < 2)
-            throw Admission.Bad($"The filter of {parameter} has to be a function of a type and a way, got {Blame.ShownWithin(made, 60)}",
+            throw Admission.Bad($"The filter of {parameter} has to be written with fn or defn and take a type and a way, got {Blame.ShownWithin(made, 60)}",
                 written, "this is not a function of two arguments", "Write it as (fn [given way] ...).");
         var walk = new EffectWalk(this, Declarations()) { SkipsUndefined = true };
         walk.Asked(closure, closure.Name ?? "the filter");

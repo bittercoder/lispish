@@ -64,7 +64,7 @@ public class ParameterFilterTests
 
     [Theory]
     [InlineData("(def seen (atom 0)) (defn h [(w :type Double :filter (fn [g w] (> @seen 0)))] w)", "has to be pure")]
-    [InlineData("(defn h [(w :type Double :filter (fn [g] true))] w)", "a function of a type and a way")]
+    [InlineData("(defn h [(w :type Double :filter (fn [g] true))] w)", "take a type and a way")]
     [InlineData("(defn h [(w :type Double :filter (fn [g w] (> (/ 1 0) 0)))] w) (h 1.0)", "The filter of w failed")]
     [InlineData("(defn h [(w :type Integer :rejects Int16)] w)", "refuses nothing")]
     public void A_filter_that_cannot_be_used_says_why(string source, string said) =>
@@ -88,4 +88,32 @@ public class ParameterFilterTests
         "takes no derived type")]
     public void Strict_mode_reports_what_is_refused(string code, string said) =>
         Assert.Contains(said, Assert.Single(Errors(Area + code)));
+}
+
+/// <summary>Where a filter was once wrong.</summary>
+public class FilterEdgeTests
+{
+    [Theory]
+    [InlineData("(defrecord B [(w :type Double :filter :converted) n]) (:n (with (B 1 2) :n 3))", "3")]
+    [InlineData("(defn f [(s :type System.String :filter :exact)] s) (f \"a\")", "\"a\"")]
+    public void What_should_be_let_in_is(string source, string expected) => Assert.Equal(expected, Eval(source));
+
+    [Fact]
+    public void Strict_mode_reports_a_keyword_given_to_a_strict_enum() => Assert.Single(
+        Lispish.LanguageServer.Server.ForCheck(() => new Evaluator()).CheckText("file:///check.lsp",
+            "(defn f [(d :type System.DayOfWeek :strict true)] d)\n(f :monday)"), f => f.Severity == 1);
+}
+
+public class RejectsEdgeTests
+{
+    [Theory]
+    [InlineData("(defunion Shape (Circle r) (Square s)) (defn f [(x :type Any :rejects Shape)] x) (f (Circle 1))")]
+    [InlineData("(defunion Tree<A> (Leaf (v :type A)) (Node (l :type Any))) (defn f [(x :type Any :rejects Tree)] x) (f (Leaf 1))")]
+    [InlineData("(defn f [(x :type Any :rejects System.String)] x) (f \"a\")")]
+    public void What_rejects_names_is_refused(string source) =>
+        Assert.Contains("does not take", Assert.ThrowsAny<EvalException>(() => Eval(source)).Message);
+
+    [Fact]
+    public void A_generic_union_does_not_refuse_what_is_not_one() => Assert.Equal("1", Eval(
+        "(defunion Tree<A> (Leaf (v :type A)) (Node (l :type Any))) (defn f [(x :type Any :rejects Tree)] x) (f 1)"));
 }
