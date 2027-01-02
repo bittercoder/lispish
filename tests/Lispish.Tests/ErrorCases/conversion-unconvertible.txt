@@ -1,0 +1,7 @@
+error: Bad conversion
+  ┌─ conversion-unconvertible.lsp:2:39
+  │
+2 │ (defconversion [(c :type C)] :returns Number (:d c))
+  │                                       ^^^^^^ this is not a type of its own
+
+Name a record, a union, a class or a built-in type.

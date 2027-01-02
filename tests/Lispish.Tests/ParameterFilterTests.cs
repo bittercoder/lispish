@@ -92,7 +92,7 @@ public class ParameterFilterTests
     [InlineData("(defn f [(n :type Integer :accepts (:type String :converter (fn [s] (/ 1 0))))] n) (f \"a\")",
         "The converter of n failed")]
     [InlineData("(defn f [(n :type Integer :accepts (:type String :converter (fn [s] (println s))))] n)", "has to be pure")]
-    [InlineData("(defn f [(n :type Integer :accepts String)] n)", "takes a type and a converter")]
+    [InlineData("(defn f [(n :type Integer :accepts String)] n)", "has no conversion from String")]
     public void A_conversion_that_cannot_be_made_says_why(string source, string said) =>
         Assert.Contains(said, Assert.ThrowsAny<EvalException>(() => Eval(Wait + source)).Message);
 

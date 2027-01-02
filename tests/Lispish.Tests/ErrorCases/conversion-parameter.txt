@@ -1,0 +1,7 @@
+error: Bad conversion
+  ┌─ conversion-parameter.lsp:2:16
+  │
+2 │ (defconversion [c] :returns Double 1.0)
+  │                ^^^ this is not one typed parameter
+
+Write the type to convert from, as in [(c :type Celsius)].

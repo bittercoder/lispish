@@ -1,0 +1,7 @@
+error: Bad conversion
+  ┌─ conversion-to-compound.lsp:2:39
+  │
+2 │ (defconversion [(c :type C)] :returns (or Double nil) (:d c))
+  │                                       ^^^^^^^^^^^^^^^ this is not the name of a type
+
+Name a record, a union, a class or a built-in type.

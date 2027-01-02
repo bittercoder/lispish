@@ -1,0 +1,7 @@
+error: Bad conversion
+  ┌─ conversion-from-compound.lsp:1:26
+  │
+1 │ (defconversion [(c :type (List Integer))] :returns Double 1.0)
+  │                          ^^^^^^^^^^^^^^ this is not the name of a type
+
+Name a record, a union, a class or a built-in type.

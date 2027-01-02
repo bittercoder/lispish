@@ -198,8 +198,6 @@ public sealed partial class Evaluator
         if (_conversions.For(value, read, explicitToo: true) is not { } own)
             return false;
         made = Convert(own, value, at);
-        if (!Admit.Accepts(made, read))
-            throw new EvalException($"cast: the conversion from {own.From} to {own.To} gave {made.ToSyntax()}", at);
         return true;
     }
 
