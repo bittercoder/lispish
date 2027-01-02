@@ -68,11 +68,9 @@ internal static class Check
             () => evaluator,
             project is not null ? ProjectLibraries.Loaded(project)
             : built is not null ? ProjectLibraries.Loaded(built.Ids) : null);
-        // What a named file requires or loads stops it as its own mistakes do, so that is looked at as well.
+        // Mistakes in a required or loaded file also stop the named file, so those files are checked too.
         if (alone)
-            files = [files[0], .. checker.Reach(files[0]).Skip(1)
-                .Where(f => ProjectFiles.IsSourceFile(f) && Path.GetFileName(f) != Project.FileName)
-                .Order(StringComparer.Ordinal)];
+            files = [files[0], .. Checked(checker.Reach(files[0]).Skip(1))];
         else checker.Folder(folder);
         foreach (var file in files)
         {
@@ -179,9 +177,11 @@ internal static class Check
 
     /// <summary>The .lsp files under a folder, but for project.lsp and what is in folders that hold no source.</summary>
     internal static IReadOnlyList<string> Sources(string folder) =>
-        [.. Workspace.Scan(folder)
-            .Where(f => ProjectFiles.IsSourceFile(f) && Path.GetFileName(f) != Project.FileName)
-            .Order(StringComparer.Ordinal)];
+        [.. Checked(Workspace.Scan(folder))];
+
+    private static IEnumerable<string> Checked(IEnumerable<string> files) => files
+        .Where(f => ProjectFiles.IsSourceFile(f) && Path.GetFileName(f) != Project.FileName)
+        .Order(StringComparer.Ordinal);
 
     // The places of a diagnostic made while looking at a text are in a source with no name, so they are taken to be in
     // this one.

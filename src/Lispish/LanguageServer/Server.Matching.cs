@@ -125,23 +125,21 @@ internal sealed partial class Server
         bool ReportHidden()
         {
             if (hidden.Count == 0) return false;
-            var wrong = MatchShape.Wrong(clauses);
-            var at = hidden.FindIndex(h => PatternRefusal.Of(h.Pattern) is not null
-                                           || wrong is not null && MatchShape.IsAbout(wrong, h.Head.Name));
-            // What else is wrong with the patterns is not for this to explain.
+            var wrong = MatchShape.Wrong(clauses, out var beside);
+            var at = hidden.FindIndex(h => h.Head.Name == beside || PatternRefusal.Of(h.Pattern) is not null);
+            // Other errors in the patterns are reported below.
             if (at < 0 && wrong is not null) return false;
             var (head, pattern, name, union) = hidden[Math.Max(at, 0)];
             var refused = PatternRefusal.Of(pattern) is not null;
-            var written = head.Name;
-            var said = refused ? $"{written} is not read as a case, as {written}? is not in scope"
-                : wrong is not null ? $"{wrong} here, as {written}? is not in scope"
-                : $"{pattern.ToSyntax()} binds the whole value to {pattern[1].ToSyntax()}, as {written}? is not in scope";
+            var said = refused ? MatchShape.NotReadAsCase(head.Name)
+                : wrong is not null ? MatchShape.Unseen($"{wrong} here", head.Name)
+                : MatchShape.Unseen($"{pattern.ToSyntax()} binds the whole value to {pattern[1].ToSyntax()}", head.Name);
             var position = head.Position.IsKnown ? head.Position : keyword.Position;
             Add(new Diagnostic("Case read as a type")
             {
                 Primary = new Label(position, said),
                 Text = $"match: {said}",
-                Hint = MatchShape.HowToSee(written, name, union.Module is { Length: > 0 } module ? module : null)
+                Hint = MatchShape.HowToSee(head.Name, name, union.Module is { Length: > 0 } module ? module : null)
             }, position, refused || wrong is not null ? Error : Warning, "bad-form");
             return true;
         }

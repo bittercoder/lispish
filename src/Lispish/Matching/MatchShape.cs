@@ -4,8 +4,12 @@ namespace Lispish;
 // case, and a case or type that is matched twice.
 internal static class MatchShape
 {
-    public static string? Wrong(IReadOnlyList<CoverClause> clauses)
+    public static string? Wrong(IReadOnlyList<CoverClause> clauses) => Wrong(clauses, out _);
+
+    /// <param name="beside">The name of the type pattern that stands beside cases, where that is what is wrong.</param>
+    public static string? Wrong(IReadOnlyList<CoverClause> clauses, out string? beside)
     {
+        beside = null;
         var alternatives = clauses.Where(c => !c.Else).SelectMany(c => c.Pattern.Alternated).ToList();
         var cases = alternatives.OfType<CoverPattern.Con>().Where(c => c.Ctor.Kind == CoverKind.Sum).ToList();
         if (cases.Count > 0)
@@ -13,7 +17,7 @@ internal static class MatchShape
             var first = cases[0].Ctor;
             var union = first.Family!.Id[(first.Family.Id.LastIndexOf('/') + 1)..];
             if (alternatives.OfType<CoverPattern.OfType>().FirstOrDefault() is { } other)
-                return $"{other.Name} is not a case of {union}";
+                return $"{(beside = other.Name)} is not a case of {union}";
             if (cases.FirstOrDefault(c => c.Ctor.Family!.Id != first.Family.Id) is { } stray)
             {
                 var id = stray.Ctor.Family!.Id;
@@ -29,9 +33,10 @@ internal static class MatchShape
         return twice is null ? null : $"{twice} is matched twice";
     }
 
-    // Whether what is wrong is that a pattern of the name, read as a type's, stands beside cases.
-    public static bool IsAbout(string wrong, string name) =>
-        wrong.StartsWith($"{name} is not a case of ", StringComparison.Ordinal);
+    public static string NotReadAsCase(string written) => Unseen($"{written} is not read as a case", written);
+
+    // Why a pattern of a case is read as a type's.
+    public static string Unseen(string said, string written) => $"{said}, as {written}? is not in scope";
 
     // The test is looked for by the name that the pattern writes, which a :rename gives the case and not its test.
     public static string HowToSee(string written, string name, string? module)

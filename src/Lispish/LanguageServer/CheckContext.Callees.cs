@@ -3,6 +3,8 @@ namespace Lispish.LanguageServer;
 // What a call of a file calls, and the signature that it declares.
 internal sealed partial class Server
 {
+    private readonly Dictionary<string, SourceLists> _shippedLists = [];
+
     private sealed partial class CheckContext
     {
         // Null too where the name is defined more than once.
@@ -42,15 +44,18 @@ internal sealed partial class Server
             var definition = origin.File.Named(origin.Name).FirstOrDefault(d => d.SymbolKind == Definitions.Function);
             if (definition is null || SignatureOfDefinition(origin.File.Text, definition) is not { } written) return null;
             var typed = RequiredLibraries.Typed(origin.File.ModuleName!, definition, written) with { Name = name };
-            if (ResultOfModule(origin.File, definition) is { } result) typed = typed.Returning(result);
+            if (written.Result is not null && ResultOfModule(origin.File, definition) is { } result)
+                typed = typed.Returning(result);
             return typed.Parameters.Any(p => p.Type is not null) || typed.Result is not null ? typed : null;
         }
 
-        // The type after :returns as the module means it, where it is one of its own: a record or an alias of the module's
-        // is not what its bare name says to another file.
+        // A record or an alias that the module declares has to be read with the module's types, as another file's have
+        // nothing by its bare name.
         private TypeExpr? ResultOfModule(FileInfo module, Definition definition)
         {
-            var source = new SourceLists(module.Text);
+            // A shipped module's text never changes, so it is parsed once.
+            if (!server._shippedLists.TryGetValue(module.Uri, out var source))
+                server._shippedLists[module.Uri] = source = new SourceLists(module.Text);
             if (source.At(definition.Start) is not { } form
                 || form.SkipWhile(part => part is not KeywordValue { Name: "returns" }).Skip(1).FirstOrDefault()
                     is not { } returns)

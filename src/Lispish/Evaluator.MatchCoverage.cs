@@ -16,15 +16,12 @@ public sealed partial class Evaluator
                 parts[2] is List { IsEmpty: false }, isElse));
         }
 
-        if (MatchShape.Wrong(clauses) is { } wrong)
+        if (MatchShape.Wrong(clauses, out var typed) is { } wrong)
         {
-            var typed = clauses.SelectMany(c => c.Pattern.Alternated).OfType<CoverPattern.OfType>()
-                .FirstOrDefault()?.Name;
-            if (typed is null || !MatchShape.IsAbout(wrong, typed)
-                || HiddenCase(typed, _expandingIn ?? _global) is not { } hidden)
+            if (typed is null || HiddenCase(typed, _expandingIn ?? _global) is not { } hidden)
                 return new List([new StringValue("wrong"), new StringValue(wrong)]);
             return new List([
-                new StringValue("wrong"), new StringValue($"{wrong} here, as {typed}? is not in scope"),
+                new StringValue("wrong"), new StringValue(MatchShape.Unseen($"{wrong} here", typed)),
                 new StringValue(hidden.HowToSee)
             ]);
         }
@@ -51,7 +48,7 @@ public sealed partial class Evaluator
         if (args.Count == 1) return Boolean(true);
         if (args[^1] is List { First: Symbol head } && HiddenCase(head.Name, _expandingIn ?? _global) is { } hidden)
         {
-            label = $"{head.Name} is not read as a case, as {head.Name}? is not in scope";
+            label = MatchShape.NotReadAsCase(head.Name);
             message = $"match: {label}";
             hint = hidden.HowToSee;
         }

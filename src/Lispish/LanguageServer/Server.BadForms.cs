@@ -288,9 +288,7 @@ internal sealed partial class Server
             if (bare.Contains('.')) continue;
             if (!module.ExportList.Contains(bare))
             {
-                var near = Suggest.Similar(member, module.ExportList).Select(n => use.Name[..(slash + 1)] + n).ToList();
-                add(use.Range, $"{module.ModuleName} does not export {member}", Warning, "module",
-                    advice: Advice.Near(use.Name, near));
+                ReportNotExported(module, use, slash, add);
                 continue;
             }
 
@@ -324,9 +322,15 @@ internal sealed partial class Server
             var member = use.Name[(slash + 1)..];
             var bare = member.Contains('<') ? member[..member.IndexOf('<')] : member;
             if (module.ExportList.Contains(member) || module.ExportList.Contains(bare)) continue;
-            var near = Suggest.Similar(member, module.ExportList).Select(n => use.Name[..(slash + 1)] + n).ToList();
-            add(use.Range, $"{module.ModuleName} does not export {member}", Warning, "module",
-                advice: Advice.Near(use.Name, near));
+            ReportNotExported(module, use, slash, add);
         }
+    }
+
+    private static void ReportNotExported(FileInfo module, SymbolResolver.Use use, int slash, Report add)
+    {
+        var member = use.Name[(slash + 1)..];
+        var near = Suggest.Similar(member, module.ExportList).Select(n => use.Name[..(slash + 1)] + n).ToList();
+        add(use.Range, $"{module.ModuleName} does not export {member}", Warning, "module",
+            advice: Advice.Near(use.Name, near));
     }
 }
