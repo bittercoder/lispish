@@ -126,6 +126,9 @@ internal static class TextTypes
     {
         // Asked at each check and completion, of every required file, most of which declare none.
         if (!text.Contains("defconversion", StringComparison.Ordinal)) yield break;
+        var own = OwnTypes(text);
+        var module = Declaring(text, "module").Select(f => f.Skip(1).FirstOrDefault()).OfType<Symbol>()
+            .FirstOrDefault()?.Name ?? "";
         foreach (var form in Declaring(text, "defconversion"))
         {
             Evaluator.ConversionSource source;
@@ -138,11 +141,20 @@ internal static class TextTypes
                 continue;
             }
 
-            yield return new UserConversion(Bare(source.From), Bare(source.To), source.Explicit);
+            yield return new UserConversion(Bare(source.From), Bare(source.To), source.Explicit)
+            {
+                FromModule = own.Contains(source.From.Name) ? module : null,
+                ToModule = own.Contains(source.To.Name) ? module : null
+            };
         }
 
         static string Bare(Symbol name) => TypeSyntax.Canonical(Lispish.Conversions.Bare(name.Name));
     }
+
+    // The records and unions that the text declares.
+    public static IReadOnlySet<string> OwnTypes(string text) =>
+        Declaring(text, "defrecord", "defunion").Select(f => f.Skip(1).FirstOrDefault()).OfType<Symbol>()
+            .Select(s => s.Name).ToHashSet(StringComparer.Ordinal);
 
     private static IEnumerable<List> Declaring(string text, params string[] words)
     {

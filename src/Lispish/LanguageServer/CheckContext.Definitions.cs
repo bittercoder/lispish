@@ -42,9 +42,18 @@ internal sealed partial class Server
                 _writtenAt[_index.Offset(parameter.Position)] = written.Name;
         }
 
+        private void ReportMissingConversions()
+        {
+            if (!text.Contains(":accepts", StringComparison.Ordinal) || Server.FormsOf(lists) is not { } forms) return;
+            var own = TextTypes.OwnTypes(text);
+            foreach (var missing in forms.SelectMany(f => Evaluator.MissingConversions(f, judgements.Conversions, own)))
+                Report(missing);
+        }
+
         // Each definition of the document, for the names of its types and its defaults.
         private void ReadDefinitions(IReadOnlyList<SymbolResolver.Call> calls)
         {
+            ReportMissingConversions();
             foreach (var (written, _, _, _) in calls)
             {
                 if (!written.Position.IsKnown) continue;

@@ -121,6 +121,46 @@ public class DefconversionTests
         Assert.Equal(":effects", Eval(Ids + $"(defn get-it [(n :type Integer)] {call}) (:effect (effect-of get-it))"));
     }
 
+    [Theory]
+    [InlineData("(defrecord Id [(v :type Integer)]) (defn f [(id :type Id :accepts Integer)] id)")]
+    [InlineData("(defrecord Id [(v :type Integer)]) (defrecord Row [(id :type Id :accepts Integer)])")]
+    [InlineData("(defn f [(x :type Double :accepts Boolean)] x)")]
+    public void Accepts_with_no_conversion_is_reported_before_running(string source)
+    {
+        Assert.Contains(Check(source), f => f.Severity == 1 && f.Detail?.Contains("has no conversion from") == true);
+        Assert.Contains("has no conversion from", Assert.Throws<EvalException>(() => Eval(source)).Message);
+    }
+
+    [Fact]
+    public void A_conversion_of_another_modules_type_of_the_same_name_is_not_used()
+    {
+        var folder = Directory.CreateTempSubdirectory("lispish-conversion");
+        try
+        {
+            File.WriteAllText(Path.Combine(folder.FullName, "lib.lsp"), """
+                (module lib (export forecast))
+                (defrecord Celsius [(degrees :type Double)])
+                (defrecord Fahrenheit [(degrees :type Double)])
+                (defconversion [(c :type Celsius)] :returns Fahrenheit (Fahrenheit (:degrees c)))
+                (defn forecast [(t :type Fahrenheit)] (:degrees t))
+                """);
+            var main = Path.Combine(folder.FullName, "main.lsp");
+            File.WriteAllText(main, """
+                (language :types :strict)
+                (require "lib.lsp" :as lib)
+                (defrecord Celsius [(degrees :type Double)])
+                (defn g [(c :type Celsius)] (lib/forecast c))
+                """);
+            var output = new StringWriter();
+            Assert.Equal(1, Lispish.Check.Run(main, output, output));
+            Assert.Contains("t must be Fahrenheit, but was given c", output.ToString());
+        }
+        finally
+        {
+            folder.Delete(true);
+        }
+    }
+
     private static IEnumerable<Finding> Check(string source) =>
         new Checker(() => new Evaluator()).CheckText("(language :types :strict)\n" + source);
 }
