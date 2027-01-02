@@ -20,7 +20,8 @@ public sealed partial class Evaluator
         {
             var typed = clauses.SelectMany(c => c.Pattern.Alternated).OfType<CoverPattern.OfType>()
                 .FirstOrDefault()?.Name;
-            if (typed is null || HiddenCase(typed, _expandingIn ?? _global) is not { } hidden)
+            if (typed is null || !MatchShape.IsAbout(wrong, typed)
+                || HiddenCase(typed, _expandingIn ?? _global) is not { } hidden)
                 return new List([new StringValue("wrong"), new StringValue(wrong)]);
             return new List([
                 new StringValue("wrong"), new StringValue($"{wrong} here, as {typed}? is not in scope"),
@@ -110,7 +111,7 @@ public sealed partial class Evaluator
         {
             Makes: { Retired: false, Use.Definition: { Kind: TypeDefKind.Sum } union } made
         }
-            ? (union.Name, MatchShape.HowToSee(made.Name, made.Scope?.ModuleName))
+            ? (union.Name, MatchShape.HowToSee(name, made.Name, made.Scope?.ModuleName))
             : null;
 
     // match has rewritten what it can, so a head that is no record's is a type's.

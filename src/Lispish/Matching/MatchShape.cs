@@ -29,8 +29,20 @@ internal static class MatchShape
         return twice is null ? null : $"{twice} is matched twice";
     }
 
-    public static string HowToSee(string test, string? module) =>
-        $"Export {test}? from {module ?? "the module that defines it"}, and name it in :refer if the require has one.";
+    // Whether what is wrong is that a pattern of the name, read as a type's, stands beside cases.
+    public static bool IsAbout(string wrong, string name) =>
+        wrong.StartsWith($"{name} is not a case of ", StringComparison.Ordinal);
+
+    // The test is looked for by the name that the pattern writes, which a :rename gives the case and not its test.
+    public static string HowToSee(string written, string name, string? module)
+    {
+        var local = written[(written.LastIndexOf('/') + 1)..];
+        var from = module ?? "the module that defines it";
+        return local == name
+            ? $"Export {name}? from {from}, and name it in :refer if the require has one."
+            : $"{name} is renamed to {local}, so rename its test too: add {name}? to :refer and ({name}? {local}?) to :rename. "
+              + $"{from} has to export {name}?.";
+    }
 
     private static string? Twice(IEnumerable<string> names)
     {

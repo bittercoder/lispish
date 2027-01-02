@@ -143,6 +143,51 @@ public sealed class CheckModuleNameTests : IDisposable
     }
 
     [Fact]
+    public void A_type_pattern_with_properties_on_such_a_case_is_only_warned_of()
+    {
+        _folder.Write("shapes.lsp", Untested);
+        var (_, output, problems) = Check("(require shapes :refer (sq))\n(defn f [v] :returns Any (match v (sq s :s n) n :else 0))\n(println f)\n");
+        Assert.Contains("(sq s :s n) binds the whole value to s", problems);
+        Assert.Contains("1 warning", output);
+        Assert.DoesNotContain("error", output);
+    }
+
+    [Fact]
+    public void What_else_is_wrong_is_not_blamed_on_the_test()
+    {
+        _folder.Write("shapes.lsp", Untested);
+        var (_, _, problems) = Check("(require shapes :refer (sq))\n(defn f [v] :returns Any (match v (sq s) s (String a) a (String b) b))\n(println f)\n");
+        Assert.Contains("String is matched twice", problems);
+        Assert.DoesNotContain("not in scope", problems);
+    }
+
+    [Fact]
+    public void A_renamed_case_is_told_to_rename_its_test()
+    {
+        _folder.Write("shapes.lsp", "(module shapes (export sq sq?))\n(defunion Shape (sq s) (circle r))\n");
+        var (_, _, problems) = Check("(require shapes :refer (sq sq?) :rename ((sq square)))\n(defn f [v] :returns Any (match v (square s) s :else 0))\n(println f)\n");
+        Assert.Contains("(sq? square?)", problems);
+    }
+
+    [Theory]
+    [InlineData("(expect g/Pint 1)")]
+    [InlineData("(matches? (List g/Pint) 1)")]
+    public void A_type_that_a_module_does_not_export_is_still_reported(string code)
+    {
+        _folder.Write("geo.lsp", Geo);
+        var (_, _, problems) = Check($"(require geo :as g)\n(println {code})\n");
+        Assert.Contains("geo does not export Pint", problems);
+    }
+
+    [Fact]
+    public void A_space_before_a_constructor_does_not_hide_it()
+    {
+        _folder.Write("geo.lsp", Geo);
+        var (_, _, problems) = Check("(require geo)\n(println ( geo/Point 1))\n");
+        Assert.Contains("'geo/Point' is not defined", problems);
+    }
+
+    [Fact]
     public void A_case_with_its_test_is_not_warned_of()
     {
         _folder.Write("shapes.lsp", "(module shapes (export sq sq?))\n(defunion Shape (sq s) (circle r))\n");

@@ -18,16 +18,12 @@ internal sealed partial class Server
             || written.Sum(c => c.Guard is null ? 2 : 4) != form.Count - 2)
             return;
 
-        var hidden = new System.Collections.Generic.List<(Symbol Head, int Parts, TypeDef Union)>();
+        var hidden = new System.Collections.Generic.List<(Symbol Head, List Pattern, string Case, TypeDef Union)>();
         var clauses = written.Select(c => c.Pattern is KeywordValue { Name: "else" }
             ? new CoverClause(CoverPattern.Wild.Instance, c.Guard is not null, Else: true)
             : new CoverClause(CoverPatterns.Read(c.Pattern, Head), c.Guard is not null, Else: false)).ToList();
         var keyword = (Symbol)form.First;
-        if (hidden.Count > 0)
-        {
-            ReportHidden(hidden[0].Head, hidden[0].Parts, hidden[0].Union);
-            return;
-        }
+        if (ReportHidden()) return;
 
         if (!clauses.All(c => c.Pattern.IsReadable)) return;
 
@@ -125,25 +121,32 @@ internal sealed partial class Server
         }
 
         // The pattern of a case is read as a type's where its test is not in scope. That stops the program where another
-        // pattern is read as a case, and otherwise binds the whole value.
-        void ReportHidden(Symbol head, int parts, TypeDef union)
+        // pattern is read as a case or it is not written as a type's, and otherwise binds the whole value.
+        bool ReportHidden()
         {
-            // A type pattern has one name, so any other number of parts is refused when it runs.
-            var wrong = parts == 1 ? MatchShape.Wrong(clauses) : $"{head.Name} is not read as a case";
-            var name = head.Name;
-            var said = wrong is null
-                ? $"({name} x) binds the whole value to x, as {name}? is not in scope"
-                : $"{wrong}{(parts == 1 ? " here" : "")}, as {name}? is not in scope";
-            var at = head.Position.IsKnown ? head.Position : keyword.Position;
+            if (hidden.Count == 0) return false;
+            var wrong = MatchShape.Wrong(clauses);
+            var at = hidden.FindIndex(h => PatternRefusal.Of(h.Pattern) is not null
+                                           || wrong is not null && MatchShape.IsAbout(wrong, h.Head.Name));
+            // What else is wrong with the patterns is not for this to explain.
+            if (at < 0 && wrong is not null) return false;
+            var (head, pattern, name, union) = hidden[Math.Max(at, 0)];
+            var refused = PatternRefusal.Of(pattern) is not null;
+            var written = head.Name;
+            var said = refused ? $"{written} is not read as a case, as {written}? is not in scope"
+                : wrong is not null ? $"{wrong} here, as {written}? is not in scope"
+                : $"{pattern.ToSyntax()} binds the whole value to {pattern[1].ToSyntax()}, as {written}? is not in scope";
+            var position = head.Position.IsKnown ? head.Position : keyword.Position;
             Add(new Diagnostic("Case read as a type")
             {
-                Primary = new Label(at, said),
+                Primary = new Label(position, said),
                 Text = $"match: {said}",
-                Hint = MatchShape.HowToSee(name[(name.LastIndexOf('/') + 1)..], union.Module is { Length: > 0 } module ? module : null)
-            }, at, wrong is null ? Warning : Error, "bad-form");
+                Hint = MatchShape.HowToSee(written, name, union.Module is { Length: > 0 } module ? module : null)
+            }, position, refused || wrong is not null ? Error : Warning, "bad-form");
+            return true;
         }
 
-        PatternHead? Head(Symbol head, int parts)
+        PatternHead? Head(Symbol head, List pattern)
         {
             var type = types.GetValueOrDefault(head.Name) ?? Evaluator.TypeWithoutRunning(head, Session);
             if (type is null) return null;
@@ -157,7 +160,7 @@ internal sealed partial class Server
             var name = head.Name[(head.Name.LastIndexOf('/') + 1)..];
             if (use is { Definition.Kind: TypeDefKind.Sum } && !seesTest(head.Name))
             {
-                hidden.Add((head, parts, use.Definition));
+                hidden.Add((head, pattern, use.CaseName ?? use.Definition.Name, use.Definition));
                 return new PatternHead.Named(type);
             }
 

@@ -278,7 +278,7 @@ internal sealed partial class Server
         {
             var slash = use.Name.IndexOf('/');
             if (slash <= 0 || slash == use.Name.Length - 1 || !modules.TryGetValue(use.Name[..slash], out var found)
-                || resolver.IsPatternHead(use.Range.Start) || file.Named(use.Name).Any()
+                || resolver.IsPatternHead(use.Range.Start) || resolver.IsTypeOperand(use.Range.Start) || file.Named(use.Name).Any()
                 || Session?.TryLookup(use.Name, out _) == true)
                 continue;
             var (module, requires) = found;
@@ -294,7 +294,7 @@ internal sealed partial class Server
                 continue;
             }
 
-            var called = use.Range.Start > 0 && text[use.Range.Start - 1] == '(';
+            var called = text.AsSpan(0, use.Range.Start).TrimEnd().EndsWith("(");
             if (_crossFile.IsWrittenByModuleName(module, bare, called)) continue;
             add(use.Range, $"'{use.Name}' is not defined", Warning, "undefined-symbol",
                 advice: new Advice(HowToReach(module.ModuleName!, bare, requires), static (_, _) => []));
