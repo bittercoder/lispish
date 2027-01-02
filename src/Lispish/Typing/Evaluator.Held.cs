@@ -25,6 +25,10 @@ internal sealed class Contract(
     // What a call runs, which differs from the original where that is a lookup.
     public SExprBase Callee => callee;
 
+    // Whether an argument of a call may be given a type to keep.
+    public bool Claims { get; } = type.Parameters.Any(Evaluator.HoldsCell) || type.Rest is { } rest && Evaluator.HoldsCell(rest)
+        || type.Keys is { } keys && keys.Entries.Any(e => Evaluator.HoldsCell(e.Type));
+
     // What the function was held to before it arrived here.
     public Contract? Earlier => earlier;
 
@@ -170,35 +174,53 @@ public sealed partial class Evaluator
     // it is held to, the latest first, as that is the one the caller knows.
     private SExprBase[] AdmitHeld(Contract held, SExprBase[] args, List? call, SourcePosition at)
     {
-        var bound = args;
+        // Every count is looked at first, and every argument where one would claim a container, so that a refused call
+        // claims none.
+        var claims = false;
         for (var contract = held; contract is not null; contract = contract.Earlier)
         {
             var type = contract.Type;
-            var count = type.Parameters.Count;
-            if (bound.Length < count || type.Rest is null && type.Keys is null && bound.Length > count)
-                throw WrongHeldCount(contract, bound.Length, at);
+            if (args.Length < type.Parameters.Count
+                || type.Rest is null && type.Keys is null && args.Length > type.Parameters.Count)
+                throw WrongHeldCount(contract, args.Length, at);
 
-            var checkedTo = type.Rest is null ? count : bound.Length;
-                        var named = type.Keys is null ? bound.Length : FirstKey(type, bound);
-            for (var i = 0; i < Math.Min(checkedTo, named); i++)
-                if (contract.Parameter(i) is { } declared)
-                    Admit1(contract, declared, i, $"argument {i + 1}");
-
-            for (var i = named; i + 1 < bound.Length; i += 2)
-                if (bound[i] is KeywordValue keyword && contract.Key(keyword.Name) is { } declared)
-                    Admit1(contract, declared, i + 1, $":{keyword.Name}");
+            claims |= contract.Claims;
         }
 
         if (ArgumentsTaken(held.Original) is var (required, most) && (args.Length < required || args.Length > most))
             throw WrongHeldArity(held, required, most, args.Length, at);
 
+        var bound = args;
+        if (claims) Each(looking: true);
+        Each(looking: false);
         return bound;
 
-        void Admit1(Contract contract, DeclaredParameter declared, int i, string place)
+        void Each(bool looking)
         {
-            if (!TryAdmit(contract.Holder, declared, bound[i], contract.Scope, at, out var converted))
+            for (var contract = held; contract is not null; contract = contract.Earlier)
+            {
+                var type = contract.Type;
+                var count = type.Parameters.Count;
+                var checkedTo = type.Rest is null ? count : bound.Length;
+                var named = type.Keys is null ? bound.Length : FirstKey(type, bound);
+                for (var i = 0; i < Math.Min(checkedTo, named); i++)
+                    if (contract.Parameter(i) is { } declared)
+                        Admit1(contract, declared, i, $"argument {i + 1}", looking);
+
+                for (var i = named; i + 1 < bound.Length; i += 2)
+                    if (bound[i] is KeywordValue keyword && contract.Key(keyword.Name) is { } declared)
+                        Admit1(contract, declared, i + 1, $":{keyword.Name}", looking);
+            }
+        }
+
+        void Admit1(Contract contract, DeclaredParameter declared, int i, string place, bool looking)
+        {
+            var converted = bound[i];
+            if (looking
+                    ? !Fits(bound[i], declared.Type, contract.Scope, at)
+                    : !TryAdmit(contract.Holder, declared, bound[i], contract.Scope, at, out converted, fitted: claims))
                 throw WrongHeldArgument(contract, declared, place, bound[i], ExpressionAt(call, args.Length, i), at);
-            if (ReferenceEquals(converted, bound[i])) return;
+            if (looking || ReferenceEquals(converted, bound[i])) return;
             if (ReferenceEquals(bound, args)) bound = [.. args];
             bound[i] = converted;
         }

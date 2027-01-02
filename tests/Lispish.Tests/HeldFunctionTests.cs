@@ -112,6 +112,42 @@ public sealed class HeldFunctionTests
     [Fact]
     public void A_held_function_keeps_what_is_said_of_it() => Assert.Equal("\"1\"", Run(
         "(defn old (:meta (since \"1\")) [x] x)\n(def (f :type (fn [Integer] Integer)) old)\n(:version (meta-of f since))"));
+    [Theory]
+    [InlineData("(defn f [(x :type (Vector (LazySeq (Atom Integer))))] :returns Any (first (nth x 0)))\n(f [(map identity [(atom \"s\")])])")]
+    [InlineData("(defn f [(x :type {:all (Seq (Atom Integer))})] :returns Any (first (rest (:all x))))\n(f {:all (cons (atom 1) (map identity [(atom \"s\")]))})")]
+    [InlineData("(defn f [(x :type (Atom (Vector (LazySeq (Atom Integer)))))] :returns Any (first (nth @x 0)))\n(f (atom [(map identity [(atom \"s\")])]))")]
+    [InlineData("(defn f [(x :type (Vector (LazySeq (fn [Integer] Integer))))] :returns Any ((first (nth x 0)) 1))\n(f [(map identity [name-of])])")]
+    public void A_lazy_sequence_inside_a_value_is_checked_as_it_is_used(string source) =>
+        Assert.Contains("Integer", Fails(source));
+
+    [Theory]
+    // A function consed onto what has been checked is held too, whether that was lazy or not.
+    [InlineData("(map identity [inc])")]
+    [InlineData("(list inc)")]
+    public void A_function_consed_onto_a_checked_sequence_is_held(string first) => Assert.Contains("name-of gave", Fails($"""
+        (defn again [(gs :type (Seq (fn [Integer] Integer)))] :returns Any ((first gs) 1))
+        (defn once [(gs :type (Seq (fn [Integer] Integer)))] :returns Any (again (cons name-of gs)))
+        (once {first})
+        """));
+
+    [Fact]
+    public void A_wrong_item_of_a_lazy_sequence_inside_a_value_is_said_to_be_there() => Assert.Contains("an item of x", Fails("""
+        (defn f [(x :type (Vector (LazySeq (Atom Integer))))] :returns Any (first (nth x 0)))
+        (f [(map identity [(atom "s")])])
+        """));
+
+    [Theory]
+    [InlineData("(two (fn [a b] 1) d)")]
+    // Nor does a call with the wrong number of arguments for the function.
+    [InlineData("(two (fn [a] 1) d)")]
+    public void A_refused_call_of_a_held_function_claims_no_atom(string call) => Assert.Equal("\"now\"", Run($"""
+        (defn two [(g :type (fn [(Atom Integer) Integer] Any)) (a :type Any)] :returns Any (g a "x"))
+        (def d (atom 1))
+        (try {call} (catch System.Exception e nil))
+        (reset! d "now")
+        @d
+        """));
+
     private const string Inside = """
         (defunion Box<T> (Box (item :type T)))
         (defn in-vector [(gs :type (Vector (fn [Integer] Integer)))] :returns Any ((nth gs 0) 1))
@@ -138,7 +174,7 @@ public sealed class HeldFunctionTests
     [InlineData("(in-tuple [name-of 1])", "item 1 of x")]
     [InlineData("(in-map {:a name-of})", "a value of x")]
     [InlineData("(in-atom (atom name-of))", "the value of x")]
-    [InlineData("(in-nested (atom [name-of]))", "an item of x")]
+    [InlineData("(in-nested (atom [name-of]))", "an item of the value of x")]
     [InlineData("((nth (:all (holder [name-of])) 0) 1)", "an item of all")]
     [InlineData("((nth (expect (Vector (fn [Integer] Integer)) [name-of]) 0) 1)", "an item of the value")]
     public void A_function_inside_a_value_is_held(string call, string held) =>

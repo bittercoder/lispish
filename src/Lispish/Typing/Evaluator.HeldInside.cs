@@ -4,8 +4,8 @@ using System.Runtime.InteropServices;
 
 namespace Lispish;
 
-// Functions inside a value are held too (ADR 0014), by making the immutable parts around them again. The copies are equal
-// to what they are copies of, so the value is too.
+// Functions inside a value are held too (ADR 0014), and lazy sequences inside it are checked as they are used, by making
+// the immutable parts around them again. The copies are equal to what they are copies of, so the value is too.
 public sealed partial class Evaluator
 {
     // The types that what a collection holds has been held to, so that one passed on in recursion is walked once. Keyed by
@@ -13,53 +13,30 @@ public sealed partial class Evaluator
     private readonly ConditionalWeakTable<object, System.Collections.Generic.List<(int Start, TypeExpr Type, Environment Scope)>> _heldInside = new();
 
     // Whether a value of the type may hold a function that the type says something of.
-    private static bool HoldsFunction(TypeExpr type) => type switch
-    {
-        FunctionType => true,
-        NamedType named => AnyHoldsFunction(named.Arguments),
-        RunType declared => AnyHoldsFunction(declared.Arguments),
-        UnionType union => AnyHoldsFunction(union.Choices),
-        IntersectionType all => AnyHoldsFunction(all.All),
-        TupleType tuple => AnyHoldsFunction(tuple.Items),
-        ShapeType shape => AnyHoldsFunction(shape),
-        BoundedType bounded => HoldsFunction(bounded.Type),
-        WhereType where => HoldsFunction(where.Type),
-        _ => false
-    };
+    private static bool HoldsFunction(TypeExpr type) => type is FunctionType || AnyPart(type, HoldsFunction);
 
-    private static bool AnyHoldsFunction(IReadOnlyList<TypeExpr> types)
-    {
-        for (var i = 0; i < types.Count; i++)
-            if (HoldsFunction(types[i]))
-                return true;
-        return false;
-    }
-
-    private static bool AnyHoldsFunction(ShapeType shape)
-    {
-        for (var i = 0; i < shape.Entries.Count; i++)
-            if (HoldsFunction(shape.Entries[i].Type))
-                return true;
-        return false;
-    }
+    // Whether there may be something inside a value to hold or to check later. A lazy sequence of containers claims them as
+    // it makes them, so it has to be found wherever it is.
+    private static bool Walks(TypeExpr type) => HoldsFunction(type) || HoldsCell(type);
 
     // The value as it is to be bound, with the function that it is, or those in it, held to their fn types.
     private SExprBase HoldAll(string holder, DeclaredParameter declared, SExprBase value, Environment scope)
     {
         value = Hold(holder, declared, value, scope);
-        return HoldsFunction(declared.Type) ? HoldInside(holder, declared, value, declared.Type, scope) : value;
+        return Walks(declared.Type) ? HoldInside(holder, declared, value, declared.Type, scope) : value;
     }
 
     // One of the values inside, which is said to be at a place in what was declared.
     private SExprBase HoldItem(string holder, DeclaredParameter declared, string place, SExprBase value, TypeExpr type,
         Environment scope)
     {
-        if (!HoldsFunction(type)) return value;
+        // Looked at first, as naming the place of a number would be for nothing.
+        var callable = DotNet.IsFunction(value);
+        if (!Walks(type) || !callable && value is not (ISequence or MapValue or SetValue)) return value;
+        var inner = new DeclaredParameter($"{place} of {declared.Name}", type, type.ToString(), declared.At);
         // A lookup is left as it is, as the function made from it would not be equal to it.
-        if (value is ClosureValue or BuiltinFunction or GenericFunction)
-            value = Hold(holder,
-                new DeclaredParameter($"{place} of {declared.Name}", type, type.ToString(), declared.At), value, scope);
-        return HoldInside(holder, declared, value, type, scope);
+        if (callable) value = Hold(holder, inner, value, scope);
+        return HoldInside(holder, inner, value, type, scope);
     }
 
     private SExprBase HoldInside(string holder, DeclaredParameter declared, SExprBase value, TypeExpr type,
@@ -73,6 +50,9 @@ public sealed partial class Evaluator
 
         switch (value, type)
         {
+            case (ISequence sequence, _) when LazyItemsOf(type) is { } lazyItem
+                && Remembered.LazyEnd(sequence) is { } lazy && !IsCheckedFor(lazy, lazyItem):
+                return Checking(holder, declared with { Type = type, Written = type.ToString() }, value, scope, default);
             case (_, BoundedType bounded):
                 return HoldInside(holder, declared, value, bounded.Type, scope);
             case (_, WhereType where):
@@ -146,22 +126,24 @@ public sealed partial class Evaluator
                     return values == record.Values ? record : record with { Values = values };
                 });
             case (ConsSequence or List, NamedType { Arguments: [var item] }):
-                return HoldSequence(holder, declared, (ISequence)value, type, item, scope, Of);
+                return HoldSequence(holder, declared, value, type, item, scope);
             default:
                 return value;
         }
     }
 
     // The items that are made so far, up to any that are lazy, which are held as they are made.
-    private SExprBase HoldSequence(string holder, DeclaredParameter declared, ISequence sequence, TypeExpr type, TypeExpr item, Environment scope,
-        Func<SExprBase, TypeExpr, string, SExprBase> of) => Once((SExprBase)sequence, type, scope, () =>
+    private SExprBase HoldSequence(string holder, DeclaredParameter declared, SExprBase value, TypeExpr type, TypeExpr item,
+        Environment scope) => Once(value, type, scope, () =>
     {
         var heads = new System.Collections.Generic.List<SExprBase>();
         var changed = false;
-        var rest = sequence;
-        while (rest is ConsSequence or List && rest.TryUncons(out var head, out var next))
+        var rest = (ISequence)value;
+        // What is left may have been walked already, as where an item is consed onto what was passed before.
+        while (rest is ConsSequence or List && (ReferenceEquals(rest, value) || !Walked((SExprBase)rest, type, scope))
+               && rest.TryUncons(out var head, out var next))
         {
-            var made = of(head, item, "an item");
+            var made = HoldItem(holder, declared, "an item", head, item, scope);
             changed |= !ReferenceEquals(made, head);
             heads.Add(made);
             rest = next;
@@ -175,10 +157,15 @@ public sealed partial class Evaluator
             rest = (ISequence)tail;
         }
 
-        if (!changed) return (SExprBase)sequence;
-        var at = ((SExprBase)sequence).Position;
-        if (sequence is List) return new List([.. heads]) { Position = at };
-        for (var i = heads.Count - 1; i >= 0; i--) rest = new ConsSequence(heads[i], rest) { Position = at };
+        if (!changed) return value;
+        if (value is List)
+        {
+            var list = (List)rest;
+            for (var i = heads.Count - 1; i >= 0; i--) list = List.Cons(heads[i], list, value.Position);
+            return list;
+        }
+
+        for (var i = heads.Count - 1; i >= 0; i--) rest = new ConsSequence(heads[i], rest) { Position = value.Position };
         return (SExprBase)rest;
     });
 
@@ -191,7 +178,7 @@ public sealed partial class Evaluator
         foreach (var choice in union.Choices)
         {
             if (!Fits(value, choice, scope, default)) continue;
-            if (!HoldsFunction(choice)) return null;
+            if (!Walks(choice)) return null;
             several = found is not null;
             found ??= choice;
         }
@@ -202,14 +189,7 @@ public sealed partial class Evaluator
     // What make gives for the type, which is the value itself if what it holds has been through here before.
     private SExprBase Once(SExprBase value, TypeExpr type, Environment scope, Func<SExprBase> make)
     {
-        var (key, start) = HeldBy(value);
-        if (_heldInside.TryGetValue(key, out var done))
-        {
-            lock (done)
-                // The scope too, as a test is run where the type was declared.
-                if (done.Exists(d => d.Start <= start && ReferenceEquals(d.Type, type) && ReferenceEquals(d.Scope, scope)))
-                    return value;
-        }
+        if (Walked(value, type, scope)) return value;
 
         var made = make();
         var (first, from) = HeldBy(made);
@@ -219,12 +199,13 @@ public sealed partial class Evaluator
         while (chain is ConsSequence cons)
         {
             chain = (SExprBase)cons.Tail;
+            if (Walked(chain, type, scope)) return made;
             var (next, at) = HeldBy(chain);
             Remember(next, at, type);
         }
 
         if (chain is List list)
-            for (var rest = list; rest.Count > 1; rest = rest.Rest)
+            for (var rest = list; rest.Count > 1 && !Walked(rest.Rest, type, scope); rest = rest.Rest)
                 Remember(rest.Rest, 0, type);
         return made;
 
@@ -233,6 +214,15 @@ public sealed partial class Evaluator
             var seen = _heldInside.GetValue(held, _ => []);
             lock (seen) seen.Add((at, of, scope));
         }
+    }
+
+    // The scope is asked too, as a test is run where the type was declared.
+    private bool Walked(SExprBase value, TypeExpr type, Environment scope)
+    {
+        var (key, start) = HeldBy(value);
+        if (!_heldInside.TryGetValue(key, out var done)) return false;
+        lock (done)
+            return done.Exists(d => d.Start <= start && ReferenceEquals(d.Type, type) && ReferenceEquals(d.Scope, scope));
     }
 
     // What holds the items of a collection, and where in it they start.

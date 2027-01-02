@@ -21,33 +21,37 @@ internal sealed record KeptType(TypeExpr Type, Environment Scope, string Name, S
 public sealed partial class Evaluator
 {
     // Whether a value of the type may hold a container that the type says the contents of.
-    private static bool HoldsCell(TypeExpr type) => type switch
+    internal static bool HoldsCell(TypeExpr type) =>
+        type is NamedType { Name: "Atom" or "TRef", Arguments.Count: > 0 }
+            or NamedType { Name: DictionaryTypes.Name, Arguments.Count: 2 }
+        || AnyPart(type, HoldsCell);
+
+    // Whether the question is true of a type that this one is written with.
+    private static bool AnyPart(TypeExpr type, Func<TypeExpr, bool> asked) => type switch
     {
-        NamedType { Name: "Atom" or "TRef", Arguments.Count: > 0 } => true,
-        NamedType { Name: DictionaryTypes.Name, Arguments.Count: 2 } => true,
-        NamedType named => AnyHoldsCell(named.Arguments),
-        RunType declared => AnyHoldsCell(declared.Arguments),
-        UnionType union => AnyHoldsCell(union.Choices),
-        IntersectionType all => AnyHoldsCell(all.All),
-        TupleType tuple => AnyHoldsCell(tuple.Items),
-        ShapeType shape => AnyHoldsCell(shape),
-        BoundedType bounded => HoldsCell(bounded.Type),
-        WhereType where => HoldsCell(where.Type),
+        NamedType named => AnyOf(named.Arguments, asked),
+        RunType declared => AnyOf(declared.Arguments, asked),
+        UnionType union => AnyOf(union.Choices, asked),
+        IntersectionType all => AnyOf(all.All, asked),
+        TupleType tuple => AnyOf(tuple.Items, asked),
+        ShapeType shape => AnyOf(shape, asked),
+        BoundedType bounded => asked(bounded.Type),
+        WhereType where => asked(where.Type),
         _ => false
     };
 
-    private static bool AnyHoldsCell(IReadOnlyList<TypeExpr> types)
+    private static bool AnyOf(IReadOnlyList<TypeExpr> types, Func<TypeExpr, bool> asked)
     {
         for (var i = 0; i < types.Count; i++)
-            if (HoldsCell(types[i]))
+            if (asked(types[i]))
                 return true;
         return false;
     }
 
-    private static bool AnyHoldsCell(ShapeType shape)
+    private static bool AnyOf(ShapeType shape, Func<TypeExpr, bool> asked)
     {
         for (var i = 0; i < shape.Entries.Count; i++)
-            if (HoldsCell(shape.Entries[i].Type))
+            if (asked(shape.Entries[i].Type))
                 return true;
         return false;
     }
@@ -163,13 +167,14 @@ public sealed partial class Evaluator
                                                      && (value is null || Fits(e.Value, value, scope, at)));
 
     // The scope is kept only for a test, as it holds on to all that is bound where the type is declared.
-    private KeptType Keeping(TypeExpr type, DeclaredParameter declared, Environment scope) =>
-        new(type, RunsNoTest(NilValue.Instance, type) && !HoldsFunction(type) ? _global : scope, declared.Name, declared.At)
+    private KeptType Keeping(TypeExpr type, DeclaredParameter declared, Environment scope)
+    {
+        var kept = RunsNoTest(NilValue.Instance, type) && !HoldsFunction(type) ? _global : scope;
+        return new(type, kept, declared.Name, declared.At)
         {
-            Hold = HoldsFunction(type)
-                ? value => HoldItem(declared.Name, declared, "the value", value, type, scope)
-                : null
+            Hold = Walks(type) ? value => HoldItem(declared.Name, declared, "the value", value, type, kept) : null
         };
+    }
 
     // Apart, as what the test reads is allocated on entry to the method that declares it.
     private bool ClaimNew(SExprBase cell, TypeExpr item, DeclaredParameter declared, Environment scope, SourcePosition at)

@@ -254,7 +254,6 @@ given: at every call, every return and every `set!`. From ADR 0002.
 - Exception P6-a: these are not held, as holding them would change equality or what other code sees. A keyword, map, set
   or vector standing for a function inside a value. A function in a .NET array or collection. A function used as the key
   of a map.
-- Status: gap. A lazy sequence inside another value keeps its functions unheld.
 - Exception P6-b: a value that is nested too deeply to walk keeps the functions that far down as they are.
 - Status: holds. Test: `HeldFunctionTests`.
 
@@ -309,8 +308,9 @@ empty collection fits, which is reported as a No is (M4, P2-a).
   `set!` with a type, and of containers inside a type's arguments, such as a `(Vector (Atom Integer))`. It doesn't ask them
   inside a map, a shape or a tuple, or of a keyword argument. Status: gap.
 - A container is claimed once a call is known to fit, so a refused call claims none. An atom that is given twice in one
-  call, as two types, can still keep the first. So can one in a call refused for a keyword argument or a parameter rule. A lazy sequence of containers claims them as it makes them, as a
-  parameter or as a record's field, but not inside another type, such as a `(Vector (LazySeq (Atom Integer)))`.
+  call, as two types, can still keep the first. So can one in a call refused for a keyword argument or a parameter rule. A call of a held function claims none if it is refused. A lazy sequence of containers claims them as
+  it makes them, wherever it is in the declared type. One inside a value that a choice of two sequence types takes is
+  neither checked nor claimed.
   Status: gap.
 
 **R6. Tuples.** No if the lengths differ or any place is No. Yes if every place is Yes.
