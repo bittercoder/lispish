@@ -1,5 +1,303 @@
 # Changelog
 
+## 0.9.0 - 2027-01-02
+
+Strict mode is now on by default, and types, .NET interop and editor support go much further.
+
+### Added
+
+- `(Atom T)`, `(TRef T)` and `(Task T)` can be written as types, so `check` knows what `deref` and `await` give. `check`
+  also reports a wrong value written to an atom or tref of a known type.
+- `lispish check` and the editor now report a .NET member that a value doesn't have, such as `(.ToUper name)` on a
+  `String`, and a call of one with a number of arguments that it doesn't take. They also know what a member returns.
+- The Playground now checks your program as you write it. Errors and warnings are underlined, pointing at one says what is
+  wrong and offers to fix it, and pointing at a name says what it is.
+- In the Playground, **F1** opens the card about what is at the cursor: what is wrong there, its fixes and what the name is.
+- A `deftype` name can start with `%`, which keeps the type in the module that declares it.
+- Completion in editors, the Playground and the REPL now goes by types. It offers the members of a value after `(.`, its
+  keys after `(:`, the cases or values it can have in `match`, `case` and `=`, and names that fit the parameter you are
+  writing. Where a type is written, your own types, `String`, `Integer` and `Boolean` come first, and C# spellings such
+  as `int` are no longer offered.
+- The editor can declare the types of a function's parameters from the calls in its body. Put the cursor on the
+  function's name or parameters and choose the code action that starts with "Declare".
+- You can write `Flow` as the type of a flow or pipeline.
+- The editor has "Go to type definition". It goes from a value to the record, union, class or interface that is
+  its type.
+- You can write a type that takes `nil` as C# does, as in `Int32?` or `Nullable<Int32>`.
+- A call of a name that isn't defined has a quick fix that writes the function, with a parameter for each
+  argument.
+- The editor can write a `match` for a value that can be one of several cases or values. Put the cursor on the
+  name and choose "Write a match".
+
+### Changed
+
+- `check` works out more types, so strict mode asks for fewer `expect`s and finds more mistakes: what a function of the
+  built-in library declares it returns where it declares no parameter types, a value that `hash-map?` has found to be a map,
+  what `swap!` gives, what `assoc` gives of a map or a vector, and what `reduce` has so far when given a start.
+- `lispish check` and VS Code now report what else is wrong in a program with a bracket not yet closed, as the Playground does.
+- Types are now worked out for `loop` names, names taken apart by a pattern, rest parameters, `nth`, `deref` of an atom,
+  `apply` and what static .NET methods return, so strict mode asks for fewer `expect`s and `check` finds more mistakes.
+  Strict mode now says that a union such as `shape` may not be the case that is wanted, in place of calling it unknown.
+- Checks of list, map, set, shape, tuple and bounded types, of `expect` with built-in names, and of a union that was
+  `require`d no longer allocate.
+- The editor answers sooner in large files. A completion sent with an edit is no longer kept waiting for the file to be
+  checked again, working out one type reads only the definitions that it needs, and `lispish check` is quicker on a file
+  with many definitions.
+- Programs that declare types now run faster. Checking a parameter, a result or an `expect` of a built-in type, a record
+  or a union allocates far less than it did, and a value of a union is no longer tested again by running `name?`.
+- Parameter help is filled in from the call: with a list of orders, `map` shows that its function takes an `Order`. A
+  parameter typed `(fn ...)` has parameter help when you call it, the .NET overloads that can still fit are listed first,
+  and the card beside the panel no longer repeats the signature.
+- Strict mode knows what `flow/validate`, `flow/stage`, `flow/outline` and the flow drawing functions, such as
+  `flow/->mermaid` and `flow/->ascii`, return.
+- Strict mode knows that `flow/->svg` returns a string.
+- Strict mode knows what the flow transforms return, such as `flow/add-node` and `flow/remove-node`, and what
+  `flow/node`, `flow/ref`, `flow/append-node` and `flow/check` give.
+- Write `(language :types :strict)` in place of `(strict)`, and `(:language :types :strict)` in place of `(:strict)` in
+  `project.lsp`. The old forms are errors, with a fix in the editor, and `lispish upgrade` rewrites the one in
+  `project.lsp`. A file can say `(language :types :loose)` to leave strict mode in a strict project.
+  `language` is now the name of a form, so `lispish check` warns where a program defines that name with `def`.
+- `lispish check` and your editor now report a lazy sequence, such as the result of `map`, `filter` or `range`, given
+  where a `(List T)` is declared, and suggest `(Seq T)`. Errors now call it a lazy sequence rather than a List, and
+  `type-of` says `Seq` rather than `List` for the rest of a vector and other sequences that a `List` parameter refuses.
+- The `LispishType` attribute on the parameters and return value of a C# method or constructor is now checked. A call that
+  passes or returns something else fails, and `check` and editors report what they can tell before the program runs.
+- A `deftype` or `defexception` name that C# cannot write, such as `Node-Id`, is now explained, with a name to use instead.
+- `lispish check`, strict mode and the editors now compare types in one way, by what running would accept. They report
+  more calls that running would refuse, such as a frame given where text is wanted, a lazy plan given to `f/from`, a
+  string given to `map`, or a map whose value is of the wrong type for a key. `fits?` answers the same way.
+- The Playground examples and the programs in `examples/` declare their types, so strict mode reports nothing on them,
+  apart from the mistakes that two examples are there to show.
+- Strict mode now reports a value that may be `nil` where `nil` isn't taken, such as an `(or String nil)` given to a
+  `String` parameter, under the code `may-be-nil`. Give a value with `??`, test with `some?` or `if-let`, or declare
+  `(or String nil)`. A `nil` from `first`, `nth`, `get` and the
+  like has its own code, `nil-lookup`.
+- Strict mode now reports a value of a declared `(or ...)` where only some of its members are taken, such as an
+  `(or String Integer)` given to a `String` parameter, under the code `other-case`.
+- When a value does not fit a type that `deftype` named, the error now shows what the name stands for, as in
+  `Small, which is (Integer :min 1 :max 10)`.
+- More built-in functions now declare what they give, among them `get`, `put!`, `cell`, `take!` and the `ch/` functions.
+  `infer` and hover show these types, and strict mode uses them.
+- Strict mode is now the default: `lispish check` and editors also report what they can't tell, such as a value of
+  unknown type. Programs run the same. `lispish upgrade` adds `(:language :types :loose)` to a project from before, so
+  that it is checked as it was. In a script or a library, write `(language :types :loose)` at the top of a file.
+- The examples in the documentation declare their types, so that they still check when you turn on strict mode.
+- `lispish check`, `pack` and `publish` now say how to turn strict mode off when it has reported something. A library can
+  turn it off for all its files, with `<AssemblyMetadata Include="LispishLanguage" Value=":types :loose" />` in its
+  `.csproj`, and `lispish upgrade` adds that line to a library from before strict mode was the default. An old form such
+  as `(define (add a b) ...)` is no longer also reported for values of unknown type.
+- Strict mode follows tests of a key, such as `(some? (:name p))`, and knows what an earlier `when` or `unless` that throws
+  has ruled out. It now reports the `nil` of a missing `Optional` key, and of a key read from what `first` or `get`
+  returned. A `nil` that a lookup gave is still reported as a lookup's after `if`, `cond` or `??`. Your editor offers to
+  widen a declared type that doesn't take what you give it.
+
+### Fixed
+
+- `set!` now holds the parameter of a method or member to its type, both in `lispish check` and when the program runs.
+  `check` also reports a `fn` written in place that takes the wrong type, and a function that returns a type variable such
+  as `A` but gives something else through a call, `if`, `do` or `let`. In strict mode it reports `set!` changing the type of
+  a `let` or `loop` name.
+- A host that disposes an evaluator while one of its callbacks is running on a .NET thread no longer has the process
+  ended by an `ObjectDisposedException`. A callback that returns nothing stops quietly.
+- `lispish check` and the editor now report a `defunion` that running would refuse, such as one with a badly written
+  case or with `(Expr T)` for its name. They also report more mistakes in `defunion-types`, `defprotocol`,
+  `defexception` and the `(:meta ...)` of a record. A `defunion` case that is not a list, such as `5`, now says that a
+  case is written `(case field...)`.
+- `lispish check` and the editor now report a type that does not exist in `expect`, `matches?`, `explain` and `fits?`,
+  such as `(expect Flow x)`. They also report a `commute!`, `send` or `send-off` whose result does not fit the declared
+  `:returns`, such as a function declared `:returns nil` that ends by sending to an agent.
+- `lispish check` and the editor now report more of what would fail when run:
+
+  - a `def` given a value that does not fit its type, such as a lazy sequence for a `(List Integer)`
+  - `cast` or `as` naming a type that does not exist
+  - a type in `fits?` that no value can be, such as `(and String Integer)`
+- `lispish check` and the editor also check the members in chains such as `name?.Trim.Length`, and no longer call an
+  extension method unknown when a file that loads this one imports it. Errors from a run name a type as Lispish does, such
+  as `String` rather than `System.String`.
+- `lispish check` now looks inside `defmethod` bodies, holds a method's typed parameters to their types, and reports a
+  `set!` that gives a property of a class a value of the wrong type. It also checks a function that returns a type
+  variable such as `A` through `cond` and `match`. The error for a `fn` that takes the wrong type no longer speaks of
+  items where there are none.
+- `check` reports a wrong use of `*args*` or of a built-in function as a value. A type that cannot be read is reported
+  once, without a second "unknown" report, and `set?` and `vector?` narrow an unknown value.
+- `lispish check` and your editor no longer warn that `lispish` is not defined in a script that starts with
+  `#!/usr/bin/env lispish`.
+- `lispish check` and the editor now report a type that does not exist where a macro writes it or a `match` pattern names it, and a pattern that `match` has no such shape of, such as `(:type T)`.
+  `cast` and `as` now take Lispish's names for .NET types, such as `String` and `Boolean`, and an unknown generic type such as `List<int>` says which namespace to write.
+- `lispish check` and the editor now report a member that `defclass`, `definterface`, `reify`, `defrecord`, `defunion`,
+  `defserver` or `defendpoints` does not have, such as a misspelled clause, instead of leaving it for the run to find.
+  The old `(:attributes ...)` is an error that says to write `(:meta ...)`, with a fix, including where it used to be
+  silently ignored before a method's body.
+- `lispish check` now reports a value that is not a Boolean given to `xor`, before the code runs.
+- In the Playground and REPL editors, typing a comment after code with a bracket still open no longer leaves an extra
+  bracket at the end of the comment.
+- A `match` on a parameter declared as one case of a union, such as `(u :type a)`, needs only that case. For a union whose
+  cases say which type they make with `:as`, running now asks for the cases of the declared type, as `lispish check` does.
+  On a .NET union, a protocol pattern covers the cases that have its methods.
+- A parameter, field or collection typed `Decimal` now refuses a character, as `Int32` and `Double` do. It used to take
+  one and leave it a character.
+- Checking a very deeply nested value of a generic union no longer overflows the stack where it is nested through a shape,
+  `and` or `or`. A type parameter written inside a shape in a `defunion` field is no longer an unknown type.
+- `watch`, `flow/info` and `flow/graph-info`, given something that is not a running flow, say that they expected one.
+- When `flow/inline` meets an edge that reads a port a subflow doesn't have, the error now lists the subflow's ports.
+- `System.Text.Json` can now read back record fields that have no type, a typed collection such as `(List Integer)`, or a
+  union, and a record's name can be a type argument, as in `Deserialize<car>`. A large integer in a record is written as a
+  number. A case of a union inside a field, list or map is now written with a `$type` property that names it.
+- A record or union case passed straight to `JsonSerializer` is written as it is in a list: with `$type`, and with
+  integers of any size, and in the browser with its computed properties. A type argument can be an array or a generic
+  union, as in `Deserialize<car[]>`. Bad JSON in a record's field says where it is, a number key with text after it is
+  refused, and an evaluator that wrote records as JSON is freed when disposed. A union of two types with one name prints
+  with their module names.
+- `System.Text.Json` can now write records, unions and classes that have a `defenum` or `defexception` type in them, which
+  failed with "Value cannot be null". A record in a list or a map is now written as a record on its own is, with C# property
+  names and numbers for enum values, so the JSON can be read back as the record's class. Such exception types are now in
+  the namespace of their module, or `LispishDefined`.
+- A map keyed by a `Guid`, `DateTime` or other .NET value that JSON writes as a string now keeps its keys, and can be read
+  back. A field can be a .NET generic type of its own record, such as `System.Collections.Generic.List<node>` in `node`. A
+  record that holds a large integer in a nested record, or a union case in the browser, is written correctly in a map.
+- `check` reports a method that is written to return a value type, such as `int` or `bool`, and gives `nil`, which fails
+  when run. A value refused by a shape inside `and` now says which key differs.
+- Strict mode now knows what a function of the language with no parameters, such as `promise-chan`, returns.
+- Classes that a program defines are no longer suggested, completed or listed under the internal `LispishDefined`
+  namespace.
+- Editors now show what a protocol's function is when you hover a use of it, and its parameters as you call it. A method
+  written in `definterface` has parameter help, even when it shares its name with a built-in such as `go`, and so do the
+  members of `:implements` clauses in records and unions, of generic interfaces and of interfaces the editor can't read.
+- In the REPL and the Playground, a record that has already run is checked as one written in the text is: `with` reports a
+  field that it does not have, and a union's case may be given another of its cases.
+- `lispish check` and the editor now report a dictionary of one shape passed as a `(Map Keyword V)`, or the reverse,
+  where a value's items can never fit, such as a `(List String)` where `(List Integer)` is wanted.
+- `set!` now holds a new value to the type declared for a `def` or a function parameter, both in `lispish check` and when the program runs.
+  `check` also reports a function given where its `fn` type calls it with another number of arguments, a function that
+  returns a type variable such as `A` but ends in something else, and a record given for one of the same name from
+  another module.
+- Strict mode now knows that `and` and `or` of Booleans give a Boolean, that a value `hash-map?` holds of is a map, and
+  that one `chan?` or `pid?` holds of is a channel or a process. The channel, process, display, ordering and formatting
+  libraries report no unknown types in strict mode.
+- Strict mode now knows more types. A quoted list such as `'()` is a list, `(get m :k)` of a shape is typed as `(:k m)` is,
+  and a predicate of your own, such as `(defn node? [x] (and (hash-map? x) (has? x :id)))`, says of its argument what its
+  test says. A `match` on a quoted list is now checked for the cases it leaves out, as one on `(list ...)` is.
+- The functions of `lispish.frames` and `lispish.duck` declare what they return, which is checked as they run, and strict
+  mode reports nothing in `lispish.duck`, and in `lispish.frames` only that the type of `f/cell` is unknown.
+- Strict mode now reports a value of unknown type held in a parameter or `let` name that is also the name of a function
+  in the same file.
+- Strict mode now knows the type of an argument that `check-arg` or `check-on-error` has tested, of a value that `list?`
+  holds of, and of the arguments after `&` in a macro. The libraries that come with Lispish report fewer unknown types in
+  strict mode.
+- `lispish.stm` and `lispish.testing` declare the types of what they hold and return, which leaves strict mode little to
+  report in them.
+- In the terminal REPL, typing a comment after code with a bracket still open no longer leaves an extra bracket at the end
+  of the comment.
+- A record or union of another module can be a .NET type argument, as in `List<car>` after `:refer (car)`, and a generic
+  union can be given nested arguments, as in `Tree<List<Integer>>`. Two types of one name are told apart by their modules
+  wherever they appear in a type.
+- Types are compared by what they are made of and where they are declared, not by how they are written. A record named
+  alike in two modules is two types, a name that `deftype` gives equals what it names, a union known only by its name takes
+  its own cases, and the order of the types in `(and ...)` no longer decides whether a mismatch is reported.
+- Clearer type errors: a lazy sequence is called one and `(Seq T)` is suggested, records of one name from two modules are
+  written with their modules, a wrong result is no longer called a parameter named `returns`, and `extend` says how it
+  writes a type such as `String`. The second argument of `reduce` is now named `coll` in signatures.
+- `lispish upgrade` now says what can stop a program when it moves a project to 0.8 from an earlier version, and links to
+  how to change it.
+- `lispish check` and the editor report a misspelled clause of `defunion`, such as `(:memebrs ...)`, and say which was
+  meant. Editors now help with the members written in `(:members ...)`, and the Playground no
+  longer ends the title of a doc card at a name such as `name?`.
+- Typing a `#| |#` block comment inside a form in the REPL or the Playground no longer adds a closing bracket for each key.
+  The brackets that were already waiting stay after the cursor, and end up after the comment when you close it.
+- When the function given to `ch/mapcat` returns something that is not a collection, the error now names `ch/mapcat` and
+  suggests `ch/map`.
+- `lispish check` and the editor now report a `catch` pattern that can never work, such as a type that isn't an exception
+  or a property that the type doesn't have. `new` takes `String`, `Boolean` and the other names that `cast` takes. In the
+  Playground, hovering a name after an unfinished definition describes it.
+- `check` now checks what a generic union with one case holds, when the case has the union's name. It also
+  accepts a generic union whose name starts with a lowercase letter, as in `(cell Integer)`.
+- `lispish check` and the editor now report a method whose parameter type differs from the one that its interface or base
+  class gives it. A wrong argument to a built-in such as `+` no longer advises you to change a declared type. For a wrong
+  value at a key of a record's field, the run now underlines the value.
+- `lispish check` reports a member of an `:implements` or `:extends` clause that gives a value its interface or base class
+  does not allow, and a misspelled key where an `and` type such as `(and Map Person)` is wanted. When one map shape is
+  given where another is wanted, the error names the key that differs.
+- `lispish check` and the editor now report a type from a module when its `require` neither refers to the name nor
+  qualifies it with an alias. Such a program already failed when it ran.
+- `lispish check` and the editor now report `(set! (.Size box) "big")` when `box` is a parameter declared with a class of
+  the same file, and `Size` holds a number. Before, only a `def` or `let` name of that class was checked.
+- `lispish check` and the editor now report a `set!` that cannot work on a property of an object. This covers a class that
+  another file of your program defines, and a .NET object whose type is declared: a value of the wrong type, and a property
+  that can only be read.
+- `check` reports `nil` given to a property whose type is a `:struct` record from another file. An editor checks an open
+  file again when a write to one of its atoms or agents is added in a file that is loaded with it.
+- `lispish check` and the editor now report a member that doesn't exist in a chain such as `System.DateTime.Now.Nope`,
+  and no longer call a chain that does exist an unknown type. They also report an unknown type or a wrong number of type
+  arguments in angle brackets, and a required file that doesn't parse. `List<Integer>` and `List<String>` now work as .NET
+  types, where `Integer` is `long`. A generic union can name itself as `List<Tree<A>>` in its own fields.
+- A `:check` or `where` test that refuses a value now runs once for it, not up to three times. The error for such a value is
+  titled "Value not allowed", as its type is right. The errors for an unknown key say that the type does not allow it, and
+  arithmetic says that it expected a Number.
+- Completion after a `deftype` name with a bound or `where` now offers only the constraints that the type takes. In the
+  REPL, a constraint declared `:on` a `deftype` name follows a new definition of that name.
+- `count` works on what `rest` gives of a vector, as in `(count (rest [1 2]))`, which threw an error.
+- On the documentation site, a table or other drawing in an example now shows as text before it is drawn, and stays as
+  text without JavaScript. It showed its raw data.
+- Strict mode and the editors no longer warn that a module hides a built-in form when it exports the name and never
+  calls it without the module's name.
+- `flow/->svg` no longer fails on a graph with an edge from a node that isn't in it, and `flow/->ascii` no longer fails on a
+  node whose `:label` is a keyword. None of the flow drawing functions draws an edge to or from a missing node.
+- `check` no longer warns that a flow's name is not defined when the flow is written inside another form, as in
+  `(def pipeline-one (flow numbers ...))`.
+- `check` now reports a method in an `:implements` or `:extends` clause that takes a number of parameters that no inherited
+  method takes. It also gives a parameter written without a type the type that the interface gives it. Its message for a
+  wrong value given to a .NET property with `set!` says `Integer`, as the running program does, rather than `System.Int32`.
+- Errors from reading JSON name types as your program does, such as `Integer` or the name of a union, and no longer show
+  `LispishDefined`. A `BigInteger` field given the wrong value says what it was given, not that an item in it is wrong.
+- Reading a union from JSON that does not start with `"$type"` now gives an error that says to put `"$type"` first.
+- Reading JSON whose `$type` names no case of a union now says so, and lists the cases, instead of showing .NET's message.
+- A `match` on union cases can now have a `nil` clause. Strict mode now reports a missing `nil` or type when the matched
+  value is declared as a union or another type, such as `(or Shape nil)`.
+- Check now knows what these do. A `when`, `unless` or `if` at the top level of a file that throws narrows the forms after
+  it, as it does inside a function. `get` of a shape's key can give `nil` wherever the keyword can, so strict mode reports
+  it. A `(deftype Name :distinct T)` type refuses `nil` where a struct does.
+- When a record or union case is given a value of the wrong type, the error says which record it is, what the field or
+  key expects and what it was given.
+- `defrecord` now refuses a name with type variables, such as `cell<A>`, and says to write a union with one case. Before,
+  the record was made under the whole name, so `(cell 1)` found nothing.
+- `check` and editors now warn where `(require m :refer (cond))` brings in a name that hides a built-in form. The warning
+  is shown at the name in the `require`.
+- `check` now accepts a generic union declared in a required file whose name starts with a lowercase letter, as in
+  `(box Integer)`.
+- `set!` now holds a `defmethod` parameter written as `keyword`, `symbol`, `boolean`, `ratio`, `bigint`, `list` and
+  other kind names to that kind. `vector` and `lazy-seq` parameters are not held. `check` also looks inside `defserver` clauses for unknown members and wrong `set!` values,
+  and reports giving a property of a union type another value, or giving `nil` to a property of an enum or `:struct` record.
+- `check` no longer reports a wrong type for an atom or agent in a file without a `module`, when another file loaded with it
+  uses the same name. That file may write a value of another type.
+- Strict mode also narrows after an `if` with a branch that throws, and follows `nth` with an empty list or
+  vector as the fallback.
+- Strict mode now knows what you get from `await` on a `defn-async` call that you kept in a name, and what `ch/into` and
+  `child` return.
+- Strict mode now knows the types of `defendpoints` parameters.
+- Strict mode no longer asks for types that it can work out: the type of a flow or pipeline, the parameters of a function
+  given to `swap!` or `send`, the parameters of a `fn` that you call where you write it or in a `->` step, and the names
+  that `&` gathers.
+- Strict mode no longer asks for types that it can work out: the names that a type pattern such as `(String s)` binds, a
+  parameter of an `extend` method whose protocol declares its type, and what `types` and `explain` return. `match` also
+  accepts that `(app f name)` covers every case.
+- Strict mode knows the type of `await` on a `defn-async` function that declares `:returns`, of the names in a `receive`
+  pattern that names a union case, of `get` with a default, of `deref` of an agent, and of what `check`, `unknowns`,
+  `strict-check` and `signature` return.
+- Strict mode no longer asks for a type in these places, because `check` now works it out:
+
+  - a value read from a map written in the program, as in `(:a m)` after `(def m {:a 1 :b "x"})`
+  - a property named in a type pattern, as in `(String _ :Length n)`
+  - the results of `wait-exit` and `spawn-monitor`
+- Strict mode no longer reports problems in code that nobody wrote: the `:example` of a macro's shape, whose names stand
+  for values that the example does not make, and the function that checks a shape against its template.
+- While a closing bracket is missing, `check` and editors no longer report what strict mode can't yet tell of the
+  unfinished code.
+- The type of a set or map written in your code is named the same way on every run, as in `(Set (or String Keyword))`.
+- `lispish check` and the editor now report a type name that does not exist in three more places: in `name<Type>`, such as
+  `parse<DayOfWek>`; inside a .NET generic type written in full, such as `System.Collections.Generic.List<Nope>`; and in a
+  record field. `(catch String e ...)` now says that `String` is not a type of exception when it runs, as `check` does.
+  Writing `(Type.)` to make an object now suggests `(new Type)`.
+
 ## 0.8.0 - 2026-12-31
 
 Types: typed parameters and results, shapes, generics and checks before a program runs. Some programs need changes: see https://lispish.bittercoder.net/upgrading.html#from-07
