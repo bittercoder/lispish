@@ -373,9 +373,8 @@ internal sealed partial class Server
         private void CheckWritten()
         {
             foreach (var (closure, form, last) in Context.WrittenResults)
-                if (last.Position.IsKnown && !Thrown.Holds(new TextRange(Index.Offset(last.Position), Index.Offset(last.Position)))
-                    && Unfit(closure.Name ?? "the function", closure.Returns!, last, form, converts: true) is { } wrong)
-                    Report(wrong);
+                if (last.Position.IsKnown && !Thrown.Holds(new TextRange(Index.Offset(last.Position), Index.Offset(last.Position))))
+                    Judge(closure.Name ?? "the function", closure.Returns!, last, form, converts: true);
         }
 
         private void CheckBranches()
@@ -426,8 +425,10 @@ internal sealed partial class Server
                             Evaluator.IsDeclared(given), given.Branched) is not { } raised
                         || raised is Question.MayBeNil or Question.NilFromLookup && DotNet.TakesNilResult(returns)))
                     continue;
-                if (Unfit(member.Name, new DeclaredParameter(Evaluator.TheResult, meant, Unify.Show(meant), member.ReturnsElsewhere ? default : at), last, member.Written, converts: true) is { } wrong)
+                var result = new DeclaredParameter(Evaluator.TheResult, meant, Unify.Show(meant), member.ReturnsElsewhere ? default : at);
+                if (Unfit(member.Name, result, last, member.Written, converts: true) is { } wrong)
                     Report(member.Base is { } inherited ? Inherited(wrong, member, inherited) : wrong);
+                else JudgeContainers(member.Name, result, last);
             }
         }
 
