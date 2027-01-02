@@ -46,7 +46,8 @@ You'll use these in most programs. Read each one when you need it.
   [collections](collections.md) hold your data. [Lazy sequences](lazy.md) compute items only when they're read. You can
   also [use LINQ](linq.md).
 - **Text.** [Building strings](strings.md) starts with `str`. For layouts, there's
-  [interpolation](interpolation.md), [format](format.md) and [fstr](fstr.md).
+  [interpolation](interpolation.md), [format](format.md) and [fstr](fstr.md). To split text or read a file, see
+  [text and files](text-and-files.md).
 
 ## Types, records and errors
 

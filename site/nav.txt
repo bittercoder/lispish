@@ -49,6 +49,7 @@ linq.md
 collections.md
 [Strings and formatting]
 strings.md
+text-and-files.md
 interpolation.md
 format.md
 fstr.md
