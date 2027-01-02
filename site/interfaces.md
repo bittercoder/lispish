@@ -47,7 +47,7 @@ clauses of [`defclass`](classes.md), but no constructors, fields or static metho
 variables around it.
 
 ```lisp
-(defn by-distance-from [(target :type Integer)] :returns Object
+(defn by-distance-from [(target :type Integer)] :returns System.Collections.Generic.IComparer<int>
   (reify
     (:implements System.Collections.Generic.IComparer<int>
       (Compare [this (a int) (b int)]

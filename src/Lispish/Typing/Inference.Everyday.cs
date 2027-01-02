@@ -184,6 +184,32 @@ internal sealed partial class Inference
         }
     }
 
+    // Binds a local to what it starts as and to every value that set! gives it.
+    public void BindSetLocal(int at, Symbol name, SExprBase start, IReadOnlyList<SExprBase> written) => Bind(at, () =>
+        Assuming(() =>
+        {
+            if (TypeOf(start) is not { } first) return null;
+            var made = first with { Type = SumTypes.Widened(first.Type), Literal = null, Why = first.Why ?? $"{name.Name} is {Said(start)}" };
+            var held = Widest(made, before =>
+            {
+                Inferred? next = before;
+                foreach (var value in written)
+                {
+                    // What a value reads of the local is what it holds so far.
+                    _bound[at] = next;
+                    _probedBindings!.Add(at);
+                    next = Widen(next, value);
+                    if (next is null) break;
+                }
+
+                return next;
+            });
+            // A test says nothing of a name that set! writes to, so one that may be nil could not be ruled out.
+            return held is not null && TypeSubstitution.WithoutNil(held.Type).Equals(held.Type) && !held.Type.Equals(TypeExpr.Nil)
+                ? held
+                : null;
+        }));
+
     // Binds an atom or agent to what it is made of and what is written to it. The writes are every way that it changes.
     public void BindCell(int at, Symbol name, SExprBase start, string kind, IReadOnlyList<List> writes) => _cells[at] = () =>
         Assuming(() =>
