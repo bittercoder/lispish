@@ -1,0 +1,7 @@
+error: Bad conversion
+  ┌─ conversion-already-fits.lsp:2:39
+  │
+2 │ (defconversion [(a :type A)] :returns S a)
+  │                                       ^ a value of the one type fits the other already
+
+Take the conversion out.

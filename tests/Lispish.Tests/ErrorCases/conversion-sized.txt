@@ -1,0 +1,7 @@
+error: Bad conversion
+  ┌─ conversion-sized.lsp:2:26
+  │
+2 │ (defconversion [(n :type Int32)] :returns C (C (double n)))
+  │                          ^^^^^ no value arrives as this type
+
+Convert from Integer.

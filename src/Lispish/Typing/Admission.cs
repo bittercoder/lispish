@@ -3,8 +3,9 @@ namespace Lispish;
 // How an argument reaches a parameter.
 internal enum Way { Exact, Derived, Converted }
 
-// What :accepts adds: a value of the type is made into one for the parameter by the converter.
-internal sealed record Acceptance(SExprBase Written, SExprBase Converter)
+// What :accepts adds: a value of the type is made into one for the parameter by the converter, or, where there is none,
+// by an :explicit defconversion or .NET operator.
+internal sealed record Acceptance(SExprBase Written, SExprBase? Converter)
 {
     public required TypeExpr Type { get; init; }
 
@@ -125,25 +126,37 @@ internal sealed record Admission(bool Exact, bool Derived, bool Converted)
     private static IReadOnlyList<Acceptance> Accepting(SExprBase? value, KeywordValue option)
     {
         const string Example = "Write :accepts (:type String :converter f), with your own type and function.";
-        var written = value is List one ? [one] : value is null ? null : BindingList.Items(value)?.ToArray();
+        var written = value is Symbol or List { IsEmpty: false, First: KeywordValue }
+            ? [value]
+            : value is null ? null : BindingList.Items(value)?.ToArray();
         if (written is not { Length: > 0 })
             throw Bad(":accepts takes a type and a converter", value is null ? option : At(value, option),
                 "this is not a conversion", Example);
         var found = new System.Collections.Generic.List<Acceptance>();
         foreach (var each in written)
         {
+            if (each is Symbol bare)
+            {
+                Add(new Acceptance(bare, null) { Type = TypeSyntax.Read(bare) }, bare);
+                continue;
+            }
+
             if (each is not List { Count: 4 } list || list[0] is not KeywordValue { Name: "type" }
                 || list[2] is not KeywordValue { Name: "converter" })
                 throw Bad($":accepts takes (:type T :converter f), got {each.ToSyntax()}", At(each, option),
                     "this is not a conversion", Example);
-            var type = TypeSyntax.Read(list[1]);
-            if (found.Any(a => a.Type.Equals(type)))
-                throw Bad($":accepts lists {type} twice", At(list[1], option), "this type is listed already",
-                    "Keep one converter for each type.");
-            found.Add(new Acceptance(list[1], list[3]) { Type = type });
+            Add(new Acceptance(list[1], list[3]) { Type = TypeSyntax.Read(list[1]) }, list[1]);
         }
 
         return found;
+
+        void Add(Acceptance acceptance, SExprBase at)
+        {
+            if (found.Any(a => a.Type.Equals(acceptance.Type)))
+                throw Bad($":accepts lists {acceptance.Type} twice", At(at, option), "this type is listed already",
+                    "List each type once.");
+            found.Add(acceptance);
+        }
     }
 
     private static Admission? Strict(SExprBase value, KeywordValue option) => value switch
@@ -257,9 +270,9 @@ internal sealed record Admission(bool Exact, bool Derived, bool Converted)
 
     private static SExprBase At(SExprBase value, SExprBase option) => value.Position.IsKnown ? value : option;
 
-    internal static EvalException Bad(string message, SExprBase at, string label, string hint) =>
+    internal static EvalException Bad(string message, SExprBase at, string label, string hint, string? title = null) =>
         new(message, at.Position)
         {
-            Explain = _ => new Diagnostic("Bad filter") { Primary = new Label(default, label), Hint = hint }
+            Explain = _ => new Diagnostic(title ?? "Bad filter") { Primary = new Label(default, label), Hint = hint }
         };
 }

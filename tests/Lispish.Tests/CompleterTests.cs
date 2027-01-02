@@ -407,7 +407,7 @@ public class CompleterTests
     {
         var (replaced, items) = Complete("(def");
         Assert.Equal("def", replaced);
-        Assert.Equal(["def", "defclass", "defconstraint", "defenum", "defexception", "defgeneric", "definterface", "defmacro", "defmeta", "defmethod", "defn", "defn-async", "defpattern", "defprotocol", "defrecord", "defserver", "defstage", "deftype", "defunion", "defunion-types"], items);
+        Assert.Equal(["def", "defclass", "defconstraint", "defconversion", "defenum", "defexception", "defgeneric", "definterface", "defmacro", "defmeta", "defmethod", "defn", "defn-async", "defpattern", "defprotocol", "defrecord", "defserver", "defstage", "deftype", "defunion", "defunion-types"], items);
     }
 
     [Fact]

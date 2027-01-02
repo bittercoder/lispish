@@ -4,4 +4,4 @@ error: Bad filter
 1 │ (defn f [(n :type Integer :accepts [(:type String :converter count) (:type String :converter count)])] n)
   │                                                                            ^^^^^^ this type is listed already
 
-Keep one converter for each type.
+List each type once.

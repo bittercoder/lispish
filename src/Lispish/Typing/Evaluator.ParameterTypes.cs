@@ -572,10 +572,9 @@ public sealed partial class Evaluator
                 Rejected = rejected,
                 Accepts =
                 [
-                    .. admission.Accepts.Select(a => a with
-                    {
-                        Type = ReadType(a.Written, env), Function = ConverterFunction(declared.Name, a.Converter, env)
-                    })
+                    .. admission.Accepts.Select(a => a.Converter is { } converter
+                        ? a with { Type = ReadType(a.Written, env), Function = ConverterFunction(declared.Name, converter, env) }
+                        : Explicitly(declared, a with { Type = ReadType(a.Written, env) }))
                 ],
                 Function = admission.Written is { } written ? FilterFunction(declared.Name, written, env) : null
             };
@@ -775,7 +774,7 @@ public sealed partial class Evaluator
         if (accepted is not null)
         {
             if (fits && refused is null) return true;
-            value = Accepted(declared.Name, accepted, value, at);
+            value = Accepted(declared.Name, accepted, declared.Type, value, at);
             tried = new ImplicitConversion.Made(value);
         }
         else if (refused is not null)
@@ -788,9 +787,14 @@ public sealed partial class Evaluator
             // Only a value that does not fit is looked at for a conversion, so that one that does costs nothing more.
             return true;
         }
-        else if ((tried = ImplicitConversion.Of(value, declared.Type)) is ImplicitConversion.Made made)
+        else if ((tried = ImplicitConversion.Of(value, declared.Type, _conversions)) is ImplicitConversion.Made made)
         {
             value = made.Value;
+        }
+        else if (tried is ImplicitConversion.Own own)
+        {
+            value = Convert(own.Conversion, value, at);
+            tried = new ImplicitConversion.Made(value);
         }
         else
         {

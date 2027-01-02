@@ -57,16 +57,19 @@ public sealed partial class Evaluator
     }
 
     /// <summary>The error of a function whose last form is a literal that its :returns refuses, or null.</summary>
-    internal EvalException? UnfitResult(ClosureValue closure, SExprBase last) =>
-        closure.Returns is { } returns
+    internal EvalException? UnfitResult(ClosureValue closure, SExprBase last, Conversions? declaredHere = null)
+    {
+        var conversions = declaredHere ?? _conversions;
+        return closure.Returns is { } returns
             ? Judged(closure.Name ?? "the function", TheResult, returns, last, last.Position,
                 () =>
                 {
-                    var tried = TriedReading(last, returns.Type);
+                    var tried = TriedReading(last, returns.Type, conversions);
                     return Unconverted(closure.Name ?? "the function", TheResult, returns, last, tried, last, last.Position)
                         ?? WrongResult(closure.Name ?? "the function", returns, AsChecked(last, tried), last.Position);
-                }, converts: true)
+                }, converts: true, conversions)
             : null;
+    }
 
     /// <summary>The error of an async function whose result is a call that is not awaited.</summary>
     internal static EvalException TaskResult(string function, DeclaredParameter returns, List call, Symbol called)
@@ -185,7 +188,7 @@ public sealed partial class Evaluator
     // A rule looks at a value as it arrives, converted if the parameter's type calls for it.
     private static SExprBase? Arrived(CallSignature signature, string name, SExprBase? value) =>
         value is not null && signature.Parameters.FirstOrDefault(p => p.Name.TrimEnd() == name)?.Type is { } type
-        && !Admit.Accepts(value, type) && Arrival(value, type) is { } arrived
+        && !Admit.Accepts(value, type) && Arrival(value, type, new Conversions()) is { } arrived
             ? arrived
             : value;
 
@@ -210,13 +213,13 @@ public sealed partial class Evaluator
     /// <summary>The error of (def (name :type T) literal) where the literal is not of the type, or null.</summary>
     internal EvalException? UnfitDefinition(Symbol name, SExprBase type, SExprBase value,
         Func<Symbol, TypeExpr> named,
-        Func<string, Constraint?>? constraints = null)
+        Func<string, Constraint?>? constraints = null, Conversions? declaredHere = null)
     {
         try
         {
             var declared = ReadDeclared(name.Name, type, name, _global, running: false, named, constraints: constraints);
             return Judged("def", declared.Name, declared, value, value.Position,
-                () => WrongDefinition(name, declared, value, value));
+                () => WrongDefinition(name, declared, value, value), converts: false, declaredHere ?? _conversions);
         }
         catch (EvalException)
         {
@@ -226,7 +229,7 @@ public sealed partial class Evaluator
 
     // What is said of a literal, or of a map or vector that is written out, that the type refuses.
     private static EvalException? Judged(string name, string subject, DeclaredParameter declared, SExprBase code,
-        SourcePosition at, Func<EvalException> whole, bool converts = false)
+        SourcePosition at, Func<EvalException> whole, bool converts, Conversions conversions)
     {
         if (!TypeSyntax.IsLiteral(code) && code is not (MapValue or VectorValue or SetValue)) return null;
         Mismatch? found;
@@ -243,7 +246,7 @@ public sealed partial class Evaluator
 
         // A converter is not run, so a value that :accepts lists is taken to arrive well.
         if (converts && TypeSyntax.IsLiteral(code) && declared.Admission?.Accepting(code) is not null) return null;
-        var arrives = converts && Arrival(code, declared.Type) is not null;
+        var arrives = converts && Arrival(code, declared.Type, conversions) is not null;
         if (arrives && declared.Admission is { Converted: false }) return whole();
         if (converts && declared.Admission?.IsRejected(code) == true && (arrives || found is null)) return whole();
         if (converts && found is null && declared.Admission is { } admission
@@ -256,34 +259,42 @@ public sealed partial class Evaluator
     }
 
     // What converting a literal comes to, as running would find.
-    private static ImplicitConversion.Outcome? TriedReading(SExprBase code, TypeExpr wanted)
+    private static ImplicitConversion.Outcome? TriedReading(SExprBase code, TypeExpr wanted, Conversions conversions)
     {
         if (!TypeSyntax.IsLiteral(code)) return null;
         using var reading = EditorLimits.Reading();
-        return ImplicitConversion.Of(code, wanted);
+        return ImplicitConversion.Of(code, wanted, conversions);
     }
 
     // The type that a literal arrives as, where it is converted and the parameter lets it; null otherwise.
-    internal static string? ConvertedTo(SExprBase code, TypeExpr type, Admission admission)
+    internal static string? ConvertedTo(SExprBase code, TypeExpr type, Admission admission, Conversions conversions)
     {
         // What a filter function decides is only known as the program runs.
         var accepting = admission.Accepting(code) is not null;
         if (!accepting && (admission.Written is not null || admission.IsRejected(code))) return null;
         if (accepting)
             return Admit.Accepts(code, type) ? null : type.ToString();
-        return admission.Converted && !Admit.Accepts(code, type) && Arrival(code, type) is { } arrived
-            ? TypeOf(arrived).ToSyntax()
-            : null;
+        if (!admission.Converted || Admit.Accepts(code, type)) return null;
+        // A conversion of the program's own is not run, so its type is what is shown.
+        return TriedReading(code, type, conversions) switch
+        {
+            ImplicitConversion.Own own => own.Conversion.To,
+            _ => Arrival(code, type, conversions) is { } arrived ? TypeOf(arrived).ToSyntax() : null
+        };
     }
 
     // What a literal is converted to, where the type takes the result; null where it does not.
-    private static SExprBase? Arrival(SExprBase code, TypeExpr wanted)
+    private static SExprBase? Arrival(SExprBase code, TypeExpr wanted, Conversions conversions)
     {
         try
         {
-            return TriedReading(code, wanted) is ImplicitConversion.Made made && Admit.Accepts(made.Value, wanted)
-                ? made.Value
-                : null;
+            return TriedReading(code, wanted, conversions) switch
+            {
+                ImplicitConversion.Made made when Admit.Accepts(made.Value, wanted) => made.Value,
+                // A conversion is not run, so the value is taken to arrive well.
+                ImplicitConversion.Own => code,
+                _ => null
+            };
         }
         catch (Exception e) when (e is EvalException or InvalidCastException or ArgumentException or RegexMatchTimeoutException)
         {
@@ -407,10 +418,10 @@ public sealed partial class Evaluator
                     : declared.Admission is { } admission && TypeSyntax.IsLiteral(given)
                       && Refusal(admission with { Function = null }, declared.Name, given, declared.Type,
                           Admit.Accepts(given, declared.Type), default) is { } refused ? refused
-                    : TriedReading(given, declared.Type);
+                    : TriedReading(given, declared.Type, judgements.Conversions);
                 return Unconverted(function, declared.Name, declared, given, tried, given, call.Position)
                     ?? WrongType(function, declared, AsChecked(given, tried), given.Position, call.Position);
-            }, converts) is { } wrong ? wrong
+            }, converts, judgements.Conversions) is { } wrong ? wrong
         : converts && declared.Admission is { Accepts.Count: > 0 } admitted && declaredAs(given) is { } listed
           && admitted.Accepts.Any(a => Relations.Fits(listed.Type, a.Type)) ? null
         : JudgedItems(function, declared, given, declaredAs, isLanguage, judgements) is { } item ? item
@@ -474,7 +485,7 @@ public sealed partial class Evaluator
             VectorValue or SetValue or MapValue => judgements.Raised(given, Head(from.Type), Head(wanted), from.Lookup),
             Symbol or List => judgements.Raised(given,
                     from.Exact ? ClassConstraints.Made(from.Type)
-                        : converts ? ImplicitConversion.Arriving(from.Type, wanted) : from.Type, wanted, from.Lookup, IsDeclared(from),
+                        : converts ? ImplicitConversion.Arriving(from.Type, wanted, judgements.Conversions) : from.Type, wanted, from.Lookup, IsDeclared(from),
                     from.Branched)
                 ?? (from.Type.Spelling.Because is not null && Relations.Refuses(Head(from.Type), Head(wanted)) ? Question.NeverFits : null),
             _ => null

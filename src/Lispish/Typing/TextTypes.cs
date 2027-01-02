@@ -121,6 +121,29 @@ internal static class TextTypes
         }
     }
 
+    // What the text's defconversion forms declare, by the names of the types.
+    public static IEnumerable<UserConversion> Conversions(string text)
+    {
+        // Asked at each check and completion, of every required file, most of which declare none.
+        if (!text.Contains("defconversion", StringComparison.Ordinal)) yield break;
+        foreach (var form in Declaring(text, "defconversion"))
+        {
+            Evaluator.ConversionSource source;
+            try
+            {
+                source = Evaluator.ReadDefconversion(form);
+            }
+            catch (EvalException)
+            {
+                continue;
+            }
+
+            yield return new UserConversion(Bare(source.From), Bare(source.To), source.Explicit);
+        }
+
+        static string Bare(Symbol name) => TypeSyntax.Canonical(Lispish.Conversions.Bare(name.Name));
+    }
+
     private static IEnumerable<List> Declaring(string text, params string[] words)
     {
         foreach (var node in Syntax.Of(text).Top)

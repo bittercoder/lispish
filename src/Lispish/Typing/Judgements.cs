@@ -12,6 +12,9 @@ internal sealed class Judgements(Policy policy, Action<Judgement>? record = null
 
     public Policy Policy => policy;
 
+    // Those of the program that is being judged.
+    public Conversions Conversions { get; set; } = new();
+
     // The question to report, or null where there is nothing to say.
     public Question? Raised(SExprBase site, TypeExpr given, TypeExpr wanted, bool fromLookup = false,
         bool declared = false, bool branched = false)

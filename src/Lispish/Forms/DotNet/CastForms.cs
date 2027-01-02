@@ -16,8 +16,22 @@ internal abstract class ConversionForm(string name) : BuiltInForm(name)
     public TypedValue Convert(EvalContext context, List form)
     {
         var name = Check(context, form);
-        var type = TypeNamed(context, name, forPattern: true);
         var value = context.Eval(form[2]);
+        if (!TryOwn(context, form, name, value, out var made))
+            return Converting(context, form, TypeNamed(context, name, forPattern: true), value);
+        var held = DotNet.Natural(made)!;
+        return new TypedValue(held, held.GetType());
+    }
+
+    /// <summary>What a defconversion of the program's own makes of the value, where this form uses them.</summary>
+    protected virtual bool TryOwn(EvalContext context, List form, Symbol name, SExprBase value, out SExprBase made)
+    {
+        made = value;
+        return false;
+    }
+
+    protected TypedValue Converting(EvalContext context, List form, Type type, SExprBase value)
+    {
         try
         {
             if (TryConvert(value, type, out var result)) return new TypedValue(result, type);
@@ -60,6 +74,19 @@ internal sealed class CastForm() : ConversionForm("cast")
         WrittenParts = ["Type", "type", "value"],
         Parts = [FormPart.Data("type"), P.Value("value")]
     };
+
+    protected override bool TryOwn(EvalContext context, List form, Symbol name, SExprBase value, out SExprBase made) =>
+        context.TryOwnConversion(name, value, form.Position, out made);
+
+    // A record stays the Lispish value that it is, where .NET would be given the object.
+    public override Step Evaluate(EvalContext context, List form)
+    {
+        var name = Check(context, form);
+        var value = context.Eval(form[2]);
+        return TryOwn(context, form, name, value, out var made)
+            ? Step.Value(made)
+            : Step.Value(DotNet.ToLispish(Converting(context, form, TypeNamed(context, name, forPattern: true), value).Value));
+    }
 
     protected override bool TryConvert(SExprBase value, Type type, out object? result) =>
         DotNet.TryCast(value, type, out result);

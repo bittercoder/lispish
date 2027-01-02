@@ -57,7 +57,7 @@ internal sealed partial class Server
                     && TypeSyntax.IsAnnotated(annotated) && annotated[annotated.Count - 2] is KeywordValue
                     && TypeSyntax.Split(annotated) is (Symbol name, var type))
                 {
-                    if (Evaluator.UnfitDefinition(name, type, form[2], Named(file, lists, unknown: true), ConstraintNamed) is { } wrong)
+                    if (Evaluator.UnfitDefinition(name, type, form[2], Named(file, lists, unknown: true), ConstraintNamed, judgements.Conversions) is { } wrong)
                         Report(wrong);
                     // A value that is not written out is judged by what it is known to be.
                     else if (!TypeSyntax.IsLiteral(form[2]) && form[2] is Symbol or List)
@@ -121,7 +121,7 @@ internal sealed partial class Server
                 if (Function(file, lists, form, unknown: true) is not var (closure, parameters)) continue;
                 // A macro's body is what makes the code, not what a call of it gives.
                 if (form.First is Symbol { Name: var definer } && Evaluator.Unprefixed(definer) != "defmacro"
-                    && Evaluator.UnfitResult(closure, form.Last()) is { } result)
+                    && Evaluator.UnfitResult(closure, form.Last(), judgements.Conversions) is { } result)
                     Report(result);
                 foreach (var wrong in Evaluator.UnfitDefaults(closure)) Report(wrong);
                 var body = form is { Count: 3 } && form[2] is List lambda && form.First is Symbol { Name: var def }
@@ -155,7 +155,7 @@ internal sealed partial class Server
                     written.Position);
                 var closure = new ClosureValue($"{server}'s reply", [], [], new Environment()) { Returns = declared };
                 foreach (var value in clause.Body.SelectMany(ReplyClause.Replied))
-                    if (TypeSyntax.IsLiteral(value) && Evaluator.UnfitResult(closure, value) is { } wrong) Report(wrong);
+                    if (TypeSyntax.IsLiteral(value) && Evaluator.UnfitResult(closure, value, judgements.Conversions) is { } wrong) Report(wrong);
                     else if (value is Symbol or List or VectorValue or SetValue or MapValue)
                         WrittenResults.Add((closure, clause.Written, value));
             }

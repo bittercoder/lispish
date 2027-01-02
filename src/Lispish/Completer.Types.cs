@@ -12,7 +12,8 @@ public sealed partial class Completer
 
     private SignatureHelper Signatures => new(evaluator)
     {
-        Imported = Imported, Forms = Forms, Elsewhere = Elsewhere, Worked = Worked, RequiredConstraints = RequiredConstraints
+        Imported = Imported, Forms = Forms, Elsewhere = Elsewhere, Worked = Worked, RequiredConstraints = RequiredConstraints,
+        RequiredConversions = RequiredConversions
     };
 
     // Every constraint that a type in the text can name, built in or not.
@@ -27,6 +28,17 @@ public sealed partial class Completer
         foreach (var (name, constraint) in TextTypes.Constraints(text)) found[name] = constraint;
         return found;
     }
+
+    // Those that a call in the text may use: the session's, the required files' and the text's own.
+    internal Conversions DeclaredConversions(string text)
+    {
+        var found = evaluator.ConversionsInSession();
+        foreach (var conversion in (RequiredConversions?.Invoke() ?? []).Concat(TextTypes.Conversions(text)))
+            found.Add(conversion);
+        return found;
+    }
+
+    internal Func<IEnumerable<UserConversion>>? RequiredConversions { get; set; }
 
     private ValueHelp.Argument? ArgumentAt(string text, int cursor) => Signatures.ArgumentAt(text, cursor);
 
