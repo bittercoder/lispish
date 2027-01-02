@@ -377,7 +377,7 @@ public sealed partial class Evaluator
             throw WrongArity(closure, args.Length, at, call);
 
         // A default, a named argument or a rule may refuse the call after the arguments have been checked, so claims wait.
-        var plan = (closure.OptionalCount > 0 || closure.KeyCount > 0 || closure.Rules is not null) && closure.Types is { } asked && HoldsCell(asked)
+        var plan = (closure.OptionalCount > 0 || closure.KeyCount > 0 || closure.Rules is not null) && closure.Types is { } asked && AnyHoldsCell(asked.Each)
             ? new ClaimPlan()
             : null;
         if (closure.Types is { } types)
@@ -447,14 +447,6 @@ public sealed partial class Evaluator
         if (Given(broken.Name) is { } place)
             written = WrittenAt(call, args.Length, IsKey(broken.Name) && broken.Rule.Kind == RuleKind.Limit ? place + 1 : place);
         throw RuleCheck.Error(CalledName(closure, call), broken, IsKey, IsGiven, ValueOf, written, at);
-    }
-
-    private static bool HoldsCell(ParameterTypes types)
-    {
-        foreach (var declared in types.Each)
-            if (declared is not null && HoldsCell(declared.Type))
-                return true;
-        return false;
     }
 
     private SExprBase DefaultOf(ClosureValue closure, int index, Environment scope, ClaimPlan? plan)
@@ -597,7 +589,7 @@ public sealed partial class Evaluator
                 var written = Mismatch.HasShape(declared.Type) ? WrittenValue(call, parameter) : null;
                 var passing = value;
                 value = TryAdmit(name, declared, value, types.Scope, at, out var bound, converts: true, out var tried, plan: plan,
-                    written: plan is null ? default : WrittenValue(call, parameter)?.Position ?? default)
+                    written: plan is null || !HoldsCell(declared.Type) ? default : WrittenValue(call, parameter)?.Position ?? default)
                     ? bound
                     : throw Unconverted(name, declared.Name, declared, value, tried, WrittenValue(call, parameter), at)
                         ?? WrongArgument(name, declared, AsChecked(value, tried), types.Scope,

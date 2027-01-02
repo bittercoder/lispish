@@ -691,7 +691,7 @@ public sealed partial class Evaluator
         }
 
         // A type that a matches? or a pattern found only asked, so it claims nothing.
-        if (fits && plan is not null && HoldsCell(declared.Type))
+        if (fits && plan is not null && declared.FoundBy is null && HoldsCell(declared.Type) && !Settled(value, declared.Type))
         {
             Rehearse(plan, name, value, declared, scope, at, written);
             plan.Deferred.Add((value, declared, scope));
@@ -754,7 +754,7 @@ public sealed partial class Evaluator
     {
         var holds = false;
         for (var i = 0; i < args.Length && !holds; i++)
-            holds = TypeAt(each, i, positional, rest) is { } first && HoldsCell(first.Type);
+            holds = TypeAt(each, i, positional, rest) is { } first && HoldsCell(first.Type) && !Settled(args[i], first.Type);
         if (!holds) return false;
         plan ??= new ClaimPlan();
         for (var i = 0; i < args.Length; i++)

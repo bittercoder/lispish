@@ -455,10 +455,7 @@ public sealed partial class Evaluator
 
     private bool? FieldsFit(RecordType type, SExprBase[] values)
     {
-        var holds = false;
-        for (var i = 0; i < type.Types.Length && !holds; i++)
-            holds = type.Types[i] is { } holder && HoldsCell(holder.Type);
-        if (!holds) return null;
+        if (!AnyHoldsCell(type.Types)) return null;
         var plan = new ClaimPlan();
         for (var i = 0; i < type.Types.Length; i++)
         {

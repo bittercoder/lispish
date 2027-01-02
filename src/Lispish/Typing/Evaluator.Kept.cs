@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+
 namespace Lispish;
 
 // The type that a container keeps, which is the one it was first declared with (ADR 0013). Scope is where its tests are
@@ -55,11 +57,36 @@ public sealed partial class Evaluator
         }
     }
 
+    private static bool AnyHoldsCell(ImmutableArray<DeclaredParameter?> declared)
+    {
+        foreach (var each in declared)
+            if (each is not null && HoldsCell(each.Type))
+                return true;
+        return false;
+    }
+
+    // A container that already keeps the type asked, with none inside it, has nothing left to claim. Seen here without a
+    // walk, as most calls are given such a one.
+    private static bool Settled(SExprBase value, TypeExpr type) => (value, type) switch
+    {
+        (AtomCell atom, NamedType { Name: "Atom", Arguments: [var item] }) =>
+            !HoldsCell(item) && (atom.Kept?.Is(item) ?? false),
+        (TRefCell tref, NamedType { Name: "TRef", Arguments: [var item] }) =>
+            !HoldsCell(item) && (KeptOf(tref)?.Is(item) ?? false),
+        (DotNetObject { Value: IKeptDictionary { Keeps: { Key: { } keys, Value: { } values } } },
+            NamedType { Name: DictionaryTypes.Name, Arguments: [var key, var of] }) =>
+            !HoldsCell(key) && !HoldsCell(of) && keys.Is(key) && values.Is(of),
+        _ => false
+    };
+
+    private static string Noun(string container) =>
+        container == "Atom" ? "atom" : container == "TRef" ? "tref" : "dictionary";
+
     // Looks at what a value would claim, and refuses the call where a container would be given two types.
     private void Rehearse(ClaimPlan plan, string function, SExprBase value, DeclaredParameter declared, Environment scope,
         SourcePosition at, SourcePosition written)
     {
-        if (!HoldsCell(declared.Type)) return;
+        if (!HoldsCell(declared.Type) || Settled(value, declared.Type)) return;
         plan.Name = declared.Name;
         if (ClaimWithin(value, declared.Type, declared, scope, at, plan) || plan.Clash is not var (container, key, type, other, first))
             return;
@@ -69,7 +96,7 @@ public sealed partial class Evaluator
     private static EvalException GivenTwoTypes(string function, string first, string second, string container, bool key,
         TypeExpr one, TypeExpr other, SourcePosition at)
     {
-        var it = container == "Atom" ? "atom" : container == "TRef" ? "tref" : "dictionary";
+        var it = Noun(container);
         var who = first == second ? $"{second} is given" : $"{first} and {second} are given";
         var types = container == DictionaryTypes.Name
             ? $"with {(key ? "keys" : "values")} of type {one} and of type {other}"
@@ -300,7 +327,7 @@ public sealed partial class Evaluator
     private EvalException WrongWrite(string name, string container, KeptType kept, SExprBase given, int argument,
         string? part = null)
     {
-        var it = container == "Atom" ? "atom" : container == "TRef" ? "tref" : "dictionary";
+        var it = Noun(container);
         var (shown, kind, expected, _) = Said(kept.Declared, given);
         var holds = part is null ? $"holds {kept.Type}" : $"has {part}s of type {kept.Type}";
         var said = $"was given {shown}, {kind}";
