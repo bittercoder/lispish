@@ -52,8 +52,13 @@ internal sealed partial class Inference
                 }
 
                 break;
-            case "match" when parts.Length > 3 && parts[1] is Symbol tested:
-                NarrowMatch(tested, MatchClauses(form));
+            case "match" when parts.Length > 3:
+                var clauses = MatchClauses(form);
+                if (parts[1] is Symbol tested) NarrowMatch(tested, clauses);
+                NarrowGuarded(clauses);
+                break;
+            case "receive":
+                NarrowGuarded(MatchClauses(form, 1));
                 break;
         }
     }
@@ -100,6 +105,13 @@ internal sealed partial class Inference
             if (clause.Guard is not null) Say(facts, clause.Guard);
             Say(facts, clause.Result);
         }
+    }
+
+    private void NarrowGuarded(List<MatchClause> clauses)
+    {
+        foreach (var clause in clauses)
+            if (clause.Guard is not null)
+                Say(Facts(clause.Guard, true), clause.Result);
     }
 
     private DeclaredType? RecordOf(SExprBase pattern) =>
