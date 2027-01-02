@@ -57,18 +57,20 @@ Status: holds. Test: `RelateAgreesWithAdmission`.
 `Any` is a claim that is always true, and the checker reports as little about it as about unknown.
 
 **M4. What is reported.** The relation gives the same answer in every mode. The mode only picks which answers to
-report, in `Policy`:
+report, in `Policy`. This table is about the parameters and results of Lispish functions. The checker doesn't compare a
+declared type with the parameter of an ordinary .NET method, in either mode (P3-f):
 
 | Answer for a value given where `B` is wanted | Loose | Strict |
 |---|---|---|
 | No | reported | reported |
-| Maybe, as only empty collections fit both | reported | reported |
+| Maybe, as the items can never fit, so only an empty collection or a lazy sequence gets through | reported | reported |
 | Maybe, as the value may be `nil` | | reported |
 | Maybe, as some members of a *declared* `(or ...)` don't fit | | reported |
 | Maybe, as some members of an *inferred* `(or ...)` don't fit | | |
 | Maybe, as a `Pid` doesn't say which server it runs | | reported |
-| Maybe, for any other reason: a narrower number, a `where` test, a key that may be missing, a broader collection | | |
-| The type is unknown | | reported, except for the arguments of .NET calls |
+| Maybe, for any other reason: a narrower number, a `where` test, a key that may be missing, a broader type | | |
+| The type is unknown, for an argument | | reported, except as in P3-h and P3-i |
+| The type is unknown, for a declared result | | (P3-g) |
 
 ## Promises
 
@@ -76,10 +78,12 @@ These are about every program, not only the ones in the tests.
 
 **P1. Truth.** If the checker infers `T` for `e`, and running `e` gives `v`, then `v` fits `T` at that moment.
 
-- Assumes that the types stated for built-in functions, and by C# libraries, are right. Nothing checks them.
-- Status: gap. See N2, N6 and N7, and the two below.
-- A result declared as a type variable is believed, but isn't checked before or during the run. This is strict-clean and
-  fails:
+- Assumes that the types stated for built-in functions are right, as nothing checks them. A `LispishType` attribute on a
+  C# method is checked when the method returns, but not for a method that returns a task, or for `out` and `ref`
+  parameters.
+- Status: gap. See N2, N4, N6, N7 and N9, and the two below.
+- The run never checks a result declared as a type variable. The checker reports one that plainly isn't of the variable's
+  type, such as a literal, but misses others, such as an `Any`. This is strict-clean and fails:
 
   ```lisp
   (defn pick<A> [(a :type A) (b :type Any)] :returns A (if true b a))
@@ -102,8 +106,9 @@ From [ADR 0002](../adr/0002-types-are-optional-and-checked-as-the-program-runs.m
 
 - Code that never runs can be reported. The promise is about what happens if it does run.
 - Exception P2-a: collections whose items can never fit are reported, although an empty one would be accepted. Giving a
-  `(List String)` to a `(List Integer)` parameter is an example. ADR 0002 doesn't mention this exception.
-- Status: gap, as P1's failures in N2, N6 and N7 each cause a false alarm in loose mode.
+  `(List String)` to a `(List Integer)` parameter is an example. A lazy sequence is reported too, although it's accepted
+  whatever it holds, and fails only when an item is used. ADR 0002 doesn't mention this exception.
+- Status: gap, as P1's failures in N2, N4, N6, N7 and N9 each cause a false alarm in loose mode.
 
 **P3. Strict-clean means something.** If strict mode reports nothing, running the program never gives a declared
 parameter or result a value that doesn't fit, apart from these exceptions:
@@ -113,12 +118,21 @@ parameter or result a value that doesn't fit, apart from these exceptions:
 | P3-a | A number given where a narrower one is wanted, such as a `Double` for an `Integer` | Only `Int32` and ratios |
 | P3-b | A member of an inferred `(or ...)` that doesn't fit | Yes |
 | P3-c | A value that fails a `where` test | No |
-| P3-d | An `Optional` key that is missing where it's required | No |
-| P3-e | A broader collection, such as a `(Seq Integer)` for a `(List Integer)` | No |
-| P3-f | An argument of a .NET call | Yes |
+| P3-d | A key that may be missing: `Optional` in the type given, not mentioned by it, or the type given is a plain `Map` | No |
+| P3-e | Any other broader type, such as `Object` for a `String`, `(Seq Integer)` for a `(List Integer)`, or `Keyword` for an enum | No |
+| P3-f | An argument of a .NET call, even one that can never fit | Only unknown values |
+| P3-g | A value of unknown type, returned where `:returns` declares a type | No |
+| P3-h | An argument of unknown type for a `fn` or `Function` parameter | No |
+| P3-i | What `(expect Any x)` gives | No |
 
-- Status: gap. P1's failures get past strict mode too, and so does N8. P3-c, P3-d and P3-e are undecided: nothing
-  records that they were left out on purpose.
+- Status: gap. P1's failures get past strict mode too, and so does N8.
+- P3-c, P3-d, P3-e, P3-g and P3-h are undecided: nothing records that they were left out on purpose. P3-g matters most, as
+  it lets the simplest mistake through. This is strict-clean and fails:
+
+  ```lisp
+  (defn g [x] :returns Integer x)
+  (g "a")
+  ```
 
 **P4. No silence.** Every piece of code has a type, or is unknown for a reason that the checker can give.
 
@@ -127,15 +141,20 @@ parameter or result a value that doesn't fit, apart from these exceptions:
 **P5. Modes only change reports.** A program runs the same in strict and loose mode. From
 [ADR 0003](../adr/0003-strict-mode-only-changes-what-is-reported.md). Status: holds.
 
-**P6. Declared types are enforced.** A parameter or result with a declared type holds only values that fit it, checked
-at every call and every `set!`. From ADR 0002.
+**P6. Declared types are enforced.** A value has to fit the declared type of a parameter or result at the moment it's
+given: at every call, every return and every `set!`. From ADR 0002.
 
+- It can stop fitting later, if it's something mutable.
 - As M1 says, this enforces little for a `fn` type or a type variable. The items of a lazy sequence are checked when
   they're used.
 - Status: holds.
 
 **P7. Checking runs nothing unsafe.** An editor runs code from a program only if Lispish can tell that it's pure. From
-[ADR 0006](../adr/0006-editors-run-only-what-lispish-knows-is-pure.md). Status: holds.
+[ADR 0006](../adr/0006-editors-run-only-what-lispish-knows-is-pure.md).
+
+- Exception P7-a: if the person lists a package in their own `lispish.types.trustedPackages` setting, the editor believes
+  what that package declares to be pure.
+- Status: holds.
 
 ## Narrowing
 
@@ -185,7 +204,7 @@ The list `("a")` fits `(Seq String)`, and it's a list, but `(Seq String)` was dr
 | N4 | `(matches? Q x)` | fits `Q` | doesn't fit `Q` | gap: N2, N7 |
 | | a built-in predicate, such as `(string? x)` | fits its type | doesn't | gap: N2 |
 | | `(Order? x)`, for a record or a case | is an `Order` | isn't | gap: N6 |
-| | `(= x literal)` | can equal the literal | isn't that literal | holds |
+| | `(= x literal)` | can equal the literal | isn't that literal | gap: see below |
 | | `(has? x :key)` | `(:key x)` is there | nothing | holds |
 | N5 | `(not t)` | what `t` says if it failed | what `t` says if it passed | holds |
 | | `(and t u)` | both | what `t` and `u` both say on failing, as an `or` | holds |
@@ -193,8 +212,9 @@ The list `("a")` fits `(Seq String)`, and it's a list, but `(Seq String)` was dr
 | | `(f x)`, where `f` is one function of one parameter and its body is one test | what the body says | the same | holds |
 | | anything else | nothing | nothing | |
 
-`/=`, `!=` and `not=` are `=` with the columns swapped. Numbers of different types can be equal, so `(= x 1)` keeps a
-`Double`. For a value of unknown type, `symbol?` says nothing, and `list?` says only that it's a sequence.
+`/=`, `!=` and `not=` are `=` with the columns swapped. Numbers of different types can be equal, so `(= x 1)` has to keep a
+`Double`, and does. It goes wrong for a `one-of`: with `x` an `(or (one-of 1 2) Symbol)`, `(= x 1.0)` drops the `one-of`,
+so both modes report that `x` is a `Symbol` in code that runs. For a value of unknown type, `symbol?` says nothing, and `list?` says only that it's a sequence.
 
 Tests: `A_test_narrows_what_it_tests`, `A_test_says_something_in_both_branches`, `What_is_left_is_judged`.
 
@@ -211,7 +231,7 @@ Tests: `A_test_narrows_what_it_tests`, `A_test_says_something_in_both_branches`,
 ```
 
 **N7. A narrowing ends when the value can change.** It lasts only while nothing can have changed what was tested.
-Status: gap, in two ways.
+Status: gap. Known ways it goes wrong:
 
 - What a mutable dictionary holds is still narrowed after a write to it:
 
@@ -222,6 +242,8 @@ Status: gap, in two ways.
   (f (mutable-dict))   ; runs, but both modes report that (get d :k) is nil
   ```
 
+- `(matches? (Atom Integer) a)` still narrows `a` after a `reset!` puts a `String` in it, if the `reset!` is in a function
+  that takes any `Atom`. The same is likely for anything mutable that `matches?` looks inside.
 - `(matches? (LazySeq Integer) s)` passes without looking at the items (M1), and nothing checks them later. The checker
   still takes the items to be `Integer`. Undecided: `matches?` could say only `LazySeq`, or could return a sequence that
   checks its items.
@@ -247,13 +269,25 @@ every other `x`:
 | `(when t body...)`, `(unless t body...)` | the body, if passed or failed |
 | `(and t u ...)`, `(or t u ...)` | each later part, if passed for `and` or failed for `or` |
 | `(cond t a u b ...)` | `a` if passed, and everything after it if failed |
-| `(match x p a :when g ...)` | see N10 |
+| `(match x p :when g a ...)` | see N10 |
 | `(check-arg x t "...")` | everything after it in the same body, if passed |
 | `(when t ... (throw e))`, and `unless` and `if` that end in `throw` or `raise-error` | everything after it in the same body, or after it in the file at the top level |
 | A `:when` in `for` | the later bindings and the body, if passed |
 
 A narrowing follows the binding and not the spelling, so an inner `x` isn't narrowed by a test of an outer one. Status:
-holds. Tests: `The_name_has_no_type_elsewhere`, `A_guard_at_the_top_level_that_throws_narrows_what_follows`.
+holds, apart from the top level, which is a gap: defining a name again doesn't end its narrowing. Both modes report the
+last line here, which runs:
+
+```lisp
+(defn text [(s :type String)] :returns Integer 1)
+(defn env [] :returns (or String nil) nil)
+(def y (env))
+(unless (nil? y) (raise-error "no"))
+(def y "a")
+(text y)
+```
+
+Tests: `The_name_has_no_type_elsewhere`, `A_guard_at_the_top_level_that_throws_narrows_what_follows`.
 
 **N10. `match` on a name.** In the result of a clause, `x` is narrowed by that clause's pattern and guard, and by every
 earlier clause that didn't match:
