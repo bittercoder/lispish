@@ -450,6 +450,7 @@ public sealed partial class Completer(Evaluator evaluator)
 
     private static string FirstLineOf(string text, Node form)
     {
+        if (TextDefinition.Header(text, form) is { } header) return header;
         var line = text[form.Start..Math.Min(form.End, text.Length)];
         var newline = line.IndexOf('\n');
         return (newline < 0 ? line : line[..newline]).TrimEnd();

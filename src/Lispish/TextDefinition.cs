@@ -55,6 +55,20 @@ internal static class TextDefinition
             ? new Found(written.Children[0], written, 1)
             : null;
 
+    // A defn without its doc or body, as (defn area [width] :returns Integer. Its bracket is left open.
+    public static string? Header(string text, Node form)
+    {
+        if (form.Children is not [{ Kind: NodeKind.Atom } head, ..]
+            || !DefinitionHeads.IsDefn(Evaluator.Unprefixed(Word(text, head)))
+            || Of(text, form) is not { } found)
+            return null;
+        var parameters = found.Parameters.TextIn(text);
+        if (parameters.Contains('\n'))
+            parameters = $"[{string.Join(' ', found.Parameters.Children.Select(p => p.TextIn(text)))}]";
+        var returns = Returns(text, found.Parameters) is { } type ? $" :returns {type.TextIn(text)}" : "";
+        return $"({head.TextIn(text)} {found.Name.TextIn(text)} {parameters}{returns}";
+    }
+
     // The T of the ":returns T" that follows the parameters of a definition or a fn, or null. A doc may come first.
     public static Node? Returns(string text, Node parameters)
     {

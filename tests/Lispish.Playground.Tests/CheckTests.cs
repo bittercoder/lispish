@@ -59,7 +59,7 @@ public class CheckTests
         var hover = _checker.Hover(source, Takes.Length + 1);
 
         Assert.NotNull(hover);
-        Assert.Contains("(defn f [(n :type Integer)] n)", hover.Markdown);
+        Assert.Contains("(defn f [(n :type Integer)]\n```", hover.Markdown);
         Assert.Equal("f", source.Substring(hover.Start, hover.Length));
     }
 
@@ -71,7 +71,7 @@ public class CheckTests
         var hover = _checker.Hover(source, source.Length - 3);
 
         Assert.NotNull(hover);
-        Assert.Contains("(defn f [(n :type Integer)] n)", hover.Markdown);
+        Assert.Contains("(defn f [(n :type Integer)]\n```", hover.Markdown);
         Assert.Equal("f", source.Substring(hover.Start, hover.Length));
     }
 
