@@ -529,7 +529,8 @@ internal sealed partial class Server
 
         private void SetLocal(SExprBase name, SExprBase value)
         {
-            if (name is Symbol { Position.IsKnown: true } symbol && _reassigned.Contains(symbol.Name)
+            // One that starts as nil is most often set before it is used, which the types cannot show.
+            if (value is not NilValue && name is Symbol { Position.IsKnown: true } symbol && _reassigned.Contains(symbol.Name)
                 && ResolutionOf(symbol) is { } resolution
                 && resolution.Occurrences.Count(o => o.IsDeclaration) == 1)
                 _setLocals[resolution.Declaration!.Range.Start] = (symbol, value);

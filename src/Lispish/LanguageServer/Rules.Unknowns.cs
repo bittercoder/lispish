@@ -54,7 +54,8 @@ internal sealed partial class Server
             var at = Index.Offset(form);
             var end = Index.Offset(last.Position);
             if (Context.Servers.Holds(new TextRange(at, at)) || Thrown.Holds(new TextRange(end, end))
-                || isAsync && GivesTaskSomewhere(last) || !IsUnknown(last, out var declaration, out var held))
+                // Where a task is declared, a call of an async function is one.
+                || (isAsync || wanted is NamedType { Name: TypeNames.Task }) && GivesTaskSomewhere(last) || !IsUnknown(last, out var declaration, out var held))
                 return;
 
             // What is not known inside it has been reported, and is likely why.

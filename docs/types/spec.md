@@ -179,15 +179,6 @@ Exceptions, which strict mode doesn't report on purpose:
 
 Status: gap. The gaps in P1, N8 and C4 get past strict mode, and so do these:
 
-- An inferred `(or ...)` that may be `nil` isn't reported if another member only may fit, such as a `Number` where an
-  `Integer` is wanted:
-
-  ```lisp missed
-  (defn number [(n :type Integer)] :returns Integer 1)
-  (defn f [(xs :type (List Number))] :returns Integer (number (reduce + xs)))
-  (f (list))
-  ```
-
 - A declared `(or ...)` is asked about when it's a parameter or a field, but not when it's an item that `first` gives:
 
   ```lisp missed
@@ -366,7 +357,11 @@ What the table shows:
 - **A lookup adds `nil`** unless the key is known to be there, or a default is given.
 - **Arithmetic** keeps the type if every argument is an `Integer`, a `Decimal` or a `Double`, and all are the same. It's a
   `Number` otherwise, as is every division.
-- **A call** gives what `:returns` says, or else what the body gives.
+- **A call** gives what `:returns` says, or else what the body gives. A call of a protocol's function gives the
+  `:returns` that the protocol declares. A static .NET method that returns `void` gives `nil`.
+- **A local of `let` that `set!` writes to** holds what it starts as or any value written to it. It is unknown if it
+  starts as `nil`, or if one of those values is unknown.
+- **`dosync-async`** gives a task, and **`reify`** a value of the one interface or class that it's written with.
 
 Status: holds, apart from F6. Tests: `TypeSpecTests`, `TypeInferenceTests`, `EverydayInferenceTests`.
 
@@ -509,7 +504,7 @@ Status: gap. Known ways it goes wrong:
 
 **N8. A name that `set!` changes isn't narrowed.** Status: gap, as the code does more than this. It goes by spelling
 across the whole file, and it stops judging the name as well as narrowing it. One `set!` of any `x` hides mistakes with
-every other `x`:
+every other `x`. Only a local of `let` that doesn't start as `nil` is still judged:
 
 ```lisp missed
 (defn text [(s :type String)] :returns Integer 1)
