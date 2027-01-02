@@ -153,15 +153,20 @@ internal static partial class DotNet
         return nullable ? TypeSubstitution.Union(result, TypeExpr.Nil) : result;
     }
 
-    // An array, or what .NET gives only as a sequence, of values that Lispish has a type for.
+    // An array, or a sequence or collection of .NET's, of values that Lispish has a type for.
     private static TypeExpr? ItemsType(Type type)
     {
         var (kind, item) = type.IsSZArray ? ("Array", type.GetElementType()!)
-            : type.IsGenericType && type.GetGenericTypeDefinition() == typeof(IEnumerable<>)
-                ? ("Seq", type.GetGenericArguments()[0])
+            : IsGenericCollection(type) ? ("Seq", type.GetGenericArguments()[0])
                 : (null, null);
         return item is not null && ScalarName(item) is { } name ? new NamedType(kind!, new NamedType(name)) : null;
     }
+
+    // IEnumerable<T> itself, or a type of System.Collections.Generic with one type argument, which is its item's.
+    private static bool IsGenericCollection(Type type) =>
+        type.IsGenericType && type.GetGenericArguments() is [var item]
+        && type.Namespace == typeof(List<>).Namespace
+        && typeof(IEnumerable<>).MakeGenericType(item).IsAssignableFrom(type);
 
     /// <summary>
     /// The signature that the attributes of the public members of a name declare for a call of a number of arguments, or

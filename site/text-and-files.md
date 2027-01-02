@@ -119,4 +119,6 @@ An array has a fixed size, so `conj` can't add to one. `=` can't compare an arra
 ;=> true
 ```
 
-Other collections, such as a .NET `List<T>`, have no known type. Say what one holds with [`expect`](checking-values.md).
+Lispish also knows what's in a `List<T>` or `HashSet<T>` of strings or numbers that a .NET method returns. A generic
+method, such as `System.Linq.Enumerable:ToList`, is different. Say what its result holds with
+[`expect`](checking-values.md).
