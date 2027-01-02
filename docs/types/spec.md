@@ -331,7 +331,8 @@ empty collection fits, which is reported as a No is (M4, P2-a).
   a map, a shape or a tuple, such as a `(Vector (Atom Integer))`.
 - A container is claimed once a call is known to be accepted, so a call refused for an argument, a keyword argument or a
   parameter rule claims none. A refused call of a held function claims none either. One container given two types by one
-  call is refused before it keeps either. Tests: `KeptContainerClaimTests`, `HeldFunctionTests`.
+  call is refused before it keeps either. The same goes for what `expect`, `def`, `set!` or a result is given. Tests:
+  `KeptContainerClaimTests`, `HeldFunctionTests`, `HeldValueGapTests`.
 - A lazy sequence of containers claims them as it makes them, wherever it is in the declared type. One inside a value
   that a choice of two sequence types takes is neither checked nor claimed. Status: gap.
 
