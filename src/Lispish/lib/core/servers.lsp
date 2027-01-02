@@ -194,7 +194,7 @@
                 "Move :returns and its type in front of :when.")
           (%server-guarded? clause)
           (do (cond (< (count (%server-tail clause)) 3) (fail (str "a " kind " clause with :when needs a test and a body")
-                                                           (str "Write (" kind " pattern state :when test body...)."))
+                                                              (str "Write (" kind " pattern state :when test body...)."))
                     (awaits? (second (%server-tail clause)))
                     (fail (str "a " kind " clause's guard cannot await. Await in the body instead")
                           "Move the await into the body."))
@@ -239,18 +239,18 @@
        (defn-async ~name [& ~args]
          (%server-enter ~server)
          (let [~handler (fn-async [~kind ~message ~state]
-                        (cond (equals ~kind :call) (match ~message ~@(arms "call") ~@(otherwise "call"))
-                              (equals ~kind :tell)
-                              ~(%server-unanswered name "tell" `(match ~message ~@(arms "tell") ~@(otherwise "tell")))
-                              :else ~(%server-unanswered name "info" `(match ~message ~@(arms "info") ~@(otherwise "info")))))
-             ~state (await (apply (fn-async ~(second init) ~@(rest (rest init))) ~args))]
-         ~@(if (nil? terminate) '() '((trap-exit true)))
-         (await (%server-loop ~handler
-                              ~(if (nil? terminate)
-                                   nil
-                                   `(fn-async [~(second (%assume List terminate)) ~(nth 2 (%assume List terminate))]
-                                      ~@(rest (rest (rest (%assume List terminate))))))
-                              ~state))))
+                          (cond (equals ~kind :call) (match ~message ~@(arms "call") ~@(otherwise "call"))
+                                (equals ~kind :tell)
+                                ~(%server-unanswered name "tell" `(match ~message ~@(arms "tell") ~@(otherwise "tell")))
+                                :else ~(%server-unanswered name "info" `(match ~message ~@(arms "info") ~@(otherwise "info")))))
+               ~state (await (apply (fn-async ~(second init) ~@(rest (rest init))) ~args))]
+           ~@(if (nil? terminate) '() '((trap-exit true)))
+           (await (%server-loop ~handler
+                                ~(if (nil? terminate)
+                                     nil
+                                     `(fn-async [~(second (%assume List terminate)) ~(nth 2 (%assume List terminate))]
+                                        ~@(rest (rest (rest (%assume List terminate))))))
+                                ~state))))
        (%server-mark ~name ~server)
        ; A type that cannot be read is reported where the server is defined, and not at the first reply.
        ~@(map (fn [type] `(matches? ~type nil)) types)

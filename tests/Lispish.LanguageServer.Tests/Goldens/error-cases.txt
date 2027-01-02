@@ -1593,6 +1593,17 @@ both 1:10-1:13 error wrong-type: this is a String | Pass a value of type Number 
 both 1:9-1:10 error wrong-type: this is an Integer | Pass a value of type Chan in its place.
 == tests/Lispish.Tests/ErrorCases/percent-leak6.lsp
 both 1:2-1:13 warning undefined-symbol: 'merge-chans' is not defined
+== tests/Lispish.Tests/ErrorCases/pid-of-another-server.lsp
+strict 3:7-3:12 hint strict: total returns (Pid counter), as worked out | Write it, so that it is checked and stays so.
+both 4:8-4:22 error wrong-type: this is (Pid logger) | Give c a value that fits, or change the declared type.
+== tests/Lispish.Tests/ErrorCases/pid-type-not-a-name.lsp
+both 1:23-1:30 warning bad-form: this is not a type | Write the name of a server that defserver defines, as in (Pid counter).
+== tests/Lispish.Tests/ErrorCases/pid-type-not-a-server.lsp
+strict 2:7-2:12 error strict: what total returns is unknown | Write :returns and a type after its parameters.
+both 2:28-2:35 error unknown-type: this is not a server | Write the name of a server that defserver defines, as in (Pid counter).
+== tests/Lispish.Tests/ErrorCases/pid-type-unknown-server.lsp
+strict 1:7-1:12 hint strict: total returns Pid, as worked out | Write it, so that it is checked and stays so.
+both 1:28-1:35 error unknown-type: no server has this name | Write the name of a server that defserver defines, as in (Pid counter).
 == tests/Lispish.Tests/ErrorCases/predicate-not-boolean-every.lsp
 both 1:9-1:17 error wrong-type: this gives Integer | To ask whether there is a value, use some?.
 == tests/Lispish.Tests/ErrorCases/predicate-not-boolean-remove.lsp
@@ -1775,10 +1786,22 @@ both 2:3-2:14 warning bad-form: a call clause is (call pattern state body...) | 
 strict 3:13-3:16 hint strict: go- returns nil, as worked out | Write it, so that it is checked and stays so.
 == tests/Lispish.Tests/ErrorCases/server-not-registered.lsp
 strict 1:13-1:16 hint strict: ask returns nil, as worked out | Write it, so that it is checked and stays so.
+== tests/Lispish.Tests/ErrorCases/server-returns-after-when.lsp
+both 3:3-3:59 warning bad-form: write :returns before :when: (call pattern state :returns type :when test body...) | Move :returns and its type in front of :when.
+== tests/Lispish.Tests/ErrorCases/server-returns-before-state.lsp
+both 3:3-3:45 warning bad-form: write :returns after the state name: (call pattern state :returns type body...) | Move :returns and its type so that they follow the name of the state.
+== tests/Lispish.Tests/ErrorCases/server-returns-no-body.lsp
+both 3:3-3:33 warning bad-form: a call clause with :returns needs a type and a body | Write (call pattern state :returns type body...).
+== tests/Lispish.Tests/ErrorCases/server-returns-on-tell.lsp
+both 1:45-1:53 warning bad-form: only a call clause replies, so a tell clause takes no :returns | Take out :returns and its type.
+== tests/Lispish.Tests/ErrorCases/server-returns-when-no-body.lsp
+both 3:3-3:47 warning bad-form: a call clause with :when needs a test and a body | Write (call pattern state :returns type :when test body...).
 == tests/Lispish.Tests/ErrorCases/server-tell-replies.lsp
 both 1:38-1:51 warning bad-form: a tell clause has no caller to reply to | Give (noreply state), or (stop-server reason state).
 == tests/Lispish.Tests/ErrorCases/server-unknown-msg.lsp
 strict 3:13-3:16 hint strict: go- returns nil, as worked out | Write it, so that it is checked and stays so.
+== tests/Lispish.Tests/ErrorCases/server-used-as-type.lsp
+strict 2:7-2:12 error strict: what total returns is unknown | Write :returns and a type after its parameters.
 == tests/Lispish.Tests/ErrorCases/set-parameter-wrong-type.lsp
 strict 1:7-1:12 error strict: what clear returns is unknown | Write :returns and a type after its parameters.
 both 2:15-2:18 error wrong-type: this is nil | To let count be nil, declare it as (or Integer nil).
@@ -2137,7 +2160,7 @@ both 1:14-1:27 warning bad-form: this has no :type | Write it as (name :type Str
 strict 1:7-1:12 error strict: what greet returns is unknown | Write :returns and a type after its parameters.
 both 1:26-1:39 error unknown-type: no type has this name | Write a built-in type such as String or Integer, the name of a record, or a .NET type in full.
 == tests/Lispish.Tests/ErrorCases/types-unknown-operator.lsp
-both 1:27-1:29 warning bad-form: this is not a type operator | A type in brackets starts with one of or, and, one-of, suggest, where, Integer, Number, String, List, Vector and 19 more.
+both 1:27-1:29 warning bad-form: this is not a type operator | A type in brackets starts with one of or, and, one-of, suggest, where, Integer, Number, String, List, Vector and 20 more.
 == tests/Lispish.Tests/ErrorCases/types-unknown-type.lsp
 strict 1:7-1:12 error strict: what greet returns is unknown | Write :returns and a type after its parameters.
 both 1:26-1:31 error unknown-type: no type has this name | Did you mean String?
