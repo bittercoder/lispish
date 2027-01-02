@@ -471,8 +471,8 @@
 ; A channel for a .NET object that is a ChannelReader or an IAsyncEnumerable, else nil.
 (defn %frun-clr-channel [x]
   (let [names (%frun-clr-type-names (.GetType x))]
-    (cond (any? (fn [n] (.StartsWith n "ChannelReader")) names) (from-reader x)
-          (any? (fn [n] (.StartsWith n "IAsyncEnumerable")) names) (from-async-seq x)
+    (cond (any? (fn [n] (.StartsWith n "ChannelReader")) names) (from-reader (expect Object x))
+          (any? (fn [n] (.StartsWith n "IAsyncEnumerable")) names) (from-async-seq (expect Object x))
           :else nil)))
 
 (defn %frun-chan-pull [fl src] :returns Any

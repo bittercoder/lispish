@@ -211,13 +211,13 @@ internal sealed partial class Inference
     {
         Inferred? joined = null;
         var lookups = true;
-        var each = new System.Collections.Generic.List<TypeExpr>();
+        var each = new System.Collections.Generic.List<Inferred>();
         foreach (var branch in branches)
         {
             // A branch that is not written gives nil.
             if ((branch is null ? new(TypeExpr.Nil) : TypeOf(branch)) is not { } found) return null;
             lookups &= found.Lookup || !HoldsNil(found.Type);
-            each.Add(found.Type);
+            each.Add(found);
             joined = joined is null
                 ? found
                 : new(Unify.Join(joined.Type, found.Type)) { OwnChoices = HasOwnUnion(joined) || HasOwnUnion(found) };
@@ -228,9 +228,13 @@ internal sealed partial class Inference
         return lookups ? LookedUpNil(joined) : joined;
     }
 
-    // A union that no one branch had is made by the program's own branches.
-    private static Inferred FromBranches(Inferred joined, IEnumerable<TypeExpr> branches) =>
-        joined.Type is UnionType && !branches.Contains(joined.Type)
+    // A union that no one branch had is made by the program's own branches, unless a branch brought one that a library
+    // gave. A Map and a (Map Any Any) are not two kinds of value.
+    private static Inferred FromBranches(Inferred joined, IReadOnlyList<Inferred> branches) =>
+        joined.Type is UnionType union
+        && union.Choices.OfType<NamedType>().GroupBy(c => c.Name).All(same => same.Count() == 1)
+        && !branches.Any(b => b.Type.Equals(joined.Type))
+        && !branches.Any(b => b is { Type: UnionType, OwnChoices: false })
             ? joined with { OwnChoices = true, Branched = true }
             : joined;
 
@@ -318,7 +322,7 @@ internal sealed partial class Inference
                     if (result is null || TypeOf(other) is not { } next) return (result = null) is null;
                     // One that is always nil adds nothing.
                     result = new(result.Type.Equals(TypeExpr.Nil) ? next.Type : Unify.Join(NotNil(result.Type), next.Type));
-                    result = FromBranches(result, [next.Type]);
+                    result = FromBranches(result, [next]);
                     if (next.Lookup) result = LookedUpNil(result);
                 }
 

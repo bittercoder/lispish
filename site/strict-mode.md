@@ -72,6 +72,11 @@ functions:
   (* n 2))   ; error: the type of n is unknown until it runs
 ```
 
+The same applies to the items that `apply`, `map`, `mapcat`, `filter` or `remove` give a typed function. So
+`(map double xs)` is reported where `xs` is declared `List`, and fixed by declaring it `(List Integer)`.
+
+A parameter of type `Object` takes anything but `nil`, so it can't be given a value of unknown type either.
+
 To fix it, declare the parameter, as in `(n :type Integer)`. For a value from outside your program, check it with
 [`expect`](checking-values.md), or test it with `matches?` before the call. This rule doesn't apply to .NET calls.
 
@@ -154,8 +159,9 @@ Strict mode also asks a `match` to handle every case, and reports values that ma
 Strict mode doesn't check that every value will fit. It doesn't report the following mistakes, which can still cause an
 error or a wrong value when the program runs:
 
-- A value that may be of another type, when you didn't declare the `(or ...)`. One example is `(if ready 1 "a")`,
-  passed where a string is taken.
+- A value of a broader type that Lispish worked out, such as `(+ x 1.5)` passed where an `Integer` is taken. Only a
+  [type that you declared](strict-mode-values.md#a-broader-type) is reported.
+- A wrong argument to a function that arrives as a parameter, such as `(f "a")` where `f` is declared `Function`.
 - A misspelled key of a map shape, such as `(:nam o)`.
 - Using `set!` to give a property a value of the wrong type, in some places. Lispish reports it when the object was made
   with `new`, is the first parameter of a method, or is a parameter declared with a class, as in `(box :type Box)`. The

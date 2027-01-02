@@ -61,7 +61,8 @@ be a `String` or an `Integer`. In the first branch it's known to be a `String`, 
 ;=> 3
 ```
 
-Narrowing works in `if`, `when` and `cond`. It also works after a [`:when` guard](pattern-matching.md#guards-and-alternatives) in `match`
+Narrowing works in `if`, `when` and `cond`, and in the results of `case`. It also lasts after a `cond` clause that
+throws, and after a call to a function declared `:returns Nothing`. It also works after a [`:when` guard](pattern-matching.md#guards-and-alternatives) in `match`
 and `receive`, in the result of that clause only. The tests can be `nil?`, `some?`, `matches?`, `=` with a constant, a type test such as `string?`, or the test for a union case. You can combine them with `not`, `and` and `or`.
 [Types that are worked out](type-variables.md#types-that-are-worked-out) has more.
 

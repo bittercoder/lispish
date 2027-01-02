@@ -5,5 +5,5 @@
   "Makes a channel, optionally with a buffer of n, whose values are written to the ChannelWriter<T>. The writer is completed when the channel is closed."
   [writer & options]
   (let [ch (apply chan options)]
-    (to-writer ch writer)
+    (to-writer ch (expect Object writer))
     ch))

@@ -12,14 +12,14 @@
     (catch System.FormatException e (%format-failed control (count args) e))))
 
 ; A destination of nil or true in place of the control string, as in (format nil "~a" x), is cl-format: the text, or
-; written to the console with nil given back.
+; written to the console with nil given back. What args holds is for cl-format to check, so it is called as any function.
 (defn format
   "Formats with .NET String.Format, as (format \"{0} owes {1:N2}\" name total), in the invariant culture unless a culture comes first. A destination of nil or true in place of the control string is cl-format: the text, or written to the console."
   [control & args] :returns (or String nil)
   (if (or (equals control nil) (equals control true))
       (if (some? control)
-          (do (apply cl-format control args) nil)
-          (apply cl-format control args))
+          (do (apply (expect Function cl-format) control args) nil)
+          (apply (expect Function cl-format) control args))
       (if (%format-provider? control)
           (%format-with control (first args) (rest args))
           (%format-with System.Globalization.CultureInfo:InvariantCulture control args))))
