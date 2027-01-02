@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 namespace Lispish;
 
@@ -18,7 +19,10 @@ internal static partial class Sizes
     internal static SExprBase Apply(SExprBase value, TypeExpr type)
     {
         if (value is IntValue or ByteValue) return Declared(value, type);
-        if (value is not (List or VectorValue or SetValue or MapValue or RecordValue)) return value;
+        if (value is not (List or ConsSequence or VectorValue or VectorTail or SetValue or MapValue or RecordValue))
+            return value;
+        // The empty ones are shared and never die, so listing one would keep its type alive with it.
+        if (value is List { IsEmpty: true } or SetValue { Count: 0 } or MapValue { Count: 0 }) return value;
         if (Seen.TryGetValue(value, out var known) && (ReferenceEquals(known.Type, type) || known.Type.Equals(type))) return known.Result;
         // Further down than the stack goes, values are left as they are.
         if (!RuntimeHelpers.TryEnsureSufficientExecutionStack()) return value;
@@ -62,6 +66,53 @@ internal static partial class Sizes
         return false;
     }
 
+    // The arrays of vectors whose items all have their sizes, so that what is left of one is not walked again.
+    private static readonly ConditionalWeakTable<SExprBase[], TypeExpr> SizedArrays = new();
+
+    // A list or sequence is walked only as far as a cell that has been walked, so that going down one with rest is not
+    // quadratic.
+    private static SExprBase Cells(SExprBase sequence, TypeExpr type, TypeExpr item)
+    {
+        var cells = new System.Collections.Generic.Stack<SExprBase>();
+        var end = sequence;
+        Walked? known = null;
+        while (end is ConsSequence or List { IsEmpty: false }
+               && !(Seen.TryGetValue(end, out known) && known.Type.Equals(type)))
+        {
+            cells.Push(end);
+            known = null;
+            end = end is List list ? list.Rest : (SExprBase)((ConsSequence)end).Tail;
+        }
+
+        var tail = known?.Result ?? (end is VectorValue or VectorTail ? Apply(end, type) : end);
+        var changed = !ReferenceEquals(tail, end);
+        while (cells.TryPop(out var cell))
+        {
+            var head = cell is List list ? list.First : ((ConsSequence)cell).Head;
+            var sized = Apply(head, item);
+            changed |= !ReferenceEquals(sized, head);
+            var result = !changed ? cell
+                : tail is List rest ? List.Cons(sized, rest, cell.Position)
+                : new ConsSequence(sized, (ISequence)tail) { Position = cell.Position };
+            Seen.AddOrUpdate(cell, new(type, result));
+            if (changed) Seen.AddOrUpdate(result, new(type, result));
+            tail = result;
+        }
+
+        return tail;
+    }
+
+    // The items of a vector from a place on, or null where none changes.
+    private static SExprBase[]? Items(ImmutableArray<SExprBase> items, int start, TypeExpr item)
+    {
+        var array = ImmutableCollectionsMarshal.AsArray(items)!;
+        if (SizedArrays.TryGetValue(array, out var sizedFor) && sizedFor.Equals(item)) return null;
+        SExprBase[]? copy = null;
+        for (var i = start; i < array.Length; i++) Put(ref copy, array, i, Apply(array[i], item));
+        if (start == 0) SizedArrays.AddOrUpdate(copy ?? array, item);
+        return copy;
+    }
+
     private static SExprBase Within(SExprBase value, TypeExpr type)
     {
         switch (value, type)
@@ -85,16 +136,21 @@ internal static partial class Sizes
                 return items is null ? value : new VectorValue([.. items]) { Position = value.Position };
             }
             case (VectorValue vector, NamedType { Arguments: [var item] }):
-            {
-                SExprBase[]? items = null;
-                for (var i = 0; i < vector.Items.Length; i++) Put(ref items, vector.Items, i, Apply(vector.Items[i], item));
-                return items is null ? value : new VectorValue([.. items]) { Position = value.Position };
-            }
-            case (List list, NamedType { Arguments: [var item] }):
+                return Items(vector.Items, 0, item) is { } sizedItems
+                    ? new VectorValue(ImmutableCollectionsMarshal.AsImmutableArray(sizedItems)) { Position = value.Position }
+                    : value;
+            case (VectorTail rest, NamedType { Arguments: [var item] }):
+                return Items(rest.Items, rest.Start, item) is { } sizedRest
+                    ? new VectorTail(ImmutableCollectionsMarshal.AsImmutableArray(sizedRest), rest.Start) { Position = value.Position }
+                    : value;
+            case (List or ConsSequence, NamedType { Arguments: [var item] }):
+                return Cells(value, type, item);
+            case (List list, TupleType tuple):
             {
                 var given = list.ToArray();
                 SExprBase[]? items = null;
-                for (var i = 0; i < given.Length; i++) Put(ref items, given, i, Apply(given[i], item));
+                for (var i = 0; i < given.Length && i < tuple.Items.Count; i++)
+                    Put(ref items, given, i, Apply(given[i], tuple.Items[i]));
                 return items is null ? value : new List(items) { Position = value.Position };
             }
             case (SetValue set, NamedType { Arguments: [var item] }):
@@ -153,7 +209,8 @@ internal static partial class Sizes
         // Indexed, as an enumerator would be allocated at every call.
         for (var i = 0; i < union.Choices.Count; i++)
         {
-            if (!Admit.Accepts(value, union.Choices[i], static (_, _) => true)) continue;
+            // With no tests, as Admit marks what it takes to have passed the ones it is given.
+            if (!Admit.Accepts(value, union.Choices[i])) continue;
             if (only is not null) return null;
             only = union.Choices[i];
         }

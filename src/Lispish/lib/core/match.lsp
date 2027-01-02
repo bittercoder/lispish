@@ -30,7 +30,7 @@
               `(or (instance? (typeof ~type) ~value) (matches? ~type ~value)))
          (let [~held ~(if own?
                           ; A sized integer type gives what it binds that size, as expect does.
-                          (if (or (equals (str type) "Byte") (equals (str type) "Int16") (equals (str type) "Int32") (equals (str type) "Int64")) `(expect ~type ~value) value)
+                          (if (%sized-type? type) `(expect ~type ~value) value)
                           `(if (instance? (typeof ~type) ~value) (as ~type ~value) (expect ~type ~value)))]
            ~(%match-test-properties pattern held bound k fail))
          ~fail)))

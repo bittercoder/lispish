@@ -69,13 +69,13 @@ internal static partial class Sizes
 
     internal static IntSize Named(string name) => name switch
     {
-        "SByte" or "System.SByte" => IntSize.SByte,
-        "Byte" or "System.Byte" => IntSize.Byte,
-        "Int16" or "System.Int16" => IntSize.Int16,
-        "UInt16" or "System.UInt16" => IntSize.UInt16,
-        "Int32" or "System.Int32" => IntSize.Int32,
-        "UInt32" or "System.UInt32" => IntSize.UInt32,
-        "Int64" or "System.Int64" => IntSize.Int64,
+        "SByte" or "System.SByte" or "sbyte" => IntSize.SByte,
+        "Byte" or "System.Byte" or "byte" => IntSize.Byte,
+        "Int16" or "System.Int16" or "short" => IntSize.Int16,
+        "UInt16" or "System.UInt16" or "ushort" => IntSize.UInt16,
+        "Int32" or "System.Int32" or "int" => IntSize.Int32,
+        "UInt32" or "System.UInt32" or "uint" => IntSize.UInt32,
+        "Int64" or "System.Int64" or "long" => IntSize.Int64,
         _ => IntSize.None
     };
 

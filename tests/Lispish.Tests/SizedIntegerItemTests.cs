@@ -16,6 +16,11 @@ public class SizedIntegerItemTests
     [InlineData("(def (xs :type (List (or Int32 Integer))) (list 1)) (type-of (first xs))", "Integer")]
     [InlineData("(defn f [(xs :type (LazySeq Int32))] (type-of (first xs))) (f (map inc [1]))", "Int32")]
     [InlineData("(def (a :type (Atom Int32)) (atom 5)) (type-of (deref a))", "Int32")]
+    [InlineData("(deftype Count Int32) (match 5 (Count i) (type-of i))", "Int32")]
+    [InlineData("(defn f [(xs :type (Seq Int32))] (type-of (first xs))) (f (rest [1 2]))", "Int32")]
+    [InlineData("(defn f [(xs :type (Seq Int32))] (type-of (first xs))) (f (cons 1 [2]))", "Int32")]
+    [InlineData("(def (t :type (Tuple Int32 String)) (list 1 \"a\")) (type-of (first t))", "Int32")]
+    [InlineData("(defn f [(x :type short :filter :exact)] (type-of x)) (def (n :type short) 1) (f n)", "Int16")]
     [InlineData("(match 5 (Int32 i) (type-of i))", "Int32")]
     public void WhatATypeHoldsGetsItsSize(string program, string expected) => Assert.Equal(expected, Run(program));
 
@@ -36,6 +41,19 @@ public class SizedIntegerItemTests
     [Fact]
     public void WhatConjAddsGetsASizeAtTheNextPass() => Assert.Equal("(Integer Int32)", Run(
         "(defn f [(xs :type (Vector Int32))] xs) (def a (conj (f [1]) 2)) (list (type-of (nth a 1)) (type-of (nth (f a) 1)))"));
+
+    [Fact]
+    public void WhatIsLeftOfASizedListIsNotCopiedAgain()
+    {
+        var evaluator = new Evaluator();
+        evaluator.EvalAll("(defn f [(xs :type (List Int32))] xs) (def a (f (list 1 2 3)))");
+        Assert.Same(evaluator.EvalAll("(rest a)"), evaluator.EvalAll("(f (rest a))"));
+    }
+
+    [Fact]
+    public void AUnionThatWasNotAskedIsStillAsked() => Assert.Throws<EvalException>(() => Run(
+        "(defunion shape (circle r)) (defn f [(x :type (or (Vector Int32) (Vector shape)))] x) "
+        + "(defn g [(x :type (Vector shape))] x) (def v [1 2]) (f v) (g v)"));
 
     [Fact]
     public void AskingGivesNoSize() => Assert.Equal("(true Integer)", Run(

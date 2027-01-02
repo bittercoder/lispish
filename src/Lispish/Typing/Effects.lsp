@@ -16,7 +16,7 @@
   cons first rest last second nth count empty? car cdr caar cadr cdar cddr caaar caadr cadar caddr cdaar cdadr cddar cdddr
   cadddr cddddr append concat reverse distinct flatten take drop ordered? immutable? pair pair? pair-first pair-second
   ; what the language's own macros are written with
-  %count-of %walkable %matches cached-seq NoMatchingClause
+  %count-of %walkable %matches %sized-type? cached-seq NoMatchingClause
   ; values
   type-of instance? satisfies? atom? tref? agent? chan? pid? ref?
   ; special forms
