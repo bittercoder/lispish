@@ -93,14 +93,6 @@ public sealed partial class Evaluator
         _ => []
     };
 
-    // (%pattern-exact name) is .NET's name for a numeric type that Lispish names, so that a pattern of it converts
-    // nothing, and nil for any other name.
-    private void DefinePatternExact() => DefineBuiltin("%pattern-exact", args =>
-        args is [Symbol { Name: "Byte" or "Int16" or "Int32" or "Int64" or "BigInteger" or "Single" or "Double" or "Decimal" } head]
-        && TypedByLispishOnly(head) is NamedType { Name: var name } && BuiltInType.All[name].Carrier is { } carrier
-            ? new Symbol(carrier.FullName!)
-            : NilValue.Instance);
-
     // A case or a record whose constructor is in scope without its test, so that a pattern reads its name as a type's.
     private (string Kind, string HowToSee)? HiddenCase(string name, Environment scope)
     {

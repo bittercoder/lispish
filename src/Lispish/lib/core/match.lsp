@@ -18,18 +18,19 @@
                ~fail))
         :else (%match-test-type pattern v bound k fail)))
 
-; A type that .NET has, or a number that Lispish names, is asked of .NET, which converts the value to it. One that only
-; Lispish has is asked of as matches? does, which leaves the value as it is.
+; A type pattern takes what fits its type. For a type that .NET has, what it binds is what a parameter of that type
+; gets. instance? is asked first, as typeof says what is wrong with a name that is no type.
 (defn %match-test-type [pattern v bound k fail] :returns Any
   (let [held (gensym "held")
         value `(union-value ~v)
-        exact (%pattern-exact (first (%assume (or Seq nil) pattern)))
-        type (if (nil? exact) (first (%assume (or Seq nil) pattern)) exact)
-        own? (and (nil? exact) (some? (%pattern-types (first (%assume (or Seq nil) pattern)))))]
+        type (first (%assume (or Seq nil) pattern))
+        own? (some? (%pattern-types type))]
     `(if ~(if own?
               `(matches? ~type ~value)
-              `(instance? (typeof ~type) ~value))
-         (let [~held ~(if own? value `(as ~type ~value))]
+              `(or (instance? (typeof ~type) ~value) (matches? ~type ~value)))
+         (let [~held ~(if own?
+                        value
+                        `(if (instance? (typeof ~type) ~value) (as ~type ~value) (expect ~type ~value)))]
            ~(%match-test-properties pattern held bound k fail))
          ~fail)))
 

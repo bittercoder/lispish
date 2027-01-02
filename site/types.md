@@ -153,6 +153,31 @@ call `double`:
 `Single`. When you call a .NET method, .NET still converts an
 integer for you.
 
+A .NET type in a signature works the same way. It accepts a value of that type, or of a type that derives from it or
+implements it. .NET may be able to convert another value to it, but the signature doesn't:
+
+```lisp
+(defn year [(when :type System.DateTimeOffset)]
+  when.Year)
+
+(year System.DateTime.Now)
+;error> when must be System.DateTimeOffset
+```
+
+Convert the value yourself, as in `(cast System.DateTimeOffset value)`. A few values are written differently in Lispish,
+so these also fit:
+
+| Declared type | Also accepts |
+|---|---|
+| A sized integer, such as `System.Int32` | A whole number in its range |
+| An enum | A keyword that names a member, such as `:monday` for `System.DayOfWeek` |
+| A delegate, such as `System.Func<Int32,Int32>` | A function it can call |
+| A read-only collection interface, such as `IReadOnlyList<Int32>` | A collection whose items fit |
+
+An array type such as `System.Int32[]` accepts only an array, so a vector doesn't fit it.
+
+A [type pattern](pattern-matching.md) in `match` takes the same values. `(Int32 n)` takes `5`.
+
 `nil` is .NET's `null`. A parameter of type `String` doesn't accept it. Write `(or String nil)` to allow it. This is
 like `string?` in C#, except that Lispish also checks it as the program runs.
 

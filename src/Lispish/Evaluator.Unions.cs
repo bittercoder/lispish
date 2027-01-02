@@ -45,7 +45,8 @@ public sealed partial class Evaluator
         {
             if (DotNet.IsUnion(held.GetType()))
                 missing = DotNet.UnionCases(held.GetType())
-                    .Where(c => !covering.Any(t => t.IsAssignableFrom(c)) && !protocols.Any(p => SatisfiedBy(p, c)))
+                    .Where(c => !covering.Any(t => t.IsAssignableFrom(c) || DotNet.HoldsEveryWhole(t, c))
+                        && !protocols.Any(p => SatisfiedBy(p, c)))
                     .Select(c => c.Name);
             else if (DotNet.ClosedRoot(held.GetType()) is { } root)
                 missing = DotNet.ClosedMissing(root, covering);

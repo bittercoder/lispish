@@ -20,6 +20,15 @@ internal static partial class DotNet
     private static bool TryConvertToDelegate(SExprBase function, Type target, out Converted converted)
     {
         converted = default;
+        if (!CanBeDelegate(function, target, out var cost)) return false;
+        converted = new(DelegateFor(function, target), cost);
+        return true;
+    }
+
+    // Apart from making one, which takes an evaluator that checking before running does not have.
+    private static bool CanBeDelegate(SExprBase function, Type target, out int cost)
+    {
+        cost = 0;
         if (Signature(target) is not { } signature) return false;
 
         var parameters = signature.GetParameters();
@@ -53,8 +62,7 @@ internal static partial class DotNet
 
         // A built-in may take any number of arguments, so the delegate with the fewest parameters is preferred.
         // A lookup is also a value, so where a parameter takes it as it is, that one is chosen.
-        var cost = (lookup ? ObjectCost : 0) + 5 + parameters.Length + preference;
-        converted = new(DelegateFor(function, target), cost);
+        cost = (lookup ? ObjectCost : 0) + 5 + parameters.Length + preference;
         return true;
     }
 

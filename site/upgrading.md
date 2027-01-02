@@ -63,6 +63,12 @@ A [queue](transaction-queues.md) from `lispish.stm` isn't a record in 0.10.0. Co
 `Double`, `Single` and `Decimal` accept only a value of that type. A call that passes `3` where a `Double` is declared is
 an error. Write `3.0`, or `(double n)` for a number you already have. For a `Decimal`, write `3M` or `(decimal n)`. `lispish check` finds most of these calls.
 
+A [.NET type in a signature](types.md#types-and-net) no longer accepts what .NET would convert to it. Convert the value
+yourself, as in `(cast System.DateTimeOffset value)`. An array type such as `System.Int32[]` no longer accepts a vector.
+
+A type pattern in `match` now takes every value that fits its type. `(Int32 n)` takes `5`, so put a narrower type before
+a wider one, as in `(Int32 n)` before `(Int64 n)`.
+
 ## From 0.8
 
 [Strict mode](strict-mode.md) is on by default in 0.9.0. `lispish check` and your editor now report what they can't

@@ -200,19 +200,12 @@ internal static partial class Admit
     {
         null => value is RecordValue record && record.Type.Name == name,
         { IsGenericTypeDefinition: true } open => value is DotNetObject { Value: { } held } && TypeRules.Is(held.GetType(), open),
-        // A character is no number, though .NET converts one to decimal and some other number types.
-        { } found when value is CharacterValue && IsNumber(Nullable.GetUnderlyingType(found) ?? found) => false,
-        { } found when TakesOnlyItsOwn(Nullable.GetUnderlyingType(found) ?? found) =>
-            DotNet.Natural(value)?.GetType() == (Nullable.GetUnderlyingType(found) ?? found),
-        { } found => DotNet.TryConvert(value, found, out _)
+        { } found => DotNet.IsOfType(value, found)
     };
 
-    // Whether a declared number type refuses every other number, whatever .NET would convert.
+    // Whether a declared number type is one that no other number is, so that there is a conversion to suggest.
     internal static bool TakesOnlyItsOwn(System.Type type) =>
         type == typeof(double) || type == typeof(float) || type == typeof(decimal);
-
-    private static bool IsNumber(System.Type type) => type != typeof(char) && type.GetInterfaces()
-        .Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(System.Numerics.INumberBase<>));
 
     private static bool AllOf(IEnumerable<SExprBase> items, NamedType type, Func<SExprBase, SExprBase, bool>? passes) =>
         type.Arguments is not [var item] || AllOfType(items, item, passes);
