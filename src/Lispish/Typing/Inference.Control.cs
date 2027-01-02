@@ -53,12 +53,10 @@ internal sealed partial class Inference
 
                 break;
             case "match" when parts.Length > 3:
-                var clauses = MatchClauses(form);
-                if (parts[1] is Symbol tested) NarrowMatch(tested, clauses);
-                NarrowGuarded(clauses);
+                NarrowClauses(parts[1] as Symbol, MatchClauses(form));
                 break;
             case "receive":
-                NarrowGuarded(MatchClauses(form, 1));
+                NarrowClauses(null, MatchClauses(form, 1));
                 break;
         }
     }
@@ -95,23 +93,27 @@ internal sealed partial class Inference
         Called(code, "throw") is not null || Called(code, "raise-error") is not null
         || Called(code, "do") is { Length: > 1 } body && Throws(body[^1]);
 
-    private void NarrowMatch(Symbol tested, List<MatchClause> clauses)
+    // The tested name is null where a clause is given no name, as in receive.
+    private void NarrowClauses(Symbol? tested, List<MatchClause> clauses)
     {
         for (var i = 0; i < clauses.Count; i++)
         {
             var clause = clauses[i];
-            var facts = clauses.Take(i).Select(Taken).OfType<Fact>().Select(f => (tested, f)).ToList();
-            if (RecordOf(clause.Pattern) is { } record) facts.Add((tested, new(Holds.Is, record)));
-            if (clause.Guard is not null) Say(facts, clause.Guard);
+            var facts = new System.Collections.Generic.List<(Symbol, Fact)>();
+            if (tested is not null)
+            {
+                facts.AddRange(clauses.Take(i).Select(Taken).OfType<Fact>().Select(f => (tested, f)));
+                if (RecordOf(clause.Pattern) is { } record) facts.Add((tested, new(Holds.Is, record)));
+            }
+
+            if (clause.Guard is not null)
+            {
+                Say(facts, clause.Guard);
+                facts.AddRange(Facts(clause.Guard, true));
+            }
+
             Say(facts, clause.Result);
         }
-    }
-
-    private void NarrowGuarded(List<MatchClause> clauses)
-    {
-        foreach (var clause in clauses)
-            if (clause.Guard is not null)
-                Say(Facts(clause.Guard, true), clause.Result);
     }
 
     private DeclaredType? RecordOf(SExprBase pattern) =>
