@@ -27,6 +27,8 @@ public class DotNetResultTypeTests
 
     [Theory]
     [InlineData("(str (float 6))", "\"6f\"")]
+    [InlineData("(str [(float ##NaN) (float ##Inf) (float ##-Inf)])", "\"[##NaN ##Inf ##-Inf]\"")]
+    [InlineData("(str (float ##Inf))", "\"##Inf\"")]
     [InlineData("(let [x (float 1.5)] (= (str [x]) (str \"[\" x \"]\")))", "true")]
     [InlineData("(%json {(float 6) (float 1.5)})", "\"{\\\"6\\\":1.5}\"")]
     public void A_Float_on_its_own_is_text_as_it_is_in_a_collection(string source, string expected) =>
