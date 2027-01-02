@@ -10,7 +10,7 @@ public sealed partial class Evaluator
     {
         var made = Eval(written, env);
         if (made is not ClosureValue closure || !TakesArguments(closure, 2))
-            throw Admission.Bad($"The filter of {parameter} has to be a function of a type and a way, got {Blame.ShownWithin(made, 60)}",
+            throw Admission.Bad($"The filter of {parameter} has to be written with fn or defn and take a type and a way, got {Blame.ShownWithin(made, 60)}",
                 written, "this is not a function of two arguments", "Write it as (fn [given way] ...).");
         RequirePureAt(closure, written, $"The filter of {parameter}", _ => true, "a filter cannot do this",
             "Take the call out. A filter decides from the type and the way alone.");
@@ -21,7 +21,7 @@ public sealed partial class Evaluator
     {
         var made = Eval(written, env);
         if (made is not ClosureValue closure || !TakesArguments(closure, 1))
-            throw Admission.Bad($"The converter of {parameter} has to be a function of one argument, got {Blame.ShownWithin(made, 60)}",
+            throw Admission.Bad($"The converter of {parameter} has to be written with fn or defn and take one argument, got {Blame.ShownWithin(made, 60)}",
                 written, "this is not a function of one argument", "Write it as (fn [given] ...).");
         // What a .NET method does is not known, and parsing with one is what a converter is mostly for.
         RequirePureAt(closure, written, $"The converter of {parameter}", effect => effect != Effect.Unknown,

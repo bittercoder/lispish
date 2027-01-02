@@ -443,7 +443,8 @@ public sealed partial class Evaluator
             (values[field], from[field]) = (args[i + 1], i + 1);
         }
 
-        return new RecordValue(type, CheckFields(type, values, i => from[i])) { Position = at };
+        // A field that is kept was let in when it was given, and may have been converted since.
+        return new RecordValue(type, CheckFields(type, values, i => from[i], i => from[i] == 0)) { Position = at };
     }
 
     // The .NET type of a field whose numbers are not whole, or null.
@@ -455,7 +456,8 @@ public sealed partial class Evaluator
     }
 
     // The arguments as the fields of a new record, once each has been checked against its declared type.
-    private ImmutableArray<SExprBase> CheckFields(RecordType type, IReadOnlyList<SExprBase> args, Func<int, int>? argumentOf = null)
+    private ImmutableArray<SExprBase> CheckFields(RecordType type, IReadOnlyList<SExprBase> args, Func<int, int>? argumentOf = null,
+        Func<int, bool>? isKept = null)
     {
         if (type.MembersFailed)
             throw new EvalException(
@@ -473,8 +475,11 @@ public sealed partial class Evaluator
             if (type.Types[i] is not { } declared) continue;
             var given = values[i];
             var fits = Fits(given, declared.Type, type.Scope!, default);
-            var accepted = declared.Admission?.Accepting(given);
-            var refusal = declared.Admission is { } admission ? Refusal(admission, declared.Name, given, declared.Type, fits, default) : null;
+            var isNew = isKept?.Invoke(i) != true;
+            var accepted = isNew ? declared.Admission?.Accepting(given) : null;
+            var refusal = isNew && declared.Admission is { } admission
+                ? Refusal(admission, declared.Name, given, declared.Type, fits, default)
+                : null;
             if (refusal is not null) fits = false;
             var tried = fits ? null
                 : accepted is not null ? new ImplicitConversion.Made(Accepted(declared.Name, accepted, given, default))
