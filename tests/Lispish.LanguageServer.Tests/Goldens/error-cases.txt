@@ -550,6 +550,7 @@ strict 4:7-4:8 hint strict: f returns Integer, as worked out | Write it, so that
 both 4:41-4:44 error wrong-type: this is not a value of type Integer for n | Write the value itself after :multiple-of.
 == tests/Lispish.Tests/ErrorCases/conversion-accepts-none.lsp
 strict 2:7-2:8 hint strict: f returns Integer, as worked out | Write it, so that it is checked and stays so.
+both 2:36-2:37 error wrong-type: there is no conversion from this type | Define it first with defconversion, or write (:type T :converter f).
 == tests/Lispish.Tests/ErrorCases/conversion-failed.lsp
 strict 3:7-3:8 hint strict: f returns Double, as worked out | Write it, so that it is checked and stays so.
 == tests/Lispish.Tests/ErrorCases/conversion-flag.lsp
@@ -893,6 +894,7 @@ both 1:27-1:35 warning bad-form: this is not a conversion | Write :accepts (:typ
 both 1:36-1:63 warning bad-form: this is not a conversion | Write :accepts (:type String :converter f), with your own type and function.
 == tests/Lispish.Tests/ErrorCases/filter-accepts-shape.lsp
 strict 1:7-1:8 hint strict: f returns Integer, as worked out | Write it, so that it is checked and stays so.
+both 1:36-1:42 error wrong-type: there is no conversion from this type | Define it first with defconversion, or write (:type T :converter f).
 == tests/Lispish.Tests/ErrorCases/filter-accepts-twice.lsp
 both 1:76-1:82 warning bad-form: this type is listed already | List each type once.
 == tests/Lispish.Tests/ErrorCases/filter-conversion-refused.lsp

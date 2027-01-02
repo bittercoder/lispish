@@ -1190,11 +1190,12 @@ internal sealed partial class Server
         int from, int to, Conversions conversions, JsonArray result)
     {
         var takers = signature.Parameters.Where(p => p.Kind == ParameterKind.Positional).ToList();
-        for (var i = 0; i < arguments.Count && i < takers.Count; i++)
+        for (var i = 0; i < arguments.Count; i++)
         {
             var argument = arguments[i];
-            if (argument.Kind != NodeKind.Atom && argument.Kind != NodeKind.String || argument.Start < from || argument.Start > to
-                || takers[i].Type is not { } type || ConvertedTo(takers[i], type, text[argument.Start..argument.End], conversions) is not { } arrives)
+            var taker = i < takers.Count ? takers[i] : i > 0 ? KeyedBy(arguments[i - 1]) : null;
+            if (taker is null || argument.Kind != NodeKind.Atom && argument.Kind != NodeKind.String || argument.Start < from || argument.Start > to
+                || taker.Type is not { } type || ConvertedTo(taker, type, text[argument.Start..argument.End], conversions) is not { } arrives)
                 continue;
             var (line, character) = index.PositionOf(argument.End);
             result.Add(new JsonObject
@@ -1206,6 +1207,9 @@ internal sealed partial class Server
                 ["paddingLeft"] = true
             });
         }
+
+        Parameter? KeyedBy(Node word) => signature.Parameters.FirstOrDefault(p => p.Kind == ParameterKind.Key
+            && text.AsSpan(word.Start, word.End - word.Start) is [':', .. var name] && name.SequenceEqual(p.Name.TrimEnd()));
     }
 
     private static string? ConvertedTo(Parameter parameter, TypeExpr type, string written, Conversions conversions)

@@ -42,6 +42,22 @@ internal sealed partial class Server
                 _writtenAt[_index.Offset(parameter.Position)] = written.Name;
         }
 
+        private void ReportMissingConversions()
+        {
+            if (!text.Contains(":accepts", StringComparison.Ordinal) || Server.FormsOf(lists) is not { } forms) return;
+            // A conversion that load or a macro declares is not in the text to be found.
+            if (forms.Any(f => MayDeclareConversions(f, top: true))) return;
+            var (own, given) = (TextTypes.OwnTypes(text), TextTypes.NamesGiven(text));
+            foreach (var missing in forms.SelectMany(f =>
+                         Evaluator.MissingConversions(f, judgements.Conversions, own, given)))
+                Report(missing);
+        }
+
+        private static bool MayDeclareConversions(SExprBase code, bool top) =>
+            code is List { IsEmpty: false } list
+            && (Evaluator.Is(list.First, "load") || !top && Evaluator.Is(list.First, "defconversion")
+                || list.Any(part => MayDeclareConversions(part, top: false)));
+
         // Each definition of the document, for the names of its types and its defaults.
         private void ReadDefinitions(IReadOnlyList<SymbolResolver.Call> calls)
         {

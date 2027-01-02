@@ -11,6 +11,11 @@ internal sealed record UserConversion(string From, string To, bool Explicit)
 
     public object? ToKey { get; init; }
 
+    // The module that declares each type, where it is a record or union and that is known.
+    public string? FromModule { get; init; }
+
+    public string? ToModule { get; init; }
+
     public SExprBase? Function { get; init; }
 
     public string Written { get; init; } = "";
@@ -53,9 +58,29 @@ internal sealed class Conversions
         return _all.Find(c => c.FromKey is null && c.From == named && c.To == wanted && (explicitToo || !c.Explicit));
     }
 
-    // By name, as before running.
-    public bool Declares(string from, string to, bool explicitToo = false) =>
-        _all.Exists(c => c.From == from && c.To == to && (explicitToo || !c.Explicit));
+    // By name, as before running. Two modules may each have a type of one name.
+    public bool Declares((string Name, string? Module) from, (string Name, string? Module) to, bool explicitToo = false) =>
+        _all.Exists(c => c.From == from.Name && c.To == to.Name && (explicitToo || !c.Explicit)
+                         && Same(c.FromModule, from.Module) && Same(c.ToModule, to.Module));
+
+    private static bool Same(string? one, string? other) => one is null || other is null || one == other;
+
+    // Those that a value of the type may take: from the type itself, a case of the union or a class derived from it.
+    public IEnumerable<UserConversion> Taking(object from, object to) => _all.Where(c => to.Equals(c.ToKey)
+        && (from.Equals(c.FromKey)
+            || c.FromKey is RecordType { Union: { } union } && from.Equals(UnionKey(union.Space, union.Name))
+            || c.FromKey is Type derived && from is Type source && source.IsAssignableFrom(derived)));
+
+    // The key tells two types of one name apart; the name is for a type that has none.
+    public IEnumerable<UserConversion> ExplicitTo(string name, object? key)
+    {
+        var bare = Bare(name);
+        return _all.Where(c => c.Explicit && (key is not null && c.ToKey is not null ? key.Equals(c.ToKey) : c.To == bare));
+    }
+
+    // Whether one of the text's is from a .NET type by another of its names, as String is of System.String.
+    public bool DeclaresFrom(Type from, string to) =>
+        _all.Exists(c => c.To == to && from.Equals(KeyOf(new NamedType(c.From))));
 
     public bool LeadsTo(string to)
     {

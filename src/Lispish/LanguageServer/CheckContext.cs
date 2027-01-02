@@ -125,6 +125,7 @@ internal sealed partial class Server
                 IsAssignedAt = at => Assignments.Declarations.Contains(at) && !_typedSetLocals.Contains(at),
                 TakesExpectedAny = Policy.Asks(Question.UnknownValue)
             };
+            if (!asking) ReportMissingConversions();
             var calls = asking ? SetFunctionsAside() : resolver.Calls;
             ReadDefinitions(calls);
             SetUpTypeSource();

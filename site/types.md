@@ -185,7 +185,7 @@ or another collection.
 
 A conversion like this one is implicit. It has to be [pure](effects.md), because nothing at the call shows that it runs.
 Write `(defconversion :explicit ...)` for a conversion that prints, can fail or loses something. Only `cast` and
-`:accepts` use that one:
+`:accepts` use that one. What it does counts as an [effect](effects.md) of the function that uses it:
 
 ```lisp
 (defrecord Money [(cents :type Integer)])
@@ -202,7 +202,7 @@ Write `(defconversion :explicit ...)` for a conversion that prints, can fail or 
 ;error> price: m must be Money
 ```
 
-A conversion has no name. Its two types identify it, so there is only one for each pair. Write it in the module that
+A conversion has no name. Its two types identify it, so there is only one for each pair. If you change it at the REPL, the new one replaces it. Write it in the module that
 defines one of the two types. Lispish uses one conversion at a time, and never chains two.
 
 The two types are records, unions, classes or built-in types. Methods of .NET types don't use `defconversion`.

@@ -104,6 +104,97 @@ public class DefconversionTests
         }
     }
 
+    private const string Ids =
+        "(defrecord Id [(value :type Integer)]) " +
+        "(defconversion :explicit [(n :type Integer)] :returns Id (println \"x\") (Id n)) " +
+        "(defn find-user [(id :type Id :accepts Integer)] id) " +
+        "(defrecord Row [(id :type Id :accepts Integer)]) ";
+
+    [Theory]
+    [InlineData("(find-user n)")]
+    [InlineData("(Row n)")]
+    [InlineData("(cast Id n)")]
+    public void A_conversion_that_may_run_counts_as_an_effect(string call)
+    {
+        var source = Ids + $"(defn get-it [(n :type Integer)] (declare pure) {call}) ";
+        Assert.Contains("declared pure", Assert.Throws<EvalException>(() => Eval(source)).Message);
+        Assert.Equal(":effects", Eval(Ids + $"(defn get-it [(n :type Integer)] {call}) (:effect (effect-of get-it))"));
+    }
+
+    [Theory]
+    [InlineData("(defrecord Id [(v :type Integer)]) (defn f [(id :type Id :accepts Integer)] id)")]
+    [InlineData("(defrecord Id [(v :type Integer)]) (defrecord Row [(id :type Id :accepts Integer)])")]
+    [InlineData("(defn f [(x :type Double :accepts Boolean)] x)")]
+    public void Accepts_with_no_conversion_is_reported_before_running(string source)
+    {
+        Assert.Contains(Check(source), f => f.Severity == 1 && f.Detail?.Contains("has no conversion from") == true);
+        Assert.Contains("has no conversion from", Assert.Throws<EvalException>(() => Eval(source)).Message);
+    }
+
+    [Fact]
+    public void A_conversion_of_another_modules_type_of_the_same_name_is_not_used()
+    {
+        var folder = Directory.CreateTempSubdirectory("lispish-conversion");
+        try
+        {
+            File.WriteAllText(Path.Combine(folder.FullName, "lib.lsp"), """
+                (module lib (export forecast))
+                (defrecord Celsius [(degrees :type Double)])
+                (defrecord Fahrenheit [(degrees :type Double)])
+                (defconversion [(c :type Celsius)] :returns Fahrenheit (Fahrenheit (:degrees c)))
+                (defn forecast [(t :type Fahrenheit)] (:degrees t))
+                """);
+            var main = Path.Combine(folder.FullName, "main.lsp");
+            File.WriteAllText(main, """
+                (language :types :strict)
+                (require "lib.lsp" :as lib)
+                (defrecord Celsius [(degrees :type Double)])
+                (defn g [(c :type Celsius)] (lib/forecast c))
+                """);
+            var output = new StringWriter();
+            Assert.Equal(1, Lispish.Check.Run(main, output, output));
+            Assert.Contains("t must be Fahrenheit, but was given c", output.ToString());
+        }
+        finally
+        {
+            folder.Delete(true);
+        }
+    }
+
+    [Fact]
+    public void A_changed_conversion_entered_again_replaces_the_first()
+    {
+        var output = new StringWriter();
+        Repl.Run(new StringReader("""
+            (defrecord C [(d :type Integer)])
+            (defrecord F [(d :type Integer)])
+            (defconversion [(c :type C)] :returns F (F (:d c)))
+            (defconversion [(c :type C)] :returns F (F (+ 40 (:d c))))
+            (:d (cast F (C 2)))
+            """), output);
+        Assert.Contains("42", output.ToString());
+        Assert.DoesNotContain("already", output.ToString());
+    }
+
+    [Theory]
+    [InlineData("(defrecord Id [(v :type String)]) (defconversion :explicit [(u :type String)] :returns Id (Id u)) "
+        + "(defn f [(id :type Id :accepts System.String)] id)")]
+    [InlineData("(defrecord Id [(v :type Integer)]) (do (defconversion :explicit [(n :type Integer)] :returns Id (Id n))) "
+        + "(defn f [(id :type Id :accepts Integer)] id)")]
+    public void Check_does_not_report_a_conversion_that_running_finds(string source)
+    {
+        Eval(source);
+        Assert.DoesNotContain(Check(source), f => f.Severity <= 2);
+    }
+
+    [Fact]
+    public void A_keyword_that_names_an_enum_member_is_reported_where_the_parameter_converts_nothing()
+    {
+        const string Source = "(defenum Color :red :green) (defn f [(c :type Color :strict true)] c) (f :red)";
+        Assert.Contains(Check(Source), f => f.Severity == 1);
+        Assert.Contains("does not convert", Assert.Throws<EvalException>(() => Eval(Source)).Message);
+    }
+
     private static IEnumerable<Finding> Check(string source) =>
         new Checker(() => new Evaluator()).CheckText("(language :types :strict)\n" + source);
 }
