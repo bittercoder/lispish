@@ -92,7 +92,8 @@ public sealed partial class Evaluator
         if (_conversions.Between(fromKey, toKey) is { } declared)
         {
             if (declared.Written == text) return NilValue.Instance;
-            throw new EvalException($"defconversion: there is a conversion from {pair} already", form.Position)
+            if (!IsLaterReading(form.Position, declared.At))
+                throw new EvalException($"defconversion: there is a conversion from {pair} already", form.Position)
             {
                 Explain = _ => new Diagnostic("Bad conversion")
                 {
@@ -115,7 +116,7 @@ public sealed partial class Evaluator
 
         _conversions.Add(new UserConversion(ImplicitConversion.NameOf(from), ImplicitConversion.NameOf(to), source.Explicit)
         {
-            FromKey = fromKey, ToKey = toKey, Function = closure, Written = text, At = form.Position
+            FromKey = fromKey, ToKey = toKey, FromModule = ModuleOf(from), ToModule = ModuleOf(to), Function = closure, Written = text, At = form.Position
         });
         return NilValue.Instance;
     }
@@ -137,6 +138,19 @@ public sealed partial class Evaluator
                 sized ? "Convert from Integer." : abstracted ? "Name the class that the values have." : "Name a record, a union, a class or a built-in type.");
         return key;
     }
+
+    // Whether the one form was read after the other was changed: entered at the REPL, or in a file that has been saved
+    // since. Two in one reading are two conversions.
+    private static bool IsLaterReading(SourcePosition now, SourcePosition before) =>
+        now.Entry != before.Entry && (now.Entry > 0 || before.Entry > 0)
+        || now.SourceId is { } file && file == before.SourceId && !ReferenceEquals(now.FileSource, before.FileSource);
+
+    private static string? ModuleOf(TypeExpr type) => type switch
+    {
+        RunRecord record => record.Record.Space ?? "",
+        DeclaredUnion union => union.Module,
+        _ => null
+    };
 
     // Whether the module that is being read declares the type.
     private bool IsOwn(TypeExpr type, Environment env) => type switch
@@ -200,11 +214,62 @@ public sealed partial class Evaluator
         var exists = from is not null && ImplicitConversion.Choices(declared.Type).Select(Conversions.KeyOf).Any(to =>
             to is not null && (_conversions.Between(from, to) is not null
                 || from is Type source && to is Type target && DotNet.HasOperator(source, target)));
-        return exists
-            ? acceptance
-            : throw Admission.Bad(
-                $":accepts {acceptance.Type}: {declared.Name} has no conversion from {acceptance.Type} to {declared.Type}",
-                acceptance.Written, "there is no conversion from this type",
-                "Define it first with defconversion, or write (:type T :converter f).");
+        return exists ? acceptance : throw NoConversion(declared.Name, declared.Type, acceptance);
+    }
+
+    private static EvalException NoConversion(string parameter, TypeExpr wanted, Acceptance acceptance) => Admission.Bad(
+        $":accepts {acceptance.Type}: {parameter} has no conversion from {acceptance.Type} to {wanted}",
+        acceptance.Written, "there is no conversion from this type",
+        "Define it first with defconversion, or write (:type T :converter f).");
+
+    // The same of :accepts with a type alone, as far as the text tells. A type that is named any other way, as by a
+    // deftype or from another module, is left to running.
+    internal static IEnumerable<EvalException> MissingConversions(SExprBase code, Conversions conversions,
+        IReadOnlySet<string> declaredHere, IReadOnlySet<string> namedElsewhere)
+    {
+        if (code is not List { IsEmpty: false } list) yield break;
+        if (list.First is Symbol { Name: "quote" or "quasiquote" or "defmacro" }) yield break;
+        if (TypeSyntax.IsAnnotated(list) && list.Any(part => part is KeywordValue { Name: "accepts" }))
+        {
+            if (Unpassable(list) is { } missing) yield return missing;
+            yield break;
+        }
+
+        foreach (var part in list)
+            foreach (var inner in part is VectorValue vector ? vector.Items : [part])
+                foreach (var found in MissingConversions(inner, conversions, declaredHere, namedElsewhere))
+                    yield return found;
+
+        EvalException? Unpassable(List annotated)
+        {
+            try
+            {
+                var (name, written) = TypeSyntax.Split(annotated);
+                if (name is not Symbol parameter || Admission.Of(annotated) is not { } admission) return null;
+                var wanted = TypeSyntax.Read(written!);
+                var choices = ImplicitConversion.Choices(wanted).Where(c => !c.Equals(TypeExpr.Nil)).ToList();
+                if (!choices.All(Known)) return null;
+                foreach (var acceptance in admission.Accepts)
+                {
+                    if (acceptance.Converter is not null || !Known(acceptance.Type)) continue;
+                    var from = Conversions.KeyOf(acceptance.Type);
+                    var exists = choices.Any(to =>
+                        conversions.Declares((ImplicitConversion.NameOf(acceptance.Type), null),
+                            (ImplicitConversion.NameOf(to), null), explicitToo: true)
+                        || from is Type source && (conversions.DeclaresFrom(source, ImplicitConversion.NameOf(to))
+                            || Conversions.KeyOf(to) is Type target && DotNet.HasOperator(source, target)));
+                    if (!exists) return NoConversion(parameter.Name, wanted, acceptance);
+                }
+            }
+            catch (EvalException)
+            {
+                // How it is written is said by the form's own check.
+            }
+
+            return null;
+        }
+
+        bool Known(TypeExpr type) => declaredHere.Contains(type.ToString())
+            || !namedElsewhere.Contains(type.ToString()) && Conversions.KeyOf(type) is not null;
     }
 }

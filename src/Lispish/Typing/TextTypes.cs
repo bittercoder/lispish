@@ -126,6 +126,9 @@ internal static class TextTypes
     {
         // Asked at each check and completion, of every required file, most of which declare none.
         if (!text.Contains("defconversion", StringComparison.Ordinal)) yield break;
+        var own = OwnTypes(text);
+        var module = Declaring(text, "module").Select(f => f.Skip(1).FirstOrDefault()).OfType<Symbol>()
+            .FirstOrDefault()?.Name ?? "";
         foreach (var form in Declaring(text, "defconversion"))
         {
             Evaluator.ConversionSource source;
@@ -138,11 +141,28 @@ internal static class TextTypes
                 continue;
             }
 
-            yield return new UserConversion(Bare(source.From), Bare(source.To), source.Explicit);
+            yield return new UserConversion(Bare(source.From), Bare(source.To), source.Explicit)
+            {
+                FromModule = own.Contains(source.From.Name) ? module : null,
+                ToModule = own.Contains(source.To.Name) ? module : null
+            };
         }
 
         static string Bare(Symbol name) => TypeSyntax.Canonical(Lispish.Conversions.Bare(name.Name));
     }
+
+    // The records and unions that the text declares.
+    public static IReadOnlySet<string> OwnTypes(string text) =>
+        Declaring(text, "defrecord", "defunion").SelectMany(f => f.Skip(2).OfType<List>()
+                .Where(c => f.First is Symbol { Name: var head } && Evaluator.Unprefixed(head) == "defunion" && !c.IsEmpty)
+                .Select(c => c.First).Prepend(f.Skip(1).FirstOrDefault()))
+            .OfType<Symbol>().Select(s => s.Name).ToHashSet(StringComparer.Ordinal);
+
+    // Names that may mean something other than the .NET type of that name: a deftype's, or one that is required.
+    public static IReadOnlySet<string> NamesGiven(string text) =>
+        Declaring(text, "deftype").Select(f => f.Skip(1).FirstOrDefault())
+            .Concat(Declaring(text, "require").SelectMany(f => f.Skip(2).OfType<List>().SelectMany(l => l)))
+            .OfType<Symbol>().Select(s => s.Name).ToHashSet(StringComparer.Ordinal);
 
     private static IEnumerable<List> Declaring(string text, params string[] words)
     {

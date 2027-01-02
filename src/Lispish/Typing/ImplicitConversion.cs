@@ -150,15 +150,23 @@ internal static class ImplicitConversion
     {
         if (Relations.Fits(given, wanted)) return null;
         var names = NamesOf(given).ToList();
-        var found = Choices(wanted).Where(to => names.Any(from => conversions.Declares(from, NameOf(to)))).Take(2).ToList();
+        var found = Choices(wanted)
+            .Where(to => names.Any(from => conversions.Declares(from, (NameOf(to), ModuleOf(to))))).Take(2).ToList();
         return found is [var only] ? only : null;
     }
 
-    private static IEnumerable<string> NamesOf(TypeExpr type)
+    private static IEnumerable<(string Name, string? Module)> NamesOf(TypeExpr type)
     {
-        yield return NameOf(type);
-        if (type is DeclaredType { Declared: { } use }) yield return use.Definition.Name;
+        yield return (NameOf(type), ModuleOf(type));
+        if (type is DeclaredType { Declared: { } use }) yield return (use.Definition.Name, use.Definition.Module);
     }
+
+    private static string? ModuleOf(TypeExpr type) => type switch
+    {
+        BoundedType bounded => ModuleOf(bounded.Type),
+        DeclaredType { Declared: { } use } => use.Definition.Module,
+        _ => null
+    };
 
     internal static string NameOf(TypeExpr type) => type switch
     {

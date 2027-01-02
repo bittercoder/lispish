@@ -103,7 +103,9 @@ M1-e allows it. What's given to .NET is converted, as .NET does it: an argument 
   isn't `:explicit` before any conversion of C#'s or .NET's. A conversion is from the value's own record, or else its
   union, and no two are chained. One that isn't `:explicit` is an error where it's written unless it's pure. `cast` uses
   both kinds. `:accepts` with a type alone uses either kind, or a .NET operator. Strict mode takes a value that has a
-  conversion to arrive well, and runs none.
+  conversion to arrive well, and runs none. What `:accepts` or `cast` may run counts in the effects of what runs it.
+  Gap: `lispish check` does not count these effects, as it has run no `defconversion`.
+  A conversion is replaced only by a later reading of it, as when it is entered again at the REPL.
 - Exception to M1-i: a .NET method that is given a value uses no `defconversion`.
 - Exception to M1-g: strict mode runs no filter function. It reports what `:rejects` names for a written value, and for a
   name declared as `Integer`, `String`, `Double` or `Decimal`.
