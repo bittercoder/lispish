@@ -692,7 +692,7 @@ internal sealed class SymbolResolver
                     case [Symbol { Name: "import" }, Symbol whole] when TypeAliases.OfType(whole.Name) is var (name, _):
                         named.Add(name);
                         break;
-                    case [Symbol { Name: "defrecord" or "defclass" or "defunion" or "defenum" or "definterface" or "defexception" }, Symbol defined, ..]:
+                    case [Symbol { Name: "defrecord" or "defclass" or "defunion" or "defunion-types" or "deftype" or "defenum" or "definterface" or "defexception" }, Symbol defined, ..]:
                         named.Add(GenericName.Bare(defined).Name);
                         break;
                 }
@@ -716,10 +716,11 @@ internal sealed class SymbolResolver
                     else WalkAll(items.Skip(2), scope);
                     return true;
                 // The types written first in (mutable-dict (long object) ...) are type names; anything else there is an entry.
-                case "mutable-dict" when DictionaryTypes.Written(items) is var (key, value) && IsType(key) && IsType(value):
+                // Only one of them has to be known here, as the other may be a type of a file that is required.
+                case "mutable-dict" when DictionaryTypes.Written(items) is var (key, value) && (IsType(key) || IsType(value)):
                     Reference(items[0], scope);
-                    Reference(key, scope, UseKind.Type);
-                    Reference(value, scope, UseKind.Type);
+                    Reference(key, scope, IsType(key) ? UseKind.Type : UseKind.Code);
+                    Reference(value, scope, IsType(value) ? UseKind.Type : UseKind.Code);
                     WalkAll(items.Skip(2), scope);
                     return true;
                 // (typeof long) names a type as C# spells it, which is no value.
@@ -801,6 +802,7 @@ internal sealed class SymbolResolver
                     {
                         if (item is List { IsEmpty: false, First: KeywordValue { Name: "members" } } members)
                             Members(members.Skip(1), scope);
+                        else if (item is Symbol type && IsType(type)) Reference(type, scope, UseKind.Type);
                         else Walk(item, scope, top: false);
                     }
 

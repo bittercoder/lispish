@@ -9,8 +9,8 @@ internal sealed partial class Inference
     // Whether (expect Any x) makes x a value of a known type rather than an unknown one.
     public bool TakesExpectedAny { get; init; }
 
-    // The names that set! writes to, of which a test says nothing for long.
-    public IReadOnlySet<string> Reassigned { get; set; } = new HashSet<string>();
+    // Whether a name is one that set! writes to, of which a test says nothing for long.
+    public Func<Symbol, bool> IsAssigned { get; set; } = static _ => false;
 
     // Records what the tests of a form say, for the names in its branches. Outer forms are to be given first.
     public void Narrow(List form)
@@ -23,35 +23,30 @@ internal sealed partial class Inference
             : parts.Length;
         for (var i = 1; i < inSequence; i++)
             foreach (var (test, held) in Passed(parts[i]))
-            {
-                var facts = Facts(test, held).ToList();
-                foreach (var later in parts.Skip(i + 1))
-                    if (later is not List { IsEmpty: false, First: Symbol { Name: "catch" or "finally" } })
-                        Say(facts, later);
-            }
+                Say(test, held,
+                    parts.Skip(i + 1).Where(p => p is not List { IsEmpty: false, First: Symbol { Name: "catch" or "finally" } }));
 
         switch (head.Name)
         {
             case "check-on-error" when parts.Length == 5:
-                Say(Facts(parts[2], true), parts[4]);
+                Say(parts[2], true, parts[4]);
                 break;
             case "if" when parts.Length > 2:
-                Say(Facts(parts[1], true), parts[2]);
-                if (parts.Length > 3) Say(Facts(parts[1], false), parts[3]);
+                Say(parts[1], true, parts[2]);
+                if (parts.Length > 3) Say(parts[1], false, parts[3]);
                 break;
             case "when" or "unless" when parts.Length > 2:
-                foreach (var body in parts.Skip(2)) Say(Facts(parts[1], head.Name == "when"), body);
+                Say(parts[1], head.Name == "when", parts.Skip(2));
                 break;
             case "and" or "or":
                 for (var i = 1; i < parts.Length - 1; i++)
-                    foreach (var later in parts.Skip(i + 1))
-                        Say(Facts(parts[i], head.Name == "and"), later);
+                    Say(parts[i], head.Name == "and", parts.Skip(i + 1));
                 break;
             case "cond":
                 for (var i = 1; i + 1 < parts.Length; i += 2)
                 {
-                    Say(Facts(parts[i], true), parts[i + 1]);
-                    foreach (var later in parts.Skip(i + 2)) Say(Facts(parts[i], false), later);
+                    Say(parts[i], true, parts[i + 1]);
+                    Say(parts[i], false, parts.Skip(i + 2));
                 }
 
                 break;
@@ -73,10 +68,7 @@ internal sealed partial class Inference
         for (var i = 0; i < forms.Count; i++)
         {
             foreach (var (test, held) in Passed(forms[i]))
-            {
-                var facts = Facts(test, held).ToList();
-                foreach (var later in forms.Skip(i + 1)) Say(facts, later);
-            }
+                Say(test, held, forms.Skip(i + 1));
         }
     }
 
@@ -135,11 +127,11 @@ internal sealed partial class Inference
             // What is not written out is a symbol or a collection, which says nothing of a type.
             if (!values.All(v => v is NilValue || TypeSyntax.IsLiteral(v))) continue;
             var ways = values.Select(v => (IReadOnlyList<Fact>)[Compared(v, equal: true, key)]).ToList();
-            Say([(tested, ways is [[var only]] ? only : new Fact(Holds.Either, Ways: ways) { Key = key })], parts[i + 1]);
+            Say([(tested, ways is [[var only]] ? only : new Fact(Holds.Either, Ways: ways) { Key = key })], null, parts[i + 1]);
             earlier.AddRange(values.Select(v => (tested, Compared(v, equal: false, key))));
         }
 
-        if (i < parts.Length) Say(earlier, parts[i]);
+        if (i < parts.Length) Say(earlier, null, parts[i]);
 
     }
 
@@ -156,13 +148,12 @@ internal sealed partial class Inference
                 if (RecordOf(clause.Pattern) is { } record) facts.Add((tested, new(Holds.Is, record)));
             }
 
-            if (clause.Guard is not null)
+            if (clause.Guard is null) Say(facts, null, clause.Result);
+            else
             {
-                Say(facts, clause.Guard);
-                facts.AddRange(Facts(clause.Guard, true));
+                Say(facts, null, clause.Guard, clause.Result);
+                Say(clause.Guard, true, clause.Result);
             }
-
-            Say(facts, clause.Result);
         }
     }
 

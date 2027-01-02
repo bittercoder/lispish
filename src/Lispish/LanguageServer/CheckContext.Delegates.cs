@@ -7,7 +7,7 @@ internal sealed partial class Server
     {
         private IReadOnlyList<DelegateArgument> Delegates(List call)
         {
-            if (call.First is not Symbol head || _reassigned.Contains(head.Name)) return [];
+            if (call.First is not Symbol head || IsAssigned(head)) return [];
             // Asked of every call, so what cannot be of .NET is turned away before its arguments are looked at.
             var converts = head is { Package: null, Name: "cast" or "as" } && _typeSource.IsLanguage(head);
             if (!converts && head.Package is null && head.Name != "new" && !DotNet.IsMemberName(head.Name)

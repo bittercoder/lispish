@@ -1,0 +1,7 @@
+error: The code is nested too deeply
+  ┌─ macroexpand-all-deep-code.lsp:1:45
+  │
+1 │ (macroexpand-all (reduce (fn [acc i] (list 'list acc)) (list 'list 1) (range 20000)))
+  │                                             ^^^^ there is no stack left for this
+
+Give the inner parts names with let or define, so that less is nested in one expression.

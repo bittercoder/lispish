@@ -83,6 +83,7 @@ public sealed partial class Evaluator
         {
             Explain = _ => new Diagnostic("Wrong number of parameters")
             {
+                Headline = $"`{named}` takes {takes}, not {called}",
                 Primary = new Label(default, $"{named} takes {takes}"),
                 Secondary = declared.At.IsKnown
                     ? [new Label(declared.At, $"{declared.Name} is called with {Count(called)}")]
@@ -361,6 +362,7 @@ public sealed partial class Evaluator
         {
             Explain = _ => new Diagnostic("Unknown server")
             {
+                Headline = $"Which server `{shown}` runs is unknown",
                 Primary = new Label(default, $"which server {shown} runs is unknown until it runs"),
                 Text = message,
                 Hint = $"Check it with (expect {declared.Written} {shown}), or declare it as {declared.Written} where it comes from."
@@ -387,6 +389,7 @@ public sealed partial class Evaluator
                 : null,
             Explain = _ => new Diagnostic(TitleOf(Question.OtherChoice))
             {
+                Headline = $"`{shown}` may be another type",
                 Primary = new Label(default, $"this may be another type, as it is {from.Type}"),
                 Secondary = from.At.IsKnown ? [new Label(from.At, from.Why ?? $"{from.Name} is declared {from.Written}")] : [],
                 Text = message,
@@ -451,6 +454,7 @@ public sealed partial class Evaluator
             Widen = theirs && itself ? (declared.At, result ? ":returns" : declared.Name, declared.Type.ToString()!, wider.ToString()!) : null,
             Explain = _ => new Diagnostic(TitleOf(raised))
             {
+                Headline = $"`{shown}` {nil}",
                 Primary = new Label(default, $"this {nil}, as it is {from.Type}"),
                 Secondary = source is null ? [] : [new Label(from.At, source)],
                 Text = message,
@@ -467,6 +471,7 @@ public sealed partial class Evaluator
         {
             Explain = _ => new Diagnostic("Changed type")
             {
+                Headline = $"`{name.Name}` starts as {was}, so it cannot be {now}",
                 Primary = new Label(default, $"this is {now}"),
                 Secondary = [new Label(name.Position, $"{name.Name} starts here as {was}")],
                 Text = message,
@@ -600,6 +605,8 @@ public sealed partial class Evaluator
         {
             Explain = _ => new Diagnostic("Wrong type")
             {
+                Headline = Differs(from.Type, declared.Type).Length > 0
+                    ? null : Headlines.MustBe(declared.Name, declared.Type, Description(declared.Type)),
                 Primary = new Label(default, $"this is {Inference.Article(from.Written)}"),
                 Secondary = from.At.IsKnown ? [new Label(from.At, from.Why!)] : [],
                 Text = message,
@@ -622,6 +629,8 @@ public sealed partial class Evaluator
         {
             Explain = _ => new Diagnostic("Wrong type")
             {
+                Headline = Differs(from.Type, declared.Type).Length > 0
+                    ? null : Headlines.MustBe(declared.Name, declared.Type, Description(declared.Type)),
                 Primary = new Label(default, from.Type.Spelling.Because is { } why
                     ? $"{why}, so this gives {from.Type}, not {expected}"
                     : from.Matched ? $"matches? has found this to be {from.Written}" : $"this is declared {from.Written}"),

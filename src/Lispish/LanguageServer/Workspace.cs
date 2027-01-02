@@ -438,11 +438,12 @@ internal sealed class Workspace
                 case (KeywordValue { Name: "as" }, Symbol { Package: null } a):
                     alias = a.Name;
                     break;
-                case (KeywordValue { Name: "refer" }, List names):
+                // [a b] is refused where the form is checked, and read here so that the names are not reported as well.
+                case (KeywordValue { Name: "refer" }, var written) when BindingList.Items(written) is { } names:
                     refer.AddRange(names.OfType<Symbol>().Select(n => new Referred(n.Name, n.Name)));
                     break;
-                case (KeywordValue { Name: "rename" }, List pairs):
-                    foreach (var pair in pairs.OfType<List>().Where(p => p is { Count: 2 } && p[0] is Symbol && p[1] is Symbol))
+                case (KeywordValue { Name: "rename" }, var written) when BindingList.Items(written) is { } pairs:
+                    foreach (var pair in pairs.Select(BindingList.Items).OfType<List>().Where(p => p is { Count: 2 } && p[0] is Symbol && p[1] is Symbol))
                         rename[((Symbol)pair[0]).Name] = ((Symbol)pair[1]).Name;
                     break;
             }

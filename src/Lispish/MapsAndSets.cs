@@ -95,6 +95,11 @@ public sealed partial class Evaluator
                 ? DictionaryTypes.Wanted(((IntValue)args[1]).Value == 0, held)
                 : ""),
             signature: ["dictionary", "part"], doc: "What a .NET dictionary's keys or values have to be.");
+        DefineBuiltin("%keyless", args =>
+            args[0] is DotNetObject { Value: System.Collections.IEnumerable held } && KeylessSet(held.GetType()) is { } set
+                ? Boolean(set)
+                : NilValue.Instance,
+            signature: ["x"], doc: "For a .NET set or list that has no keys, whether it is a set; else nil.");
         DefineBuiltin("%map-has?", args => Boolean(args[0] switch
         {
             MapValue map => TryLookUp(map, args[1], out _),

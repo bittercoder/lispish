@@ -1,0 +1,7 @@
+error: Macro expansion does not end (in expansion of forever)
+  ┌─ macro-endless-await.lsp:2:1
+  │
+2 │ (forever (await (System.Threading.Tasks.Task:FromResult 1)))
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expanding forever gives more to expand
+
+Give forever a case in which what it makes does not use forever again.

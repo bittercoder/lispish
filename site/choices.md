@@ -66,6 +66,10 @@ throws, and after a call to a function declared `:returns Nothing`. It also work
 and `receive`, in the result of that clause only. The tests can be `nil?`, `some?`, `matches?`, `=` with a constant, a type test such as `string?`, or the test for a union case. You can combine them with `not`, `and` and `or`.
 [Types that are worked out](type-variables.md#types-that-are-worked-out) has more.
 
+A value that can change is different. Suppose you test what a key of a [mutable dictionary](collections.md#mutable-dictionaries)
+holds, and then make a call that could write to it. Lispish no longer trusts the test after that call, so look the value
+up and test it again.
+
 ## Covering every member
 
 If you add a type to a choice, you want to find every `match` that doesn't handle it yet. In

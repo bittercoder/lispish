@@ -70,6 +70,12 @@ internal sealed partial class Server
         Callable? ITypeSource.CalleeOf(Symbol head) => CalleeOf(head);
         (string, List)? ITypeSource.TestOf(Symbol head) => TestOf(head);
         public TypeExpr? GraphType { get; set; }
+
+        public Func<Symbol, bool> IsRedefined { get; set; } = static _ => false;
+        bool ITypeSource.IsRedefined(Symbol head) => IsRedefined(head);
+
+        public Func<Symbol, List?> DefinitionOf { get; set; } = static _ => null;
+        List? ITypeSource.DefinitionOf(Symbol name) => DefinitionOf(name);
         (CallSignature, List)? ITypeSource.DotNetCall(List call) => DotNetCall(call);
 
         IReadOnlyList<DelegateArgument> ITypeSource.Delegates(List call) => Delegates(call);
