@@ -35,6 +35,7 @@ public sealed class StrictWrittenValueTests
     [InlineData("(defn f [] :returns Integer (if (has? o :b) (inc (:b o)) 0))")]
     [InlineData("(defn f [] :returns Integer (if-let [v (:b o)] (inc v) 0))")]
     [InlineData("(defn f [] (when-let [v (:b o)] (need v)))")]
+    [InlineData("(defn f [] :returns Integer (if (or (has? o :b) (some? (:b o))) (inc (:b o)) 0))")]
     public void A_key_that_a_test_has_found_is_not_nil(string source) =>
         Assert.DoesNotContain(Found("(def o {:a 1})\n" + source), f => f.Code == "wrong-type");
 

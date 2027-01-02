@@ -61,8 +61,8 @@ A key marked `Optional`, such as `:nick`, may be missing, so `(:nick p)` may be 
 `(has? p :nick)`. You can also stop early. After `(when (nil? x) (raise-error "no name"))`, strict mode knows that `x` is not `nil`. This
 works inside a function and at the top level of a file.
 
-Strict mode knows every key of a map that you write out, such as `{:host "localhost"}`. Reading a key that the map
-doesn't have gives `nil`. A default that you give to `get` takes its place:
+Lispish knows every key of a map that you write out, such as `{:host "localhost"}`. Reading a key that the map
+doesn't have gives `nil`. Passing that `nil` where it isn't accepted always fails, so loose mode reports it too. A default that you give to `get` takes its place:
 
 ```lisp
 (def defaults {:host "localhost"})

@@ -265,7 +265,9 @@ internal sealed partial class Inference
                 return found is null ? null : found with { Type = Without(found.Type, fact.Value!) };
             default:
                 var ways = fact.Ways!.Select(way => Given(way, found)).ToList();
-                if (ways.Any(w => w is null || ReferenceEquals(w, found))) return found;
+                // A way that says nothing of the value leaves nothing said of it, whichever way was taken.
+                if (ways.Any(w => w is null)) return null;
+                if (ways.Any(w => ReferenceEquals(w, found))) return found;
                 var either = ways.Select(w => w!.Type).Distinct().ToArray();
                 return ways[0]! with { Type = TypeSubstitution.Union(either) };
         }
