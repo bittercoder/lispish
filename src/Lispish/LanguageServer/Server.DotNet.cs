@@ -10,7 +10,8 @@ namespace Lispish.LanguageServer;
 /// </summary>
 internal sealed partial class Server
 {
-    private void DotNetNames(FileInfo file, List<SymbolResolver.Use> uses, SymbolResolver resolver, Spans opaque, Report add)
+    private void DotNetNames(FileInfo file, List<SymbolResolver.Use> uses, SymbolResolver resolver, Spans opaque,
+        ProgramNames names, Report add)
     {
         bool Hidden(TextRange range) => opaque.Holds(range);
 
@@ -40,14 +41,13 @@ internal sealed partial class Server
 
         // A name with no dot that new is given is a type of System's, an imported one or the program's, and nothing else.
         bool IsMadeByName(SymbolResolver.Use use) =>
-            use.Name.IndexOfAny(['.', '/', ':', '<']) < 0
+            names.Complete && !names.Known.Contains(use.Name) && use.Name.IndexOfAny(['.', '/', ':', '<']) < 0
             && file.Text.AsSpan(0, use.Range.Start).TrimEnd().EndsWith("(new")
             && !_workspace.Files.Any(f => f.Named(use.Name).Any())
             && Session?.TryLookup(use.Name, out _) != true
             && !DotNet.TryFindWritten(use.Name, out _)
             && !Evaluator.IsAliasWithoutRunning(use.Name, Session)
-            && Evaluator.TypeWithoutRunning(new Symbol(use.Name), Session) is null
-            && !ImportedNames(file.Text, Syntax.Of(file.Text).Top).Contains(use.Name);
+            && Evaluator.TypeWithoutRunning(new Symbol(use.Name), Session) is null;
 
         // (Type.) is how Clojure makes an object.
         bool IsConstructorDot(string name) =>

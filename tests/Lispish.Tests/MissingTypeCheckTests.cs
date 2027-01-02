@@ -28,5 +28,6 @@ public sealed class MissingTypeCheckTests
     [InlineData("(import (System.Text StringBuilder))\n(new StringBuilder)")]
     [InlineData("(defclass Counter)\n(new Counter)")]
     [InlineData("(defn f [Kind] (new Kind))")]
+    [InlineData("(defmacro make [name] `(defclass ~name))\n(make Widget)\n(new Widget)")]
     public void A_type_that_there_is_is_not(string source) => Assert.Empty(Found(source));
 }

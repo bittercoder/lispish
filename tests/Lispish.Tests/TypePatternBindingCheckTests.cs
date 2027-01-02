@@ -30,4 +30,10 @@ public sealed class TypePatternBindingCheckTests
     [InlineData("(defn f [v] (match v (or (Integer n) (Double n)) (text n) _ 0))")]
     [InlineData("(defn f [v] (match v (and (Integer n) (? even?)) (text n) _ 0))")]
     public void A_wrong_use_is_reported(string body) => Assert.Single(Found(body));
+
+    [Theory]
+    [InlineData("(defn f [v] (match v (or (? string? n) (Integer n)) (text n) _ 0))")]
+    [InlineData("(defn f [v] (match v (or (cons n _) (Integer n)) (text n) _ 0))")]
+    public void A_name_that_one_alternative_says_nothing_of_is_unknown(string body) =>
+        Assert.DoesNotContain(Found(body), message => message.Contains("Integer", StringComparison.Ordinal));
 }

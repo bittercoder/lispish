@@ -591,14 +591,22 @@ internal sealed partial class Inference
     // Every alternative of an or pattern binds the same names, and a name may hold what any of them gives it.
     private void BindAlternatives(List any, Func<Inferred?> given, Action<Symbol, Func<Inferred?>> bind, bool matching)
     {
-        var bound = new System.Collections.Generic.List<(Symbol Name, Func<Inferred?> Type)>();
-        foreach (var alternative in any.Rest)
-            BindPattern(alternative, given, (name, type) => bound.Add((name, type)), matching);
+        var bound = new System.Collections.Generic.List<(Symbol Name, Func<Inferred?> Type, int Alternative)>();
+        var alternatives = any.Rest.ToArray();
+        for (var i = 0; i < alternatives.Length; i++)
+        {
+            var at = i;
+            BindPattern(alternatives[i], given, (name, type) => bound.Add((name, type, at)), matching);
+        }
+
         foreach (var named in bound.GroupBy(b => b.Name.Name))
         {
+            // Not every kind of pattern is followed, and what one that isn't gives the name is unknown.
+            var followed = named.Select(b => b.Alternative).Distinct().Count() == alternatives.Length;
             var types = named.Select(b => b.Type).ToList();
             Inferred? Either()
             {
+                if (!followed) return null;
                 var each = types.Select(type => type()).ToList();
                 if (each.Contains(null)) return null;
                 var first = each[0]!;
@@ -606,7 +614,7 @@ internal sealed partial class Inference
                 return joined.Equals(first.Type) ? first : new(joined) { OwnChoices = joined is UnionType };
             }
 
-            foreach (var (name, _) in named) bind(name, Either);
+            foreach (var (name, _, _) in named) bind(name, Either);
         }
     }
 
