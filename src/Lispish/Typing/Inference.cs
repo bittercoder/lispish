@@ -452,7 +452,7 @@ internal sealed partial class Inference(ITypeSource source)
                 if (TypeOf(arguments[0]) is not { } target) return null;
                 if (arguments is [_, KeywordValue or StringValue, var fallback] && target.Written is { } map
                     && Lacks(map, arguments[1]))
-                    return TypeOf(fallback);
+                    return Absent(map, arguments[1], fallback);
                 if (Entry(target, arguments[1]) is { } entry) return entry;
                 if (arguments is [_, KeywordValue key, ..] && arguments.Length <= 3
                     && Intersection.ShapeIn(TypeSubstitution.WithoutNil(target.Type)) is not null)
@@ -474,18 +474,17 @@ internal sealed partial class Inference(ITypeSource source)
     private Inferred? Entry(Inferred target, SExprBase key)
     {
         if (key is not (KeywordValue or StringValue) || target.Written is not { } map) return null;
-        if (Lacks(map, key)) return Missing(map, key);
+        if (Lacks(map, key)) return Absent(map, key, null);
         return map.Items.TryGetValue(key, out var held) && TypeOf(held) is { } found
             ? found with { Type = SumTypes.Widened(found.Type) }
             : null;
     }
 
-    private static Inferred Missing(MapValue map, SExprBase key) =>
-        new(TypeExpr.Nil, $"this map has no {key.ToSyntax()} key", map.Position);
+    // What stands for a key that a map lacks: the default, or else nil.
+    private Inferred? Absent(MapValue map, SExprBase key, SExprBase? fallback) =>
+        fallback is null ? new(TypeExpr.Nil, $"this map has no {key.ToSyntax()} key", map.Position) : TypeOf(fallback);
 
-    // A key that is worked out when the program runs may be the one asked for.
-    private static bool Lacks(MapValue map, SExprBase key) =>
-        !map.Items.ContainsKey(key) && !map.Items.Keys.Any(k => k is Symbol or List);
+    private static bool Lacks(MapValue map, SExprBase key) => !map.Items.ContainsKey(key) && !Admit.HasWorkedOutKey(map);
 
     // (get m :k) of a shape is (:k m), or with a default one or the other.
     private Inferred? Got(KeywordValue key, Inferred target, SExprBase[] arguments)

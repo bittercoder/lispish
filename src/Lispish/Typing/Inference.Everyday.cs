@@ -219,7 +219,7 @@ internal sealed partial class Inference
             });
 
             // A cell that only ever holds nil is waiting for something that is written elsewhere.
-            return held?.Type.Equals(TypeExpr.Nil) == true ? null : held;
+            return IsNil(held) ? null : held;
         });
 
     private static bool IsTask(TypeExpr type) => Unify.Show(type).Contains("Task", StringComparison.Ordinal);
@@ -440,7 +440,7 @@ internal sealed partial class Inference
             if (whole.Written is { } written && LiteralName(under) is not null)
             {
                 if (written.Items.ContainsKey(under)) return Entry(whole, under);
-                if (Lacks(written, under)) return fallback is null ? Missing(written, under) : TypeOf(fallback);
+                if (Lacks(written, under)) return Absent(written, under, fallback);
             }
 
             if (Under(whole, under, mayBeMissing: fallback is null) is not { } found) return null;

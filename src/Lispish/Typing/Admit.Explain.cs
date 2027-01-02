@@ -78,8 +78,7 @@ internal static partial class Admit
                 if (FrameSchema.Find(frame, columns, held, passes) is { } column) yield return column;
                 break;
             case (MapValue map, ShapeType shape):
-                // A key that is worked out may be any of them.
-                var computed = written && map.Items.Keys.Any(k => k is Symbol or List);
+                var computed = written && HasWorkedOutKey(map);
                 if (written && Mismatch.FindUnknownKey(value, held) is { Path.Count: 0 } unknown) yield return unknown;
                 if (!computed)
                     foreach (var entry in shape.Entries)
@@ -113,6 +112,9 @@ internal static partial class Admit
                 break;
         }
     }
+
+    // A key that is worked out when the program runs may be any key.
+    internal static bool HasWorkedOutKey(MapValue map) => map.Items.Keys.Any(k => k is Symbol or List);
 
     private static string Container(SExprBase value) => value switch
     {
