@@ -135,6 +135,17 @@ internal sealed partial class Server
                     ? (signature, BindingList.Build([head, .. call.Skip(1 + taken)], call.Position))
                     : null;
             };
+            var aliasScope = new Lazy<Environment>(ImportedNames);
+            _typeSource.Constructed = written =>
+            {
+                // As to the run, an alias of the file's comes first, then a type of the program's, then the language's.
+                var expanded = Evaluator.ExpandAliases(written.Name, aliasScope.Value);
+                var read = expanded == written.Name ? Named(file, lists, quiet: true)(written) : TypeExpr.Any;
+                var type = read.Equals(TypeExpr.Any) ? OfNew(Evaluator.ExpandGlobalAliases(expanded))
+                    : read is NamedType { Name: var name } ? OfNew(name)
+                    : read;
+                return type is null ? null : new(type, $"new {written.Name} makes this");
+            };
             _typeSource.StaticResult = call =>
             {
                 if (call.First is not Symbol { Package: { } package } head || _reassigned.Contains(head.Name)
@@ -144,6 +155,32 @@ internal sealed partial class Server
                     return null;
                 return new(result, $"{head.ToSyntax()} returns {Unify.Show(result)}");
             };
+        }
+
+        // What the file and the session import a .NET type as.
+        private Environment ImportedNames()
+        {
+            var scope = new Environment();
+            foreach (var form in lists.Forms.OfType<List>())
+                foreach (var (written, type) in TypeAliases.In(form))
+                {
+                    var full = Evaluator.ExpandAliases(type, scope);
+                    scope.DefineAlias(written.Name, TypeAliases.Open(full) ?? full);
+                }
+
+            return scope;
+        }
+
+        // What new of a .NET type gives, which is a value of Lispish's where .NET's type has one; null where there is no
+        // such type to make.
+        private static TypeExpr? OfNew(string written)
+        {
+            if (BuiltInType.Converted(written) is not { } type
+                && (BuiltInType.All.ContainsKey(written) || !DotNet.TryFindType(written, out type)))
+                return null;
+            if (type == typeof(object) || Nullable.GetUnderlyingType(type) is not null) return null;
+            return new NamedType(BuiltInType.All.Values.FirstOrDefault(b => b.Member && b.Carrier == type)?.Name
+                ?? DotNet.NameOf(type));
         }
 
         // The namespaces that the file imports, or null where one may bring extension methods that are not loaded here.

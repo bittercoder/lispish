@@ -62,6 +62,9 @@ internal interface ITypeSource
     // What .NET says that a call of a static method gives, or null.
     Inferred? StaticResult(List call);
 
+    // What (new Name ...) makes.
+    Inferred? Constructed(Symbol written);
+
     // What .NET says that .Member of a value gives, where the value's type is known, or null.
     Inferred? MemberResult(List call);
 
@@ -249,6 +252,8 @@ internal sealed partial class Inference(ITypeSource source)
         if (call.First is not Symbol head) return null;
         if (source.DotNetCall(call) is { Signature: { Result: { } given } dotNet })
             return new(given, $"{dotNet.Name} returns {Unify.Show(given)}");
+        if (head is { Package: null, Name: "new" } && arguments is [Symbol written, ..] && source.IsLanguage(head))
+            return source.Constructed(written);
         if (head.Package is not null && source.StaticResult(call) is { } stated) return stated;
         if (head.Name is ['.', .. var member] && arguments is [Symbol self] && source.Property(self, member) is { } property)
             return property;
