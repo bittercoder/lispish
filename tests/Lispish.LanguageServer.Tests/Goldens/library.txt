@@ -29,15 +29,16 @@ strict 23:7-23:19 hint strict: show-mermaid returns displayed, as worked out | W
 strict 29:7-29:16 hint strict: show-html returns displayed, as worked out | Write it, so that it is checked and stays so.
 strict 35:7-35:15 hint strict: show-svg returns displayed, as worked out | Write it, so that it is checked and stays so.
 strict 42:7-42:19 hint strict: %json-string returns String, as worked out | Write it, so that it is checked and stays so.
-strict 68:7-68:16 hint strict: show-json returns displayed, as worked out | Write it, so that it is checked and stays so.
-strict 73:7-73:17 hint strict: show-frame returns displayed, as worked out | Write it, so that it is checked and stays so.
-strict 81:7-81:17 hint strict: image-type returns (or String nil), as worked out | Write it, so that it is checked and stays so.
-strict 92:7-92:14 hint strict: %bytes? returns Boolean, as worked out | Write it, so that it is checked and stays so.
-both 97:44-97:45 hint unused: 'e' is never used
-strict 99:7-99:13 hint strict: %image returns displayed, as worked out | Write it, so that it is checked and stays so.
-strict 102:7-102:17 hint strict: show-image returns displayed, as worked out | Write it, so that it is checked and stays so.
-strict 139:7-139:21 hint strict: update-display returns displayed, as worked out | Write it, so that it is checked and stays so.
-strict 154:7-154:21 hint strict: %display-parts returns (or (List Any) nil), as worked out | Write it, so that it is checked and stays so.
+strict 54:3-57:77 error strict: the type of (let [text (if (or (matches? Double k) (matches? System.Sing… is unknown until it runs | Check it with expect.
+strict 70:7-70:16 hint strict: show-json returns displayed, as worked out | Write it, so that it is checked and stays so.
+strict 75:7-75:17 hint strict: show-frame returns displayed, as worked out | Write it, so that it is checked and stays so.
+strict 83:7-83:17 hint strict: image-type returns (or String nil), as worked out | Write it, so that it is checked and stays so.
+strict 94:7-94:14 hint strict: %bytes? returns Boolean, as worked out | Write it, so that it is checked and stays so.
+both 99:44-99:45 hint unused: 'e' is never used
+strict 101:7-101:13 hint strict: %image returns displayed, as worked out | Write it, so that it is checked and stays so.
+strict 104:7-104:17 hint strict: show-image returns displayed, as worked out | Write it, so that it is checked and stays so.
+strict 141:7-141:21 hint strict: update-display returns displayed, as worked out | Write it, so that it is checked and stays so.
+strict 156:7-156:21 hint strict: %display-parts returns (or (List Any) nil), as worked out | Write it, so that it is checked and stays so.
 == src/Lispish/lib/core/flow-macros.lsp
 strict 25:7-25:22 hint strict: %flow-symbol-id returns Symbol, as worked out | Write it, so that it is checked and stays so.
 strict 31:7-31:22 hint strict: %flowm-numbered returns Symbol, as worked out | Write it, so that it is checked and stays so.
@@ -168,6 +169,7 @@ strict 78:7-78:18 hint strict: %cl-integer returns String, as worked out | Write
 strict 86:7-86:16 hint strict: %cl-fixed returns String, as worked out | Write it, so that it is checked and stays so.
 == src/Lispish/lib/core/format-dotnet.lsp
 strict 6:7-6:24 hint strict: %format-provider? returns Boolean, as worked out | Write it, so that it is checked and stays so.
+strict 20:3-26:90 error strict: the type of (if (or (equals control nil) (equals control true)) (if (som… is unknown until it runs | Check it with expect.
 == src/Lispish/lib/core/fstr.lsp
 strict 3:7-3:18 hint strict: %fstr-parts returns (LazySeq Any), as worked out | Write it, so that it is checked and stays so.
 both 27:9-27:13 hint unused: 'name' is never used
