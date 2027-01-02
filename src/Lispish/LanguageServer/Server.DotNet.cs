@@ -4,7 +4,8 @@ namespace Lispish.LanguageServer;
 
 /// <summary>
 /// Checks of .NET type and member names written as code. A type is judged only where that needs no code of the user's
-/// to be loaded: a type of the <c>System</c> namespaces, which the runtime has, and a class that the workspace defines.
+/// to be loaded: a type of the <c>System</c> namespaces, which the runtime has, a class that the workspace defines, and a
+/// name with no dot that <c>new</c> is given.
 /// Any other name might be a type of an assembly that the host loads, or an alias it defines, so it is left alone.
 /// </summary>
 internal sealed partial class Server
@@ -14,7 +15,7 @@ internal sealed partial class Server
         bool Hidden(TextRange range) => opaque.Holds(range);
 
         foreach (var use in uses.Where(u => !u.IsLocal && !u.IsDeclaration && u.Kind == UseKind.Code
-                                           && (IsSystemType(u.Name) || IsConstructorDot(u.Name))))
+                                           && (IsSystemType(u.Name) || IsConstructorDot(u.Name) || IsMadeByName(u))))
         {
             if (Hidden(use.Range) || DefinedHere(file, use.Name) || FrameworkType(use.Name, out _)) continue;
             if (IsConstructorDot(use.Name))
@@ -36,6 +37,17 @@ internal sealed partial class Server
             else
                 add(use.Range, $"'{use.Name}' is not a .NET type", Warning, "unknown-type", advice: AdviseType(use.Name));
         }
+
+        // A name with no dot that new is given is a type of System's, an imported one or the program's, and nothing else.
+        bool IsMadeByName(SymbolResolver.Use use) =>
+            use.Name.IndexOfAny(['.', '/', ':', '<']) < 0
+            && file.Text.AsSpan(0, use.Range.Start).TrimEnd().EndsWith("(new")
+            && !_workspace.Files.Any(f => f.Named(use.Name).Any())
+            && Session?.TryLookup(use.Name, out _) != true
+            && !DotNet.TryFindWritten(use.Name, out _)
+            && !Evaluator.IsAliasWithoutRunning(use.Name, Session)
+            && Evaluator.TypeWithoutRunning(new Symbol(use.Name), Session) is null
+            && !ImportedNames(file.Text, Syntax.Of(file.Text).Top).Contains(use.Name);
 
         // (Type.) is how Clojure makes an object.
         bool IsConstructorDot(string name) =>
