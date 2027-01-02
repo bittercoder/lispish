@@ -51,6 +51,7 @@ public sealed class TypeDictionaryTests
     [InlineData("(def (d :type System.Collections.Generic.Dictionary<String,Int64>) (mutable-dict (\"a\" 1))) " + Declared + ":returns Any d) (defn g [] :returns Any (f d))")]
     [InlineData("(def d (mutable-dict (Object Object))) (defn f [] :returns Any (put! d :a nil))")]
     [InlineData("(defn f<V> [(d :type (MutableDictionary String V))] :returns (or V nil) (get d \"a\")) (defn g [] :returns Integer (whole (?? (f (mutable-dict (String Int64))) 0)))")]
+    [InlineData("(defn f [(d :type System.Collections.Generic.Dictionary<String,String>)] :returns Any (put! d \"a\" nil))")]
     // What the dictionary starts with says nothing of what it may hold later.
     [InlineData("(def d (mutable-dict (\"a\" 1))) (defn f [] :returns Any (put! d :b \"x\"))")]
     [InlineData("(def (k :type String) \"a\") (def (v :type Integer) 1) (def d (mutable-dict (k v))) (defn f [] :returns Any (put! d :b \"x\"))")]
@@ -71,6 +72,8 @@ public sealed class TypeDictionaryTests
     [Theory]
     [InlineData("(.Count (mutable-dict (String Int64) (\"a\" 1)))", "1")]
     [InlineData("(.Count (mutable-set String \"a\"))", "1")]
+    [InlineData("(.Count (mutable-dict (String Integer) (\"a\" 1)))", "1")]
+    [InlineData("(.Count (mutable-dict (Keyword Vector) (:a [1])))", "1")]
     public void The_types_of_a_collection_may_have_Lispish_names(string code, string expected) => Assert.Equal(expected, Run(code));
 
     [Fact]

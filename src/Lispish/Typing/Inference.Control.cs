@@ -305,6 +305,7 @@ internal sealed partial class Inference
 
         // A name that the program binds is an entry's key or value, not a type.
         TypeExpr? TypeWritten(Symbol written) => source.BindingOf(written) is not null ? null
+            : BuiltInType.Named(written.Name) is not null && TypeNames.Carrying(written.Name) is null ? null
             : source.ReadType(written, []) is not { } type ? null
             : type is NamedType { Name: "Object" or "object" or "System.Object" } ? TypeExpr.Any
             : type;

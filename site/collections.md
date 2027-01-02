@@ -194,8 +194,8 @@ declaration, it says nothing when you `put!` the wrong thing into a dictionary.
 When the program runs, the dictionary is checked as it is passed in. Every entry that it holds at that moment has to fit.
 The check can look at each entry, so it takes longer for a large dictionary. A later `put!` isn't checked by this type.
 
-The types written in `mutable-dict`, such as `(String Int32)`, declare the same thing to `lispish check`. They are .NET
-types, so .NET also refuses a wrong `put!` while the program runs. `(MutableDictionary K V)` takes any type of
+The types written in `mutable-dict`, such as `(String Int32)`, declare the same thing to `lispish check`. .NET keeps
+to them too, so it also refuses a wrong `put!` while the program runs. `(MutableDictionary K V)` takes any type of
 Lispish's, such as `Keyword` or a record.
 
 ### Mutable sets

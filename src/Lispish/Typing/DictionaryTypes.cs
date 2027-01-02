@@ -11,9 +11,12 @@ internal static class DictionaryTypes
     public static (TypeExpr Key, TypeExpr Value)? Of(TypeExpr type) => TypeSubstitution.WithoutNil(type) switch
     {
         NamedType { Name: Name, Arguments: [var key, var value] } => (key, value),
+        // .NET holds a nil where its type of the values is a class, as it is of a string.
         NamedType { Arguments.Count: 0, Name: var written } when TypeNames.TrySplitGeneric(written, out var open, out var arguments)
-            && open is "System.Collections.Generic.Dictionary<,>" or "System.Collections.Generic.IDictionary<,>"
-                or "System.Collections.Concurrent.ConcurrentDictionary<,>" => (Argument(arguments[0]), Argument(arguments[1])),
+            && open is "System.Collections.Generic.Dictionary<,>" or "System.Collections.Concurrent.ConcurrentDictionary<,>" =>
+            (Argument(arguments[0]), Argument(arguments[1]) is NamedType { Name: "String" } text
+                ? TypeSubstitution.Union(text, TypeExpr.Nil)
+                : Argument(arguments[1])),
         _ => null
     };
 

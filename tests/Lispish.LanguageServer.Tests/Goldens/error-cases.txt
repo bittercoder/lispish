@@ -2058,6 +2058,8 @@ both 1:1-1:23 warning bad-form: this is not a name and then a type | Write a nam
 both 1:10-1:17 warning bad-form: a private type is a plain name for a type | Leave out % from the name, or :distinct and the type variables.
 == tests/Lispish.Tests/ErrorCases/types-dictionary-one-type.lsp
 both 1:19-1:45 warning bad-form: this is not a type | MutableDictionary takes a key type and a value type, as in (MutableDictionary Keyword String).
+== tests/Lispish.Tests/ErrorCases/types-dictionary-put.lsp
+both 2:22-2:28 error wrong-type: this is a String | Give value a value that fits, or change its declared type.
 == tests/Lispish.Tests/ErrorCases/types-dictionary-wrong-value.lsp
 strict 1:7-1:8 hint strict: f returns Integer, as worked out | Write it, so that it is checked and stays so.
 both 3:23-3:28 error wrong-type: this is a String | Give a value that fits, or change the declared type.
