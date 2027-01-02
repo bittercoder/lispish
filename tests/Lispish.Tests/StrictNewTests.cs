@@ -46,6 +46,8 @@ public sealed class StrictNewTests
     [Theory]
     [InlineData("(text (new Nowhere))")]
     [InlineData("(text (new System.Nowhere))")]
+    // The checker has no .NET class for a record of the file's, so nor for a list of them.
+    [InlineData("(text (new List<Person>))")]
     public void Nothing_is_claimed_of_a_class_that_cannot_be_found(string code) =>
         Assert.DoesNotContain("which is a", string.Join("\n", Errors(code)));
 }

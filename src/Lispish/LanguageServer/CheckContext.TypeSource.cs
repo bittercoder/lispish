@@ -157,7 +157,7 @@ internal sealed partial class Server
             };
         }
 
-        // What the file and the session import a .NET type as.
+        // What the file's top-level imports name a .NET type as.
         private Environment ImportedNames()
         {
             var scope = new Environment();
