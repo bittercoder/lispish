@@ -47,11 +47,21 @@ internal sealed partial class Server
             var recursing = new HashSet<Symbol>(ReferenceEqualityComparer.Instance);
             var seenCycles = new HashSet<string>(StringComparer.Ordinal);
             var awaited = new Dictionary<string, Inferred?>(StringComparer.Ordinal);
-            SExprBase? BodyHere(string name) => byName[name].Any() ? Body(byName[name], lists) : null;
-            Inferred? Given(string name, Inferred? gives) =>
-                gives is null || gives.Type.Equals(TypeExpr.Any) || gives.Type is NamedType { Name: "Nothing" }
-                    ? null
-                    : new(SumTypes.Widened(gives.Type), $"{name} gives {Unify.Show(SumTypes.Widened(gives.Type))}");
+            SExprBase? BodyHere(string name) => Body(byName[name], lists);
+            Inferred? Given(string name, Inferred? gives)
+            {
+                if (gives is null || gives.Type.Equals(TypeExpr.Any) || gives.Type is NamedType { Name: "Nothing" })
+                    return null;
+                var type = SumTypes.Widened(gives.Type);
+                return new(type, $"{name} gives {Unify.Show(type)}");
+            }
+
+            // The name of the definition that a call is of, where it is one whose result can be worked out.
+            string? Defined(Symbol head) =>
+                head.Position.IsKnown && byStart.TryGetValue(_index.Offset(head.Position), out var use)
+                && !use.IsLocal && !_reassigned.Contains(use.Name)
+                    ? use.Name
+                    : null;
 
             // Which functions mention which, and the other way about, read once for all that is asked.
             (ILookup<string, string> To, ILookup<string, string> From)? edges = null;
@@ -127,39 +137,35 @@ internal sealed partial class Server
 
             _typeSource.ResultOf = head =>
             {
-                if (!head.Position.IsKnown || !byStart.TryGetValue(_index.Offset(head.Position), out var use)
-                    || use.IsLocal || _reassigned.Contains(use.Name))
-                    return null;
-                if (byName[use.Name].Any()) SolveCycle(use.Name);
+                if (Defined(head) is not { } called) return null;
+                if (byName[called].Any()) SolveCycle(called);
                 if (recursing.Contains(head)) return new(new NamedType("Nothing"));
-                if (results.TryGetValue(use.Name, out var known)) return known;
+                if (results.TryGetValue(called, out var known)) return known;
                 // A function in terms of itself gives nothing that is known from that call.
-                results[use.Name] = null;
-                var origin = server._crossFile.OriginOf(file, use.Name);
-                var (defining, own) = origin is { } found ? (found.File, found.Name) : (file, use.Name);
+                results[called] = null;
+                var origin = server._crossFile.OriginOf(file, called);
+                var (defining, own) = origin is { } found ? (found.File, found.Name) : (file, called);
                 // What a module that ships with Lispish gives is in its types, not in how it is written.
                 if (origin?.File.IsBuiltIn == true) return null;
                 var gives = origin is null && !byName[own].Any() ? server.ResultInSession(own)
                     : defining.Uri != file.Uri ? server.ResultElsewhere(defining, own)
                     : BodyHere(own) is { } body ? TypeOf(body)
                     : null;
-                return results[use.Name] = Given(use.Name, gives);
+                return results[called] = Given(called, gives);
             };
             _typeSource.AwaitedOf = head =>
             {
-                if (!head.Position.IsKnown || !byStart.TryGetValue(_index.Offset(head.Position), out var use)
-                    || use.IsLocal || _reassigned.Contains(use.Name))
-                    return null;
-                if (awaited.TryGetValue(use.Name, out var known)) return known;
-                awaited[use.Name] = null;
-                var origin = server._crossFile.OriginOf(file, use.Name);
+                if (Defined(head) is not { } called) return null;
+                if (awaited.TryGetValue(called, out var known)) return known;
+                awaited[called] = null;
+                var origin = server._crossFile.OriginOf(file, called);
                 if (origin?.File.IsBuiltIn == true) return null;
-                var (defining, own) = origin is { } found ? (found.File, found.Name) : (file, use.Name);
+                var (defining, own) = origin is { } found ? (found.File, found.Name) : (file, called);
                 var gives = defining.Uri != file.Uri ? server.ResultElsewhere(defining, own, async: true)
-                    : byName[own].Any() && Body(byName[own], lists, async: true) is { } body ? TypeOf(body)
+                    : Body(byName[own], lists, async: true) is { } body ? TypeOf(body)
                     : null;
                 // A type variable says nothing of what this call gives.
-                return awaited[use.Name] = gives is not null && Unify.HasVariables(gives.Type) ? null : Given(use.Name, gives);
+                return awaited[called] = gives is not null && Unify.HasVariables(gives.Type) ? null : Given(called, gives);
             };
             _typeSource.FrameVerb = head =>
                 head.Position.IsKnown && byStart.TryGetValue(_index.Offset(head.Position), out var use) && use.IsLocal
@@ -223,7 +229,7 @@ internal sealed partial class Server
             "when" or "unless" or "when-let" => i => i >= 2 && i == count - 1,
             "do" or "let" => i => i == count - 1,
             "cond" => i => i % 2 == 0,
-            "case" => i => i >= 2 && (i % 2 == 1 || i == count - 1),
+            "case" => i => Inference.IsCaseResult(i, count),
             _ => static _ => false
         };
 
@@ -231,10 +237,7 @@ internal sealed partial class Server
         {
             Symbol symbol => [symbol.Name],
             List list => list.SelectMany(SymbolsIn),
-            VectorValue vector => vector.Items.SelectMany(SymbolsIn),
-            SetValue set => set.Items.SelectMany(SymbolsIn),
-            MapValue map => map.Items.SelectMany(e => SymbolsIn(e.Key).Concat(SymbolsIn(e.Value))),
-            _ => []
+            _ => Evaluator.ItemsIn(code).SelectMany(SymbolsIn)
         };
 
         private void SetUpCalls()
