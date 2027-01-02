@@ -192,8 +192,9 @@ internal sealed partial class Server
         // The type of a value with the kinds that = tells apart in it, or null where it may be compared with anything.
         private (TypeExpr Type, HashSet<string> Kinds)? KindsOf(SExprBase given)
         {
-            if ((KnownAs(given)?.Type ?? Inference.TypeOf(given)?.Type) is not { } type) return null;
-            var held = Inference.TypeOf(given)?.DotNetHeld == true;
+            var inferred = Inference.TypeOf(given);
+            if ((KnownAs(given)?.Type ?? inferred?.Type) is not { } type) return null;
+            var held = inferred?.DotNetHeld == true;
             var kinds = new HashSet<string>(StringComparer.Ordinal);
             foreach (var choice in type is UnionType union ? union.Choices : [type])
             {
