@@ -282,6 +282,8 @@ internal sealed partial class Inference(ITypeSource source)
             case Callable.Library { Signature: var signature }:
                 if (!signature.Accepts(arguments.Length)) return null;
                 if (Special(head.Name, arguments) is { } special) return special;
+                if (head is { Package: "ch", Name: "split" } or { Package: null, Name: "ch/split" }
+                    && SplitPorts(arguments) is { } ports) return ports;
                 if (signature.Parameters.Any(p => p.Type is { } t && (Unify.HasVariables(t) || HasFunction(t))))
                     return Generically(head.Name, ParametersOf(signature, arguments.Length), signature.Result, arguments, call);
                 if (head.Name is "+" or "-" or "*" or "inc" or "dec" && SameNumber(arguments) is { } number) return number;
@@ -350,6 +352,18 @@ internal sealed partial class Inference(ITypeSource source)
         var solved = SumTypes.Solve(sum, made, arguments);
         var filled = TypeSubstitution.Of(declared, v => solved?.GetValueOrDefault(v.Name) ?? TypeExpr.Any);
         return Unify.HasVariables(filled) ? TypeExpr.Any : filled;
+    }
+
+    // The channels of a split, where its ports are written out, as it gives one under each and nothing else.
+    private static Inferred? SplitPorts(SExprBase[] arguments)
+    {
+        var at = Array.FindIndex(arguments, a => a is KeywordValue { Name: "ports" });
+        if (at < 0 || at + 1 >= arguments.Length || arguments[at + 1] is not VectorValue written
+            || !written.Items.All(port => port is KeywordValue))
+            return null;
+        var channel = new NamedType("Chan");
+        return new(new ShapeType([.. written.Items.Cast<KeywordValue>().Select(port => port.Name).Distinct()
+            .Select(name => new ShapeEntry(name, channel))]), "ch/split gives a channel for each port");
     }
 
     // What a signature cannot say.

@@ -22,7 +22,7 @@
 (ch/distinct [args Any] Chan)
 (ch/batch [size Integer args Any] Chan)
 (ch/merge [args Any] Chan)
-(ch/split [classify Function args Any] Map)
+(ch/split [classify Function args Any] (Map Keyword Chan))
 (ch/take [n Integer args Any] Chan)
 (ch/pipe [to Chan args Any] Chan)
 (ch/each [f Function args Any])
