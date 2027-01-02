@@ -24,7 +24,7 @@ internal static partial class DotNet
     }
 
     // An out parameter takes no argument. (A ref one does, and so does an in one.)
-    private static bool IsOutOnly(ParameterInfo parameter) =>
+    internal static bool IsOutOnly(ParameterInfo parameter) =>
         parameter.ParameterType.IsByRef && parameter.IsOut && !parameter.IsIn;
 
     private static Type ValueType(ParameterInfo parameter) => parameter.ParameterType is { IsByRef: true } byRef
@@ -504,8 +504,7 @@ internal static partial class DotNet
     /// <summary>
     /// Sets a property or field of the first argument of <c>.Member</c>, or its indexer at the other arguments.
     /// </summary>
-    public static void WriteMember(string dotted, IReadOnlyList<SExprBase> args, SExprBase value,
-        Func<EvalException, EvalException>? place = null)
+    public static void WriteMember(string dotted, IReadOnlyList<SExprBase> args, SExprBase value, List? form = null)
     {
         var receiver = Receiver(dotted, args);
         var type = MemberType(args[0], receiver);
@@ -529,7 +528,8 @@ internal static partial class DotNet
             var setters = indexers.Select(p => p.GetSetMethod()).OfType<MethodInfo>().ToArray<MethodBase>();
             if (setters.Length == 0) throw new EvalException($"{dotted} cannot be set", default);
             SExprBase[] given = [.. indices, value];
-            if (NotHeld(dotted, setters, given) is { } refused) throw place is null ? refused : place(refused);
+            if (!TryResolve(setters, given, null, dotted, out _) && NotHeld(dotted, setters, given) is { } refused)
+                throw form is null ? refused : PlacedInSet(refused, form);
             Invoke(setters, receiver, given, dotted);
             return;
         }
@@ -538,6 +538,14 @@ internal static partial class DotNet
             .FirstOrDefault(m => m is FieldInfo or PropertyInfo)
             ?? throw UnknownMember(type, name, false, default, $"{Blamed.TypeName(type)} has no public instance member named {name}");
         Write(member, receiver, indices, value, dotted);
+    }
+
+    // The indices are written in the place of the set!, after the member and its object, and the value after the place.
+    private static EvalException PlacedInSet(EvalException refused, List form)
+    {
+        var place = (List)form[1];
+        var at = refused.Blame!.Argument + 2;
+        return Evaluator.PlaceOn(refused, at < place.Count ? place[at] : form[2], form.Position);
     }
 
     // The property or field of a name, and the type that set! gives it, which is null where it cannot be written; null if

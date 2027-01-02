@@ -111,7 +111,7 @@ internal sealed partial class Server
         // The members of a typed dictionary that are given a key or a value.
         private static CallSignature? EntrySignature(DotNetMember of, int given, string name)
         {
-            if (!of.Instance || of.Receiver is not { } receiver || DictionaryTypes.Of(receiver) is not var (key, value))
+            if (given == 0 || !of.Instance || of.Receiver is not { } receiver || DictionaryTypes.Of(receiver) is not var (key, value))
                 return null;
             var arguments = DictionaryTypes.Arguments(DictionaryMethods(of, given), given);
             if (arguments.All(a => a is null)) return null;

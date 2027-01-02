@@ -115,8 +115,7 @@ internal static partial class DotNet
         {
             if (arguments[i] is not var (_, isKey, held)) continue;
             if (TryConvert(args[i], held, out _)) continue;
-            var part = isKey ? "key" : "value";
-            var wanted = $"a {part} of type {BuiltInType.Holding(held) ?? Blame.TypeName(held)}";
+            var wanted = global::Lispish.DictionaryTypes.Wanted(isKey, held);
             return EvalException.Blaming($"{dotted} takes {wanted}, got {args[i].ToSyntax()}",
                 new Blame(i + skipped, dotted, wanted, args[i])
                 {

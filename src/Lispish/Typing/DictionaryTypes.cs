@@ -35,7 +35,7 @@ internal static class DictionaryTypes
     public static (string Name, bool Key, Type Held)?[] Arguments(IEnumerable<MethodBase> methods, int count)
     {
         static ParameterInfo[] Taken(MethodBase method) =>
-            [.. method.GetParameters().Skip(method.IsStatic ? 1 : 0).Where(p => !(p.IsOut && !p.IsIn))];
+            [.. method.GetParameters().Skip(method.IsStatic ? 1 : 0).Where(p => !DotNet.IsOutOnly(p))];
 
         var overloads = methods.Select(m => (Made: Taken(m), Declared: Open(m)))
             .Where(m => m.Declared is not null && m.Made.Length == count)
@@ -46,6 +46,10 @@ internal static class DictionaryTypes
                 : ((string, bool, Type)?)null)
             .ToArray();
     }
+
+    // What an error says a dictionary's key or value has to be.
+    public static string Wanted(bool key, Type held) =>
+        $"a {(key ? "key" : "value")} of type {BuiltInType.Holding(held) ?? Blame.TypeName(held)}";
 
     // The method as the generic type declares it, which says TKey where a made type says String.
     private static MethodBase? Open(MethodBase method) => method.IsStatic
