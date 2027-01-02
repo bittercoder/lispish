@@ -62,6 +62,7 @@ export function createCodeCheck(runtime, editor) {
 
             if (input.value === source) {
                 problems = found;
+                if (card.hidden) answer = undefined; // it has the problems that there were
                 text = source;
                 fresh = true;
                 paint();
@@ -215,8 +216,7 @@ export function createCodeCheck(runtime, editor) {
     }
 
     // Whether the card would repeat what the signature card or a problem says of the name, or get in the way of the list.
-    function isSaid({ here, hover }) {
-        const { carded, listOpen } = editor.popups();
+    function isSaid({ here, hover }, { carded, listOpen }) {
         if (listOpen) return true;
         const name = input.value.slice(hover.start, hover.start + hover.length);
         // The type worked out of a name is said nowhere else.
@@ -228,7 +228,8 @@ export function createCodeCheck(runtime, editor) {
     // Puts in the card what of the answer is not already on screen, and places it.
     function render() {
         const { offset, x, full, here, hover } = answer;
-        const described = !!hover && (full || !isSaid(answer));
+        const popups = editor.popups();
+        const described = !!hover && (full || !isSaid(answer, popups));
         if (!here.length && !described) {
             card.hidden = true;
             drawn = undefined;
@@ -245,7 +246,7 @@ export function createCodeCheck(runtime, editor) {
         }
 
         card.hidden = false;
-        position(editor.placeOf(offset), x, full ? [] : editor.popups().rects);
+        position(editor.placeOf(offset), x, full ? [] : popups.rects);
     }
 
     // Over the line, or under it, whichever is first to fit clear of the popups; failing that, the side that covers less
@@ -286,7 +287,8 @@ export function createCodeCheck(runtime, editor) {
         hovering = setTimeout(() => {
             const offset = offsetAt(clientX, clientY);
             if (offset === undefined) return leave();
-            if (offset !== pointed || card.hidden) show(pointed = offset, clientX);
+            if (offset !== pointed) show(pointed = offset, clientX);
+            else if (card.hidden) answer?.offset === offset ? render() : show(offset, clientX);
         }, hoverPause);
     }
 
@@ -298,7 +300,8 @@ export function createCodeCheck(runtime, editor) {
 
     input.addEventListener('mousemove', point);
     input.addEventListener('mouseleave', leave);
-    input.addEventListener('mousedown', close);
+    // Not mousedown, which a tap sends after the mousemove that asks for the card.
+    input.addEventListener('pointerdown', close);
     editor.onPopups(popupsChanged);
     card.addEventListener('mouseenter', stay);
     card.addEventListener('mouseleave', leave);

@@ -60,13 +60,16 @@ internal static class TextDefinition
     {
         if (form.Children is not [{ Kind: NodeKind.Atom } head, ..]
             || !DefinitionHeads.IsDefn(Evaluator.Unprefixed(Word(text, head)))
-            || Of(text, form) is not { } found)
+            || Of(text, form) is not { Parameters.Closed: true } found)
             return null;
         var parameters = found.Parameters.TextIn(text);
         if (parameters.Contains('\n'))
             parameters = $"[{string.Join(' ', found.Parameters.Children.Select(p => p.TextIn(text)))}]";
-        var returns = Returns(text, found.Parameters) is { } type ? $" :returns {type.TextIn(text)}" : "";
-        return $"({head.TextIn(text)} {found.Name.TextIn(text)} {parameters}{returns}";
+        var returns = Returns(text, found.Parameters) is { } type
+            ? $" :returns {string.Join(' ', type.TextIn(text).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))}"
+            : "";
+        // The name as written, which has the type variables of a generic function.
+        return $"({head.TextIn(text)} {form.Children[1].TextIn(text)} {parameters}{returns}";
     }
 
     // The T of the ":returns T" that follows the parameters of a definition or a fn, or null. A doc may come first.

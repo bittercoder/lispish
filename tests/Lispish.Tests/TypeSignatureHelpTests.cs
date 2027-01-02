@@ -111,6 +111,8 @@ public class TypeSignatureHelpTests
     [Theory]
     [InlineData("(defn f [(x :type (one-of :min |))] x)")]
     [InlineData("(defn f [(x :type (suggest :min |))] x)")]
+    [InlineData("(defn f [(r :type {:min| Integer})] r)")]
+    [InlineData("(deftype R {:min Integer})\n(defn f [(r :type (Pick R :min|))] r)")]
     public void A_value_of_a_set_is_no_constraint(string source)
     {
         using var evaluator = new Evaluator();
@@ -125,6 +127,8 @@ public class TypeSignatureHelpTests
     [InlineData("(defn f [(n :type Integer)] n)", "(defn f [(n :type Integer)]")]
     [InlineData("(defn f [x] :returns Integer x)", "(defn f [x] :returns Integer")]
     [InlineData("(defn f\n  \"Doc.\"\n  [x & more]\n  x)", "(defn f [x & more]")]
+    [InlineData("(defn f<A> [(x :type A)] :returns A x)", "(defn f<A> [(x :type A)] :returns A")]
+    [InlineData("(defn f [x\n  (+ x 1)", "(defn f [x")]
     public void A_function_of_the_programs_own_is_shown_by_its_header(string definition, string header)
     {
         using var evaluator = new Evaluator();

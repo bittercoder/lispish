@@ -261,11 +261,13 @@ public sealed partial class Completer
         return argument is null ? null : HelpOfValue(argument.Values, name);
     }
 
-    // The cursor is on a key such as :min, or on the value that follows it. In a set of values, it is one of them.
+    // The cursor is on a key such as :min, or on the value that follows it. In a set of values or a shape, a keyword is
+    // not a constraint.
     private static bool IsConstraintKey(string name, string text, TypePlace.Found place) =>
         name.StartsWith(':')
         && (place.Part == TypePlace.Part.Bounds
-            || place.Head is not ("one-of" or "suggest") && place.List is { } list
+            || place.Part == TypePlace.Part.Other && place.Head is not ("one-of" or "suggest" or "fn" or "where")
+            && place.List is { Kind: NodeKind.List } list
             && list.Children.Any(c => text.AsSpan(c.Start, c.End - c.Start).SequenceEqual(name)));
 
     // A record or class of the program's own has the name before a built-in type does.
