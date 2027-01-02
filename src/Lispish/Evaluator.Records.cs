@@ -510,8 +510,8 @@ public sealed partial class Evaluator
             if (type.Numbers[i] is { } number && DotNet.TryConvert(values[i], number, out var converted))
                 values[i] = DotNet.ToLispish(converted.Value);
             // What is yet to be made of a lazy sequence of containers is claimed as it is used.
-            if (values[i] is LazySeq lazy && LazyItemsOf(declared.Type) is { } item && HoldsCell(item))
-                values[i] = CheckedAsUsed(type.Name, declared, item, lazy, lazy.Position, type.Scope!, default);
+            if (LazyItemsOf(declared.Type) is { } item && HoldsCell(item))
+                values[i] = Checking(type.Name, declared, values[i], type.Scope!, default);
         }
 
         return ImmutableCollectionsMarshal.AsImmutableArray(values);

@@ -13,8 +13,9 @@ internal sealed partial class Server
             if (argument is VectorValue written
                 && TypeSubstitution.WithoutNil(declared.Type) is NamedType { Name: "Vector" or "Seq", Arguments: [var item] })
             {
+                var index = 0;
                 foreach (var each in written.Items)
-                    JudgeContainers(name, declared with { Type = item }, each);
+                    JudgeContainers(name, declared with { Name = $"item {++index} of {declared.Name}", Type = item }, each);
                 return;
             }
 
@@ -73,7 +74,7 @@ internal sealed partial class Server
                         Refuse(argument,
                             $"{name}: {declared.Name} must be {wanted}, but {shown} is declared {held}, which may keep another type",
                             $"this is declared {held}", default,
-                            $"A dictionary keeps its types, and Integer is not Int32 or Int64. Declare both as the same type.");
+                            "A dictionary keeps its types, so they have to match exactly. Declare both with the same type.");
                     return;
                 }
             }
@@ -89,12 +90,21 @@ internal sealed partial class Server
             if (given is null || !Context.Judgements.Policy.Asks(Question.UnkeptContainer)
                 || Context.DeclarationOf(given) is not { } at)
                 return;
-            if (!Context.PassedAs.TryGetValue(at, out var first)) Context.PassedAs[at] = (wanted, given.Position);
-            else if (first.Type.Name == wanted.Name && Differs(first.Type, wanted))
-                Refuse(given,
-                    $"{name}: {declared.Name} must be {wanted}, but {given.Name} is also passed as {first.Type}",
-                    $"this is also passed as {first.Type}", first.At,
-                    $"{given.Name} keeps the first type that it is declared with. Declare the same type in both places, or pass another one here.");
+            var use = new PassedUse(name, declared.Name, wanted, given);
+            if (!Context.PassedAs.TryGetValue(at, out var first))
+            {
+                Context.PassedAs[at] = use;
+                return;
+            }
+
+            if (first.Type.Name != wanted.Name || !Differs(first.Type, wanted)) return;
+            // The rules do not run in the order of the source, and the later of the two places is the one refused.
+            var (earlier, later) = (first.Given.Position.Line, first.Given.Position.Column)
+                .CompareTo((given.Position.Line, given.Position.Column)) <= 0 ? (first, use) : (use, first);
+            Refuse(later.Given,
+                $"{later.Function}: {later.Subject} must be {later.Type}, but {given.Name} is also passed as {earlier.Type}",
+                $"this is also passed as {earlier.Type}", earlier.Given.Position,
+                $"{given.Name} keeps the first type that it is declared with. Declare the same type in both places, or pass another one here.");
         }
 
         private static bool Differs(NamedType held, NamedType wanted) =>

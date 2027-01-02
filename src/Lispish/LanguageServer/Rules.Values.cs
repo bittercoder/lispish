@@ -130,8 +130,7 @@ internal sealed partial class Server
             foreach (var (name, form) in Context.ValueDefinitions)
                 if (form[2].Position.IsKnown && !Thrown.Holds(new TextRange(Index.Offset(form[2].Position), Index.Offset(form[2].Position)))
                     // A name that is defined twice may be declared another type each time.
-                    && Context.DeclaredAt.GetValueOrDefault(Index.Offset(name.Position)) is { } defined
-                   )
+                    && Context.DeclaredAt.GetValueOrDefault(Index.Offset(name.Position)) is { } defined)
                 {
                     if (Unfit("def", defined, form[2], form) is { } wrong) Report(wrong);
                     else JudgeContainers("def", defined, form[2]);

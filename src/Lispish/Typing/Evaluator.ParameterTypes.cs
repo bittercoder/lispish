@@ -690,19 +690,7 @@ public sealed partial class Evaluator
         DeclaredParameter? TypeOf(int i) =>
             i < positional ? types.Each[i] : closure.IsVariadic ? types.Each[positional] : null;
 
-        // Where a container would be given its type, every argument is looked at first, so that a refused call claims
-        // none of them.
-        var fitted = false;
-        for (var i = 0; i < args.Length && !fitted; i++)
-            fitted = TypeOf(i) is { } first && HoldsCell(first.Type);
-        if (fitted)
-            for (var i = 0; i < args.Length; i++)
-            {
-                _justRefused = null;
-                if (TypeOf(i) is { } asked && !Fits(args[i], asked.Type, types.Scope, at))
-                    throw WrongArgument(CalledName(closure, call), asked, args[i], types.Scope,
-                        ExpressionAt(call, args.Length, i), at);
-            }
+        var fitted = FitFirst(CalledName(closure, call), TypeOf, args, types.Scope, call, at);
 
         for (var i = 0; i < args.Length; i++)
         {
@@ -714,6 +702,25 @@ public sealed partial class Evaluator
         }
 
         return bound;
+    }
+
+    // Where a container would be given its type, every argument is looked at first, so that a refused call claims none of
+    // them. False where none would be, and then nothing has been looked at.
+    private bool FitFirst(string name, Func<int, DeclaredParameter?> typeOf, SExprBase[] args, Environment scope,
+        List? call, SourcePosition at)
+    {
+        var holds = false;
+        for (var i = 0; i < args.Length && !holds; i++)
+            holds = typeOf(i) is { } first && HoldsCell(first.Type);
+        if (!holds) return false;
+        for (var i = 0; i < args.Length; i++)
+        {
+            _justRefused = null;
+            if (typeOf(i) is { } asked && !Fits(args[i], asked.Type, scope, at))
+                throw WrongArgument(name, asked, args[i], scope, ExpressionAt(call, args.Length, i), at);
+        }
+
+        return true;
     }
 
     // The argument as it is to be bound, once it has been found to be what is declared.

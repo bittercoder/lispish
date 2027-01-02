@@ -32,6 +32,17 @@ public class KeptContainerClaimTests
     public void ARefusedCallClaimsNoArgument(string call) =>
         Assert.Equal("1", Run($"{Numbers}(def a (atom 1)) {call} @(numbers a)"));
 
+    [Fact]
+    public void ARefusedProtocolCallClaimsNoArgument() =>
+        Assert.Equal("1", Run(Numbers + "(defprotocol P (p [this (x :type (Atom Integer)) (y :type String)])) "
+            + "(defrecord R []) (def a (atom 1)) (try (p (R) a 1) (catch System.Exception e nil)) @(numbers a)"));
+
+    [Fact]
+    public void AnAtomMadeAfterTheFirstItemsOfARecordsSequenceIsClaimed() =>
+        Assert.Contains("(Atom Number)", Refused(Numbers
+            + "(defrecord Box [(cells :type (Seq (Atom Integer)))]) (def a (atom 1)) "
+            + "(def b (Box (cons (atom 2) (map (fn [_] a) (list 1))))) (numbers a) (count (:cells b))").Message);
+
     [Theory]
     [InlineData("(def a (atom [1])) (defn f [(x :type (Atom (Vector Integer)))] x) (f a) (reset! a [1 \"x\"])")]
     [InlineData("(def a (atom [1])) (defn f [(x :type (Atom (Vector Integer)))] x) (f a) (swap! a conj \"x\")")]

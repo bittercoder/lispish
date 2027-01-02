@@ -80,6 +80,15 @@ public class KeptContainerCheckTests
         Assert.NotEmpty(Errors("strict", Holders + source));
     }
 
+    [Fact]
+    public void TheLaterOfTwoPlacesIsReported()
+    {
+        var found = Assert.Single(new Checker(() => new Evaluator()).CheckText(
+            "(language :types :strict)\n" + Takers + "(def hits (atom 0))\n(def (c :type (Atom Integer)) hits)\n(numbers hits)"),
+            f => f.Severity == 1);
+        Assert.Equal("this is also passed as (Atom Integer)", found.Message);
+    }
+
     [Theory]
     [InlineData("(Box (atom 1))")]
     [InlineData("(defn f [(a :type (Atom Integer))] :returns Any (Box a))")]

@@ -170,10 +170,11 @@ public sealed partial class Evaluator
     {
         if (generic.Signature is not { } signature) return args;
         var bound = args;
+        var fitted = FitFirst(generic.Name, i => signature.Each[i], args, signature.Scope, call, at);
         for (var i = 0; i < args.Length; i++)
         {
             if (signature.Each[i] is not { } declared) continue;
-            var converted = AdmitArgument(generic.Name, declared, args, i, signature.Scope, call, at);
+            var converted = AdmitArgument(generic.Name, declared, args, i, signature.Scope, call, at, fitted);
             if (ReferenceEquals(converted, args[i])) continue;
             if (ReferenceEquals(bound, args)) bound = [.. args];
             bound[i] = converted;

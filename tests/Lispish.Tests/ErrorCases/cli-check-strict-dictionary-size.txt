@@ -6,5 +6,5 @@ error: Wrong type
 
 whole: d must be (MutableDictionary String Integer), but sizes is declared (MutableDictionary String Int32), which may keep another type
 
-A dictionary keeps its types, and Integer is not Int32 or Int64. Declare both as the same type.
+A dictionary keeps its types, so they have to match exactly. Declare both with the same type.
 Checked 1 file: 1 error.
