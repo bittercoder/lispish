@@ -10,3 +10,4 @@ Declare what n takes, or check it with expect or matches? before the call.
 
     (defn double [(n :type Number)] :returns Integer
 Checked 1 file: 1 error.
+To turn strict mode off, write (language :types :loose) at the top of a file.

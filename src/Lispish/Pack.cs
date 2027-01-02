@@ -26,6 +26,7 @@ internal static class Pack
             {
                 errors.WriteLine($"Nothing was packed: check found {Suggest.Plural(looked.Errors, "error")}. "
                                  + "Fix what is shown above, then pack again.");
+                if (looked.StrictNote is { } note) errors.WriteLine(note);
                 return 1;
             }
 

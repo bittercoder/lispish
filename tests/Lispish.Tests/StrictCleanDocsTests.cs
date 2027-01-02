@@ -14,6 +14,7 @@ public sealed class StrictCleanDocsTests
     private static readonly (string Page, string Holds)[] Reported =
     [
         ("strict-mode.md", "; error:"),
+        ("strict-mode-values.md", "; error:"),
         ("strict-mode.md", "(strict-check)"),
         ("types-tutorial.md", "(:message (first (strict-check)))"),
         // Endpoints are forms of lispish-web, which is not loaded.

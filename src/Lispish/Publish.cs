@@ -48,6 +48,7 @@ internal static class Publish
             {
                 errors.WriteLine($"Nothing was published: check found {Suggest.Plural(looked.Errors, "error")}. "
                                  + "Fix what is shown above, then publish again.");
+                if (looked.StrictNote is { } note) errors.WriteLine(note);
                 return 1;
             }
 

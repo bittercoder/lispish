@@ -11,3 +11,4 @@ Add a clause for :green, or :else with a result for the rest.
     (defn name-of [(c :type Colour)] :returns String
       (match c :red "R" :green nil))
 Checked 1 file: 1 error.
+To turn strict mode off, write (language :types :loose) at the top of a file.

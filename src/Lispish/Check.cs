@@ -21,7 +21,7 @@ internal static class Check
     {
         try
         {
-            var (files, wrong, doubtful, deprecated, _) = Look(path, errors, color, make);
+            var (files, wrong, doubtful, deprecated, _, note) = Look(path, errors, color, make);
             var found = string.Join(", ", new[]
             {
                 wrong > 0 ? Suggest.Plural(wrong, "error") : null,
@@ -30,6 +30,7 @@ internal static class Check
                 : deprecated > 1 ? $"{deprecated} uses of deprecated names" : null
             }.OfType<string>());
             output.WriteLine($"Checked {Suggest.Plural(files, "file")}: {(found.Length > 0 ? found : "no problems")}.");
+            if (note is not null) output.WriteLine(note);
             return wrong + doubtful > 0 ? 1 : 0;
         }
         catch (Exception e) when (e is EvalException or IOException or UnauthorizedAccessException)
@@ -41,8 +42,10 @@ internal static class Check
 
     /// <summary>What was looked at: how many of each there are, and what each says of which file.</summary>
     /// <param name="Messages">With each file as it is named from the folder that was looked at.</param>
+    /// <param name="StrictNote">How to turn strict mode off, where it reported any of them.</param>
     public sealed record Found(
-        int Files, int Errors, int Warnings, int Deprecated, IReadOnlyList<(string File, string Message)> Messages);
+        int Files, int Errors, int Warnings, int Deprecated, IReadOnlyList<(string File, string Message)> Messages,
+        string? StrictNote);
 
     /// <summary>Looks at what <see cref="Run"/> would, and shows what it finds.</summary>
     /// <param name="libraries">Whether to judge the <c>.csproj</c> of a library, which says what of the folder above it
@@ -59,7 +62,7 @@ internal static class Check
             ? OpenedAt(alone ? Path.GetDirectoryName(files[0])! : folder, alone)
             : null;
         built?.Give(evaluator);
-        int wrong = 0, doubtful = 0, deprecated = 0;
+        int wrong = 0, doubtful = 0, deprecated = 0, strict = 0;
         var said = new List<(string, string)>();
         var checker = new Checker(
             () => evaluator,
@@ -76,6 +79,7 @@ internal static class Check
                 if (finding.Code == "deprecated") deprecated++;
                 else if (finding.Severity == Error) wrong++;
                 else doubtful++;
+                if (finding.IsOfStrictMode) strict++;
                 said.Add((Path.GetRelativePath(folder, file), finding.Message));
                 if (finding.Parse is { } unparsed)
                 {
@@ -107,14 +111,24 @@ internal static class Check
 
         // A library's module names are judged where it is made, as far as its .csproj tells.
         if (!alone && libraries)
-            foreach (var (file, diagnostic) in LibraryCheck.Run(folder))
+            foreach (var (file, diagnostic) in LibraryCheck.Run(folder).Concat(LibraryCheck.Settings(folder)))
             {
                 doubtful++;
                 said.Add((Path.GetRelativePath(folder, file), diagnostic.Title));
                 errors.WriteLine(DiagnosticRenderer.Render(diagnostic, color));
             }
 
-        return new Found(files.Count, wrong, doubtful, deprecated, said);
+        return new Found(files.Count, wrong, doubtful, deprecated, said,
+            strict > 0 ? HowToTurnStrictOff(folder, project is not null) : null);
+    }
+
+    private static string HowToTurnStrictOff(string folder, bool inProject)
+    {
+        var whole = inProject ? $", or {Upgrade.LooseClause} in {Project.FileName}"
+            : Library.Above(folder, "check", passOverSeveral: true) is { } library
+                ? $", or {Library.LooseMetadata} in {Path.GetFileName(library.Csproj)}"
+                : "";
+        return $"To turn strict mode off, write (language :types :loose) at the top of a file{whole}.";
     }
 
     // The library that what is checked is in, built where only that tells what names there are.

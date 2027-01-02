@@ -10,3 +10,4 @@ Take it apart with match, or check it with circle? or expect before the call.
 
     (defn f [(s :type shape)] :returns Any (width-of (expect circle s)))
 Checked 1 file: 1 error.
+To turn strict mode off, write (language :types :loose) at the top of a file.

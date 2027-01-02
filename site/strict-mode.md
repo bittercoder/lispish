@@ -28,10 +28,22 @@ asking about unknown types. They still report a value that can't fit:
 
 To turn it off for every file of a [project](projects.md), add `(:language :types :loose)` to `project.lsp`.
 
+A [library](making-libraries.md) has no `project.lsp`, so its `.csproj` says it. Add this line beside the one that
+names `Lispish`:
+
+```xml
+<AssemblyMetadata Include="LispishLanguage" Value=":types :loose" />
+```
+
+The `Value` is what you would write after `language` in a file.
+
+When strict mode has reported something, `lispish check` ends by telling you which of these to write.
+
 `:types` is the only setting that `language` has so far. It can be `:strict`, the default, or `:loose`. Put
 `(language ...)` first in the file, or straight after `(module ...)`.
 
-A file's setting overrides the project's. A file with `(language :types :strict)` is strict in a loose project.
+A file's setting overrides the project's or the library's. A file with `(language :types :strict)` is strict in a
+loose project.
 
 Problems inside the packages that you use aren't reported. A call from your code is still checked, so you may have to
 check what a package returns with [`expect`](checking-values.md).
@@ -108,96 +120,10 @@ If Lispish can't work it out, that's an error. This happens with a recursive fun
 parameter. If a function can return anything, write `:returns Any`. Callers then have to check the value before passing it
 to a typed parameter.
 
-## Every case
+## Other reports
 
-A `match` on a [union](unions.md)
-must always handle every case or end with `:else`. Strict mode asks the same of a `match` on an
-[enum or a `one-of`](value-sets.md). If the value can also be `nil`, add a clause for `nil`.
-
-The same applies to other declared types. Handle each type in an `(or ...)`, both `true` and `false`, and both empty and
-non-empty lists. A .NET enum can hold numbers without a name, so it always needs `:else` or `_`. Strict mode also warns
-about a clause that can never match.
-
-```lisp no-run
-(defenum Colour :red :green)
-
-(defn name-of [(c :type Colour)] :returns String
-  (match c :red "R"))   ; error: missing :green
-```
-
-You can only read a key from a union if every possible case has it. Otherwise, use `match`, or test for the case
-first:
-
-```lisp no-run
-(defunion Payment (paid amount) (refused reason))
-
-(defn amount-of [(p :type Payment)]
-  (:amount p))   ; error: refused has no key :amount
-```
-
-## Values that might not fit
-
-Strict mode also reports some values whose type is known, but might still be wrong where you use them.
-
-### Values that may be nil
-
-In strict mode, you can't use a value that may be `nil` where `nil` isn't accepted:
-
-```lisp no-run
-(defn greet [(name :type (or String nil))] :returns String
-  name)   ; error: name may be nil
-```
-
-You can fix this in three ways. Give a fallback value with `??`, test the value with `some?` or `if-let`, or declare the
-result as `(or String nil)`. This example uses `??`:
-
-```lisp
-(defn greet [(name :type (or String nil))] :returns String
-  (?? name "friend"))
-```
-
-A test also works on a key. Test `(:name p)` with `some?`, and `(:name p)` is not `nil` in the code that the test
-guards:
-
-```lisp
-(deftype Person {:name (or String nil) :nick (Optional String)})
-
-(defn greet [(p :type Person)] :returns String
-  (if (some? (:name p)) (:name p) "friend"))
-```
-
-A key marked `Optional`, such as `:nick`, may be missing, so `(:nick p)` may be `nil`. Check for it with
-`(has? p :nick)`. You can also stop early. After `(when (nil? x) (raise-error "no name"))`, strict mode knows that `x` is not `nil`. This
-works inside a function and at the top level of a file.
-
-These errors have the code `may-be-nil`. Where the fix is to declare a type that takes `nil`, your editor offers it as a
-quick fix.
-
-`first`, `second`, `last`, `nth` and `get` return `nil` when there's nothing to return, such as the first item of an empty
-list. Using that `nil` where it isn't accepted has its own code, `nil-lookup`. Reading a key that a shape declares with
-`get` is the exception. It is reported as `may-be-nil`, as `(:nick p)` is. You can change how your editor shows
-either code with `lispish.diagnostics.severity`.
-
-The `nil` keeps that code when it passes through `if`, `cond` or `??`. It also keeps it when you read a key from it, as
-in `(:name (first people))`.
-
-### Another member of an or
-
-Say `id` is a string or a number, and your function has to return a string. Returning `id` is wrong when it's a number:
-
-```lisp no-run
-(defn label [(id :type (or String Integer))] :returns String
-  id)   ; error: id may be another type
-```
-
-Test which type it is first, with [`match`](pattern-matching.md) or `matches?`:
-
-```lisp
-(defn label [(id :type (or String Integer))] :returns String
-  (if (matches? String id) id (str "#" id)))
-```
-
-These errors have the code `other-case`. This is only reported for a name whose type you declared.
+Strict mode also asks a `match` to handle every case, and reports values that may be `nil` or of another type. See
+[missing cases and values that may not fit](strict-mode-values.md).
 
 ## What it doesn't find
 
