@@ -130,7 +130,7 @@ internal sealed partial class Inference(ITypeSource source)
     private Dictionary<List, Inferred?> _calls = new(ReferenceEqualityComparer.Instance);
 
     // What is being worked out, so that a definition in terms of itself ends.
-    private readonly HashSet<int> _working = [];
+    private HashSet<int> _working = [];
 
     private int _depth;
 

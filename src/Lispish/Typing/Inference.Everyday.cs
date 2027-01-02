@@ -42,7 +42,9 @@ internal sealed partial class Inference
     // Calls are typed afresh, as one that is being worked out further out is not yet known there.
     public T Assuming<T>(Func<T> work)
     {
-        var (calls, bindings) = (_calls, _probedBindings);
+        // A name that is being worked out outside is worked out afresh here, under what is assumed.
+        var (calls, bindings, working) = (_calls, _probedBindings, _working);
+        _working = [];
         (_calls, _probedBindings) = (new(ReferenceEqualityComparer.Instance), []);
         try
         {
@@ -51,7 +53,7 @@ internal sealed partial class Inference
         finally
         {
             Forget();
-            (_calls, _probedBindings) = (calls, bindings);
+            (_calls, _probedBindings, _working) = (calls, bindings, working);
         }
     }
 

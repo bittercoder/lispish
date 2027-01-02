@@ -27,6 +27,16 @@ public sealed class FixedPointTests
             .CheckText("file:///check.lsp", Declarations + source).Where(f => f.Severity <= 2)
     ];
 
+    [Theory]
+    [InlineData("(let [x (g (- n 1))] (+ x 1))")]
+    [InlineData("(let [x (g (- n 1))] x)")]
+    public void A_name_bound_to_a_recursive_result_has_its_type(string other)
+    {
+        var function = $"(defn g [(n :type Integer)] (if (= n 0) 0 {other}))\n";
+        Assert.Equal("wrong-type", Assert.Single(Found(function + "(defn f [] :returns String (need (g 3)))")).Code);
+        Assert.Equal("wrong-type", Assert.Single(Found("(defn f [] :returns String (need (g 3)))\n" + function)).Code);
+    }
+
     [Fact]
     public void Recursion_needs_no_returns() => Assert.Empty(Found(""));
 
@@ -48,6 +58,8 @@ public sealed class FixedPointTests
     [InlineData("(defn f [x] (let [y x] (need y)))", "as nothing says what x holds")]
     [InlineData("(defn any [] :returns Any 1)\n(defn f [] (need (if true (any) \"a\")))", "as any returns Any")]
     [InlineData("(defn f [(g :type (fn [Integer] Integer))] (g 1))", "as what g gives is only known when it runs")]
+    [InlineData("(defn f [xs] (need (first xs)))", "as nothing says what xs holds")]
+    [InlineData("(defn f [x] (try x (catch System.Exception e 0)))", "as nothing says what x holds")]
     public void An_unknown_type_has_a_reason(string source, string reason) =>
         Assert.Contains(Found(source), f => f.Whole?.Text?.Contains(reason) == true);
 

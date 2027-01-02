@@ -35,6 +35,9 @@ internal sealed partial class Inference
             return results.FirstOrDefault(Unsaid) is { } unknown
                 ? WhyUnknown(unknown, depth + 1)
                 : $"the branches of {head.Name} give more types than an (or ...) is worked out for";
+        // What a library function returns may follow from what it is given.
+        if (depth < 5 && source.CalleeOf(head) is Callable.Library && call.Rest.FirstOrDefault(Unsaid) is { } argument)
+            return WhyUnknown(argument, depth + 1);
         return source.CalleeOf(head) switch
         {
             Callable.Program { Closure: { IsAsync: true } } =>
@@ -73,7 +76,9 @@ internal sealed partial class Inference
             "cond" => parts.Where((_, i) => i > 0 && i % 2 == 0),
             "case" => parts.Where((_, i) => IsCaseResult(i, parts.Length)),
             "match" => MatchClauses(call).Select(c => c.Result),
-            "??" => parts.Skip(1),
+            "??" or "and" or "or" => parts.Skip(1),
+            "try" => parts.Skip(1).Where(p => IsClause(p, "catch")).Select(c => ((List)c).Last())
+                .Prepend(parts.Skip(1).LastOrDefault(p => !IsClause(p, "catch") && !IsClause(p, "finally")) ?? NilValue.Instance),
             "->" or "->>" when parts.Length > 1 => [Threaded(parts, last: head == "->>")],
             _ => null
         };
