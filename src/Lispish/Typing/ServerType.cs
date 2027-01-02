@@ -52,6 +52,7 @@ internal sealed record ReplyClause(SExprBase Pattern, bool Guarded, TypeExpr? Re
 
 // One defserver. One that ran is a value that its function and the pids of its processes share, so that a server that is
 // defined again is another server. One that was only read knows its clauses, and is told apart by name and module.
+[System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 internal sealed record ServerDefinition(string Name, string Module = "", Func<IReadOnlyList<ReplyClause>>? Read = null)
     : AtomBase
 {

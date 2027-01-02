@@ -124,17 +124,8 @@ one of their types. Each of those clauses needs `:returns`.
 `spawn-link`. A plain `Pid`, such as the one `whereis` returns, doesn't say which server it runs. Check it with
 `(expect (Pid counter) p)`.
 
-The server checks the value before it sends it. A value of another type is an error in the clause, so the server
-crashes and the caller gets an error:
-
-```lisp
-(defserver counter
-  (init [] "none")
-  (call :get n :returns Integer (reply n n)))
-
-(await (call (spawn counter) :get))
-;error> the server ended before it answered
-```
+The server checks the value before it sends it. A value of another type is an error in the clause. The server
+crashes, and the caller gets an error.
 
 You only need `:returns` where a caller uses the reply. `tell`, `info` and `terminate` clauses don't reply, so they
 don't take it. Define a server above the functions that name it in `(Pid counter)`. If you define it again in the

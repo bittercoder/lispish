@@ -69,7 +69,7 @@
 '(deftype-operator Pid
   "The pid of a process that runs a server."
   [ server]
-  "(defn f [(c :type (Pid counter))] c)")
+  "(defserver counter (init [] 0)) (defn f [(c :type (Pid counter))] c)")
 '(deftype-operator Task
   "A .NET task whose result is of the type."
   [ type]
