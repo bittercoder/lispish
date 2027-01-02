@@ -28,7 +28,7 @@ public class ProblemCardTests
         var found = Assert.Single(_checker.Check("(defn f [(n :type (Integer :min 1))] n)\n(f 0)"));
 
         Assert.Equal("Value not allowed", found.Title);
-        Assert.Equal("n must be at least 1", found.Headline);
+        Assert.Equal("`n` must be at least 1", found.Headline);
         Assert.Equal("0", found.Actual);
     }
 
@@ -41,7 +41,44 @@ public class ProblemCardTests
             (f 3)
             """));
 
-        Assert.Equal("n must be even", found.Headline);
+        Assert.Equal("`n` must be even", found.Headline);
+    }
+
+    [Theory]
+    [InlineData("(defn f [(n :type Integer)] n)\n(f \"a\")", "`n` must be an Integer")]
+    [InlineData("(defn f [(n :type Integer)] n)\n(f nil)", "`n` cannot be nil")]
+    [InlineData("(defn f [(n :type (or Integer String nil))] n)\n(f :a)", "`n` must be an Integer, a String or nil")]
+    [InlineData("(defn f [(n :type (List Integer))] n)\n(f :a)", "`n` must be of type `(List Integer)`")]
+    [InlineData("(defn f [n] :returns Integer n)\n(defn g [] :returns Integer (f 1 2))", "`f` takes 1 argument, not 2")]
+    [InlineData("(first 5)", "`coll` must be a sequence or nil")]
+    [InlineData("(defn f [(n :type Integer)] n)\n(defn g [(s :type String)] (f s))", "`n` must be an Integer")]
+    [InlineData("(defn f [] :returns Integer \"a\")", "`f` must return an Integer")]
+    [InlineData("(def (x :type Integer) \"a\")", "`x` must be an Integer")]
+    [InlineData("(defn f [(m :type {:a Integer})] m)\n(f {:a \"b\"})", "Key :a of m must be an Integer")]
+    [InlineData("(defn f [(m :type {:a Integer})] m)\n(f {})", "`m` has no `:a` key")]
+    [InlineData("(defn f [(v :type (List Integer))] v)\n(f (list 1 \"b\"))", "Item 2 of v must be an Integer")]
+    public void A_problem_has_a_plain_headline(string program, string headline) =>
+        Assert.Contains(headline, _checker.Check(program).Select(p => p.Headline));
+
+    [Fact]
+    public void Names_in_the_advice_are_code_and_the_declaration_is_linked()
+    {
+        const string program = "(defn f [(cups :type Integer)] cups)\n(f \"a\")";
+
+        var found = Assert.Single(_checker.Check(program));
+
+        Assert.Equal("Give `cups` a value that fits, or change its declared type.", found.Hint);
+        var place = Assert.Single(found.Related);
+        Assert.Equal("cups is declared here", place.Message);
+        Assert.InRange(place.Start, 0, program.IndexOf('\n'));
+    }
+
+    [Fact]
+    public void Advice_past_a_bound_says_what_would_fit()
+    {
+        var found = Assert.Single(_checker.Check("(defn f [(n :type (Integer :min 1))] n)\n(f 0)"));
+
+        Assert.Equal("Pass 1 or more, or change the type of `n`.", found.Hint);
     }
 
     private readonly PlaygroundChecker _checker = new();

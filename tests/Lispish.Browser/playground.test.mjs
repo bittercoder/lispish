@@ -634,7 +634,14 @@ describe('the Playground', { timeout: 300_000 }, () => {
             await pointAt('"a"');
             await page.waitForTimeout(500);
         }
-        await shows(card, 'f: n must be');
+        await shows(card, 'n must be');
+        await card.getByRole('button', { name: /is declared here, line 1/ }).click();
+        assert.equal(await program.evaluate(e => e.selectionStart < e.value.indexOf('\n')), true);
+        for (let tries = 0; tries < 20 && !await card.isVisible(); tries++) {
+            await page.mouse.move(0, 0);
+            await pointAt('"a"');
+            await page.waitForTimeout(500);
+        }
         await page.mouse.move(0, 0);
         await card.waitFor({ state: 'hidden' });
 

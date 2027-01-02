@@ -146,6 +146,18 @@
 .lispish-hover-card code { font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 .lispish-hover-card pre { margin: 0 0 6px; padding: 0; border: 0; background: none; color: inherit; white-space: pre-wrap; }
 .lispish-hover-card .lispish-fix { margin-bottom: 0; }
+.lispish-hover-card .lispish-problem-place {
+    display: block;
+    margin: 8px 0 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--lispish-muted);
+    font: inherit;
+    text-align: left;
+    text-decoration: underline;
+    cursor: pointer;
+}
 
 .lispish-problem-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .lispish-kind-badge.lispish-problem-badge-error { --kind: var(--lispish-error); }

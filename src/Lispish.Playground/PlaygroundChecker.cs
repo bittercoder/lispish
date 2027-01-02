@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Lispish.LanguageServer;
 
 namespace Lispish.Playground;
@@ -34,7 +35,16 @@ public sealed record PlaygroundProblem(
 
     /// <summary>What to do about it, or null.</summary>
     public string? Hint { get; init; }
+
+    /// <summary>Other places in the program that help to explain it, such as a parameter's declaration.</summary>
+    public IReadOnlyList<PlaygroundPlace> Related { get; init; } = [];
 }
+
+/// <summary>A place in a program that helps to explain a problem.</summary>
+/// <param name="Start">Where it starts in the source.</param>
+/// <param name="Length">How long it is.</param>
+/// <param name="Message">What is there.</param>
+public sealed record PlaygroundPlace(int Start, int Length, string Message);
 
 /// <summary>What is said of the name at a place in a program.</summary>
 /// <param name="Start">Where the name starts.</param>
@@ -105,9 +115,16 @@ public sealed class PlaygroundChecker
             ExpectedIntro = whole?.Expected is null ? null : whole.ExpectedIntro,
             Actual = whole?.Actual,
             ActualIntro = whole?.Actual is null ? null : whole.ActualIntro,
-            Hint = string.IsNullOrEmpty(finding.Hint) ? null : finding.Hint
+            Hint = finding.CardHint ?? (string.IsNullOrEmpty(finding.Hint) ? null : AsCode(finding.Hint, lines[0])),
+            Related = [.. finding.Related.Select(r => new PlaygroundPlace(r.Range.Start, r.Range.End - r.Range.Start, r.Message))]
         };
     }
+
+    // The names that the headline shows as code are shown so in the advice too.
+    private static string AsCode(string hint, string headline) =>
+        headline.Split('`').Where((_, i) => i % 2 == 1).Distinct().Aggregate(hint, (said, name) =>
+            Regex.Replace(said, $@"(?<=\b(?:Give|Declare|declare|Make|let|for|type of) ){Regex.Escape(name)}(?![\w?!*/-])",
+                _ => $"`{name}`"));
 
     private static string TitleOf(string? code) => code switch
     {

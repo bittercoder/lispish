@@ -714,7 +714,7 @@ public sealed partial class Evaluator
         var because = declared.Type.Spelling.Because is { } why ? $". {why}" : "";
         // Only what is read and not run has a result judged as a value that was given.
         if (declared.Name == TheResult)
-            return WrongWrittenResult(name, declared, (shown, kind, expected, must), written.IsKnown ? written : at,
+            return WrongWrittenResult(name, declared, given, (shown, kind, expected, must), written.IsKnown ? written : at,
                 ConvertingToFloat(declared.Type, given, written));
         return new EvalException($"{name}: {declared.Name} {must}, but was given {shown}, {kind}{because}",
             written.IsKnown ? written : at)
@@ -723,7 +723,10 @@ public sealed partial class Evaluator
             {
                 Fixes = ConvertingToFloat(declared.Type, given, written)?.Fixes ?? [],
                 Primary = new Label(default, written.IsKnown ? $"this is {kind}" : $"{name} is given {shown}, {kind}"),
-                Headline = bound is null ? null : $"{declared.Name} {bound}",
+                Headline = bound is null
+                    ? Headlines.MustBe(declared.Name, declared.Type, Description(declared.Type), given)
+                    : $"{Headlines.Named(declared.Name)} {bound}",
+                CardHint = Fitting(declared, given),
                 Text = declared.Type.Spelling.Because is { } reason ? $"{reason}." : null,
                 Secondary = declared.At.IsKnown ? [new Label(declared.At, $"{declared.Name} is declared here")] : [],
                 ExpectedIntro = $"{name} expects {declared.Name} to be:",
@@ -735,7 +738,7 @@ public sealed partial class Evaluator
         };
     }
 
-    private static EvalException WrongWrittenResult(string name, DeclaredParameter returns,
+    private static EvalException WrongWrittenResult(string name, DeclaredParameter returns, SExprBase given,
         (string Shown, string Kind, string Expected, string Must) said, SourcePosition at,
         (string Hint, IReadOnlyList<Fix> Fixes)? converting) =>
         new($"{name}: the result {said.Must}, but is {said.Shown}, {said.Kind}"
@@ -743,6 +746,7 @@ public sealed partial class Evaluator
         {
             Explain = _ => new Diagnostic("Wrong result")
             {
+                Headline = Headlines.MustReturn(name, returns.Type, Description(returns.Type), given),
                 Primary = new Label(default, $"this is {said.Kind}"),
                 Text = returns.Type.Spelling.Because is { } reason ? $"{reason}, so the result is {returns.Type}." : null,
                 Secondary = returns.At.IsKnown ? [new Label(returns.At, "the result is declared here")] : [],
@@ -828,6 +832,16 @@ public sealed partial class Evaluator
         _ => false
     };
 
+    // What would fit, where a value is past a least or a most.
+    private static string? Fitting(DeclaredParameter declared, SExprBase given)
+    {
+        if (TypeSubstitution.WithoutNil(declared.Type) is not BoundedType bounded || !Admit.Accepts(given, bounded.Type)
+            || BrokenBound(bounded, given) is not { Constraint: { IsBuiltIn: true } broken, Values: [var limit] })
+            return null;
+        var way = broken.Must switch { "must be at least" => "more", "must be at most" => "less", _ => null };
+        return way is null ? null : $"Pass {limit.ToSyntax()} or {way}, or change the type of `{declared.Name}`.";
+    }
+
     // What the :error of a program's own constraint says, where that is what refuses the value.
     private static string? Complaint(TypeExpr type, SExprBase given, out string? bound)
     {
@@ -901,6 +915,8 @@ public sealed partial class Evaluator
         {
             Explain = _ => new Diagnostic("Wrong default")
             {
+                Headline = $"The default of `{declared.Name}` must be "
+                    + Headlines.MustBe(declared.Name, declared.Type, Description(declared.Type)).Split(" must be ", 2)[1],
                 Primary = new Label(default, $"this default is {kind}"),
                 Secondary = declared.At.IsKnown ? [new Label(declared.At, $"{declared.Name} is declared here")] : [],
                 Hint = $"Write a default that is {expected}, or change the type."
@@ -974,6 +990,7 @@ public sealed partial class Evaluator
         {
             Explain = _ => new Diagnostic("Wrong result")
             {
+                Headline = Headlines.MustReturn(name, returns.Type, Description(returns.Type), given),
                 Primary = new Label(default, $"this call of {name} gives {kind}"),
                 Text = returns.Type.Spelling.Because is { } reason ? $"{reason}, so the result is {returns.Type}." : null,
                 Secondary = returns.At.IsKnown
@@ -1041,6 +1058,7 @@ public sealed partial class Evaluator
         {
             Explain = _ => new Diagnostic(TitleFor(declared.Type, value))
             {
+                Headline = Headlines.MustBe(name.Name, declared.Type, Description(declared.Type), value),
                 Primary = new Label(default, $"this is {kind}"),
                 Secondary = declared.At.IsKnown ? [new Label(declared.At, $"{name.Name} is declared here")] : [],
                 Hint = Advice(declared, value)

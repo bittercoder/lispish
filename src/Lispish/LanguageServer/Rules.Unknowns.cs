@@ -305,6 +305,7 @@ internal sealed partial class Server
                 || Context.Server.Extended(File, Lists, protocol) is not { } extended || names.Any(extended.Contains)) return;
             Add(new Diagnostic("Does not satisfy a protocol")
             {
+                Headline = $"`{type}` does not satisfy `{protocol}`",
                 Primary = new Label(at, $"nothing here gives {type} the methods of {protocol}"),
                 Text = $"{function.Name}: {parameter} takes a value that satisfies {protocol}, and {type} does not",
                 Hint = $"Give it them with (extend {type} {protocol} ...)."

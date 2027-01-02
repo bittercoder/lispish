@@ -42,8 +42,9 @@ In the Playground's program editor. The program is checked when typing pauses.
 |---|---|---|
 | Problem mark | The wavy line under what is wrong, red for an error and olive or yellow for a warning | `.lispish-problem-mark`, `code-check.js` |
 | Hover card | The box under the line that the pointer is on, or the cursor's after F1: the problems there, then what the name there is | `.lispish-hover-card` |
-| Problem | One problem in the hover card, top to bottom: the rows below, then its Apply fix buttons | `.lispish-problem` |
+| Problem | One problem in the hover card, top to bottom: the rows below, then its place links and Apply fix buttons | `.lispish-problem` |
 | Problem badge | "error" or "warning", and beside it the kind of problem | `.lispish-problem-head` |
 | Problem headline | What is wrong, in one line | `.lispish-problem-headline` |
 | Given and wanted | What was found and what was asked for, or whichever there is | `.lispish-problem dl` |
 | Problem advice | What to do about it | `.lispish-problem-hint` |
+| Place link | Another place that explains the problem, such as where a parameter is declared, with its line. Selects it in the program | `.lispish-problem-place` |

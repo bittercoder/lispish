@@ -18,6 +18,7 @@ public sealed partial class Evaluator
             {
                 Explain = _ => new Diagnostic(TitleFor(wrong.Type, wrong.Value))
                 {
+                    Headline = Headlines.MustBe(where, wrong.Type, Description(wrong.Type), wrong.Value),
                     Primary = new Label(default, pointsAtIt ? $"this is {kind}" : $"{where} is {kind}"),
                     Secondary = declared.At.IsKnown ? [new Label(declared.At, $"{declared.Name} is declared here")] : [],
                     ExpectedIntro = $"{name} expects {where} to be:",
@@ -66,6 +67,12 @@ public sealed partial class Evaluator
 
                 return new Diagnostic(title)
                 {
+                    Headline = wrong.Trouble switch
+                    {
+                        Trouble.MissingKey => $"{Headlines.Named(where)} has no `{wrong.Key!.ToSyntax()}` key",
+                        Trouble.UnknownKey => $"{Headlines.Named(where)} does not take a `{wrong.Key!.ToSyntax()}` key",
+                        _ => $"{Headlines.Named(where)} {Lacks(wrong)}"
+                    },
                     Primary = new Label(default, label),
                     Secondary = declared.At.IsKnown ? [new Label(declared.At, $"{declared.Name} is declared here")] : [],
                     Hint = hint,

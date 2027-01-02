@@ -144,6 +144,19 @@ export function createCodeCheck(runtime, editor) {
             .flatMap(([intro, value]) => [create('p', {}, ...marked(intro)), create('pre', {}, code(value))]);
     }
 
+    // A button that selects, in the program, the place that is said.
+    function placeLink({ start, length, message }) {
+        const line = text.slice(0, start).split('\n').length;
+        const link = create('button', { type: 'button', class: 'lispish-problem-place' },
+            ...marked(message), `, line ${line}`);
+        link.addEventListener('click', () => {
+            close();
+            input.focus();
+            input.setSelectionRange(start, start + length);
+        });
+        return link;
+    }
+
     function problemPart(problem) {
         const fixes = fresh ? problem.fixes : [];
         return create('div', { class: 'lispish-problem', 'data-severity': problem.severity },
@@ -154,6 +167,7 @@ export function createCodeCheck(runtime, editor) {
             ...problem.text ? problem.text.split('\n\n').map(p => create('p', {}, ...marked(p))) : [],
             ...comparison(problem),
             ...problem.hint ? [create('p', { class: 'lispish-problem-hint' }, ...marked(problem.hint))] : [],
+            ...fresh ? (problem.related ?? []).map(placeLink) : [],
             ...fixes.map(fix => {
                 const button = create('button', { type: 'button', class: 'lispish-fix' },
                     fixes.length === 1 ? 'Apply fix' : `Apply: ${fix.title}`);
