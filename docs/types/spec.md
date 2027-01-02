@@ -216,8 +216,7 @@ Undecided. None of these is reported, and nothing records whether that's on purp
 
 **P4. No silence.** Every piece of code has a type, or is unknown for a reason that the checker can give.
 
-- Status: gap. Inference returns null for unknown, so a form with no rule looks the same as one that can't be known. F5
-  lists the forms known to have no rule.
+- Status: holds. The reason is worked out when strict mode reports an unknown type. Test: `FixedPointTests`.
 
 **P5. Modes only change reports.** A program runs the same in strict and loose mode. From
 [ADR 0003](../adr/0003-strict-mode-only-changes-what-is-reported.md). Status: holds.
@@ -378,6 +377,8 @@ What the table shows:
 - **Arithmetic** keeps the type if every argument is an `Integer`, a `Decimal` or a `Double`, and all are the same. It's a
   `Number` otherwise, as is every division.
 - **A call** gives what `:returns` says, or else what the body gives.
+- **Recursion.** What functions that call themselves or each other give is assumed and then checked against their bodies,
+  until the two agree. If they never do, it's unknown.
 
 Status: holds, apart from F2 to F4 and F6. Tests: `TypeSpecTests`, `TypeInferenceTests`, `EverydayInferenceTests`.
 
