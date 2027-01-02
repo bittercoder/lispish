@@ -42,6 +42,9 @@ internal static class Relations
         if ((have & ~Every(wanted)) == ValueClasses.None) return Verdict.Yes;
         if (IsUnknown(given) || given.Equals(TypeExpr.Any)) return Maybe(ReasonKind.Unknown, given, wanted);
         if (RecordIn(given) is { } record && RecordIn(wanted) is { } other) return Records(record, other, given, wanted);
+        // An object of the program's own class is no value of the language's, though .NET's types may take it.
+        if (given is ReifiedType && (Some(wanted) & (ValueClasses.Held | ValueClasses.Composite)) == ValueClasses.None)
+            return No(given, wanted);
 
         return (given, wanted) switch
         {
@@ -96,9 +99,13 @@ internal static class Relations
             // Two declarations can be written alike, as two modules' Shape are.
             (NamedType x, NamedType y) => Equals(x.Declared?.Definition, y.Declared?.Definition)
                 && x.Arguments.Zip(y.Arguments).All(p => Same(p.First, p.Second)),
-            (DeclaredType x, DeclaredType y) => x.IsRecord == y.IsRecord && ReferenceEquals((x as RunRecord)?.Record, (y as RunRecord)?.Record),
+            (DeclaredType x, DeclaredType y) => x.IsRecord == y.IsRecord && !(Written(x) && Written(y) && x.Module != y.Module) && ReferenceEquals((x as RunRecord)?.Record, (y as RunRecord)?.Record),
             _ => true
         };
+
+    // A record that the text declares says which module it is of, even where that is none.
+    private static bool Written(DeclaredType type) =>
+        type is WrittenRecord { Declared.Definition.Kind: TypeDefKind.Record };
 
     // The types of which the run asks nothing.
     private static bool IsUnknown(TypeExpr type) =>
@@ -128,6 +135,7 @@ internal static class Relations
         return type switch
         {
             NamedType named => SomeNamed(named),
+            ReifiedType => ValueClasses.Held,
             DeclaredType declared => declared.IsRecord || declared.Declared?.Definition.Kind == TypeDefKind.Sum
                 && declared is not DeclaredProtocol ? ValueClasses.Record : ValueClasses.Everything,
             UnionType union => union.Choices.Aggregate(ValueClasses.None, (all, c) => all | Some(c)),
@@ -368,6 +376,9 @@ internal static class Relations
         public bool Unsure { get; init; }
 
         public string? Module { get; init; }
+
+        // A record that the text declares, whose module is then known, even where it is in none.
+        public bool Written { get; init; }
     }
 
     private static RecordFacts? RecordIn(TypeExpr type)
@@ -378,7 +389,7 @@ internal static class Relations
             RunRecord { Record: var record } declared => new(record.Name, record.Sum, declared.Arguments, record),
             WrittenRecord known => new(known.Name,
                 known.Declared?.Definition is { Kind: TypeDefKind.Sum } of ? of : null, known.Arguments)
-                { Module = known.Module },
+                { Module = known.Module, Written = Written(known) },
             DeclaredUnion { Declared.Definition: { Kind: TypeDefKind.Sum } sum } declared =>
                 new(null, sum, declared.Arguments),
             DeclaredUnion { Declared: null } union => new(union.Name, null, []) { Unsure = true },
@@ -400,6 +411,7 @@ internal static class Relations
 
         if (given.Name is { } name && wanted.Name is { } other && name != other
             || TypeExpr.OfTwoModules(given.Module, wanted.Module)
+            || given.Written && wanted.Written && given.Module != wanted.Module
             || given.Record is not null && wanted.Record is not null && given.Record != wanted.Record
             || given.Sum is { } sum && wanted.Sum is { } of && !SumTypes.SameDefinition(sum, of)
             || wanted.Sum is not null && given.Sum is null && given.Record is not null

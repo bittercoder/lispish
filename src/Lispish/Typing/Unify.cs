@@ -36,6 +36,11 @@ internal static class Unify
             return new NamedType(WholeNames.Contains(x.Name) && WholeNames.Contains(y.Name) ? "Integer" : "Number");
         // A server is no type, so pids of two servers are only pids.
         if (a is NamedType { Name: "Pid" } && b is NamedType { Name: "Pid" }) return new NamedType("Pid");
+        // A map that nothing has been put in yet takes the keys and values of the other.
+        if (a is NamedType { Name: "Map", Arguments: [var key, var value] }
+            && b is NamedType { Name: "Map", Arguments: [var keyed, var held] }
+            && (Unfilled(key, value) || Unfilled(keyed, held)))
+            return new NamedType("Map", Join(key, keyed), Join(value, held));
         if (a is NamedType { Arguments: [var one] } list && b is NamedType { Arguments: [var other] } more && list.Name == more.Name
             // A queue has to match exactly, so no one queue stands for two of different items.
             && list.Name != QueueValue.TypeName)
@@ -47,6 +52,9 @@ internal static class Unify
         var both = TypeSubstitution.Union(a, b);
         return both is UnionType { Choices.Count: > 3 } ? TypeExpr.Any : both;
     }
+
+    private static bool Unfilled(TypeExpr key, TypeExpr value) =>
+        key is NamedType { Name: "Nothing" } && value is NamedType { Name: "Nothing" };
 
     /// <summary>A type as an error says it: what is not known is left unsaid, and no variable is named.</summary>
     public static string Show(TypeExpr type)

@@ -486,7 +486,12 @@ internal sealed partial class Inference(ITypeSource source)
                 if (TypeOf(arguments[0]) is not { } whole) return null;
                 return TypeSubstitution.WithoutNil(whole.Type) switch
                 {
+                    NamedType { Name: "Map", Arguments: [var keys, var values] } when whole.Written is null => whole with
+                    {
+                        Type = new NamedType("Map", Added(keys, 1), Added(values, 2))
+                    },
                     var kind when kind.Equals(TypeExpr.Nil) || kind is NamedType { Name: "Map" } => whole with { Type = new NamedType("Map", TypeExpr.Any, TypeExpr.Any) },
+                    NamedType { Name: "Vector", Arguments: [var items] } => whole with { Type = new NamedType("Vector", Added(items, 2)) },
                     NamedType { Name: "Vector" } => whole with { Type = new NamedType("Vector", TypeExpr.Any) },
                     _ => null
                 };
@@ -536,6 +541,17 @@ internal sealed partial class Inference(ITypeSource source)
                     : OrMissing(target with { Type = under }, arguments.Length > 2 ? arguments[2] : null, "get");
             default:
                 return null;
+        }
+
+        // What is held with what assoc puts there, which is every second argument from one of them. It is Any where that
+        // is of another type than what was held.
+        TypeExpr Added(TypeExpr held, int from)
+        {
+            var empty = held is NamedType { Name: "Nothing" };
+            var joined = held;
+            for (var i = from; i < arguments.Length; i += 2)
+                joined = Unify.Join(joined, TypeOf(arguments[i]) is { } added ? SumTypes.Widened(added.Type) : TypeExpr.Any);
+            return empty || joined.Equals(held) ? joined : TypeExpr.Any;
         }
     }
 
@@ -770,6 +786,10 @@ internal sealed partial class Inference(ITypeSource source)
         // With no start, and nothing to reduce, reduce gives nil.
         if (name == "reduce" && arguments.Length == 2 && !(TypeOf(arguments[1]) is { AtLeast: > 0 }))
             type_ = TypeSubstitution.Union(type_, TypeExpr.Nil);
+        // The signature reads what an empty start holds, and not what the function puts in it.
+        if (name == "reduce" && arguments.Length == 3 && TypeOf(arguments[1]) is { } start
+            && !Starting(arguments[1], start.Type).Equals(start.Type) && Accumulated(call, 0) is { } filled)
+            type_ = filled.Type;
         var from = OriginIn(result, bindings);
         // What is taken from a union that the program declared is still the program's, unless a predicate chose it,
         // which may have left only one of the choices.
