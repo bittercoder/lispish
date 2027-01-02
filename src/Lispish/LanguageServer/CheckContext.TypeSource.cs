@@ -135,6 +135,7 @@ internal sealed partial class Server
                     ? (signature, BindingList.Build([head, .. call.Skip(1 + taken)], call.Position))
                     : null;
             };
+            _typeSource.Delegates = Delegates;
             _typeSource.StaticResult = call =>
             {
                 if (call.First is not Symbol { Package: { } package } head || _reassigned.Contains(head.Name)

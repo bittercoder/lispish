@@ -18,6 +18,8 @@ internal sealed partial class Server
         public Func<Symbol, Callable?> CalleeOf { get; set; } = static _ => null;
         public Func<List, (CallSignature, List)?> DotNetCall { get; set; } = static _ => null;
 
+        public Func<List, IReadOnlyList<DelegateArgument>> Delegates { get; set; } = static _ => [];
+
         public Func<Symbol, bool> IsLanguage { get; set; } = static _ => false;
 
         public Func<Symbol, Inferred?> ResultOf { get; set; } = static _ => null;
@@ -57,6 +59,8 @@ internal sealed partial class Server
         (string, List)? ITypeSource.TestOf(Symbol head) => TestOf(head);
         public TypeExpr? GraphType { get; set; }
         (CallSignature, List)? ITypeSource.DotNetCall(List call) => DotNetCall(call);
+
+        IReadOnlyList<DelegateArgument> ITypeSource.Delegates(List call) => Delegates(call);
 
         bool ITypeSource.IsLanguage(Symbol head) => IsLanguage(head);
 

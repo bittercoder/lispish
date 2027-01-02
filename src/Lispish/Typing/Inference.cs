@@ -41,6 +41,9 @@ internal interface ITypeSource
     // What the attributes of the C# member that a call is of declare, and the call with only what its parameters take.
     (CallSignature Signature, List Call)? DotNetCall(List call);
 
+    // The arguments of a .NET call, or of a cast, that are functions given where a delegate is taken.
+    IReadOnlyList<DelegateArgument> Delegates(List call);
+
     // What a property or field of the first parameter of a member of a class is declared.
     Inferred? Property(Symbol target, string name);
 
@@ -87,6 +90,9 @@ internal interface ITypeSource
     // A key that some cases of a union do not have.
     void MayLackKey(string message, SourcePosition at, string label, Inferred origin, string hint);
 }
+
+// A function given as an argument, the delegate's parameter that takes it, and what that calls it with.
+internal sealed record DelegateArgument(int Argument, string Parameter, FunctionType Function);
 
 // The types of code that declares none, worked out on demand: from literals, what is declared, what functions return and
 // what goes through the type variables of their signatures. Unknown is null, and nothing is said of it.
@@ -247,6 +253,9 @@ internal sealed partial class Inference(ITypeSource source)
                 ? Entry(record, key) ?? Field(key, record, target, call.Position)
                 : null;
         if (call.First is not Symbol head) return null;
+        if (source.Delegates(call) is { Count: > 0 } delegates)
+            Generically(head.Name == "new" && arguments[0] is Symbol made ? $"new {made.Name}" : head.Name,
+                ParametersOf(delegates, arguments.Length), null, arguments, call);
         if (source.DotNetCall(call) is { Signature: { Result: { } given } dotNet })
             return new(given, $"{dotNet.Name} returns {Unify.Show(given)}");
         if (head.Package is not null && source.StaticResult(call) is { } stated) return stated;
@@ -458,6 +467,13 @@ internal sealed partial class Inference(ITypeSource source)
                 closure.IsVariadic && i == closure.Required + closure.OptionalCount))
     ];
 
+    private static List<Wanted> ParametersOf(IReadOnlyList<DelegateArgument> delegates, int given) =>
+    [
+        .. Enumerable.Range(0, given).Select(i => delegates.FirstOrDefault(d => d.Argument == i) is { } taken
+            ? new Wanted(taken.Parameter, taken.Function)
+            : new Wanted("", null))
+    ];
+
     private static List<Wanted> ParametersOf(CallSignature signature, int given)
     {
         var parameters = signature.Parameters.Where(p => p.Kind != ParameterKind.Key)
@@ -621,6 +637,11 @@ internal sealed partial class Inference(ITypeSource source)
         if (call.First is not Symbol head) return null;
         if (argument == 1 && head.Name is "swap!" or "commute!" or "send" or "send-off" && source.IsLanguage(head))
             return GivenByCell(arguments, parameter);
+        if (source.Delegates(call).FirstOrDefault(d => d.Argument == argument) is { } taken)
+            return parameter < taken.Function.Parameters.Count && taken.Function.Parameters[parameter] is var said
+                && !said.Equals(TypeExpr.Any)
+                    ? new(said, $"{head.Name} calls it with {Article(Unify.Show(said))}")
+                    : null;
         if (source.CalleeOf(head) is not { } callee) return null;
         var parameters = callee switch
         {
