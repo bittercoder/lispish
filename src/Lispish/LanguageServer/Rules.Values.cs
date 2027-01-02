@@ -102,7 +102,9 @@ internal sealed partial class Server
                 if (form[1] is List { Count: 3, First: Symbol { Name: ".Item" }, Rest.First: var dictionary }
                     && KnownAs(dictionary) is { } written && DictionaryTypes.Of(written.Type) is { Value: var value })
                 {
-                    JudgeDeclared(new DeclaredParameter("value", value, value.ToString(), written.At), form, takesNil: false);
+                    // A type variable may stand for anything, nil included.
+                    if (!Unify.HasVariables(value))
+                        JudgeDeclared(new DeclaredParameter("value", value, value.ToString(), written.At), form, takesNil: false);
                     continue;
                 }
 

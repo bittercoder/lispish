@@ -35,6 +35,14 @@ public sealed class TypedCollectionCheckTests
     [InlineData("(def d (mutable-dict))\n(.Add d 1 \"x\")\n(set! (.Item d :a) 2)")]
     public void A_right_key_and_value_are_not_reported(string source) => Assert.Empty(Errors(source));
 
+    // .NET permits a nil value that the dictionary need not hold, and a type variable may stand for nil.
+    [Theory]
+    [InlineData("(defn f [(d :type (MutableDictionary String String))] :returns nil nil)\n(f (new System.Collections.Generic.Dictionary<string,string>))")]
+    [InlineData("(def made (new System.Collections.Generic.Dictionary<string,string>))\n(defn f [(d :type (MutableDictionary String String))] :returns nil nil)\n(f made)")]
+    [InlineData("(defn clear<V> [(d :type (MutableDictionary String V))] :returns nil (set! (.Item d \"a\") nil) nil)")]
+    [InlineData("(def d (mutable-dict (String String)))\n(defn f [(x :type System.Collections.Generic.Dictionary<System.String,System.String>)] :returns nil nil)\n(f d)")]
+    public void What_a_dictionary_may_take_is_not_reported(string source) => Assert.Empty(Errors(source));
+
     [Theory]
     [InlineData("(def l (new System.Collections.Generic.List<String>))\n(println (get l 0))")]
     [InlineData("(def l (new System.Collections.Generic.HashSet<String>))\n(println (get l \"a\"))")]

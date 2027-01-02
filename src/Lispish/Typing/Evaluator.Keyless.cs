@@ -41,6 +41,6 @@ public sealed partial class Evaluator
         var all = type.GetInterfaces().Prepend(type).ToList();
         if (all.Any(t => t == typeof(IDictionary) || t.GetMethod("ContainsKey") is not null)) return (false, false);
         bool Is(Type definition) => all.Any(t => t.IsGenericType && t.GetGenericTypeDefinition() == definition);
-        return all.Contains(typeof(IList)) || Is(typeof(IList<>)) ? (true, false) : (false, Is(typeof(ISet<>)));
+        return all.Contains(typeof(IList)) ? (true, false) : (false, Is(typeof(ISet<>)));
     }
 }
