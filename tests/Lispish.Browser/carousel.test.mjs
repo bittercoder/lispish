@@ -112,17 +112,27 @@ describe('the home page\'s cards', { timeout: 120_000 }, () => {
     test('stop for a finger that swipes them, and not for one that scrolls the page', async () => {
         const page = await open({ viewport: { width: 375, height: 760 }, hasTouch: true, isMobile: true });
         const session = await page.context().newCDPSession(page);
+        // The finger is moved a step at a time. Chrome's synthesizeScrollGesture does not move it at all on Linux.
         const swipe = async (xDistance, yDistance) => {
             await page.locator('.courses').scrollIntoViewIfNeeded();
             const box = await page.locator('.courses').boundingBox();
-            await session.send('Input.synthesizeScrollGesture', {
-                x: box.x + box.width / 2, y: box.y + box.height / 2, xDistance, yDistance, gestureSourceType: 'touch'
-            });
+            const x = box.x + box.width / 2;
+            const y = box.y + box.height / 2;
+            const touch = (type, touchPoints) => session.send('Input.dispatchTouchEvent', { type, touchPoints });
+            await touch('touchStart', [{ x, y }]);
+            for (let i = 1; i <= 10; i++) {
+                await touch('touchMove', [{ x: x + xDistance * i / 10, y: y + yDistance * i / 10 }]);
+            }
+            await touch('touchEnd', []);
         };
 
+        const top = await page.evaluate(() => scrollY);
         await swipe(0, -100);
+        await page.waitForFunction(top => scrollY > top, top, { polling: 100 });
         await button(page, 'Pause the cards').waitFor();
+        assert.equal(await position(page), 0);
         await swipe(-200, 0);
+        await moves(page, 0);
         await button(page, 'Play the cards').waitFor();
         await page.close();
     });
