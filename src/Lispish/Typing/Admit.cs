@@ -141,7 +141,7 @@ internal static partial class Admit
         "Map" => value is MapValue map && (type.Arguments is not [var key, var held]
             || AcceptsMap(map, type, key, held, passes)),
         "Function" => Evaluator.IsCallable(value),
-        "Atom" => value is AtomCell atom && (type.Arguments is not [var item] || Accepts(atom.Value, item, passes)),
+        "Atom" => value is AtomCell atom && (type.Arguments is not [var item] || AcceptsCell(atom, item, passes)),
         "TRef" => value is TRefCell tref && (type.Arguments is not [var item]
             || Accepts(Transaction.Current?.Read(tref) ?? tref.Value, item, passes)),
         "Pid" => value is PidValue pid && (type.Arguments is not [ServerType server]
@@ -162,6 +162,10 @@ internal static partial class Admit
         "Char" => value is CharacterValue,
         _ => AcceptsFound(value, type.Name)
     };
+
+    // An atom that keeps a type is judged by that type, and one that keeps none by what it holds now.
+    private static bool AcceptsCell(AtomCell atom, TypeExpr item, Func<SExprBase, SExprBase, bool>? passes) =>
+        atom.Kept is { } kept && KeptType.Asks(item) ? kept.Is(item) : Accepts(atom.Value, item, passes);
 
     private static bool AcceptsSet(SetValue set, NamedType type, Func<SExprBase, SExprBase, bool>? passes)
     {

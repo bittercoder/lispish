@@ -129,9 +129,9 @@ These are about every program, not only the ones in the tests.
 
   ```lisp missed
   (defn number [(n :type Integer)] :returns Integer 1)
-  (defn put [(a :type Atom)] :returns Any (reset! a "x"))
-  (defn f [(a :type (Atom Integer))] :returns Integer (put a) (number (deref a)))
-  (f (atom 1))
+  (defn put [(a :type TRef)] :returns Any (dosync (reset! a "x")))
+  (defn f [(a :type (TRef Integer))] :returns Integer (put a) (number (deref a)))
+  (f (tref 1))
   ```
 
 **P2. No false alarms.** If loose mode reports that a value doesn't fit, running that code always raises an error.
@@ -149,7 +149,7 @@ mistakes, so the answer may be to make them exceptions:
 | ID | Reported | Why it runs |
 |---|---|---|
 | P2-b | A function given for `(fn [A] B)`, if what it takes or gives can never fit, or it takes another number of parameters | The run accepts any function (M1) |
-| P2-c | A value of the wrong type put in a typed atom or mutable dictionary, with `reset!`, `put!` or `.Add`, or looked up in one with `.ContainsKey` | The run checks the container when it's given, and not what is put in it later |
+| P2-c | A value of the wrong type put in a typed tref or mutable dictionary, with `reset!`, `put!` or `.Add`, or looked up in one with `.ContainsKey` | The run checks the container when it's given, and not what is put in it later |
 
 ```lisp false-alarm
 (defn name-of [(n :type Integer)] :returns String "a")
@@ -158,8 +158,8 @@ mistakes, so the answer may be to make them exceptions:
 ```
 
 ```lisp false-alarm
-(defn f [(a :type (Atom Integer))] :returns Any (reset! a "x"))
-(f (atom 1))
+(defn f [(a :type (TRef Integer))] :returns Any (dosync (reset! a "x")))
+(f (tref 1))
 ```
 
 **P3. Strict-clean means something.** If strict mode reports nothing, running the program never gives a declared
@@ -264,10 +264,12 @@ empty collection fits, which is reported as a No is (M4, P2-a).
 
 - A queue has to match exactly, so a `(stm/Queue Integer)` is No for a `(stm/Queue Number)`. From
   [ADR 0012](../adr/0012-a-queue-keeps-the-type-it-was-made-with.md).
-- An atom, a tref and a mutable dictionary are judged by their items, so an `(Atom Integer)` is Yes for
-  `(Atom (or Integer String))`. That's true when it's asked, but the function that takes it may put a `String` in.
-  Status: gap. They have to match exactly, as a queue does. Matching alone doesn't close P1's gap, as a plain `Atom` or an
-  untyped parameter can still be written to. A queue is safe because it keeps its type and checks each `put!`.
+- An atom that keeps a type has to match exactly, as a queue does, when the program runs. One that keeps none is judged by
+  what it holds, and then keeps the type. A parameter of `(Atom Any)` takes any atom. From
+  [ADR 0013](../adr/0013-a-container-keeps-its-type.md).
+- A tref and a mutable dictionary are judged by their items, so a `(TRef Integer)` is Yes for
+  `(TRef (or Integer String))`. That's true when it's asked, but the function that takes it may put a `String` in.
+  `lispish check` judges an atom this way too. Status: gap.
 
 **R6. Tuples.** No if the lengths differ or any place is No. Yes if every place is Yes.
 

@@ -470,7 +470,8 @@ public sealed partial class Evaluator
         for (var i = 0; i < type.Types.Length; i++)
         {
             if (type.Types[i] is not { } declared) continue;
-            if (!Fits(values[i], declared.Type, type.Scope!, default))
+            if (!Fits(values[i], declared.Type, type.Scope!, default)
+                || !Claim(values[i], declared.Type, declared, type.Scope!, default))
             {
                 var found = Admit.FirstRefusal(values[i], declared.Type, written: false);
                 if (found is { Trouble: Trouble.MissingKey or Trouble.Count })

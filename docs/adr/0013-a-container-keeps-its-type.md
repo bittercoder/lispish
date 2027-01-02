@@ -15,4 +15,8 @@ write is admitted as an argument of a parameter is: checked, and converted where
 Claiming was chosen over asking for the type where the container is made, so that `(atom 0)` can still be passed as an
 `(Atom Integer)`. The cost is that what a container takes can depend on which declaration saw it first.
 
-This is being built in stages. Queues already work this way. Atoms, trefs and mutable dictionaries do not yet.
+`(Atom Any)` is read as a plain `Atom`: it claims nothing and takes any atom, as every write is checked against the kept
+type in any case. A type with variables, such as `(Atom A)`, claims nothing either.
+
+This is being built in stages. Queues and atoms already work this way, when the program runs. Trefs, mutable
+dictionaries and `lispish check` do not yet.

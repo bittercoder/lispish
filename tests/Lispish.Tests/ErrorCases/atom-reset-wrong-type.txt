@@ -1,0 +1,19 @@
+error: Wrong type
+  ┌─ atom-reset-wrong-type.lsp:2:53
+  │
+2 │ (defn clear [(a :type Atom)] :returns Any (reset! a "none"))
+  │                                                     ^^^^^^ this gives a String
+
+reset! expects the atom's new value to be:
+
+    Integer
+
+But it was given:
+
+    "none"
+
+The atom has held Integer since it was passed as a, which is declared (Atom Integer). Write a value of that type, or use another atom.
+
+Called from:
+
+    atom-reset-wrong-type.lsp:5:1, calling clear

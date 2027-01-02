@@ -61,8 +61,25 @@ doesn't know what you get when you read it. Write `(Atom T)` to say that it hold
 ;=> 1
 ```
 
-When the program runs, the value that the atom holds at that moment is checked. Later writes with `reset!` or `swap!`
-aren't checked while the program runs. `lispish check` reports a write of the wrong type.
+An atom keeps the type that you first declare for it. Here that happens when you pass the atom to `bump`. Every
+`reset!` and `swap!` is checked from then on, even through a parameter declared only `Atom`:
+
+```lisp
+(defn bump [(a :type (Atom Integer))] :returns Any (swap! a inc))
+(defn clear [(a :type Atom)] :returns Any (reset! a "none"))
+
+(def hits (atom 0))
+(bump hits)
+;=> 1
+(clear hits)
+;error> reset!: this atom holds Integer, but was given "none", a String
+```
+
+The type has to match exactly. An atom that keeps `Integer` can't be passed as an `(Atom Number)`. A parameter declared
+`Atom` or `(Atom Any)` takes any atom, and doesn't give it a type. Neither does `matches?`.
+
+A tref is only checked when it's passed to a function. Later writes to it aren't checked while the program runs.
+`lispish check` reports a write of the wrong type.
 
 `(Task T)` is a .NET task whose result is a `T`, so `await` returns a `T`. The result isn't checked when the program
 runs, because the task may not have finished.

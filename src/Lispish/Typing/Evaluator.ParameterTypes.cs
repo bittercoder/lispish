@@ -669,7 +669,9 @@ public sealed partial class Evaluator
         out SExprBase bound)
     {
         _justRefused = null;
-        var fits = Fits(value, declared.Type, scope, at);
+        // A type that a matches? found only asked, so it claims nothing.
+        var fits = Fits(value, declared.Type, scope, at)
+                   && (declared.Matched || Claim(value, declared.Type, declared, scope, at));
         bound = fits ? Checking(name, declared, Converted(value, declared.Type), scope, at) : value;
         return fits;
     }
@@ -804,6 +806,10 @@ public sealed partial class Evaluator
                 ? ($"{Inference.Article(actual)} of an earlier defrecord", expected)
                 : (Inference.Article(Qualified(made.Type)), Qualified(own));
         }
+        else if (given is AtomCell { Kept: { } kept } && AsksForAtom(declared.Type))
+        {
+            kind = $"an (Atom {kept.Type})";
+        }
         else if (given is LazySeq && AsksForList(declared.Type))
         {
             if (shown == "(...)") shown = "a lazy sequence, with no items made yet";
@@ -848,6 +854,9 @@ public sealed partial class Evaluator
 
     private static bool AsksForList(TypeExpr type) =>
         TypeSubstitution.WithoutNil(type) is NamedType { Name: "List" };
+
+    private static bool AsksForAtom(TypeExpr type) =>
+        TypeSubstitution.WithoutNil(type) is NamedType { Name: "Atom", Arguments.Count: > 0 };
 
     // A value of the right type that a constraint or a test refuses is not one of the wrong type.
     private static string TitleFor(TypeExpr type, SExprBase given) =>
@@ -918,6 +927,8 @@ public sealed partial class Evaluator
     private static string Advice(DeclaredParameter declared, SExprBase given) =>
         declared.BuiltIn
         ? BuiltInAdvice(declared)
+        : given is AtomCell { Kept: { } kept } && AsksForAtom(declared.Type)
+        ? $"An atom keeps the type it was first declared with, here as {kept.Name}. Declare {declared.Name} as (Atom {kept.Type}), or pass another atom."
         : given is LazySeq or VectorTail or ConsSequence
         && TypeSubstitution.WithoutNil(declared.Type) is NamedType { Name: "List" } list
         ? $"Declare {declared.Name} as {SeqInPlaceOf(declared.Type, list)}, which takes any sequence."

@@ -1,0 +1,127 @@
+namespace Lispish;
+
+// The type that a container keeps, which is the one it was first declared with (ADR 0013). Scope is where its tests are
+// run, and At and Name say which declaration gave it.
+internal sealed record KeptType(TypeExpr Type, Environment Scope, string Name, SourcePosition At)
+{
+    // Any asks nothing, and a variable stands for whatever the container has.
+    public static bool Asks(TypeExpr declared) => !declared.Equals(TypeExpr.Any) && !Unify.HasVariables(declared);
+
+    // Types have to match exactly: a (Atom Integer) is not a (Atom Number).
+    public bool Is(TypeExpr asked) => Type.Equals(asked) || Relations.Fits(Type, asked) && Relations.Fits(asked, Type);
+}
+
+public sealed partial class Evaluator
+{
+    // Whether a value of the type may hold a container that the type says the contents of.
+    private static bool HoldsCell(TypeExpr type) => type switch
+    {
+        NamedType { Name: "Atom", Arguments.Count: > 0 } => true,
+        NamedType named => AnyHoldsCell(named.Arguments),
+        RunType declared => AnyHoldsCell(declared.Arguments),
+        UnionType union => AnyHoldsCell(union.Choices),
+        IntersectionType all => AnyHoldsCell(all.All),
+        TupleType tuple => AnyHoldsCell(tuple.Items),
+        ShapeType shape => AnyHoldsCell(shape),
+        BoundedType bounded => HoldsCell(bounded.Type),
+        WhereType where => HoldsCell(where.Type),
+        _ => false
+    };
+
+    private static bool AnyHoldsCell(IReadOnlyList<TypeExpr> types)
+    {
+        for (var i = 0; i < types.Count; i++)
+            if (HoldsCell(types[i]))
+                return true;
+        return false;
+    }
+
+    private static bool AnyHoldsCell(ShapeType shape)
+    {
+        for (var i = 0; i < shape.Entries.Count; i++)
+            if (HoldsCell(shape.Entries[i].Type))
+                return true;
+        return false;
+    }
+
+    // Gives each container in a value that has been admitted its type, if it has none yet. False where one keeps another
+    // type, as where one atom is in two places that are declared differently.
+    private bool Claim(SExprBase value, TypeExpr type, DeclaredParameter declared, Environment scope, SourcePosition at)
+    {
+        if (!HoldsCell(type)) return true;
+
+        bool Of(SExprBase held, TypeExpr asked) => Claim(held, asked, declared, scope, at);
+        switch (value, type)
+        {
+            case (AtomCell atom, NamedType { Name: "Atom", Arguments: [var item] }):
+                return (!KeptType.Asks(item)
+                        || atom.Claim(new(item, scope, declared.Name, declared.At), held => Fits(held, item, scope, at)))
+                       && Of(atom.Value, item);
+            case (_, UnionType union):
+                // A choice that claims nothing is taken before one that does.
+                var chosen = union.Choices.FirstOrDefault(c => !HoldsCell(c) && Fits(value, c, scope, at))
+                             ?? union.Choices.FirstOrDefault(c => Fits(value, c, scope, at));
+                return chosen is null || Of(value, chosen);
+            case (_, IntersectionType all):
+                return all.All.All(t => Of(value, t));
+            case (_, BoundedType bounded):
+                return Of(value, bounded.Type);
+            case (_, WhereType where):
+                return Of(value, where.Type);
+            case (MapValue map, ShapeType shape):
+                return shape.Entries.All(e =>
+                    !map.Items.TryGetValue(new KeywordValue(e.Key), out var held) || Of(held, e.Type));
+            case (MapValue map, NamedType { Arguments: [var key, var of] }):
+                return map.Items.All(e => Of(e.Key, key) && Of(e.Value, of));
+            case (VectorValue vector, TupleType tuple):
+                return vector.Items.Zip(tuple.Items).All(p => Of(p.First, p.Second));
+            case (RecordValue { Type.Sum: not null } record, _) when TypeArguments.Applied(type) is (_, { Count: > 0 } arguments):
+                return TypeArguments.Plan(record.Type, arguments).All(f => Of(record.Values[f.Index], f.Type));
+            case (VectorValue vector, NamedType { Arguments: [var item] }):
+                return vector.Items.All(held => Of(held, item));
+            case (SetValue set, NamedType { Arguments: [var item] }):
+                return set.Items.All(held => Of(held, item));
+            case (DotNetObject, NamedType { Name: "Array" or "Seq", Arguments: [var item] }) when TypeRules.Items(value) is { } items:
+                return items.All(held => Of(held, item));
+            case (ISequence sequence, NamedType { Arguments: [var item] }):
+                // What is yet to be made is claimed as it is checked.
+                while (sequence is ConsSequence cons)
+                {
+                    if (!Of(cons.Head, item)) return false;
+                    sequence = cons.Tail;
+                }
+
+                return sequence switch
+                {
+                    List list => list.All(held => Of(held, item)),
+                    VectorValue rest => rest.Items.All(held => Of(held, item)),
+                    VectorTail tail => tail.Items.Skip(tail.Start).All(held => Of(held, item)),
+                    _ => true
+                };
+            default:
+                return true;
+        }
+    }
+
+    // A value written to an atom, as the atom is to hold it. Argument is the one of the call that the value comes from.
+    private SExprBase Written(string name, KeptType? kept, SExprBase value, int argument, SourcePosition at)
+    {
+        if (kept is null) return value;
+        if (TryWrite(name, kept.Type, value, kept.Scope, at, out var held)) return held;
+        throw WrongWrite(name, kept, value, argument);
+    }
+
+    private static EvalException WrongWrite(string name, KeptType kept, SExprBase given, int argument)
+    {
+        var declared = new DeclaredParameter("item", kept.Type, kept.Type.ToString(), kept.At);
+        var (shown, kind, expected, _) = Said(declared, given);
+        return EvalException.Blaming($"{name}: this atom holds {kept.Type}, but was given {shown}, {kind}",
+            new Blame(argument, name, expected, given)
+            {
+                Fault = ("Wrong type", $"this gives {kind}"),
+                Wanted = ($"{name} expects the atom's new value to be:", WithDefinition(kept.Type, expected), shown),
+                Hint = $"The atom has held {kept.Type} since it was passed as {kept.Name}, which is declared (Atom {kept.Type}). "
+                    + "Write a value of that type, or use another atom."
+            });
+    }
+}

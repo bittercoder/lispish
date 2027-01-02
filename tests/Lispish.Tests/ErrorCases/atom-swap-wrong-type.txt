@@ -1,0 +1,15 @@
+error: Wrong type
+  ┌─ atom-swap-wrong-type.lsp:4:13
+  │
+4 │ (swap! hits str)
+  │             ^^^ this gives a String
+
+swap! expects the atom's new value to be:
+
+    Integer
+
+But it was given:
+
+    "1"
+
+The atom has held Integer since it was passed as a, which is declared (Atom Integer). Write a value of that type, or use another atom.

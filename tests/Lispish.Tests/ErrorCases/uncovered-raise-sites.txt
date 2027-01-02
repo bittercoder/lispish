@@ -24,6 +24,7 @@ src/Lispish.Web/LispishWebExtension.cs | throw new EvalException("endpoint-name 
 src/Lispish.Web/LispishWebExtension.cs | throw new InvalidOperationException("The embedded resource Lispish.Web.web.lsp is missing")
 src/Lispish.Web/web.lsp | (raise-error "defendpoints: endpoints need the default assembly load context")
 src/Lispish/AssemblyLoading.cs | throw CannotUse(reader.GetString(type.Name))
+src/Lispish/Atoms.cs | throw new InvalidOperationException($"This atom holds {kept.Type}, but was given {value.ToSyntax()}")
 src/Lispish/Channels/Chan.cs | throw new ChanPendingLimitException(MaxPending, "puts")
 src/Lispish/Channels/Chan.cs | throw new ChanPendingLimitException(MaxPending, "takes")
 src/Lispish/Channels/ChanAdapters.cs | throw new ArgumentException("a promise channel never drains, so it has no reader")
