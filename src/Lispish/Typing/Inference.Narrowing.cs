@@ -449,6 +449,8 @@ internal sealed partial class Inference
                     return found;
                 return new(Keeping(fact.Type, found?.Type), found?.Why, found?.At ?? default) { FoundBy = fact.FoundBy };
             case Holds.IsNot:
+                if (found is not null && ClassConstraints.LeftBy(found.Type, fact.Type!) is { } left)
+                    return found with { Type = left };
                 return found is not null && Kept(found.Type, m => !Within(m, fact.Type!), out var others)
                     ? found with { Type = others }
                     : found;

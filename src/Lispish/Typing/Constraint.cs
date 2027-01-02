@@ -52,7 +52,9 @@ internal sealed record Constraint(string name, string? doc, IReadOnlyList<TypeEx
 
     // A built-in one is held to the names it lists. A program's own also takes what always converts to one of them.
     public bool Narrows(TypeExpr type, string head) =>
-        On.Any(o => o.Equals(TypeExpr.Any) || o.Equals(new NamedType(head))
+        IsBuiltIn && ClassConstraints.IsOne(Name)
+            ? ClassConstraints.CanFollow(ClassConstraints.Beneath(type) is NamedType under ? under.Name : head)
+            : On.Any(o => o.Equals(TypeExpr.Any) || o.Equals(new NamedType(head))
             || !IsBuiltIn && (o.Equals(type) || Relations.Fits(type, o)));
 
     // Whether it can follow a type written by this name. A built-in one asks what a deftype's name stands for.
@@ -73,8 +75,14 @@ internal sealed record Constraint(string name, string? doc, IReadOnlyList<TypeEx
         {
             Native = static (value, args) => value is StringValue text && args[0] is StringValue pattern
                 && Regex.IsMatch(text.Value, pattern.Value, RegexOptions.None, EditorLimits.MatchTimeout)
-        }
+        },
+        OfClass(ClassConstraints.Exact, "Only the class itself, and not what derives from it."),
+        OfClass(ClassConstraints.Derived, "Only what derives from the class, and not the class itself.")
     ];
+
+    // Its test is made for the type that it is put on, by ClassConstraints.On.
+    private static Constraint OfClass(string name, string doc) =>
+        new(name, doc, [new NamedType("Object")], []) { Native = static (_, _) => true };
 
     public static Constraint? BuiltIn(string name) => BuiltIns.FirstOrDefault(c => c.Name == name);
 

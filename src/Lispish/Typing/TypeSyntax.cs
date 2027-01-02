@@ -396,6 +396,9 @@ internal static class TypeSyntax
             }
         }
 
+        if (bounds.Count(b => ClassConstraints.IsOne(b.Name)) > 1)
+            throw Bad("no value is both exact and derived", list.Position, ":exact and :derived leave nothing between them",
+                "Write one of :exact and :derived, or neither to take both.");
         return bounds.Count == 0 ? type : new BoundedType(type, [.. bounds]);
     }
 
@@ -415,6 +418,13 @@ internal static class TypeSyntax
         if (!unknown && !constraint.Suits(type, head))
             throw Unsuited(constraint, keyword, head);
         if (values.Length < constraint.Parameters.Count) throw Miscounted(constraint, list);
+        if (constraint.IsBuiltIn && ClassConstraints.IsOne(constraint.Name))
+        {
+            var under = ClassConstraints.Beneath(type);
+            if (ClassConstraints.Fault(constraint.Name, under, head) is var (message, label, hint))
+                throw Bad(message, keyword.Position, label, hint);
+            constraint = ClassConstraints.On(constraint, under);
+        }
 
         for (var i = 0; i < values.Length; i++)
         {
@@ -469,6 +479,8 @@ internal static class TypeSyntax
                 $"Bound a length with :min-length or :max-length, or write {name} on Integer or Number."),
             "min-length" or "max-length" when constraint.IsBuiltIn => ($"{name} bounds a length, and {head} has none",
                 $"Write {name} on String, List, Vector, Set, Map, Array or Seq, or use where."),
+            "exact" or "derived" when constraint.IsBuiltIn => ($"{name} is for a class, and {head} is not one",
+                $"Write {name} after the name of a class, or take it out."),
             "matches" when constraint.IsBuiltIn => ($"{name} is a pattern for a string, and {head} is not one",
                 $"Write {name} on String, or use where."),
             _ => ($"{name} is a constraint on {Suggest.Join(constraint.On.Select(o => o.ToString()).ToList(), "or")}, and {head} is not one",

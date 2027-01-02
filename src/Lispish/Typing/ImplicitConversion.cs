@@ -93,7 +93,8 @@ internal static class ImplicitConversion
             return choices.SequenceEqual(union.Choices) ? given : TypeSubstitution.Union([.. choices]);
         }
 
-        if (given is BoundedType bounded) given = bounded.Type;
+        // Conversion changes a value and so what is said of it, but not which class an object is of.
+        if (given is BoundedType bounded && ClassConstraints.ModeOf(given) is null) given = bounded.Type;
         if (given is not NamedType { Arguments.Count: 0 } named || given.Equals(TypeExpr.Nil)
             || Relations.Fits(given, wanted) || Source(named.Name) is not { } source)
             return given;

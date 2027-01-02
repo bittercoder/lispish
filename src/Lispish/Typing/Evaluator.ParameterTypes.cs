@@ -7,6 +7,9 @@ namespace Lispish;
 // The type declared for one parameter, or for a name that def binds.
 internal sealed record DeclaredParameter(string Name, TypeExpr Type, string Written, SourcePosition At)
 {
+    // Whether the value was made by new just there, so that it is of the class itself.
+    public bool Exact { get; init; }
+
     // What found the type where none was declared, as a matches? or the pattern of a match, or null.
     public string? FoundBy { get; init; }
 
