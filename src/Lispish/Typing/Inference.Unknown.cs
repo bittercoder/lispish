@@ -31,6 +31,14 @@ internal sealed partial class Inference
     {
         if (head.Name == "await" && call.Count == 2 && depth < 5 && source.IsLanguage(head))
             return WhyAwaited(call[1], depth);
+        if (depth < 5 && head.Name is "and" or "or" && source.IsLanguage(head))
+            return call.Rest.Any(p => !Unsaid(p) && !TypeOf(p)!.Type.Equals(new NamedType("Boolean")))
+                || call.Rest.FirstOrDefault(Unsaid) is not { } part
+                    ? $"{head.Name} is only typed where every part is a Boolean"
+                    : WhyUnknown(part, depth + 1);
+        // A member of what nothing is known of is unknown for the reason that the value is.
+        if (depth < 5 && Target(head, call) is { } target && Unsaid(target))
+            return WhyUnknown(target, depth + 1);
         if (depth < 5 && source.IsLanguage(head) && Results(head.Name, call) is { } results)
             return results.FirstOrDefault(Unsaid) is { } unknown
                 ? WhyUnknown(unknown, depth + 1)
@@ -55,6 +63,17 @@ internal sealed partial class Inference
         };
     }
 
+    // The value that a member is called on, where the call is of one: (.Name x), (?. x Name) and x.Name.
+    private SExprBase? Target(Symbol head, List call)
+    {
+        var name = head.Name;
+        if ((name.StartsWith('.') || name == "?.") && call.Count > 1) return call[1];
+        var dot = name.IndexOf('.');
+        if (dot <= 0 || name.Contains(':')) return null;
+        var root = new Symbol(name[..dot].TrimEnd('?')) { Position = head.Position };
+        return source.BindingOf(root) is null ? null : root;
+    }
+
     private string WhyAwaited(SExprBase task, int depth)
     {
         if (task is not List { IsEmpty: false, First: Symbol head } made) return WhyUnknown(task, depth + 1);
@@ -76,7 +95,7 @@ internal sealed partial class Inference
             "cond" => parts.Where((_, i) => i > 0 && i % 2 == 0),
             "case" => parts.Where((_, i) => IsCaseResult(i, parts.Length)),
             "match" => MatchClauses(call).Select(c => c.Result),
-            "??" or "and" or "or" => parts.Skip(1),
+            "??" => parts.Skip(1),
             "try" => TryResults(parts).OfType<SExprBase>(),
             "->" or "->>" when parts.Length > 1 => [Threaded(parts, last: head == "->>")],
             _ => null

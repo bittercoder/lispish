@@ -91,4 +91,13 @@ public sealed class StrictMissedTests
     [InlineData("(defn f [] :returns System.Text.StringBuilder (doto (new System.Text.StringBuilder) (.Append \"a\")))")]
     [InlineData("(defn-async g [] :returns Integer 1)\n(defn-async f [] :returns Integer (do (println \"x\") (await (g))))")]
     public void Written_data_and_what_doto_gives_are_not_in_doubt(string source) => Assert.Empty(Found(source));
+
+    [Theory]
+    [InlineData("(defn f [x] (.Foo x))", "nothing says what x holds")]
+    [InlineData("(defn f [x] (.-Length x))", "nothing says what x holds")]
+    [InlineData("(defn f [x] (x.Foo))", "nothing says what x holds")]
+    [InlineData("(defn f [x] (?. x Foo))", "nothing says what x holds")]
+    [InlineData("(defn f [] (or \"a\" 1))", "or is only typed where every part is a Boolean")]
+    public void The_reason_for_an_unknown_type_is_the_missing_one(string source, string reason) =>
+        Assert.Contains(Found(source), finding => finding.Whole?.Text?.Contains(reason, StringComparison.Ordinal) == true);
 }
