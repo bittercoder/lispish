@@ -68,7 +68,11 @@ internal static class Check
             () => evaluator,
             project is not null ? ProjectLibraries.Loaded(project)
             : built is not null ? ProjectLibraries.Loaded(built.Ids) : null);
-        if (alone) checker.Reach(files[0]);
+        // What a named file requires or loads stops it as its own mistakes do, so that is looked at as well.
+        if (alone)
+            files = [files[0], .. checker.Reach(files[0]).Skip(1)
+                .Where(f => ProjectFiles.IsSourceFile(f) && Path.GetFileName(f) != Project.FileName)
+                .Order(StringComparer.Ordinal)];
         else checker.Folder(folder);
         foreach (var file in files)
         {

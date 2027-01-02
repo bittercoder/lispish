@@ -261,19 +261,23 @@ internal sealed class Workspace
     /// Indexes a file and what it requires and loads, and what those do, looking where running it would. It is for a
     /// file on its own, whose folder may hold anything.
     /// </summary>
-    public void Reach(string path)
+    public IReadOnlyList<string> Reach(string path)
     {
+        var reached = new System.Collections.Generic.List<string>();
         var waiting = new Queue<string>([System.IO.Path.GetFullPath(path)]);
         var seen = new HashSet<string>(StringComparer.Ordinal);
         while (waiting.TryDequeue(out var next))
         {
             var key = new Uri(next).AbsoluteUri;
             if (!seen.Add(key) || !LoadFromDisk(key)) continue;
+            reached.Add(next);
             var folder = System.IO.Path.GetDirectoryName(next)!;
             foreach (var require in _files[key].Requires)
                 if (Evaluator.FindFile(require.Target, require.ByName, folder) is { } found)
                     waiting.Enqueue(found);
         }
+
+        return reached;
     }
 
     public void SetOpen(string uri, string text) => Set(Canonical(uri), text, open: true);

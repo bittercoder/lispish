@@ -21,8 +21,11 @@ internal sealed class Checker
     /// <summary>Takes in the source files under a folder.</summary>
     public void Folder(string folder) => _server.Folder(folder);
 
-    /// <summary>Takes in a file and what it requires and loads.</summary>
-    public void Reach(string file) => _server.Reach(file);
+    /// <summary>
+    /// Takes in a file and what it requires and loads, and gives the paths of those taken in, the file's own first. What
+    /// packages and Lispish ship is not among them.
+    /// </summary>
+    public IReadOnlyList<string> Reach(string file) => _server.Reach(file);
 
     public (string Text, IReadOnlyList<Finding> Findings) Check(string file) => _server.Check(file);
 
