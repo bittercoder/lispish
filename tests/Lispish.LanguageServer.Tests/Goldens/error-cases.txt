@@ -234,7 +234,7 @@ both 3:24-3:30 error wrong-type: :fruit is a String, but a number is needed | Gi
 == tests/Lispish.Tests/ErrorCases/cli-check-frame-test/main.lsp
 both 3:16-3:28 error wrong-type: the test must be Boolean, but this is an Int64 | Compare it with something, as in (> :units 0).
 == tests/Lispish.Tests/ErrorCases/cli-check-function-arity/main.lsp
-strict 2:7-2:12 error strict: what greet returns is unknown | Write :returns and a type after its parameters.
+strict 2:7-2:12 hint strict: greet returns String, as worked out | Write it, so that it is checked and stays so.
 strict 3:7-3:11 hint strict: join returns String, as worked out | Write it, so that it is checked and stays so.
 both 4:8-4:12 error wrong-type: join takes 2 arguments | Give a function that takes 1 argument, or change the type of f.
 == tests/Lispish.Tests/ErrorCases/cli-check-generic-result-any/main.lsp
@@ -243,6 +243,12 @@ strict 1:63-1:64 error wrong-type: this is an Any, not A | Return a value of typ
 both 1:44-1:45 error wrong-type: this is an Integer, not A | Return a value of type A, or change :returns.
 == tests/Lispish.Tests/ErrorCases/cli-check-get-no-keys.lsp
 both 2:8-2:14 error wrong-type: this is (List Integer) | To read an item by its position, use nth.
+== tests/Lispish.Tests/ErrorCases/cli-check-held-function-argument.lsp
+both 2:10-2:15 error wrong-type: this is a String | Give argument 1 a value that fits, or change its declared type.
+== tests/Lispish.Tests/ErrorCases/cli-check-held-function-count.lsp
+both 2:4-2:9 error arity: 2 arguments given | Call price with 1 argument, or change its declared type.
+== tests/Lispish.Tests/ErrorCases/cli-check-held-function-passed-count.lsp
+both 2:15-2:20 error wrong-type: this is called with 1 argument | Give map a function that takes 1 argument, or change the type of price.
 == tests/Lispish.Tests/ErrorCases/cli-check-import-vector.lsp
 both 1:9-1:34 warning bad-form: import takes no vector | Write the type and its name without the square brackets:\n    (import System.Array :as Arrays)
 == tests/Lispish.Tests/ErrorCases/cli-check-inherited-result.lsp
@@ -1231,20 +1237,22 @@ both 1:15-1:35 error wrong-type: this is (List String) | To read an item by its 
 strict 1:7-1:17 error strict: what set-volume returns is unknown | Write :returns and a type after its parameters.
 == tests/Lispish.Tests/ErrorCases/good-shape.lsp
 strict 1:7-1:11 hint strict: area returns Integer, as worked out | Write it, so that it is checked and stays so.
+== tests/Lispish.Tests/ErrorCases/held-function-argument-inexact.lsp
+both 2:6-2:22 error wrong-type: 9007199254740993 has no exact Double | To round it to the nearest Double, write (double 9007199254740993).
 == tests/Lispish.Tests/ErrorCases/held-function-argument.lsp
-strict 2:3-2:13 error strict: the type of (step "a") is unknown until it runs | Check it with expect.
+both 2:9-2:12 error wrong-type: this is a String | Give argument 1 a value that fits, or change its declared type.
 == tests/Lispish.Tests/ErrorCases/held-function-arity.lsp
-strict 2:3-2:11 error strict: the type of (step 1) is unknown until it runs | Check it with expect.
 strict 4:7-4:10 hint strict: add returns Number, as worked out | Write it, so that it is checked and stays so.
 strict 4:20-4:21 error strict: the type of a is unknown until it runs | Declare what a takes, or check it with expect or matches? before the call.
 strict 4:22-4:23 error strict: the type of b is unknown until it runs | Declare what b takes, or check it with expect or matches? before the call.
 both 6:13-6:16 error wrong-type: add takes 2 arguments | Give a function that takes 1 argument, or change the type of step.
 == tests/Lispish.Tests/ErrorCases/held-function-count.lsp
-strict 2:3-2:13 error strict: the type of (step 1 2) is unknown until it runs | Check it with expect.
+both 2:4-2:8 error arity: 2 arguments given | Call step with 1 argument, or change its declared type.
+== tests/Lispish.Tests/ErrorCases/held-function-keyword-argument.lsp
+both 2:15-2:20 error wrong-type: this is a String | Give :size a value that fits, or change its declared type.
 == tests/Lispish.Tests/ErrorCases/held-function-nil-result.lsp
 both 4:6-4:24 error wrong-type: this gives nil | Give run a function that gives String.
 == tests/Lispish.Tests/ErrorCases/held-function-result.lsp
-strict 2:3-2:11 error strict: the type of (step 1) is unknown until it runs | Check it with expect.
 both 7:13-7:18 error wrong-type: this gives String | Give apply-once a function that gives Integer.
 == tests/Lispish.Tests/ErrorCases/if-part-names.lsp
 both 3:5-3:9 warning bad-form: then is not a word to write | Did you mean:\n    (if (> x 0)\n        "yes"\n        "no")
