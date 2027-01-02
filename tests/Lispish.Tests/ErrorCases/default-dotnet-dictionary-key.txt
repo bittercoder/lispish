@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ default-dotnet-dictionary-key.lsp:3:26
+  │
+3 │ (.GetValueOrDefault ages :ada 0)
+  │                          ^^^^ this is a Keyword
+
+.GetValueOrDefault expects this argument to be:
+
+    a key of type String
+
+But it was given:
+
+    :ada

@@ -117,8 +117,17 @@ You can't pass a [union](unions.md) where one specific case is needed, such as a
 In strict mode, every function needs a result type. Either declare it with `:returns`, or let Lispish work it out from
 the body. Your editor shows a worked-out type as a hint, with a fix that writes it into your code.
 
-If Lispish can't work it out, that's an error. This happens with a recursive function, or one that returns an untyped
-parameter. If a function can return anything, write `:returns Any`. Callers then have to check the value before passing it
+Lispish can work out a recursive function when the call to itself is the last thing it does. That call can be in a branch of `if`, `if-let`, `when`, `when-let`,
+`unless` or `cond`, or at the end of `do` or `let`. This one returns an
+`Integer`, from its other branch:
+
+```lisp
+(defn count-down [(n :type Integer)]
+  (if (= n 0) 0 (count-down (- n 1))))
+```
+
+If Lispish can't work it out, that's an error. This happens with a function that does more with the result of calling
+itself, or one that returns an untyped parameter. If a function can return anything, write `:returns Any`. Callers then have to check the value before passing it
 to a typed parameter.
 
 ## Other reports
@@ -131,7 +140,8 @@ Strict mode also asks a `match` to handle every case, and reports values that ma
 Strict mode doesn't check that every value will fit. It doesn't report the following mistakes, which can still cause an
 error or a wrong value when the program runs:
 
-- A function's result or a `let` name that may be of another type.
+- A value that may be of another type, when you didn't declare the `(or ...)`. One example is `(if ready 1 "a")`,
+  passed where a string is taken.
 - A misspelled key of a map shape, such as `(:nam o)`.
 - Using `set!` to give a property a value of the wrong type, in some places. Lispish reports it when the object was made
   with `new`, is the first parameter of a method, or is a parameter declared with a class, as in `(box :type Box)`. The

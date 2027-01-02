@@ -58,6 +58,7 @@ function only calculates a value.
 
 (doc double)
 ;out> (double (n :type Integer))
+;out> Returns Integer.
 ;out> Effect: pure.
 ;out> Twice n.
 ```
