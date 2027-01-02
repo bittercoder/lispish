@@ -374,7 +374,8 @@ internal sealed partial class Inference
         var types = arguments.Select((argument, i) =>
             TypeOf(argument) is not { } found ? null
             : i < arguments.Length - 1 ? found.Type
-            : ItemsOf(found.Type, "Seq")).Distinct().ToList();
+            : ItemsOf(found.Type, "Seq"))
+            .Select(type => type is null ? null : Unbounded(type)).Distinct().ToList();
         return types is [NamedType { Name: "Integer" or "Decimal" or "Double" } one] ? new(one) : null;
     }
 

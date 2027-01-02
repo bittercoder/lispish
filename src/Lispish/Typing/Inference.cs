@@ -513,13 +513,18 @@ internal sealed partial class Inference(ITypeSource source)
         Inferred? one = null;
         foreach (var argument in arguments)
         {
-            if (TypeOf(argument) is not { Type: NamedType { Name: "Integer" or "Decimal" or "Double" } named } found) return null;
+            if (TypeOf(argument) is not { } bounded || Unbounded(bounded.Type) is not NamedType { Name: "Integer" or "Decimal" or "Double" } named)
+                return null;
+            var found = bounded with { Type = named };
             if (one is not null && !one.Type.Equals(named)) return null;
             one ??= found;
         }
 
         return one;
     }
+
+    // A result of arithmetic need not be within the bounds of what it was worked out from.
+    private static TypeExpr Unbounded(TypeExpr type) => type is BoundedType bounded ? bounded.Type : type;
 
     private sealed record Wanted(string Name, TypeExpr? Type, bool IsRest = false);
 
