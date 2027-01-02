@@ -117,7 +117,8 @@ You can't pass a [union](unions.md) where one specific case is needed, such as a
 In strict mode, every function needs a result type. Either declare it with `:returns`, or let Lispish work it out from
 the body. Your editor shows a worked-out type as a hint, with a fix that writes it into your code.
 
-Lispish can work out a recursive function when the call to itself is the last thing it does. This one returns an
+Lispish can work out a recursive function when the call to itself is the last thing it does. That call can be in a branch of `if`, `if-let`, `when`, `when-let`,
+`unless` or `cond`, or at the end of `do` or `let`. This one returns an
 `Integer`, from its other branch:
 
 ```lisp

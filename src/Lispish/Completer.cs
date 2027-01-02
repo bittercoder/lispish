@@ -481,7 +481,7 @@ public sealed partial class Completer(Evaluator evaluator)
             {
                 Line = LineOf(text, defined.Form!.Start),
                 Types = SignatureHelper.DefinedIn(text, Syntax.Of(text), name)
-                    ?.WorkedBy(() => Worked is null ? new Checker(() => evaluator).ResultWorked(text, name) : Worked(text, name))
+                    ?.WorkedBy(() => Worked is null ? new Checker(() => evaluator, session: evaluator.SessionScope).ResultWorked(text, name) : Worked(text, name))
                     .TypeNote(),
                 Retired = DeprecationsIn(text).GetValueOrDefault(name)?.Retirement()
             };

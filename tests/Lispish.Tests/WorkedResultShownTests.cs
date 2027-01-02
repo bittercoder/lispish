@@ -16,6 +16,8 @@ public class WorkedResultShownTests
     [InlineData("(defn down [(n :type Integer)] (if (= n 0) 0 (down (- n 1))))\n(down ", "Returns Integer.")]
     [InlineData("(defn down [(n :type Integer)] (cond (= n 0) \"done\" :else (down (- n 1))))\n(down ", "Returns String.")]
     [InlineData("(defn wrap [(n :type Integer)] (if (= n 0) 0 (list (wrap (- n 1)))))\n(wrap ", "Returns (or Integer (List Any)).")]
+    [InlineData("(defn a [(n :type Integer)] (if (= n 0) \"x\" (b (- n 1))))\n(defn b [(n :type Integer)] (if (= n 0) 0 (a (- n 1))))\n(a ", "unknown until it runs")]
+    [InlineData("(defn a [(n :type Integer)] (cond (= n 0) \"x\" (= n 1) (a 0) :else (b n)))\n(defn b [(n :type Integer)] (if (= n 0) 0 (a (- n 1))))\n(b ", "unknown until it runs")]
     [InlineData("(defn forever [x] (forever x))\n(forever ", "unknown until it runs")]
     [InlineData("(defn id [x] x)\n(id ", "unknown until it runs")]
     public void Signature_help_says_what_is_worked_out(string text, string expected)
@@ -45,6 +47,15 @@ public class WorkedResultShownTests
         .. Server.ForCheck(() => new Evaluator()).CheckText("file:///check.lsp", Down + code)
             .Where(f => f.Severity <= 2).Select(f => f.Message)
     ];
+
+    [Theory]
+    [InlineData("(if (= n 0) 0 (f (- n 1)))")]
+    [InlineData("(if-let [m (seq [n])] (f (- n 1)) 0)")]
+    [InlineData("(cond (= n 0) 0 :else (f (- n 1)))")]
+    [InlineData("(do (println n) (if (= n 0) 0 (f (- n 1))))")]
+    [InlineData("(let [m (- n 1)] (if (= n 0) 0 (f m)))")]
+    public void Each_form_that_can_end_in_the_call_is_worked_out(string body) =>
+        Assert.Empty(Found($"(defn f [(n :type Integer)] {body})\n(defn twice [] (* 2 (f 3)))"));
 
     [Fact]
     public void Strict_mode_works_out_a_function_that_only_ends_in_itself() =>

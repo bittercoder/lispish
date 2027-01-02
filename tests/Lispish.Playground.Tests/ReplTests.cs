@@ -172,6 +172,9 @@ public class ReplTests
         await Run(cost);
         Assert.Equal("Returns Integer.", _session.Signature("(order-cost ", 12)!.Result);
         Assert.Equal("Returns Integer.", _session.Help("order-cost", "", 0)!.Types);
+
+        const string total = "(defn total [(n :type Integer)] (order-cost n))\n(total ";
+        Assert.Equal("Returns Integer.", _session.Signature(total, total.Length)!.Result);
     }
 
     [Fact]

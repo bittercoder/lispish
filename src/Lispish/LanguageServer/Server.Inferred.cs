@@ -16,12 +16,7 @@ internal sealed partial class Server
         const string uri = "file:///session.lsp";
         _workspace.SetOpen(uri, text);
         var found = _workspace.Find(uri) is { } file
-            ? Ask(file, text, (context, lists) =>
-            {
-                if (Body(file, lists, name) is not { } body) return null;
-                context.Entering(name, body);
-                return context.TypeOf(body);
-            })
+            ? Ask(file, text, (context, lists) => Body(file, lists, name) is { } body ? context.TypeOf(body) : null)
             : null;
         _across.Remove(("session", name));
         return found is null ? null : found with { At = default };
@@ -176,12 +171,7 @@ internal sealed partial class Server
     {
         if (!_across.Add((file.Uri, name))) return null;
         var found = Ask(file, file.Text,
-            (context, lists) =>
-            {
-                if (Body(file, lists, name) is not { } body) return null;
-                context.Entering(name, body);
-                return context.TypeOf(body);
-            });
+            (context, lists) => Body(file, lists, name) is { } body ? context.TypeOf(body) : null);
         _across.Remove((file.Uri, name));
         // A place in another file cannot be shown beside this one.
         return found is null ? null : found with { At = default };

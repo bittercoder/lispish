@@ -57,6 +57,9 @@ public sealed partial class Evaluator
             own ? PlaceLine((value as ClosureValue)?.DefinedAt ?? (value as GenericFunction)?.DefinedAt ?? default) : null);
     }
 
+    // Whose definitions code that is typed at the session may use.
+    internal Environment SessionScope => _replScope ?? _global;
+
     /// <summary>What is said of the types of what a name at the top level calls, or null.</summary>
     internal string? TypeNoteOf(string name, bool sayUnknown = true)
     {
