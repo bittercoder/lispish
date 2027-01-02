@@ -23,6 +23,9 @@ public class ImplicitConversionTests
     [InlineData("(defrecord P [(x :type Double)]) (:x (with (P 1.5) :x 2))", "2.0")]
     [InlineData("(defn f [(d :type System.DateTimeOffset)] d.Year) (f (new System.DateTime 2027 1 1))", "2027")]
     [InlineData("(defn f [(n :type System.Xml.Linq.XName)] n.LocalName) (f \"tag\")", "\"tag\"")]
+    [InlineData("(defn f [(i :type System.Index)] i.Value) (defn g [(n :type Integer)] (f n)) (g 3)", "3")]
+    [InlineData("(defn f [(x :type (or (where Double (fn [v] (< v 0.0)) \"low\") (where Double (fn [v] (> v 10.0)) \"high\")))] x) (f 20)", "20.0")]
+    [InlineData("(defn f [&key (on true) (x :type Double)] (declare (limit x [1.0 2.0] :when on true)) x) (f :x 1)", "1.0")]
     public void What_csharp_would_convert_arrives_converted_and_strict_mode_allows_it(string source, string expected)
     {
         Assert.Equal(expected, Eval(source));

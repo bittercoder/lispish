@@ -472,7 +472,8 @@ public sealed partial class Evaluator
             if (type.Types[i] is not { } declared) continue;
             var given = values[i];
             var fits = Fits(given, declared.Type, type.Scope!, default);
-            if (!fits && ImplicitConversion.Of(given, declared.Type) is ImplicitConversion.Made made)
+            var tried = fits ? null : ImplicitConversion.Of(given, declared.Type);
+            if (tried is ImplicitConversion.Made made)
             {
                 values[i] = made.Value;
                 fits = Fits(values[i], declared.Type, type.Scope!, default);
@@ -480,7 +481,7 @@ public sealed partial class Evaluator
 
             if (!fits)
             {
-                if (Unconverted(type.Name, declared.Name, declared, given, null, default, argumentOf?.Invoke(i) ?? i) is { } unconverted)
+                if (Unconverted(type.Name, declared.Name, declared, given, tried, null, default, argumentOf?.Invoke(i) ?? i) is { } unconverted)
                     throw unconverted;
                 var found = Admit.FirstRefusal(values[i], declared.Type, written: false);
                 if (found is { Trouble: Trouble.MissingKey or Trouble.Count })

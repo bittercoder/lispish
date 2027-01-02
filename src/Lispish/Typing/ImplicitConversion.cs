@@ -23,7 +23,8 @@ internal static class ImplicitConversion
     {
         if (value is NilValue) return null;
         var found = new System.Collections.Generic.List<(string Choice, Outcome Outcome)>();
-        foreach (var (choice, type) in Targets(wanted))
+        // Two choices of one type, which their constraints tell apart, are converted to once.
+        foreach (var (choice, type) in Targets(wanted).DistinctBy(t => t.Type))
             if (To(value, type) is { } outcome)
                 found.Add((choice, outcome));
         return found.Count switch

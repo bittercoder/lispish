@@ -11,7 +11,9 @@ internal static partial class DotNet
         && ConversionsOf(target).Concat(ConversionsOf(source)).Any(m => m.Name == "op_Implicit"
             && target.IsAssignableFrom(m.ReturnType) && ProfileOf(m).Parameters is [var taken]
             && (taken.ParameterType.IsAssignableFrom(source)
-                || Widenings.TryGetValue(source, out var wider) && wider.Contains(taken.ParameterType)));
+                || Widenings.TryGetValue(source, out var wider) && wider.Contains(taken.ParameterType)
+                // An Integer that is in the range of a smaller type is passed as that type.
+                || source == typeof(long) && Integrals.Any(i => i.Type == taken.ParameterType)));
 
     // False where there is no operator for the value. thrown is what an operator threw, where one did.
     internal static bool TryOperator(SExprBase value, Type target, out SExprBase converted, out Exception? thrown)

@@ -60,8 +60,12 @@ public sealed partial class Evaluator
     internal EvalException? UnfitResult(ClosureValue closure, SExprBase last) =>
         closure.Returns is { } returns
             ? Judged(closure.Name ?? "the function", TheResult, returns, last, last.Position,
-                () => Unconverted(closure.Name ?? "the function", TheResult, returns, last, last, last.Position)
-                    ?? WrongResult(closure.Name ?? "the function", returns, last, last.Position), converts: true)
+                () =>
+                {
+                    var tried = TriedReading(last, returns.Type);
+                    return Unconverted(closure.Name ?? "the function", TheResult, returns, last, tried, last, last.Position)
+                        ?? WrongResult(closure.Name ?? "the function", returns, AsChecked(last, tried), last.Position);
+                }, converts: true)
             : null;
 
     /// <summary>
@@ -159,6 +163,14 @@ public sealed partial class Evaluator
         }
     }
 
+    // A rule looks at a value as it arrives, converted if the parameter's type calls for it.
+    private static SExprBase? Arrived(CallSignature signature, string name, SExprBase? value) =>
+        value is not null && signature.Parameters.FirstOrDefault(p => p.Name.TrimEnd() == name)?.Type is { } type
+        && Arrives(value, type) && !Admit.Accepts(value, type)
+        && TriedReading(value, type) is ImplicitConversion.Made made
+            ? made.Value
+            : value;
+
     /// <summary>The error of a rule that a call, as it is written, breaks, or null.</summary>
     internal static EvalException? BrokenRule(CallSignature signature, List call)
     {
@@ -168,7 +180,7 @@ public sealed partial class Evaluator
         if (!fits) return null;
 
         bool Given(string name) => written.ContainsKey(name);
-        SExprBase? ValueOf(string name) => RuleCheck.ValueOf(signature, written, name, complete: true);
+        SExprBase? ValueOf(string name) => Arrived(signature, name, RuleCheck.ValueOf(signature, written, name, complete: true));
         bool IsKey(string name) => signature.Parameters.Any(p => p.Kind == ParameterKind.Key && p.Name == name);
         if (RuleCheck.Of(signature.Rules, Given, ValueOf, complete: true).FirstOrDefault() is not { } broken) return null;
         var (keyword, value) = written.GetValueOrDefault(broken.Name);
@@ -217,15 +229,20 @@ public sealed partial class Evaluator
         return Inside(name, subject, declared, found, position.IsKnown ? position : at, reached && position.IsKnown);
     }
 
-    // Whether a literal is converted to what the type takes, as running would do.
+    // What converting a literal comes to, as running would find.
+    private static ImplicitConversion.Outcome? TriedReading(SExprBase code, TypeExpr wanted)
+    {
+        if (!TypeSyntax.IsLiteral(code)) return null;
+        using var reading = EditorLimits.Reading();
+        return ImplicitConversion.Of(code, wanted);
+    }
+
+    // Whether a literal is converted to what the type takes.
     private static bool Arrives(SExprBase code, TypeExpr wanted)
     {
-        if (!TypeSyntax.IsLiteral(code)) return false;
-        using var reading = EditorLimits.Reading();
         try
         {
-            return ImplicitConversion.Of(code, wanted) is ImplicitConversion.Made made
-                && Admit.Accepts(made.Value, wanted);
+            return TriedReading(code, wanted) is ImplicitConversion.Made made && Admit.Accepts(made.Value, wanted);
         }
         catch (Exception e) when (e is EvalException or InvalidCastException or ArgumentException or RegexMatchTimeoutException)
         {
@@ -342,8 +359,12 @@ public sealed partial class Evaluator
     {
         converts &= !declared.BuiltIn;
         return Judged(function, declared.Name, declared, given, call.Position,
-            () => (converts ? Unconverted(function, declared.Name, declared, given, given, call.Position) : null)
-                ?? WrongType(function, declared, given, given.Position, call.Position), converts) is { } wrong ? wrong
+            () =>
+            {
+                var tried = converts ? TriedReading(given, declared.Type) : null;
+                return Unconverted(function, declared.Name, declared, given, tried, given, call.Position)
+                    ?? WrongType(function, declared, AsChecked(given, tried), given.Position, call.Position);
+            }, converts) is { } wrong ? wrong
         : JudgedItems(function, declared, given, declaredAs, isLanguage, judgements) is { } item ? item
         : declaredAs(given) is { } from && RaisedBy(given, from, declared.Type, judgements, converts) is { } raised
             ? Said(raised, function, declared, given, from)

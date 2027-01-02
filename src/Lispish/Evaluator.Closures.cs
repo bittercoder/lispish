@@ -395,8 +395,9 @@ public sealed partial class Evaluator
             return index < args.Length ? index : null;
         }
 
+        // A named argument is converted as it is bound, and not among the arguments.
         SExprBase? ValueOf(string name) =>
-            Given(name) is { } place ? args[IsKey(name) ? place + 1 : place]
+            Given(name) is { } place && !IsKey(name) ? args[place]
             : scope.TryLookup(closure.Parameters[IndexOf(name)], out var bound) ? bound : null;
 
         bool IsGiven(string name) => Given(name) is not null;
@@ -542,10 +543,10 @@ public sealed partial class Evaluator
             {
                 // Finding what was written walks the call, so it is only done where it is needed.
                 var written = Mismatch.HasShape(declared.Type) ? WrittenValue(call, parameter) : null;
-                value = TryAdmit(name, declared, value, types.Scope, at, out var bound, converts: true)
+                value = TryAdmit(name, declared, value, types.Scope, at, out var bound, converts: true, out var tried)
                     ? bound
-                    : throw Unconverted(name, declared.Name, declared, value, WrittenValue(call, parameter), at)
-                        ?? WrongArgument(name, declared, AsChecked(value, declared.Type), types.Scope,
+                    : throw Unconverted(name, declared.Name, declared, value, tried, WrittenValue(call, parameter), at)
+                        ?? WrongArgument(name, declared, AsChecked(value, tried), types.Scope,
                             WrittenValue(call, parameter), at);
                 if (UnknownKey(name, declared, written, at) is { } unknown) throw unknown;
             }
