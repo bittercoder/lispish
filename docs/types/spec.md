@@ -254,7 +254,6 @@ given: at every call, every return and every `set!`. From ADR 0002.
 - Exception P6-a: these are not held, as holding them would change equality or what other code sees. A keyword, map, set
   or vector standing for a function inside a value. A function in a .NET array or collection. A function used as the key
   of a map.
-- Status: gap. A lazy sequence inside another value keeps its functions unheld.
 - Exception P6-b: a value that is nested too deeply to walk keeps the functions that far down as they are.
 - Status: holds. Test: `HeldFunctionTests`.
 
