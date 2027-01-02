@@ -46,7 +46,6 @@ internal sealed partial class Server
             // of the cycle gives is what their other ends do.
             var recursing = new HashSet<Symbol>(ReferenceEqualityComparer.Instance);
             var seenCycles = new HashSet<string>(StringComparer.Ordinal);
-            var mentioned = new Dictionary<string, string[]>(StringComparer.Ordinal);
             var awaited = new Dictionary<string, Inferred?>(StringComparer.Ordinal);
             SExprBase? BodyHere(string name) => byName[name].Any() ? Body(byName[name], lists) : null;
             Inferred? Given(string name, Inferred? gives) =>
@@ -54,28 +53,38 @@ internal sealed partial class Server
                     ? null
                     : new(SumTypes.Widened(gives.Type), $"{name} gives {Unify.Show(SumTypes.Widened(gives.Type))}");
 
+            // Which functions mention which, and the other way about, read once for all that is asked.
+            (ILookup<string, string> To, ILookup<string, string> From)? edges = null;
+            (ILookup<string, string> To, ILookup<string, string> From) Edges()
+            {
+                if (edges is { } read) return read;
+                var mentions = byName.Select(group => group.Key)
+                    .SelectMany(from => BodyHere(from) is { } body
+                        ? SymbolsIn(body).Distinct().Where(byName.Contains).Select(to => (From: from, To: to))
+                        : [])
+                    .ToList();
+                edges = (mentions.ToLookup(m => m.From, m => m.To, StringComparer.Ordinal),
+                    mentions.ToLookup(m => m.To, m => m.From, StringComparer.Ordinal));
+                return edges.Value;
+            }
+
             // The names that lead from a name and back to it.
             HashSet<string> CycleOf(string name)
             {
-                HashSet<string> From(string start)
+                static HashSet<string> Reached(string start, ILookup<string, string> next)
                 {
                     var reached = new HashSet<string>(StringComparer.Ordinal);
-                    var next = new System.Collections.Generic.Stack<string>([start]);
-                    while (next.TryPop(out var from))
-                    {
-                        if (!mentioned.TryGetValue(from, out var names))
-                            mentioned[from] = names = BodyHere(from) is { } body
-                                ? [.. SymbolsIn(body).Where(n => byName[n].Any()).Distinct()]
-                                : [];
-                        foreach (var to in names)
+                    var left = new System.Collections.Generic.Stack<string>([start]);
+                    while (left.TryPop(out var from))
+                        foreach (var to in next[from])
                             if (reached.Add(to))
-                                next.Push(to);
-                    }
-
+                                left.Push(to);
                     return reached;
                 }
 
-                return [.. From(name).Where(other => From(other).Contains(name))];
+                var cycle = Reached(name, Edges().To);
+                if (cycle.Count > 0) cycle.IntersectWith(Reached(name, Edges().From));
+                return cycle;
             }
 
             bool IsGeneric(string name) => CalleeOnce(name) is var (closure, _) && closure.TypeVariables.Count > 0;
