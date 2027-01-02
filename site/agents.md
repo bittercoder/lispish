@@ -130,6 +130,7 @@ A static member is `Type:Member`, and an instance member is `.Member` with the o
 ```
 
 Use .NET for most work on text and files, such as `.Split`, `.ToLower` and `System.IO.File:ReadAllLines`.
+[Text and files](text-and-files.md) shows how.
 [Calling .NET](dotnet.md) has imports, generics and NuGet packages.
 
 ## What else there is

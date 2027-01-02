@@ -1,0 +1,109 @@
+# Text and files
+
+Suppose you want to count the words in a file. Lispish has no functions of its own for splitting a string or reading a
+file. It uses .NET's, so what you know from C# works here.
+
+```lisp
+(System.IO.File:WriteAllText "poem.txt" "Red fish\nblue fish\n")
+
+(def lines (expect (Array String) (System.IO.File:ReadAllLines "poem.txt")))
+
+(count lines)
+;=> 2
+(vec (.Split (.ToLower (first lines)) " "))
+;=> ["red" "fish"]
+```
+
+`(.ToLower s)` calls the method `ToLower` on the string `s`, like `s.ToLower()` in C#. `System.IO.File:ReadAllLines`
+calls a static method, like `File.ReadAllLines` in C#. It returns an array, and [`expect`](#strict-mode-and-arrays)
+says what the array holds.
+
+## Splitting a string
+
+`.Split` returns the parts of a string as an array. With no argument, it splits on white space. To split on something
+else, pass a string. The examples use `vec` to show an array's parts as a vector.
+
+```lisp
+(vec (.Split "tea coffee"))
+;=> ["tea" "coffee"]
+(vec (.Split "a,,b" ","))
+;=> ["a" "" "b"]
+```
+
+Two separators in a row leave an empty string between them. Pass `System.StringSplitOptions:RemoveEmptyEntries` to drop
+empty parts.
+
+```lisp
+(vec (.Split "a,,b" "," System.StringSplitOptions:RemoveEmptyEntries))
+;=> ["a" "b"]
+```
+
+To put parts back together, use [`join`](strings.md#str-and-join).
+
+```lisp
+(join ", " (.Split "a b" " "))
+;=> "a, b"
+```
+
+## Changing and searching text
+
+A .NET string never changes. Each of these methods returns a new value.
+
+```lisp
+(.ToUpper "Tea")
+;=> "TEA"
+(.Trim "  tea  ")
+;=> "tea"
+(.Replace "2026-01-02" "-" "/")
+;=> "2026/01/02"
+(.Contains "teapot" "pot")
+;=> true
+(.StartsWith "teapot" "tea")
+;=> true
+(.Substring "teapot" 3)
+;=> "pot"
+```
+
+## Reading and writing a file
+
+| Method | What it does |
+| --- | --- |
+| `System.IO.File:ReadAllText` | returns the whole file as one string |
+| `System.IO.File:ReadAllLines` | returns an array with a string for each line |
+| `System.IO.File:ReadLines` | returns the lines one at a time, as you use them |
+| `System.IO.File:WriteAllText` | writes a string, replacing the file |
+| `System.IO.File:WriteAllLines` | writes a line for each item of a collection of strings |
+| `System.IO.File:AppendAllText` | adds a string to the end of the file |
+| `System.IO.File:Exists` | returns `true` if the file is there |
+
+Use `ReadLines` for a large file, because it doesn't hold all of the lines in memory at once.
+
+```lisp
+(System.IO.File:WriteAllLines "drinks.txt" (list "tea" "coffee" "cocoa"))
+
+(filter (fn [(line :type String)] (.StartsWith line "c"))
+  (expect (Seq String) (System.IO.File:ReadLines "drinks.txt")))
+;=> ("coffee" "cocoa")
+```
+
+A relative path starts from the directory you run the program in.
+
+## Strict mode and arrays
+
+In [strict mode](strict-mode.md), Lispish knows what a static .NET method returns when that's a value such as a string, a number or a Boolean. It doesn't
+know what's in an array or a sequence that .NET returns. Say what it holds with [`expect`](checking-values.md):
+
+```lisp
+(defn words [(text :type String)] :returns (Seq String)
+  (expect (Array String) (.Split (.ToLower text))))
+
+(defn count-words [(words :type (Seq String))]
+  (reduce (fn [counts word] (assoc counts word (+ 1 (expect Integer (get counts word 0))))) {} words))
+
+(get (count-words (words "Red fish blue fish")) "fish")
+;=> 2
+```
+
+The second `expect` is there because the map starts empty. Lispish can't tell from `{}` what the map will hold.
+
+`ReadLines` returns a sequence rather than an array, so write `(expect (Seq String) ...)` around it.

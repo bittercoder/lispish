@@ -95,9 +95,17 @@ The same happens after a `when` or `unless` that throws. The code below it only 
 (half 8)   ;=> 4
 ```
 
-You don't need to declare everything. Lispish works out the types of `loop` variables, destructured names and rest
-parameters. It also knows what `nth`, `get`, `apply` and static .NET methods return. In a [`receive`](processes.md), if a
-pattern names a [union](unions.md) case, its variables get the types of that case's fields.
+You don't need to declare everything. Lispish works out the types of `loop` variables and rest parameters. When it
+knows what a collection holds, it also knows what `nth`, `get` and [destructuring](destructuring.md) take out of it. It
+knows what `apply` returns when it knows what the function returns. In a [`receive`](processes.md), if a pattern names a
+[union](unions.md) case, its variables get the types of that case's fields.
+
+A static .NET method has a known type when it returns a string, a character, a Boolean, an integer, a `Double` or a
+`Decimal`. It has none when it returns a collection, as `System.IO.File:ReadAllLines` does. Say what the collection
+holds with [`expect`](checking-values.md), as [text and files](text-and-files.md#strict-mode-and-arrays) shows.
+
+An empty `{}` doesn't say what the map will hold. In a `reduce` that starts with one, check what `get` returns, as in
+`(expect Integer (get counts word 0))`.
 
 It knows what `deref` returns for an atom or [agent](atoms.md#agents), if the file only uses it through its name. This
 doesn't work for an agent created with options such as `:error-handler`.
