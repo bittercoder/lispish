@@ -21,8 +21,14 @@ internal sealed record Admission(bool Exact, bool Derived, bool Converted)
 
     public IReadOnlyList<Acceptance> Accepts { get; init; } = [];
 
-    // The acceptance for a value, whose type nothing but the language's own test looks at.
-    public Acceptance? Accepting(SExprBase value) => Accepts.FirstOrDefault(a => Admit.Accepts(value, a.Type));
+    // The first conversion of :accepts whose type takes the value. A where test of that type is not run.
+    public Acceptance? Accepting(SExprBase value)
+    {
+        foreach (var acceptance in Accepts)
+            if (Admit.Accepts(value, acceptance.Type))
+                return acceptance;
+        return null;
+    }
 
     // The types of :rejects, as they are written.
     public IReadOnlyList<Symbol> Rejects { get; init; } = [];
@@ -32,13 +38,27 @@ internal sealed record Admission(bool Exact, bool Derived, bool Converted)
 
     public SExprBase? Function { get; init; }
 
-    // Those types as they are read, which an import may have given other names than the ones written.
+    // The types of :rejects as they are read, which an import may have given other names than the ones written.
     public IReadOnlyList<TypeExpr> Rejected { get; init; } = [];
 
     // Whether an argument of this type is one that :rejects names.
-    public bool IsRejected(SExprBase value) => value is not NilValue && Rejected.Any(type => IsExactly(value, type)
-        // A case of a union is also of the union's type.
-        || value is RecordValue { Type.Union: { } union } && NameOf(type) == union.Name);
+    public bool IsRejected(SExprBase value)
+    {
+        if (value is NilValue) return false;
+        foreach (var type in Rejected)
+            // A case of a union is also of the union's type.
+            if (IsExactly(value, type) || value is RecordValue { Type.Union: { } union } && NameOf(type) == union.Name)
+                return true;
+        return false;
+    }
+
+    // Whether the way and the type of an argument that fits can make no difference.
+    public bool TakesAllThatFit => Exact && Derived && Rejected.Count == 0 && Function is null;
+
+    // A whole number type of one size, which no argument has, as every whole number arrives as an Integer.
+    private static bool IsSizedWhole(string name) =>
+        name != "Integer" && TypeRules.Find(name) is { } found && found != typeof(byte) && found != typeof(decimal)
+        && found != typeof(System.Numerics.BigInteger) && DotNet.WholeTypes.Contains(found);
 
     private static string? NameOf(TypeExpr type) => type switch
     {
@@ -150,8 +170,7 @@ internal sealed record Admission(bool Exact, bool Derived, bool Converted)
         if (type is DeclaredProtocol || NameOf(type) is not { } name)
             throw Bad($":rejects takes the name of a type, and {written.Name} stands for more than one", written,
                 "this is not the type of any argument", "Name the types that values have, such as Integer and Double.");
-        var sized = name != "Integer" && TypeRules.Find(name) is { } found && found != typeof(byte) && found != typeof(decimal)
-            && found != typeof(System.Numerics.BigInteger) && DotNet.WholeTypes.Contains(found);
+        var sized = IsSizedWhole(name);
         if (sized || name is "Number" or "Any" or "Seq")
             throw Bad($":rejects {written.Name} refuses nothing, as no argument has the type {written.Name}", written,
                 "no argument has this type",
@@ -187,8 +206,7 @@ internal sealed record Admission(bool Exact, bool Derived, bool Converted)
         if (Converted || Exact && Derived || type is not NamedType { Arguments.Count: 0 } named) return;
         var found = named.Name is "Integer" or "String" or "Boolean" or "Keyword" or "Char" ? typeof(string)
             : TypeRules.Find(named.Name);
-        var sized = named.Name != "Integer" && found is not null && found != typeof(byte) && found != typeof(decimal)
-            && found != typeof(System.Numerics.BigInteger) && DotNet.WholeTypes.Contains(found);
+        var sized = IsSizedWhole(named.Name);
         if (Exact && (named.Name is "Number" or "Any" or "Seq" or "Function" || found is { IsAbstract: true } || sized && !Derived))
             throw Bad($":filter :exact lets nothing in, as no value is exactly {Inference.Article(named.Name)}", written,
                 "nothing can pass this filter", "Let derived types in too, as in :filter [:exact :derived].");

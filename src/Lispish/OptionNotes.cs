@@ -10,7 +10,8 @@ internal static class OptionNotes
     public static string? AddTo(string? doc, (IEnumerable<SExprBase> Parameters, SExprBase?[]? Types) split,
         IEnumerable<SExprBase>? annotated = null)
     {
-        var originals = annotated?.ToArray();
+        // Only a doc has notes on conversions, and only typed parameters have any, so no other closure pays for this.
+        var originals = doc is null || split.Types is null ? null : annotated?.ToArray();
         var keys = false;
         var notes = new System.Collections.Generic.List<string>();
         var i = 0;

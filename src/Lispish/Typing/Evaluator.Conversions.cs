@@ -6,6 +6,9 @@ public sealed partial class Evaluator
     private static SExprBase AsChecked(SExprBase value, ImplicitConversion.Outcome? tried) =>
         tried is ImplicitConversion.Made made ? made.Value : value;
 
+    // In the order of Way.
+    private static readonly KeywordValue[] WayNames = [new("exact"), new("derived"), new("converted")];
+
     private SExprBase FilterFunction(string parameter, SExprBase written, Environment env)
     {
         var made = Eval(written, env);
@@ -30,7 +33,7 @@ public sealed partial class Evaluator
     }
 
     private static bool TakesArguments(ClosureValue closure, int count) =>
-        closure.Required <= count && (closure.IsVariadic || closure.Required + closure.OptionalCount >= count);
+        closure.Required <= count && (closure.IsVariadic || closure.RestIndex >= count);
 
     private void RequirePureAt(ClosureValue closure, SExprBase written, string what, Func<Effect, bool> refuses,
         string label, string hint)
@@ -42,21 +45,27 @@ public sealed partial class Evaluator
                 cause.At.IsKnown ? new Symbol(cause.Called) { Position = cause.At } : written, label, hint);
     }
 
-    private SExprBase Accepted(string parameter, Acceptance acceptance, SExprBase value, SourcePosition at)
+    private SExprBase Accepted(string parameter, Acceptance acceptance, SExprBase value, SourcePosition at) =>
+        Called(acceptance.Function!, [value], at, ConverterFailed, parameter);
+
+    // What a filter or a converter gives, where its failing is said of the parameter.
+    private SExprBase Called(SExprBase function, SExprBase[] args, SourcePosition at,
+        Func<string, EvalException, SourcePosition, EvalException> failure, string parameter)
     {
-        SExprBase made = NilValue.Instance;
+        SExprBase result = NilValue.Instance;
         EvalException? failed = null;
         try
         {
-            made = Invoke(acceptance.Function!, [value], at);
+            result = Invoke(function, args, at);
         }
         catch (EvalException e)
         {
             failed = e;
         }
 
-        if (failed is not null) throw ConverterFailed(parameter, failed, at);
-        return made;
+        // Thrown outside the catch, so that the error is raised from this line.
+        if (failed is not null) throw failure(parameter, failed, at);
+        return result;
     }
 
     private static EvalException ConverterFailed(string parameter, EvalException thrown, SourcePosition at)
@@ -93,29 +102,22 @@ public sealed partial class Evaluator
         if (!admission.Allows(way)) return new ImplicitConversion.Refused(way);
         if (admission.IsRejected(value)) return new ImplicitConversion.Refused(way) { ByType = true };
         if (admission.Function is not { } function) return null;
-        SExprBase answer = NilValue.Instance;
-        EvalException? failed = null;
-        try
-        {
-            answer = Invoke(function, [TypeOf(value), new KeywordValue(way.ToString().ToLowerInvariant())], at);
-        }
-        catch (EvalException e)
-        {
-            failed = e;
-        }
-
-        if (failed is not null) throw FilterFailed(parameter, failed, at);
-
+        var answer = Called(function, [TypeOf(value), WayNames[(int)way]], at, FilterFailed, parameter);
         return IsTruthy(answer) ? null : new ImplicitConversion.Refused(way) { ByType = true };
     }
 
-    // The way that a value would arrive, where the parameter does not let that way in. Nothing is converted.
+    // Why the parameter does not let the value in, or null where it does. Nothing is converted.
     private ImplicitConversion.Refused? Refusal(Admission admission, string parameter, SExprBase value, TypeExpr type,
         bool fits, SourcePosition at)
     {
         Way way;
         // A keyword for an enum is converted, though the type takes it.
-        if (fits) way = Converted(value, type) != value ? Way.Converted : Admission.WayOf(value, type);
+        if (fits)
+        {
+            var keyword = Converted(value, type) != value;
+            if (!keyword && admission.TakesAllThatFit) return null;
+            way = keyword ? Way.Converted : Admission.WayOf(value, type);
+        }
         else if (ImplicitConversion.Exists(value, type) || Converted(value, type) != value) way = Way.Converted;
         else return null;
         return Filtered(admission, parameter, value, way, at);

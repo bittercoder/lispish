@@ -10,7 +10,6 @@ internal sealed record DeclaredParameter(string Name, TypeExpr Type, string Writ
     // Whether the type was not declared but is what a matches? found.
     public bool Matched { get; init; }
 
-    // The ways that an argument may arrive, where not every one of them is let in.
     public Admission? Admission { get; init; }
 
     // The declaration of the name that this is a copy of, as a let or a match makes.
@@ -258,9 +257,10 @@ public sealed partial class Evaluator
             _ => type
         };
         SExprBase Field(SExprBase field) => field is List annotated && TypeSyntax.IsAnnotated(annotated)
-            ? BindingList.Build([.. annotated.Select((item, i) => i == TypeSyntax.TypeAt([.. annotated]) + 1 ? Erased(item) : item)],
-                annotated.Position)
+            ? WithType(annotated, TypeSyntax.TypeAt([.. annotated]) + 1)
             : field;
+        SExprBase WithType(List annotated, int at) =>
+            BindingList.Build([.. annotated.Select((item, i) => i == at ? Erased(item) : item)], annotated.Position);
         SExprBase Case(SExprBase each) => each is List { IsEmpty: false, First: Symbol } list
             ? BindingList.Build([list.First, .. list.Rest.Select(Field)], list.Position)
             : each;

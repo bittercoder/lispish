@@ -72,22 +72,23 @@ public sealed record Parameter
     private string? Source { get; init; }
 
     // Which arguments a parameter of a program's or a library's function lets in; null for a built-in's.
-    internal Admission? Admission
+    private Admission? _admission;
+
+    internal Admission? Admission => _admission ??= ReadAdmission();
+
+    private Admission? ReadAdmission()
     {
-        get
+        if (Source is null) return null;
+        try
         {
-            if (Source is null) return null;
-            try
-            {
-                return Parser.ParseAll(Source.StartsWith("& ", StringComparison.Ordinal) ? Source[2..] : Source) is [List annotated]
-                    ? Lispish.Admission.Of(annotated) ?? new Admission(true, true, true)
-                    : null;
-            }
-            catch (Exception e) when (e is ParseException or EvalException)
-            {
-                // A filter that is half-written or wrong, which the definition reports.
-                return null;
-            }
+            return Parser.ParseAll(Source.StartsWith("& ", StringComparison.Ordinal) ? Source[2..] : Source) is [List annotated]
+                ? Lispish.Admission.Of(annotated) ?? new Admission(true, true, true)
+                : null;
+        }
+        catch (Exception e) when (e is ParseException or EvalException)
+        {
+            // A filter that is half-written or wrong, which the definition reports.
+            return null;
         }
     }
 

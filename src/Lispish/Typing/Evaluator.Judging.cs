@@ -407,38 +407,33 @@ public sealed partial class Evaluator
                     : null;
     }
 
-    // What is said of code whose type is derived from the declared one, where no derived type is let in.
     private static EvalException RefusedDerived(string function, DeclaredParameter declared, SExprBase code, TypeExpr held)
     {
         var what = $"{code.ToSyntax()} is {Inference.Article(held.ToString())}, and {declared.Name} takes no derived type";
-        var message = $"{function}: {declared.Name} must be exactly {Inference.Article(declared.Written)}, but {what}";
-        return new(message, code.Position)
-        {
-            Explain = _ => new Diagnostic("Type refused")
-            {
-                Primary = new Label(default, what),
-                Secondary = declared.At.IsKnown ? [new Label(declared.At, $"{declared.Name} is declared here")] : [],
-                Text = message,
-                Hint = $"Give a value that is exactly {Inference.Article(declared.Written)}, or let :derived in."
-            }
-        };
+        return RefusedCode(declared, code, what,
+            $"{function}: {declared.Name} must be exactly {Inference.Article(declared.Written)}, but {what}",
+            $"Give a value that is exactly {Inference.Article(declared.Written)}, or let :derived in.");
     }
 
     private static EvalException RefusedType(string function, DeclaredParameter declared, SExprBase code, TypeExpr held)
     {
         var what = $"{code.ToSyntax()} is {Inference.Article(held.ToString())}, which {declared.Name} does not take";
-        var message = $"{function}: {declared.Name} refuses {held}, but {what}";
-        return new(message, code.Position)
+        return RefusedCode(declared, code, what, $"{function}: {declared.Name} refuses {held}, but {what}",
+            $"Give a value of another type, or change what {declared.Name} lets in.");
+    }
+
+    // The error of code that is not written out, whose type the parameter does not let in.
+    private static EvalException RefusedCode(DeclaredParameter declared, SExprBase code, string what, string message, string hint) =>
+        new(message, code.Position)
         {
             Explain = _ => new Diagnostic("Type refused")
             {
                 Primary = new Label(default, what),
                 Secondary = declared.At.IsKnown ? [new Label(declared.At, $"{declared.Name} is declared here")] : [],
                 Text = message,
-                Hint = $"Give a value of another type, or change what {declared.Name} lets in."
+                Hint = hint
             }
         };
-    }
 
     // Whether every value of the one type is of a type derived from the other.
     private static bool Derives(TypeExpr given, TypeExpr wanted) =>

@@ -3,7 +3,6 @@ namespace Lispish;
 /// <summary>A field of a record, with where its type is written, if that can be shown.</summary>
 internal sealed record RecordField(string Name, TypeExpr Type, SourcePosition At)
 {
-    // The ways that a value may arrive, where not every one of them is let in.
     public Admission? Admission { get; init; }
 }
 
