@@ -41,7 +41,7 @@ internal static partial class DotNet
         for (var i = 0; i < args.Count; i++)
         {
             // A cast says what the type is, even of nil. Otherwise nil says nothing about a type, and a function nothing until it has run.
-            var natural = Natural(args[i]);
+            var natural = Passed(args[i]);
             var typed = (args[i] as TypedValue)?.Type;
             if (IsFunction(args[i]) || typed is null && natural is null) continue;
             if (Evaluator.IsLookup(args[i]) && i < inputs.Length && Signature(ValueType(inputs[i])) is not null) continue;

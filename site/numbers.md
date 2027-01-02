@@ -99,6 +99,17 @@ The rules for two sizes are:
 Two bytes give a byte, so adding up a list of bytes fails past 255. Start from a plain integer instead, as in
 `(reduce + 0 bytes)`.
 
+A .NET method that takes a number is given the .NET type of the size, so the size picks the overload:
+
+```lisp
+(.Length (System.BitConverter:GetBytes (cast Int32 1)))
+;=> 4
+(.Length (System.BitConverter:GetBytes 1))
+;=> 8
+```
+
+Where a method takes an `Object`, it is given a `long`, as for other integers. What .NET returns has no size.
+
 `System.UInt64` has no size yet. A value declared as one is only checked to be in its range.
 
 ## Mixing types

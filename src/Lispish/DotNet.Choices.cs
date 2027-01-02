@@ -84,12 +84,13 @@ internal static partial class DotNet
     private static Shape? ShapeOf(SExprBase value)
     {
         if (IsList(value) || IsFunction(value) || value is TypedValue) return null;
-        var natural = Natural(value);
+        // A sized integer chooses as its size does, which a plain one of the same number must not be given.
+        var natural = Passed(value);
         if (natural is SExprBase) return null;
         return natural switch
         {
             null => new Shape(null, 0),
-            byte or long => new Shape(natural.GetType(), Fits(new BigInteger(Convert.ToInt64(natural)))),
+            byte or sbyte or short or ushort or int or uint or long => new Shape(natural.GetType(), Fits(new BigInteger(Convert.ToInt64(natural)))),
             BigInteger n => new Shape(typeof(BigInteger), Fits(n)),
             char c => new Shape(typeof(char), Rune.TryCreate(c, out _) ? 1 : 0),
             Rune => new Shape(typeof(Rune), 0),
