@@ -524,7 +524,7 @@ internal sealed partial class Inference(ITypeSource source)
     }
 
     // A result of arithmetic need not be within the bounds of what it was worked out from.
-    private static TypeExpr Unbounded(TypeExpr type) => type is BoundedType bounded ? bounded.Type : type;
+    private static TypeExpr? Unbounded(TypeExpr? type) => type is BoundedType bounded ? bounded.Type : type;
 
     private sealed record Wanted(string Name, TypeExpr? Type, bool IsRest = false);
 

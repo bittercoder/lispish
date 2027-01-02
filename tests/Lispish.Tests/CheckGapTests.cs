@@ -99,18 +99,11 @@ public sealed class CheckGapTests
 
     [Theory]
     [InlineData("(has? ages 1)")]
-    public void The_error_of_a_wrong_key_names_has_when_run(string call)
+    [InlineData("(get ages 1)")]
+    public void The_error_of_a_wrong_key_names_the_function_called(string call)
     {
         using var evaluator = new Evaluator();
         var error = Assert.Throws<EvalException>(() => evaluator.EvalAll(Ages + call));
-        Assert.DoesNotContain("ContainsKey", DiagnosticRenderer.Render(error));
-    }
-
-    [Fact]
-    public void The_error_of_a_wrong_key_names_get_when_run()
-    {
-        using var evaluator = new Evaluator();
-        var error = Assert.Throws<EvalException>(() => evaluator.EvalAll(Ages + "(get ages 1)"));
         Assert.DoesNotContain("ContainsKey", DiagnosticRenderer.Render(error));
     }
 }

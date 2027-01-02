@@ -585,7 +585,8 @@ internal sealed partial class Server
         var unread = new HashSet<string>(libraries?.ListedNames ?? []);
 
         Bring(file);
-        foreach (var loader in LoadersOf(file))
+        // A module that loads a file does not share its own names with it.
+        foreach (var loader in Reached(file, Loaders).Where(f => f.ModuleName is null))
         {
             known.UnionWith(loader.Definitions.Select(d => d.Name));
             // Its macros are not read from here, so what is written in a call of one is not judged.
@@ -621,23 +622,6 @@ internal sealed partial class Server
             if (_crossFile.LoadedNames(from) is { } loaded) known.UnionWith(loaded);
             else complete = false;
         }
-    }
-
-    // The files that load a file, directly or through others, and so share their global names with it. A module's names
-    // are not shared.
-    private IEnumerable<FileInfo> LoadersOf(FileInfo file)
-    {
-        var found = new Dictionary<string, FileInfo>(StringComparer.Ordinal) { [file.Uri] = file };
-        var pending = new Queue<FileInfo>([file]);
-        while (pending.TryDequeue(out var next))
-        {
-            if (next.ModuleName is not null) continue;
-            foreach (var (loader, require) in _workspace.Importers(next))
-                if (require.IsLoad && found.TryAdd(loader.Uri, loader)) pending.Enqueue(loader);
-        }
-
-        found.Remove(file.Uri);
-        return found.Values.Where(f => f.ModuleName is null);
     }
 
     private void UndefinedNames(FileInfo file, string text, Syntax syntax, SymbolResolver resolver, List<SymbolResolver.Use> uses, Spans opaque, Report add, ProgramNames names)

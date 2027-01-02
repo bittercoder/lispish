@@ -152,26 +152,12 @@ internal sealed partial class Server
                 Stale(shown);
         // What a file loads has its global names.
         var loaded = file.ModuleName is null
-            ? LoadedBy(file).Where(f => f.IsOpen).Select(f => DisplayUri(f.Uri)).Where(_documents.ContainsKey).ToArray()
+            ? Reached(file, Loaded).Where(f => f.IsOpen).Select(f => DisplayUri(f.Uri)).ToArray()
             : [];
         foreach (var shown in loaded.Union(_loadedBy.GetValueOrDefault(uri) ?? []))
             if (_documents.ContainsKey(shown))
                 Stale(shown);
         _loadedBy[uri] = loaded;
-    }
-
-    // The files that a file loads, directly or through others.
-    private IEnumerable<FileInfo> LoadedBy(FileInfo file)
-    {
-        var found = new Dictionary<string, FileInfo>(StringComparer.Ordinal) { [file.Uri] = file };
-        var pending = new Queue<FileInfo>([file]);
-        while (pending.TryDequeue(out var next))
-            foreach (var require in next.Requires.Where(r => r.IsLoad))
-                if (_workspace.Resolve(next, require) is { } other && found.TryAdd(other.Uri, other))
-                    pending.Enqueue(other);
-
-        found.Remove(file.Uri);
-        return found.Values;
     }
 
     // For each open file that has atoms or agents of its own, which of them the files loaded with it name, as of when it
@@ -217,20 +203,23 @@ internal sealed partial class Server
     }
 
     // The other files that this one may run with: those that load it, and all that those and it load.
-    private IEnumerable<FileInfo> LoadedWith(FileInfo file)
+    private IEnumerable<FileInfo> LoadedWith(FileInfo file) =>
+        Reached(file, next => Loaded(next).Concat(Loaders(next)));
+
+    private IEnumerable<FileInfo> Loaded(FileInfo file) =>
+        file.Requires.Where(r => r.IsLoad).Select(r => _workspace.Resolve(file, r)).OfType<FileInfo>();
+
+    // What a module loads is in its own scope, which a file that loads the module does not share.
+    private IEnumerable<FileInfo> Loaders(FileInfo file) => file.ModuleName is null ? _workspace.Loaders(file) : [];
+
+    // The other files that are reached from a file, directly or through others.
+    private static IEnumerable<FileInfo> Reached(FileInfo file, Func<FileInfo, IEnumerable<FileInfo>> next)
     {
         var found = new Dictionary<string, FileInfo>(StringComparer.Ordinal) { [file.Uri] = file };
         var pending = new Queue<FileInfo>([file]);
-        while (pending.TryDequeue(out var next))
-        {
-            var loaded = next.Requires.Where(r => r.IsLoad).Select(r => _workspace.Resolve(next, r));
-            var loaders = next.ModuleName is null
-                ? _workspace.Importers(next).Where(i => i.Require.IsLoad).Select(i => i.File)
-                : [];
-            foreach (var other in loaded.Concat(loaders))
-                // What a module loads is in its own scope, which a file that loads the module does not share.
-                if (other is not null && found.TryAdd(other.Uri, other)) pending.Enqueue(other);
-        }
+        while (pending.TryDequeue(out var from))
+            foreach (var other in next(from))
+                if (found.TryAdd(other.Uri, other)) pending.Enqueue(other);
 
         found.Remove(file.Uri);
         return found.Values;
