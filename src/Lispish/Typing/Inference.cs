@@ -918,7 +918,7 @@ internal sealed partial class Inference(ITypeSource source)
                 return Field(key, new(target, origin?.Why, origin?.At ?? default), call.Rest.Last(), PositionOf(written, call));
             case List { Count: >= 3, First: Symbol { Name: "fn" or "lambda" } } lambda:
                 // Where it takes the wrong type, what its body gives is not judged as well.
-                return (!counted || arityJudged || TakesHowMany(caller, lambda, given.Count, call))
+                return (!counted || arityJudged || !Calls(caller, given, call) || TakesHowMany(caller, lambda, given.Count, call))
                     && TakesWhatIsGiven(caller, lambda, given, origin, items) ? TypeOf(lambda.Last()) : null;
             case Symbol symbol when source.CalleeOf(symbol) is { } callee:
                 // The parameters of one that takes another number say nothing of what it would be given.
@@ -942,7 +942,10 @@ internal sealed partial class Inference(ITypeSource source)
 
                 return HeldResult(symbol, held);
             case Symbol symbol:
-                return source.ResultOf(symbol);
+                return counted && !arityJudged && Calls(caller, given, call)
+                    && !TakesAsWritten(caller, symbol, given.Count, call)
+                        ? null
+                        : source.ResultOf(symbol);
             default:
                 return null;
         }
@@ -976,6 +979,19 @@ internal sealed partial class Inference(ITypeSource source)
     private bool TakesHowMany(string caller, Symbol name, ClosureValue closure, int given, List call)
     {
         var takes = (closure.Required, closure.TakesMore ? int.MaxValue : closure.Required + closure.OptionalCount);
+        if (Takes(takes, given)) return true;
+        ReportCount(caller, name.Name, takes, given, PositionOf(name, call), default, $"change the parameters of {name.Name}");
+        return false;
+    }
+
+    // The same of one that declares no types, which is read from how it is written.
+    private bool TakesAsWritten(string caller, Symbol name, int given, List call)
+    {
+        if (IsAssigned(name) || source.DefinitionOf(name) is not { First: Symbol head } form
+            || form.Count <= DefnLayout.ParametersAt(form)
+            || TextDefinition.Parameters(form, Evaluator.Unprefixed(head.Name)) is not List written)
+            return true;
+        var takes = CallSignature.Of(name.Name, written.Select(p => p.ToSyntax())).Arity;
         if (Takes(takes, given)) return true;
         ReportCount(caller, name.Name, takes, given, PositionOf(name, call), default, $"change the parameters of {name.Name}");
         return false;
@@ -1039,6 +1055,8 @@ internal sealed partial class Inference(ITypeSource source)
                  && TakesHowMany("sort-by", name, own, 1, call)
                  && ParameterAt(TakenBy(name), 0) is { } taken)
             ReportGiven("sort-by", name.Name, name, taken.Type, item, whole, PositionOf(name, call), true);
+        else if (key is Symbol untyped && source.CalleeOf(untyped) is null)
+            TakesAsWritten("sort-by", untyped, 1, call);
     }
 
     private Inferred? ResultOfNamed(string caller, Symbol name, Callable callee, List<TypeExpr> given, Inferred? origin, List call,
@@ -1075,10 +1093,10 @@ internal sealed partial class Inference(ITypeSource source)
         return gives.Equals(TypeExpr.Any) ? null : new(gives, $"{name.Name} returns {Unify.Show(gives)}");
     }
 
-    // With no start, reduce gives back the only item of a collection without calling the function.
+    // With no start, reduce does not call the function for a collection of one item or none.
     private static bool Calls(string caller, List<TypeExpr> given, List call) =>
         caller != "reduce" || given.Count != 2 || call.Count != 3
-        || call[2] is not (VectorValue { Items.Length: 1 } or List { Count: 2, First: Symbol { Name: "list" } });
+        || call[2] is not (VectorValue { Items.Length: <= 1 } or List { Count: 1 or 2, First: Symbol { Name: "list" } });
 
     private Inferred? Field(KeywordValue key, Inferred target, SExprBase written, SourcePosition at)
     {

@@ -16,7 +16,8 @@ public sealed class PassedFunctionCountTests
     private static List<Finding> Found(string source) =>
     [
         .. Server.ForCheck(() => new Evaluator())
-            .CheckText("file:///check.lsp", Functions + source).Where(f => f.Severity <= 1)
+            // An untyped function's result is strict mode's to report, which is not asked about here.
+            .CheckText("file:///check.lsp", Functions + source).Where(f => f.Severity <= 1 && f.Code != "strict")
     ];
 
     [Theory]
@@ -25,6 +26,8 @@ public sealed class PassedFunctionCountTests
     [InlineData("(count (filter add [1]))", "Give filter a function that takes 1 argument, or change the parameters of add.")]
     [InlineData("(reduce one [1 2])", "Give reduce a function that takes 2 arguments, or change the parameters of one.")]
     [InlineData("(sort-by add [1 2])", "Give sort-by a function that takes 1 argument, or change the parameters of add.")]
+    [InlineData("(defn pair [a b] a)\n(count (map pair [1]))", "Give map a function that takes 1 argument, or change the parameters of pair.")]
+    [InlineData("(defn pair [a b] a)\n(sort-by pair [1 2])", "Give sort-by a function that takes 1 argument, or change the parameters of pair.")]
     [InlineData("(count (map (fn [x y] x) [1]))", "Give map a function that takes 1 argument, or change its parameters.")]
     [InlineData("(sort-by (fn [x y] x) [1 2])", "Give sort-by a function that takes 1 argument, or change its parameters.")]
     public void A_function_of_another_number_of_arguments_is_reported(string source, string hint) =>
@@ -37,6 +40,11 @@ public sealed class PassedFunctionCountTests
     [InlineData("(count (map many [1] [2] [3]))")]
     [InlineData("(reduce add [1 2])")]
     [InlineData("(reduce one [1])")]
+    [InlineData("(reduce one [])")]
+    [InlineData("(reduce (fn [a] a) [5])")]
+    [InlineData("(reduce (fn [a] a) (list 5))")]
+    [InlineData("(defn single [a] a)\n(count (map single [1]))")]
+    [InlineData("(defn pair [a b] a)\n(defn one-of [a] a)\n(set! pair one-of)\n(count (map pair [1]))")]
     [InlineData("(count (map (fn [x &optional y] x) [1]))")]
     public void A_function_that_takes_what_it_is_given_is_not(string source) => Assert.Empty(Found(source));
 
