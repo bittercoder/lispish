@@ -248,7 +248,15 @@ given: at every call, every return and every `set!`. From ADR 0002.
 - This enforces little for a type variable. The items of a lazy sequence are checked when they're used.
 - An async function gives a task, so its result is checked as one: it does not fit `(fn [A] Integer)`.
 - A function passed to .NET as a delegate is the same delegate each time, made from how it was first passed.
-- Status: gap. Functions inside a collection are not held. Test: `HeldFunctionTests`.
+- A function inside a vector, list, map, set, tuple, shape, record or the lazy items of a sequence is held too, where the
+  declared type says it is a function. So is one in an atom, a tref or a mutable dictionary that is given the type. The
+  immutable parts around it are made again, and are equal to what was given.
+- Exception P6-a: these are not held, as holding them would change equality or what other code sees. A keyword, map, set
+  or vector standing for a function inside a value. A function in a .NET array or collection. A function used as the key
+  of a map.
+- Status: gap. A lazy sequence inside another value keeps its functions unheld.
+- Exception P6-b: a value that is nested too deeply to walk keeps the functions that far down as they are.
+- Status: holds. Test: `HeldFunctionTests`.
 
 **P7. Checking runs nothing unsafe.** An editor runs code from a program only if Lispish can tell that it's pure. From
 [ADR 0006](../adr/0006-editors-run-only-what-lispish-knows-is-pure.md).

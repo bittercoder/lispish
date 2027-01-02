@@ -18,4 +18,9 @@ call of the copy checks the number of arguments, each argument and the result, a
 
 This amends [ADR 0005](0005-no-unchecked-casts.md), which said that what a `fn` type takes could not be checked. It is
 checked when the function is called, and not when it arrives, so a function that is never called is never found out.
-Functions inside a collection are not held.
+A function inside a value is held too. The immutable collections and records around it are made again, which keeps them
+equal to what was given. Each is walked once for a type, so that recursion over one costs no more. An atom, a tref or a
+mutable dictionary has what it holds replaced when it is given the type.
+
+A lookup inside a value is not held, as the function made from it would not be equal to it. Nor is a function in a .NET
+array or collection, as making another would lose the writes of the code that has the first.

@@ -14,7 +14,7 @@ public sealed partial class Evaluator
         var value = Eval(written, env);
         // What a lazy sequence holds is checked as it is used, which only TryAdmit sets up.
         if (LazyItemsOf(asked) is null && RunsNoTest(value, asked) && !HoldsCell(asked)
-            && (!IsCallable(value) || HeldType(asked, value) is null)
+            && !HoldsFunction(asked)
             && Admit.Accepts(value, asked))
             return Converted(value, asked);
         declared ??= Declare(TheValue, type, asked, type) with { At = default };
@@ -115,7 +115,8 @@ public sealed partial class Evaluator
         if (LazyItemsOf(declared.Type) is not { } item
             || value is not ISequence sequence
             // A marked cell is of a sequence that has no lazy end, so it is not walked to look for one.
-            || value is ConsSequence { Checked: TypeExpr marked } && Remembered.Covers(marked, item)
+            // A mark says that an item fits, not that a function among them has been held.
+            || !HoldsFunction(item) && value is ConsSequence { Checked: TypeExpr marked } && Remembered.Covers(marked, item)
             || Remembered.LazyEnd(sequence) is not { } lazy || IsCheckedFor(lazy, item))
             return value;
 
@@ -128,7 +129,7 @@ public sealed partial class Evaluator
         Mismatch.Held(type) is NamedType { Name: "Seq" or "LazySeq", Arguments: [var item] } ? item : null;
 
     private static bool IsCheckedFor(LazySeq sequence, TypeExpr item) =>
-        sequence.Checked is TypeExpr mark && Remembered.Covers(mark, item);
+        sequence.Checked is TypeExpr mark && (HoldsFunction(item) ? mark.Equals(item) : Remembered.Covers(mark, item));
 
     private LazySeq CheckedAsUsed(string name, DeclaredParameter declared, TypeExpr item, ISequence sequence,
         SourcePosition position, Environment scope, SourcePosition at)
@@ -141,7 +142,10 @@ public sealed partial class Evaluator
         LazySeq Wrapped(ISequence rest, int index) => new(() =>
         {
             if (!rest.TryUncons(out var first, out var next)) return List.Empty;
-            if (Fits(first, item, scope, at) && Claim(first, item, declared, scope, at)) return new ConsSequence(first, Next(next, index + 1));
+            if (Fits(first, item, scope, at) && Claim(first, item, declared, scope, at))
+                return new ConsSequence(
+                declared.FoundBy is null ? HoldItem(name, declared, "an item", first, item, scope) : first,
+                Next(next, index + 1));
             var wrong = Admit.FirstRefusal(first, item, written: false, Passes(scope, at))
                         ?? new Mismatch(Trouble.Wrong, [], first, item);
             throw Inside(name, declared.Name, declared, wrong with { Path = [new PathStep(index), .. wrong.Path] }, at,

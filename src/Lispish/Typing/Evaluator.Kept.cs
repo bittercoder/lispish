@@ -10,6 +10,9 @@ internal sealed record KeptType(TypeExpr Type, Environment Scope, string Name, S
     // Types have to match exactly: a (Atom Integer) is not a (Atom Number).
     public bool Is(TypeExpr asked) => QueueValue.Holds(Type, asked);
 
+    // Holds the functions in what the container already has when it is claimed, as a write does what it is given.
+    public Func<SExprBase, SExprBase>? Hold { get; init; }
+
     // What a write is admitted as, made the first time one is.
     private DeclaredParameter? _declared;
     public DeclaredParameter Declared => _declared ??= new("item", Type, Type.ToString(), At);
@@ -161,7 +164,12 @@ public sealed partial class Evaluator
 
     // The scope is kept only for a test, as it holds on to all that is bound where the type is declared.
     private KeptType Keeping(TypeExpr type, DeclaredParameter declared, Environment scope) =>
-        new(type, RunsNoTest(NilValue.Instance, type) ? _global : scope, declared.Name, declared.At);
+        new(type, RunsNoTest(NilValue.Instance, type) && !HoldsFunction(type) ? _global : scope, declared.Name, declared.At)
+        {
+            Hold = HoldsFunction(type)
+                ? value => HoldItem(declared.Name, declared, "the value", value, type, scope)
+                : null
+        };
 
     // Apart, as what the test reads is allocated on entry to the method that declares it.
     private bool ClaimNew(SExprBase cell, TypeExpr item, DeclaredParameter declared, Environment scope, SourcePosition at)
@@ -197,8 +205,12 @@ public sealed partial class Evaluator
             : "";
 
     // A value as a container of the type would hold it, such as the enum value that a keyword stands for.
-    internal static SExprBase AsHeld(SExprBase value, KeptType? kept) =>
-        kept is null ? value : Converted(value, kept.Type);
+    internal static SExprBase AsHeld(SExprBase value, KeptType? kept)
+    {
+        if (kept is null) return value;
+        var converted = Converted(value, kept.Type);
+        return kept.Hold is { } hold ? hold(converted) : converted;
+    }
 
     private EvalException WrongWrite(string name, string container, KeptType kept, SExprBase given, int argument,
         string? part = null)

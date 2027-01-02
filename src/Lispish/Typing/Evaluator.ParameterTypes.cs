@@ -729,7 +729,7 @@ public sealed partial class Evaluator
         fits = fits && (declared.FoundBy is not null || Claim(value, declared.Type, declared, scope, at));
         bound = fits ? Checking(name, declared, Converted(value, declared.Type), scope, at) : value;
         // A type that a matches? or a pattern found only asked, so it holds a function to nothing.
-        if (fits && declared.FoundBy is null) bound = Hold(name, declared, bound, scope);
+        if (fits && declared.FoundBy is null) bound = HoldAll(name, declared, bound, scope);
         return fits;
     }
 
