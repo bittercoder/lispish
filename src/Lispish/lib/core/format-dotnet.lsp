@@ -17,13 +17,14 @@
 (defn format
   "Formats with .NET String.Format, as (format \"{0} owes {1:N2}\" name total), in the invariant culture unless a culture comes first. A destination of nil or true in place of the control string is cl-format: the text, or written to the console."
   [control & args] :returns (or String nil)
-  (if (or (equals control nil) (equals control true))
-      (if (some? control)
-          (do (apply (expect Function cl-format) control args) nil)
-          (apply (expect Function cl-format) control args))
-      (if (%format-provider? control)
-          (%format-with control (first args) (rest args))
-          (%format-with System.Globalization.CultureInfo:InvariantCulture control args))))
+  (%assume (or String nil)
+   (if (or (equals control nil) (equals control true))
+       (if (some? control)
+           (do (apply (expect Function cl-format) control args) nil)
+           (apply (expect Function cl-format) control args))
+       (if (%format-provider? control)
+           (%format-with control (first args) (rest args))
+           (%format-with System.Globalization.CultureInfo:InvariantCulture control args)))))
 
 (defn %format-in [culture control & args] :returns String
   (unless (%format-provider? culture) (%format-fail "$: :culture needs a culture, got " (pr-str culture)))

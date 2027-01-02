@@ -29,7 +29,6 @@ strict 23:7-23:19 hint strict: show-mermaid returns displayed, as worked out | W
 strict 29:7-29:16 hint strict: show-html returns displayed, as worked out | Write it, so that it is checked and stays so.
 strict 35:7-35:15 hint strict: show-svg returns displayed, as worked out | Write it, so that it is checked and stays so.
 strict 42:7-42:19 hint strict: %json-string returns String, as worked out | Write it, so that it is checked and stays so.
-strict 54:3-57:77 error strict: the type of (let [text (if (or (matches? Double k) (matches? System.Sing… is unknown until it runs | Check it with expect.
 strict 70:7-70:16 hint strict: show-json returns displayed, as worked out | Write it, so that it is checked and stays so.
 strict 75:7-75:17 hint strict: show-frame returns displayed, as worked out | Write it, so that it is checked and stays so.
 strict 83:7-83:17 hint strict: image-type returns (or String nil), as worked out | Write it, so that it is checked and stays so.
@@ -169,7 +168,6 @@ strict 78:7-78:18 hint strict: %cl-integer returns String, as worked out | Write
 strict 86:7-86:16 hint strict: %cl-fixed returns String, as worked out | Write it, so that it is checked and stays so.
 == src/Lispish/lib/core/format-dotnet.lsp
 strict 6:7-6:24 hint strict: %format-provider? returns Boolean, as worked out | Write it, so that it is checked and stays so.
-strict 20:3-26:90 error strict: the type of (if (or (equals control nil) (equals control true)) (if (som… is unknown until it runs | Check it with expect.
 == src/Lispish/lib/core/fstr.lsp
 strict 3:7-3:18 hint strict: %fstr-parts returns (LazySeq Any), as worked out | Write it, so that it is checked and stays so.
 both 27:9-27:13 hint unused: 'name' is never used

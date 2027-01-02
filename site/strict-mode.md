@@ -202,22 +202,4 @@ Strict mode also asks a `match` to handle every case, and reports values that ma
 
 ## What it doesn't find
 
-Strict mode doesn't check that every value will fit. It doesn't report the following mistakes, which can still cause an
-error or a wrong value when the program runs:
-
-- A value of a broader type that Lispish worked out, such as `(+ x 1.5)` passed where an `Integer` is taken. Only a
-  [type that you declared](strict-mode-values.md#a-broader-type) is reported.
-- A wrong argument to a function that arrives as a parameter, such as `(f "a")` where `f` is declared `Function`.
-- A misspelled key of a map shape, such as `(:nam o)`.
-- Using `set!` to give a property a value of the wrong type, in some places. Lispish reports it when the object was made
-  with `new`, is the first parameter of a method, or is a parameter declared with a class, as in `(box :type Box)`. The
-  class has to declare the property itself, with `defclass` in the same file. Other objects aren't checked, such as those
-  of a .NET class.
-- A misspelled member of a .NET value whose type may have subclasses, such as a `System.IO.Stream`. See
-  [.NET members](editor-warnings.md#net-members).
-- A function declared to return a type variable, such as `A`, that returns something else. This is missed when the value
-  comes from a call that was passed an `A`. It's also missed after an `if`, `cond` or `match` that tests such a value.
-
-`Int32` limits a number to a range, but arithmetic can leave that range. `(+ x 1)` is an `Integer`, so it may not fit a
-result declared `Int32`. Dividing two integers can return a ratio. Use `Integer` and `Number` for your own values, and
-`Int32` or `Double` where .NET requires them.
+Strict mode doesn't check that every value will fit. See [what strict mode doesn't find](strict-mode-limits.md).
