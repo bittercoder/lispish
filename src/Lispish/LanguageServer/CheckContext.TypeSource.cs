@@ -425,7 +425,8 @@ internal sealed partial class Server
 
         // A generic type is imported by its name alone, which .NET has with its count of type arguments.
         private static bool IsType(string name) =>
-            DotNet.TryFindType(name, out _) || DotNet.TryFindType(name + "`1", out _) || DotNet.TryFindType(name + "`2", out _);
+            DotNet.TryFindType(name, out _)
+            || Enumerable.Range(1, 8).Any(arity => DotNet.TryFindType($"{name}`{arity}", out _));
 
         // What each (import name) names, wherever it is written.
         private static IEnumerable<string> ImportedAlone(SExprBase code)

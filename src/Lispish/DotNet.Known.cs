@@ -162,7 +162,7 @@ internal static partial class DotNet
         TypeSubstitution.WithoutNil(type) is NamedType { Arguments.Count: 0, Name: var written }
         && written.StartsWith("System.", StringComparison.Ordinal) && TryFindType(written, out var found)
         && found is { IsClass: true, ContainsGenericParameters: false }
-        && MemberNamed(found, name).Value is PropertyInfo { GetMethod: { } get } && (!get.IsVirtual || get.IsFinal)
+        && MemberNamed(found, name).Value is PropertyInfo { GetMethod: { } get } && !IsOverridable(get)
             ? ResultType(get)
             : null;
 

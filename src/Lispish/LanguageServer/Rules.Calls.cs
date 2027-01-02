@@ -117,7 +117,7 @@ internal sealed partial class Server
                     ReportArray(call[1], array, "Type mismatch", $"conj can't add to {call[1].ToSyntax()}, which is an array",
                         "an array can't be added to");
             }
-            else if (name is "=" or "/=" or "!=" or "not=")
+            else if (IsEquality(name))
             {
                 var arrays = call.Rest.Select(ArrayType).ToList();
                 foreach (var (left, right) in ComparedPairs(name, call.Count))
@@ -131,6 +131,8 @@ internal sealed partial class Server
                 }
             }
         }
+
+        private static bool IsEquality(string name) => name is "=" or "/=" or "!=" or "not=";
 
         // /= asks that all differ, so it compares every two. The others compare each argument with the next.
         private static IEnumerable<(int Left, int Right)> ComparedPairs(string name, int count) =>
@@ -168,7 +170,7 @@ internal sealed partial class Server
         // = compares two values only where they are of one kind, or one of them is nil.
         private void JudgeKinds(string name, List call)
         {
-            if (name is not ("=" or "/=" or "!=" or "not=")) return;
+            if (!IsEquality(name)) return;
             foreach (var (left, right) in ComparedPairs(name, call.Count))
             {
                 if (KindsOf(call[left]) is not var (first, firstKinds) || KindsOf(call[right]) is not var (second, secondKinds)
@@ -191,18 +193,20 @@ internal sealed partial class Server
         // No comparison mixes a Decimal with a floating point number.
         private void JudgeDecimals(string name, List call)
         {
-            var equality = name is "=" or "/=" or "!=" or "not=";
+            var equality = IsEquality(name);
             var pairs = name switch
             {
+                "<" or "<=" or ">" or ">=" => ComparedPairs(name, call.Count),
                 _ when equality => ComparedPairs(name, call.Count),
-                "<" or "<=" or ">" or ">=" => ComparedPairs("<", call.Count),
                 // What max and min compare after the first two depends on the values.
                 "max" or "min" when call.Count == 3 => ComparedPairs("<", call.Count),
                 _ => []
             };
             foreach (var (left, right) in pairs)
             {
-                var (first, second) = (NumberName(call[left]), NumberName(call[right]));
+                var first = NumberName(call[left]);
+                if (first is not ("Decimal" or "Double" or "Single")) continue;
+                var second = NumberName(call[right]);
                 var decimalAt = first == "Decimal" && second is "Double" or "Single" ? left
                     : second == "Decimal" && first is "Double" or "Single" ? right
                     : 0;
@@ -233,7 +237,7 @@ internal sealed partial class Server
         ];
 
         private string? NumberName(SExprBase given) =>
-            (KnownAs(given)?.Type ?? Inference.TypeOf(given)?.Type) is NamedType { Arguments.Count: 0, Name: var name }
+            KnownAs(given)?.Type is NamedType { Arguments.Count: 0, Name: var name }
                 ? name
                 : null;
 
