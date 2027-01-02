@@ -74,12 +74,18 @@ M1-e allows it. What's given to .NET is converted, as .NET does it: an argument 
   `(or ...)`. It stays a keyword if another choice takes it as it is.
 - Exception M1-b: an integer fits a sized integer type, such as `Int32`, if it's in the type's range. It also fits
   `System.Numerics.BigInteger`. A character fits `System.Text.Rune`.
-- M1-f: **size.** A `cast` or `as` to a sized integer type, or a value passed, returned or bound where one is declared, gets
-  that size. The size is no part of the value: it fits, equals and hashes as it did without one. `type-of` names it, and
-  `+`, `-`, `*` and `/` of two sized integers give a sized one, which is an error to overflow. `System.UInt64` has no
-  size. Neither does an item of a collection, or the first value of an atom or tref. A .NET parameter that is a number or a type parameter is given
-  the size's .NET type, so a generic .NET object made from one, such as a `Tuple<int>`, is not equal to one made from a
-  plain integer. The relation and the checker don't know of sizes.
+- M1-f: **size.** A `cast` or `as` to a sized integer type, or a value passed, returned or bound where one is declared,
+  gets that size. The size is no part of the value: it fits, equals and hashes as it did without one, so an unsized
+  integer in range still fits. `type-of` names it, and `+`, `-`, `*` and `/` of two sized integers give a sized one,
+  which is an error to overflow. What a list, vector, set, map, tuple, shape or generic record holds gets its size in
+  a copy, at any depth, and the value given is unchanged. A lazy sequence sizes each item as it is used. The first
+  value of an atom or tref gets a size when its type is claimed. A type pattern such as `(Int32 i)` binds a sized `i`,
+  and `matches?` sizes nothing. A .NET parameter that is a number or a type parameter is given the size's .NET type, so
+  a generic .NET object made from one, such as a `Tuple<int>`, is not equal to one made from a plain integer.
+  `System.UInt64` has no size. The relation and the checker don't know of sizes.
+- Exception M1-g: a mutable .NET value, such as an array, `List<T>` or a mutable dictionary, is never copied. What is
+  read from it is a plain integer, as all that .NET returns is. Items added to a collection with `conj` or `assoc` have
+  no size until it is passed again.
 - Exception M1-c: a function fits a delegate type, such as `System.Func<Int32,Int32>`, if the delegate can call it. The
   body gets the function.
 - Exception M1-e: a keyword, map, set or vector given for a `fn` type that asks something of it becomes a function that

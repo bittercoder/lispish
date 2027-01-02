@@ -56,10 +56,11 @@ internal sealed record Admission(bool Exact, bool Derived, bool Converted)
     // Whether the way and the type of an argument that fits can make no difference.
     public bool TakesAllThatFit => Exact && Derived && Rejected.Count == 0 && Function is null;
 
-    // A whole number type of one size, which no argument has, as every whole number arrives as an Integer.
-    private static bool IsSizedWhole(string name) =>
+    // A whole number type that no argument has, as no integer is given its size.
+    private static bool IsUnsizedWhole(string name) =>
         name != "Integer" && TypeRules.Find(name) is { } found && found != typeof(byte) && found != typeof(decimal)
-        && found != typeof(System.Numerics.BigInteger) && DotNet.WholeTypes.Contains(found);
+        && found != typeof(System.Numerics.BigInteger) && DotNet.WholeTypes.Contains(found)
+        && Sizes.Of(found) == IntSize.None;
 
     private static string? NameOf(TypeExpr type) => type switch
     {
@@ -183,11 +184,11 @@ internal sealed record Admission(bool Exact, bool Derived, bool Converted)
         if (type is DeclaredProtocol || NameOf(type) is not { } name)
             throw Bad($":rejects takes the name of a type, and {written.Name} stands for more than one", written,
                 "this is not the type of any argument", "Name the types that values have, such as Integer and Double.");
-        var sized = IsSizedWhole(name);
-        if (sized || name is "Number" or "Any" or "Seq")
+        var unsized = IsUnsizedWhole(name);
+        if (unsized || name is "Number" or "Any" or "Seq")
             throw Bad($":rejects {written.Name} refuses nothing, as no argument has the type {written.Name}", written,
                 "no argument has this type",
-                sized ? "Write :rejects Integer to refuse every whole number, or limit the value with :min and :max."
+                unsized ? "Write :rejects Integer to refuse every whole number, or limit the value with :min and :max."
                     : "Name the types that values have, such as Integer and Double.");
     }
 
@@ -219,8 +220,7 @@ internal sealed record Admission(bool Exact, bool Derived, bool Converted)
         if (Converted || Exact && Derived || type is not NamedType { Arguments.Count: 0 } named) return;
         var found = named.Name is "Integer" or "String" or "Boolean" or "Keyword" or "Char" ? typeof(string)
             : TypeRules.Find(named.Name);
-        var sized = IsSizedWhole(named.Name);
-        if (Exact && (named.Name is "Number" or "Any" or "Seq" or "Function" || found is { IsAbstract: true } || sized && !Derived))
+        if (Exact && (named.Name is "Number" or "Any" or "Seq" or "Function" || found is { IsAbstract: true } || IsUnsizedWhole(named.Name) && !Derived))
             throw Bad($":filter :exact lets nothing in, as no value is exactly {Inference.Article(named.Name)}", written,
                 "nothing can pass this filter", "Let derived types in too, as in :filter [:exact :derived].");
         if (!Exact && (!Derived || found is { IsSealed: true }))
@@ -262,6 +262,8 @@ internal sealed record Admission(bool Exact, bool Derived, bool Converted)
     private static bool IsOfName(SExprBase value, string name) => value switch
     {
         NilValue => true,
+        // An integer with a size is an Integer too.
+        IntValue { Size: not IntSize.None and var size } => name == "Integer" || Sizes.Named(name) == size,
         IntValue or BigIntValue => name == "Integer",
         RecordValue record => record.Type.Name == name,
         DotNetObject { Value: { } held } => TypeRules.Find(name) == held.GetType(),
