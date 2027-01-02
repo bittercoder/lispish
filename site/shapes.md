@@ -117,7 +117,8 @@ These types describe collections and functions.
 Items are checked when the value is passed in. A lazy sequence is different: its items are
 [checked as they're used](checking-values.md#lazy-sequences-and-large-lists). Items of a .NET sequence that reads them on
 demand, such as `File.ReadLines`, aren't checked. For a function, Lispish only checks that it is a function, not its
-parameters or result.
+parameters or result. A .NET array can be changed after it's passed, and its items aren't checked again. To keep them
+from changing, copy it with `vec` and declare `(Vector T)`.
 
 `map`, `filter`, `take` and `range` return a lazy sequence, not a `List`. `lispish check` reports it if you pass one as
 a `(List T)`. The result of `rest` on a vector isn't a `List` either. If your function only reads the items, declare

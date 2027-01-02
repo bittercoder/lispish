@@ -80,6 +80,21 @@ public class KeptContainerCheckTests
         Assert.NotEmpty(Errors("strict", Holders + source));
     }
 
+    [Theory]
+    [InlineData("(.SetValue a \"x\" 0)")]
+    [InlineData("(set! (.Item a 0) \"x\")")]
+    public void AWrongWriteIntoADeclaredArrayIsReportedInStrictModeOnly(string write)
+    {
+        var source = $"(defn f [(a :type (Array Integer))] :returns nil {write} nil)";
+        Assert.Empty(Errors("loose", source));
+        Assert.NotEmpty(Errors("strict", source));
+    }
+
+    [Theory]
+    [InlineData("(defn f [(a :type (Array Integer))] :returns nil (.SetValue a 2 0) (set! (.Item a 0) 3) nil)")]
+    [InlineData("(defn f [(a :type Array)] :returns nil (.SetValue a \"x\" 0) nil)")]
+    public void AWriteThatFitsIsNotReported(string source) => Assert.Empty(Errors("strict", source));
+
     [Fact]
     public void TheLaterOfTwoPlacesIsReported()
     {

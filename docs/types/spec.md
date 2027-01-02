@@ -120,6 +120,18 @@ These are about every program, not only the ones in the tests.
 
 **P1. Truth.** If the checker infers `T` for `e`, and running `e` gives `v`, then `v` fits `T` at that moment.
 
+- Exception P1-a: what is read from a .NET array or collection declared as `(Array T)` or `(Seq T)`. The items are
+  checked when it's given, and .NET can change them later, including to `nil` in a `String[]` or to a number outside a
+  bound. From [ADR 0013](../adr/0013-a-container-keeps-its-type.md). Strict mode reports a `.SetValue` or a `set!` of an
+  `.Item` that it can see on a declared `(Array T)`, but not one made elsewhere:
+
+  ```lisp missed
+  (defn spoil [(a :type Array)] :returns Any (.SetValue a "a" 0))
+  (defn number [(n :type Integer)] :returns Integer n)
+  (defn f [(xs :type (Array Integer))] :returns Integer (spoil xs) (number (?? (first xs) 1)))
+  (f (expect (Array Integer) (System.Linq.Enumerable:ToArray<Object> [1])))
+  ```
+
 - Assumes that the types stated for built-in functions are right, as nothing checks them. A `LispishType` attribute on a
   C# method is checked when the method returns, but not for a method that returns a task, or for `out` and `ref`
   parameters.
@@ -165,19 +177,9 @@ Exceptions, which strict mode doesn't report on purpose:
 | P3-a | A value that fails a `where` test | Only running the test can tell |
 | P3-b | An argument of a .NET call, even one that can never fit, apart from the members of a typed dictionary | .NET picks the overload and converts as the program runs |
 | P3-c | What `(expect Any x)` gives | The program has said that it takes anything |
+| P3-j | A change that .NET makes later to an array or collection declared as `(Array T)` or `(Seq T)` (P1-a) | .NET writes can't be intercepted |
 
 Status: gap. The gaps in P1 get past strict mode, and so do these:
-
-- A .NET array whose type is broader than the declared item type, such as an `Object[]` given as an `(Array Integer)`, is
-  judged by what it holds when it's given. Anything can be put in it later. .NET writes can't be intercepted, so closing
-  this means refusing such arrays, including those of types that .NET has no array of. A .NET `List<Object>` given as a
-  `(Seq Integer)` is the same.
-
-  ```lisp missed
-  (defn number [(n :type Integer)] :returns Integer n)
-  (defn f [(xs :type (Array Integer))] :returns Integer (.SetValue xs "a" 0) (number (?? (first xs) 1)))
-  (f (expect (Array Integer) (System.Linq.Enumerable:ToArray<Object> [1])))
-  ```
 
 - The run never checks a result declared as a type variable. Only `check` does. Strict mode reports an `Any` or an
   untyped parameter that is returned there. A name that `set!` changes anywhere in the file gets through.

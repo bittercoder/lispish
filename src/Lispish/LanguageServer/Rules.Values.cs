@@ -86,8 +86,13 @@ internal sealed partial class Server
             var changes = Policy.Asks(Question.ChangedType);
             foreach (var (form, headIsLocal, _, span) in Judged)
             {
-                if (headIsLocal || Skipped.Holds(span) || Thrown.Holds(span)
-                    || form is not { Count: 3, First: Symbol { Name: "set!" } setter } || !TypeSource.IsLanguage(setter))
+                if (headIsLocal || Skipped.Holds(span) || Thrown.Holds(span)) continue;
+                // (.SetValue array value index...)
+                if (form is { Count: >= 4, First: Symbol { Name: ".SetValue" } }
+                    && ArrayItem(form[1]) is { } stored
+                    && Unfit(".SetValue", stored, form[2], form) is { } unfit)
+                    Report(unfit);
+                if (form is not { Count: 3, First: Symbol { Name: "set!" } setter } || !TypeSource.IsLanguage(setter))
                     continue;
                 if (PropertyOf(form[1]) is var (owner, property))
                 {
@@ -113,6 +118,13 @@ internal sealed partial class Server
                     continue;
                 }
 
+                if (form[1] is List { Count: 3, First: Symbol { Name: ".Item" }, Rest.First: var array }
+                    && ArrayItem(array) is { } item)
+                {
+                    JudgeDeclared(item, form, takesNil: false);
+                    continue;
+                }
+
                 if (form[1] is not Symbol { Position.IsKnown: true } target
                     || Resolver.Resolve(Index.Offset(target.Position)) is not { Declaration: { } declaration } resolution
                     || resolution.Occurrences.Count(o => o.IsDeclaration) != 1)
@@ -133,6 +145,14 @@ internal sealed partial class Server
                     && Context.DeclaredAt.GetValueOrDefault(Index.Offset(name.Position)) is { } defined)
                     Judge("def", defined, form[2], form);
         }
+
+        // What a write into an array that is declared (Array T) should be, where strict mode asks.
+        private DeclaredParameter? ArrayItem(SExprBase array) =>
+            Policy.Asks(Question.ArrayWrite) && KnownAs(array) is { Why: null, Matched: false } known
+            && TypeSubstitution.WithoutNil(known.Type) is NamedType { Name: "Array", Arguments: [var item] }
+            && !Unify.HasVariables(item)
+                ? new DeclaredParameter("item", item, item.ToString(), known.At)
+                : null;
 
         // The object and the property of (.Name object) or object.Name.
         private static (Symbol Owner, string Property)? PropertyOf(SExprBase place) => place switch

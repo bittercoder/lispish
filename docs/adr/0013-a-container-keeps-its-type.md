@@ -28,3 +28,16 @@ it. Its keys and its values are claimed apart, and `Any` for one of them claims 
 
 `lispish check` matches exactly where both types are declared. What it cannot tell, a plain container or one name
 passed as two types, it reports in strict mode only.
+
+## .NET arrays and collections keep no type
+
+An `(Array T)`, or a `(Seq T)` over a .NET collection, is checked item by item when it is passed, and .NET can change it
+afterwards. This is a documented exception, for these reasons:
+
+- Refusing arrays whose .NET item type is broader than `T` would not close the hole, as a `String[]` can hold `nil` and a
+  `long[]` a number outside a bound. It would also reject arrays that Lispish itself makes, such as the `object[]` of
+  mixed items.
+- Copying the array when it is passed would change its identity, so a write by the function would be lost.
+- Checking each item as it is read would not cover the reads that .NET code makes.
+
+`lispish check` reports, in strict mode, a `.SetValue` or an indexed `set!` of a wrong value into a declared array.

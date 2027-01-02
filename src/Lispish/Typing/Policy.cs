@@ -35,6 +35,9 @@ internal enum Question
     /// <summary>A container passed where its type is declared, which may already keep another one.</summary>
     UnkeptContainer,
 
+    /// <summary>A write into a declared .NET array, which .NET may take whatever it is declared to hold.</summary>
+    ArrayWrite,
+
     /// <summary>A set! that gives a let or loop name another type than it started with.</summary>
     ChangedType
 }
