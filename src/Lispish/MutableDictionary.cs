@@ -81,7 +81,8 @@ public sealed class MutableDictionary<TKey, TValue> : Dictionary<TKey, TValue>, 
         if (kept is null) return raw;
         var given = DotNet.ToLispish(raw);
         var held = keeps.Write(kept, given, operation, argument, isKey);
-        if (ReferenceEquals(held, given)) return raw;
+        // A key that .NET holds as it is written stays so, as it is looked up that way.
+        if (ReferenceEquals(held, given) || isKey && typeof(T) == typeof(object)) return raw;
         if (DotNet.TryConvert(held, typeof(T), out var converted)) return (T)converted.Value!;
         // A keyword that has been found to name an enum's value stays a keyword where .NET holds keywords.
         if (given is KeywordValue) return raw;

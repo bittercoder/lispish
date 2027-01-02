@@ -58,6 +58,18 @@ public class KeptDictionaryTests
         "(and (matches? Color (get e \"a\")) (equals (get e \"b\") Color:Blue))"));
 
     [Fact]
+    public void WritingAKeywordKeyAgainReplacesTheEntry() => Assert.Equal("2", Run(
+        "(defenum Color :red :blue) (def e (mutable-dict (Object Object) (:red 1))) " +
+        "(defn g [(x :type (MutableDictionary Color Integer))] x) (g e) (put! e :red 2) (+ (.Count e) (get e :red) -1)"));
+
+    // Not generic itself, and a Dictionary<string,long> all the same.
+    private sealed class Totals : Dictionary<string, long>;
+
+    [Fact]
+    public void ADerivedDictionaryHasTheTypesOfItsBase() => Assert.True(DictionaryTypes.Matches(
+        new Totals(), new NamedType("String"), new NamedType("Integer")));
+
+    [Fact]
     public void ADeclarationInACollectionOfKeywordsStillWorks() => Assert.Equal("2", Run(
         "(defenum Color :red :blue) (def e (mutable-dict (\"a\" :red))) " +
         "(defn g [(x :type (MutableDictionary String Color))] x) (g e) (put! e \"b\" :blue) (.Count e)"));
