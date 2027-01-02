@@ -1,10 +1,10 @@
 error: Wrong type
-  ┌─ atom-changed-by-default.lsp:2:1
+  ┌─ atom-changed-by-test.lsp:4:1
   │
-1 │ (defn add-up [(total :type (Atom Integer)) &key (label (reset! total "none"))] total)
+3 │ (defn add-up [(total :type (Atom Integer)) &key (step :type (where Integer clears "a step"))] total)
   │                            -------------- total is declared here
-2 │ (add-up (atom 1))
-  │ ^^^^^^^^^^^^^^^^^ add-up is given #<atom "none">, an Atom
+4 │ (add-up hits :step 1)
+  │ ^^^^^^^^^^^^^^^^^^^^^ add-up is given #<atom "none">, an Atom
 
 add-up expects total to be:
 

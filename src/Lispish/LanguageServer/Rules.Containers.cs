@@ -51,7 +51,7 @@ internal sealed partial class Server
 
             if (argument is not (Symbol or List)) return;
             if (Kept(declared.Type) is { } wanted) JudgeContainer(name, declared, wanted, argument);
-            else if (declared.Type is NamedType { Arguments.Count: > 0 } or ShapeType or TupleType
+            else if (TypeSubstitution.WithoutNil(declared.Type) is NamedType { Arguments.Count: > 0 } or ShapeType or TupleType
                      && KnownAs(argument) is { Why: null, FoundBy: null } known
                      && MayKeepAnother(declared.Type, known.Type)
                      && Context.Judgements.Policy.Asks(Question.UnkeptContainer))
@@ -156,7 +156,7 @@ internal sealed partial class Server
                 Used(earlier));
         }
 
-        private static string Used(PassedUse use) => use.Subject == Evaluator.TheResult ? "returned" : "passed";
+        private static string Used(PassedUse use) => use.Subject.EndsWith(Evaluator.TheResult, StringComparison.Ordinal) ? "returned" : "passed";
 
         private static bool Differs(NamedType held, NamedType wanted) =>
             held.Arguments.Count == wanted.Arguments.Count && held.Arguments.Zip(wanted.Arguments).Any(p =>

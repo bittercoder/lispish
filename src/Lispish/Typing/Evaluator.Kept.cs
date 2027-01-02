@@ -21,13 +21,12 @@ public sealed partial class Evaluator
     // either. Deferred is what is claimed once the whole call has been accepted.
     private sealed class ClaimPlan
     {
-        private readonly Dictionary<(object Cell, bool Key), (TypeExpr Type, string Name)> _taken;
+        // Made when first needed, as most calls are given containers that already keep their types.
+        private Dictionary<(object Cell, bool Key), (TypeExpr Type, string Name)>? _taken;
+        private System.Collections.Generic.List<(SExprBase Value, DeclaredParameter Declared, Environment Scope)>? _deferred;
 
-        public ClaimPlan() : this([]) { }
-
-        private ClaimPlan(Dictionary<(object Cell, bool Key), (TypeExpr Type, string Name)> taken) => _taken = taken;
-
-        public System.Collections.Generic.List<(SExprBase Value, DeclaredParameter Declared, Environment Scope)> Deferred { get; } = [];
+        public System.Collections.Generic.List<(SExprBase Value, DeclaredParameter Declared, Environment Scope)> Deferred =>
+            _deferred ??= [];
 
         // The parameter or field that is being looked at, and what it clashes with.
         public string Name { get; set; } = "";
@@ -35,6 +34,7 @@ public sealed partial class Evaluator
 
         public bool Take(object cell, string container, TypeExpr type, bool key = false)
         {
+            _taken ??= [];
             if (!_taken.TryGetValue((cell, key), out var first))
             {
                 _taken[(cell, key)] = (type, Name);
@@ -47,11 +47,11 @@ public sealed partial class Evaluator
         }
 
         // A copy to try one choice of a union in.
-        public ClaimPlan Trial() => new(new(_taken)) { Name = Name };
+        public ClaimPlan Trial() => new() { Name = Name, _taken = _taken is null ? null : new(_taken) };
 
         public void Adopt(ClaimPlan trial)
         {
-            foreach (var (cell, taken) in trial._taken) _taken[cell] = taken;
+            if (trial._taken is not null) _taken = trial._taken;
         }
     }
 
@@ -92,6 +92,7 @@ public sealed partial class Evaluator
         foreach (var (value, declared, scope) in plan.Deferred)
             if (!Claim(value, declared.Type, declared, scope, at))
                 throw WrongType(function, declared, value, default, at);
+        plan.Deferred.Clear();
     }
 
     // Whether a value of the type may hold a container that the type says the contents of.

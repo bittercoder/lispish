@@ -125,6 +125,8 @@ public class KeptContainerCheckTests
     [InlineData("(defn f [(t :type (Tuple Atom String))] :returns Any (in-tuple t))")]
     [InlineData("(defn f [(a :type Atom)] :returns (Atom Integer) a)")]
     [InlineData("(defn f [(a :type Atom)] :returns (Vector (Atom Integer)) [a])")]
+    [InlineData("(defn f [(t :type (Tuple Atom String))] :returns Any (maybe t)) (defn maybe [(m :type (or nil (Tuple (Atom Integer) String)))] :returns Any m)")]
+    [InlineData("(defprotocol P (p [this (a :type Atom)] :returns (Atom Integer))) (defrecord R []) (extend R P (p [this a] a))")]
     [InlineData("(def hits (atom 0)) (numbers hits) (in-map {\"k\" hits})")]
     [InlineData("(def hits (atom 0)) (numbers hits) (defn f [] :returns (Atom Integer) hits)")]
     public void WhatMayBeRefusedInAMapAShapeATupleOrAResultIsReportedInStrictModeOnly(string source)

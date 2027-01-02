@@ -419,16 +419,17 @@ internal sealed partial class Server
                     || Thrown.Holds(new TextRange(Index.Offset(member.Written.Position), Index.Offset(member.Written.Position))))
                     continue;
                 var returns = TypeRules.Carry(meant).Carrier;
+                var result = new DeclaredParameter(Evaluator.TheResult, meant, Unify.Show(meant), member.ReturnsElsewhere ? default : at);
+                // What may be refused for a container it holds need not be refused by its type.
+                if (!DotNet.DropsResult(returns)) JudgeContainers(member.Name, result, last);
                 if (DotNet.DropsResult(returns) || DotNet.WidensNumber(last, KnownAs(last)?.Type, returns)
                     || KnownAs(last) is { } given && (given.Type.Equals(TypeExpr.Nil) && DotNet.TakesNilResult(returns)
                         || Context.Judgements.Raised(last, given.Type, meant, given.Lookup,
                             Evaluator.IsDeclared(given), given.Branched) is not { } raised
                         || raised is Question.MayBeNil or Question.NilFromLookup && DotNet.TakesNilResult(returns)))
                     continue;
-                var result = new DeclaredParameter(Evaluator.TheResult, meant, Unify.Show(meant), member.ReturnsElsewhere ? default : at);
                 if (Unfit(member.Name, result, last, member.Written, converts: true) is { } wrong)
                     Report(member.Base is { } inherited ? Inherited(wrong, member, inherited) : wrong);
-                else JudgeContainers(member.Name, result, last);
             }
         }
 

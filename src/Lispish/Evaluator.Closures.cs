@@ -376,8 +376,8 @@ public sealed partial class Evaluator
         if (args.Length < required || (!closure.TakesMore && args.Length > positional))
             throw WrongArity(closure, args.Length, at, call);
 
-        // A named argument or a rule may refuse the call after the arguments have been checked, so claims wait.
-        var plan = (closure.KeyCount > 0 || closure.Rules is not null) && closure.Types is { } asked && HoldsCell(asked)
+        // A default, a named argument or a rule may refuse the call after the arguments have been checked, so claims wait.
+        var plan = (closure.OptionalCount > 0 || closure.KeyCount > 0 || closure.Rules is not null) && closure.Types is { } asked && HoldsCell(asked)
             ? new ClaimPlan()
             : null;
         if (closure.Types is { } types)
@@ -460,6 +460,8 @@ public sealed partial class Evaluator
     private SExprBase DefaultOf(ClosureValue closure, int index, Environment scope, ClaimPlan? plan)
     {
         if (closure.Defaults[index] is not { } expression) return NilValue.Instance;
+        // A default that runs code may write to an argument's container, which has to have its type by then.
+        if (plan is not null && expression is List) Commit(plan, closure.Name ?? "the function", expression.Position);
         var value = Eval(expression, scope);
         if (closure.Types?.Each[index] is not { } declared) return value;
         return TryAdmit(closure.Name ?? "the function", declared, value, closure.Types.Scope, expression.Position, out var bound,
@@ -594,7 +596,8 @@ public sealed partial class Evaluator
                 // Finding what was written walks the call, so it is only done where it is needed.
                 var written = Mismatch.HasShape(declared.Type) ? WrittenValue(call, parameter) : null;
                 var passing = value;
-                value = TryAdmit(name, declared, value, types.Scope, at, out var bound, converts: true, out var tried, plan: plan)
+                value = TryAdmit(name, declared, value, types.Scope, at, out var bound, converts: true, out var tried, plan: plan,
+                    written: plan is null ? default : WrittenValue(call, parameter)?.Position ?? default)
                     ? bound
                     : throw Unconverted(name, declared.Name, declared, value, tried, WrittenValue(call, parameter), at)
                         ?? WrongArgument(name, declared, AsChecked(value, tried), types.Scope,

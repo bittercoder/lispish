@@ -677,7 +677,7 @@ public sealed partial class Evaluator
     // tried is what converting came to, so that an error does not run a conversion again.
     private bool TryAdmit(string name, DeclaredParameter declared, SExprBase value, Environment scope, SourcePosition at,
         out SExprBase bound, bool converts, out ImplicitConversion.Outcome? tried, bool fitted = false,
-        ClaimPlan? plan = null)
+        ClaimPlan? plan = null, SourcePosition written = default)
     {
         tried = null;
         _justRefused = null;
@@ -693,7 +693,7 @@ public sealed partial class Evaluator
         // A type that a matches? or a pattern found only asked, so it claims nothing.
         if (fits && plan is not null && HoldsCell(declared.Type))
         {
-            Rehearse(plan, name, value, declared, scope, at, default);
+            Rehearse(plan, name, value, declared, scope, at, written);
             plan.Deferred.Add((value, declared, scope));
         }
         else fits = fits && (declared.FoundBy is not null || Claim(value, declared.Type, declared, scope, at));

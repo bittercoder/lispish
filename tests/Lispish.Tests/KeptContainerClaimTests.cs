@@ -86,6 +86,15 @@ public class KeptContainerClaimTests
     }
 
     [Fact]
+    public void AWrongOptionalDefaultClaimsNothing() =>
+        Assert.Equal("1", Run(Numbers + "(def five 5) (defn f [(x :type (Atom Integer)) &optional (y five :type String)] x) "
+            + "(def a (atom 1)) (try (f a) (catch System.Exception e nil)) @(numbers a)"));
+
+    [Fact]
+    public void ADefaultCannotWriteAWrongValueIntoAnArgumentsAtom() =>
+        Assert.Contains("reset!", Refused("(defn f [(x :type (Atom Integer)) &key (y (reset! x \"s\"))] x) (f (atom 1))").Message);
+
+    [Fact]
     public void AUnionTakesTheChoiceThatTheCallHasNotRuledOut() =>
         Assert.Equal("1", Run("(defn f [(x :type (Atom Number)) (y :type (or (Atom Integer) (Atom Number)))] @y) "
             + "(def a (atom 1)) (f a a)"));
