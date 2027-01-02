@@ -44,7 +44,7 @@ internal sealed partial class Server
             }
         }
 
-        // A call of a name declared as a fn type, which the run checks against that type without converting anything.
+        // A call of a name declared as a fn type, which the run checks against that type.
         private void JudgeHeld(Symbol head, List call, TextRange span)
         {
             if (!head.Position.IsKnown || Thrown.Holds(span) || TypeSource.CalleeOf(head) is not null
@@ -52,8 +52,7 @@ internal sealed partial class Server
                 return;
             var arguments = call.Rest.ToArray();
             var at = Context.DeclaredAs(head)?.At ?? default;
-            var least = type.Parameters.Count;
-            var most = type.Rest is null && type.Keys is null ? least : int.MaxValue;
+            var (least, most) = Evaluator.HeldCounts(type);
             if (arguments.Length < least || arguments.Length > most)
             {
                 var wanted = Evaluator.CountOfArguments(Evaluator.ArgumentRange(least, most));
@@ -71,7 +70,7 @@ internal sealed partial class Server
             foreach (var (place, wanted, argument) in Evaluator.HeldArguments(type, arguments))
                 if (KeptType.Asks(wanted))
                     Judge(head.Name, new DeclaredParameter(place, wanted, wanted.ToString(), at),
-                        argument, call);
+                        argument, call, converts: true);
         }
 
         // A request or a message that no clause takes crashes the server.
@@ -104,8 +103,8 @@ internal sealed partial class Server
         {
             if (closure.Types is not { } types) return;
             foreach (var (place, argument) in Evaluator.Placed(closure, written))
-                if (types.Each[place] is { } declared && Context.NeverMade(declared, argument))
-                    Report(Evaluator.WrongClass(name, declared, (List)argument));
+                if (types.Each[place] is { } declared && Context.NeverMade(declared, argument) is { } made)
+                    Report(Evaluator.WrongClass(name, declared, made, argument));
         }
 
         private void JudgeCall(string name, List written, TextRange span)
@@ -148,6 +147,7 @@ internal sealed partial class Server
                     JudgeArray(head.Name, written);
                     JudgeKinds(head.Name, written);
                     JudgeDecimals(head.Name, written);
+                    JudgeNewRecord(head.Name, written);
                 }
                 var library = made ?? Context.LibraryOnce(name);
                 if (library is null) return;
@@ -157,6 +157,21 @@ internal sealed partial class Server
                 if (library.Rules.Count > 0 && Evaluator.BrokenRule(library, written) is { } broken)
                     Emit(broken.Diagnostic, broken.Position, broken.Detail, "argument-rule");
             }
+        }
+
+        // new makes a .NET object, which a record of the program's is not.
+        private void JudgeNewRecord(string word, List call)
+        {
+            if (word != "new" || call.Count < 2 || call[1] is not Symbol { Position.IsKnown: true } made
+                || Context.RecordCalled(made.Name) is null || DotNet.TryFindType(made.Name, out _))
+                return;
+            var message = $"new: {made.Name} is a record, not a .NET type";
+            Emit(new Diagnostic("Record made with new")
+            {
+                Primary = new Label(made.Position, $"{made.Name} is a record"),
+                Text = message,
+                Hint = $"Leave out new, as in ({made.Name} ...)."
+            }, made.Position, message, "unknown-type");
         }
 
         // .NET arrays are of a fixed size, and = compares them with nothing but another array or nil.

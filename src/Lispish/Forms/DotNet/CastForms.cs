@@ -9,8 +9,12 @@ namespace Lispish;
 /// </summary>
 internal abstract class ConversionForm(string name) : BuiltInForm(name)
 {
-    public override Step Evaluate(EvalContext context, List form) =>
-        Step.Value(DotNet.ToLispish(Convert(context, form).Value));
+    public override Step Evaluate(EvalContext context, List form)
+    {
+        var converted = Convert(context, form);
+        // A sized integer type gives, or keeps, the size.
+        return Step.Value(Sizes.Cast(DotNet.ToLispish(converted.Value), converted.Type));
+    }
 
     /// <summary>The value of the form, with the type it is to be passed as.</summary>
     public TypedValue Convert(EvalContext context, List form)

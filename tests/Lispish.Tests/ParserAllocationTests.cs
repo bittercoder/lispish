@@ -131,7 +131,8 @@ public class ParserAllocationTests
 
         // Nodes, one list cell per item and one string literal; it was ~4,600 before the span-based rewrite.
         var perParse = Measure(program, static t => Parser.ParseAll(t)) / Iterations;
-        Assert.InRange(perParse, 1, 3900); // each Symbol holds a reference to the global binding it found
+        // Each Symbol holds a reference to the global binding it found, and each integer a size.
+        Assert.InRange(perParse, 1, 4000);
     }
 
     [Fact]

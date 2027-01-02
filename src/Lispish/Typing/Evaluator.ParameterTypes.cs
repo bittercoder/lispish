@@ -326,6 +326,7 @@ public sealed partial class Evaluator
     {
         NilValue => value,
         ByteValue => new Symbol("Byte"),
+        IntValue { Size: not IntSize.None and var size } => new Symbol(size.ToString()),
         TypeAliasValue => new Symbol("Type"),
         IntValue or BigIntValue => new Symbol("Integer"),
         FloatValue => new Symbol("Single"),
@@ -687,6 +688,7 @@ public sealed partial class Evaluator
     // Keywords, written for a value of an enum, are made that value where one is asked for.
     private static SExprBase Converted(SExprBase value, TypeExpr type)
     {
+        if (value is IntValue or ByteValue) return Sizes.Declared(value, type);
         if (value is not (KeywordValue or SetValue)) return value;
         return TypeSubstitution.WithoutNil(type) is UnionType union ? ToChoice(value, union) : ToEnum(value, type) ?? value;
     }
@@ -718,14 +720,20 @@ public sealed partial class Evaluator
 
     // tried is what converting came to, so that an error does not run a conversion again.
     private bool TryAdmit(string name, DeclaredParameter declared, SExprBase value, Environment scope, SourcePosition at,
-        out SExprBase bound, bool converts, out ImplicitConversion.Outcome? tried, bool fitted = false)
+        out SExprBase bound, bool converts, out ImplicitConversion.Outcome? tried, bool fitted = false,
+        ClaimPlan? plan = null, SourcePosition written = default)
     {
         tried = null;
         _justRefused = null;
         var fits = fitted || Arrives(declared, ref value, scope, at, converts, out tried);
 
         // A type that a matches? or a pattern found only asked, so it claims nothing.
-        fits = fits && (declared.FoundBy is not null || Claim(value, declared.Type, declared, scope, at));
+        if (fits && plan is not null && declared.FoundBy is null && HoldsCell(declared.Type) && !Settled(value, declared.Type))
+        {
+            Rehearse(plan, name, value, declared, scope, at, written);
+            plan.Deferred.Add((value, declared, scope));
+        }
+        else fits = fits && (declared.FoundBy is not null || Claim(value, declared.Type, declared, scope, at));
         bound = fits ? Checking(name, declared, Converted(value, declared.Type), scope, at) : value;
         // A type that a matches? or a pattern found only asked, so it holds a function to nothing.
         if (fits && declared.FoundBy is null) bound = Hold(name, declared, bound, scope);
@@ -739,17 +747,18 @@ public sealed partial class Evaluator
 
     // The arguments that are given by their place, as they are to be bound, which is a copy where any is converted. Named
     // ones are checked as they are matched to their names.
-    private SExprBase[] CheckArguments(ClosureValue closure, ParameterTypes types, SExprBase[] args, List? call, SourcePosition at)
+    private SExprBase[] CheckArguments(ClosureValue closure, ParameterTypes types, SExprBase[] args, List? call, SourcePosition at,
+        ClaimPlan? plan = null)
     {
         var bound = args;
         var positional = closure.Required + closure.OptionalCount;
         var rest = closure.IsVariadic ? positional : -1;
-        var fitted = FitFirst(closure, null, types.Each, positional, rest, args, types.Scope, call, at);
+        var fitted = FitFirst(closure, null, types.Each, positional, rest, args, types.Scope, call, at, plan);
 
         for (var i = 0; i < args.Length; i++)
         {
             if (TypeAt(types.Each, i, positional, rest) is not { } declared) continue;
-            var converted = AdmitArgument(CalledName(closure, call), declared, args, i, types.Scope, call, at, fitted);
+            var converted = AdmitArgument(CalledName(closure, call), declared, args, i, types.Scope, call, at, fitted, plan);
             if (ReferenceEquals(converted, args[i])) continue;
             if (ReferenceEquals(bound, args)) bound = [.. args];
             bound[i] = converted;
@@ -812,18 +821,21 @@ public sealed partial class Evaluator
     // Where a container would be given its type, every argument is looked at first, so that a refused call claims none of
     // them. False where none would be, and then nothing has been looked at. The function is closure's, or else name.
     private bool FitFirst(ClosureValue? closure, string? name, ImmutableArray<DeclaredParameter?> each, int positional,
-        int rest, SExprBase[] args, Environment scope, List? call, SourcePosition at)
+        int rest, SExprBase[] args, Environment scope, List? call, SourcePosition at, ClaimPlan? plan = null)
     {
         var holds = false;
         for (var i = 0; i < args.Length && !holds; i++)
-            holds = TypeAt(each, i, positional, rest) is { } first && HoldsCell(first.Type);
+            holds = TypeAt(each, i, positional, rest) is { } first && HoldsCell(first.Type) && !Settled(args[i], first.Type);
         if (!holds) return false;
+        plan ??= new ClaimPlan();
         for (var i = 0; i < args.Length; i++)
         {
             _justRefused = null;
             if (TypeAt(each, i, positional, rest) is not { } asked) continue;
             var arrived = args[i];
-            if (!Arrives(asked, ref arrived, scope, at, converts: true, out var tried))
+            if (Arrives(asked, ref arrived, scope, at, converts: true, out var tried))
+                Rehearse(plan, name ?? CalledName(closure!, call), arrived, asked, scope, at, WrittenAt(call, args.Length, i));
+            else
             {
                 var called = name ?? CalledName(closure!, call);
                 throw Unconverted(called, asked.Name, asked, args[i], tried, ExpressionAt(call, args.Length, i), at)
@@ -839,9 +851,9 @@ public sealed partial class Evaluator
 
     // The argument as it is to be bound, once it has been found to be what is declared.
     private SExprBase AdmitArgument(string name, DeclaredParameter declared, SExprBase[] args, int index, Environment scope,
-        List? call, SourcePosition at, bool fitted = false)
+        List? call, SourcePosition at, bool fitted = false, ClaimPlan? plan = null)
     {
-        if (!TryAdmit(name, declared, args[index], scope, at, out var converted, converts: true, out var tried, fitted))
+        if (!TryAdmit(name, declared, args[index], scope, at, out var converted, converts: true, out var tried, fitted, plan))
             throw Unconverted(name, declared.Name, declared, args[index], tried, ExpressionAt(call, args.Length, index), at)
                 ?? WrongArgument(name, declared, AsChecked(args[index], tried), scope,
                     ExpressionAt(call, args.Length, index), at);
