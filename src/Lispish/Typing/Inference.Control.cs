@@ -166,11 +166,13 @@ internal sealed partial class Inference
             lookups &= found.Lookup || !HoldsNil(found.Type);
             joined = joined is null
                 ? found
-                : new(Unify.Join(joined.Type, found.Type)) { OwnChoices = joined.OwnChoices || found.OwnChoices };
+                : new(Unify.Join(joined.Type, found.Type)) { OwnChoices = HasOwnUnion(joined) || HasOwnUnion(found) };
         }
 
         return joined is null || joined.Type.Equals(TypeExpr.Any) ? null : lookups ? LookedUpNil(joined) : joined;
     }
+
+    private static bool HasOwnUnion(Inferred found) => found is { OwnChoices: true, Type: UnionType };
 
     private static bool HoldsNil(TypeExpr type) =>
         type.Equals(TypeExpr.Nil) || type is UnionType union && union.Choices.Contains(TypeExpr.Nil);

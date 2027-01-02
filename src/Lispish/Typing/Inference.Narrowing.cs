@@ -89,7 +89,6 @@ internal sealed partial class Inference
                 }
 
                 var equal = passed == (head.Name == "=");
-                // Of what a key holds, only whether it is nil is followed.
                 // A key that was thought to be missing holds something, if that is equal to a value.
                 if (tested.Key is not null && value is not NilValue && equal)
                     yield return (tested.Name, new(Holds.Some) { Key = tested.Key });
@@ -147,11 +146,16 @@ internal sealed partial class Inference
 
     private static string KeyOf(SExprBase key) => key is KeywordValue keyword ? keyword.Name : key.ToSyntax();
 
+    private readonly HashSet<string> _testsBeingRead = new(StringComparer.Ordinal);
+
     // A function of one parameter whose body is a test says of its argument what that test says of the parameter.
     private IEnumerable<Fact> FactsOfBody(Symbol head, bool passed)
     {
-        if (source.TestOf(head) is not var (parameter, test)) return [];
-        return Facts(test, passed).Where(f => f.Name.Name == parameter).Select(f => f.Fact).ToList();
+        // A predicate that calls itself says no more the second time round.
+        if (source.TestOf(head) is not var (parameter, test) || !_testsBeingRead.Add(head.Name)) return [];
+        var facts = Facts(test, passed).Where(f => f.Name.Name == parameter).Select(f => f.Fact).ToList();
+        _testsBeingRead.Remove(head.Name);
+        return facts;
     }
 
     // Where only some part of a test did as asked, what is said of a name by every part holds in one way or another.
@@ -234,6 +238,9 @@ internal sealed partial class Inference
             && shape.Entries.FirstOrDefault(e => e.Key == key) is { } entry && found is not null
             && NotNil(entry.Type) == entry.Type)
             found = Some(found);
+        // A put! may change what a dictionary holds after the test, so only nil is followed there.
+        if (LookupOf(call) is var (target, _) && TypeOf(target) is { } whole && DictionaryTypes.Of(whole.Type) is not null)
+            return Given(facts.Where(f => f.Kind is Holds.Has or Holds.Found or Holds.Some or Holds.Nil), found);
         return Given(facts, found);
     }
 

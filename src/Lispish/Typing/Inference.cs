@@ -308,8 +308,9 @@ internal sealed partial class Inference(ITypeSource source)
             case Callable.Program { Closure: var closure }:
                 if (closure.IsAsync) return null;
                 if (closure.TypeVariables.Count > 0 || closure.Types?.Each.Any(t => t?.Type is FunctionType) == true)
-                    return Generically(head.Name, ParametersOf(closure), closure.Returns?.Type, arguments, call)
-                        ?? (closure.Returns is null ? source.ResultOf(head) : null);
+                    return Generically(head.Name, ParametersOf(closure), closure.Returns?.Type, arguments, call) is { } solved
+                        ? solved with { OwnChoices = closure.Returns?.Type is UnionType }
+                        : closure.Returns is null ? source.ResultOf(head) : null;
                 if (closure.Returns is { Type.Spelling.Match: { } match } all && match.ResultOf(closure, all.Type, call) is { } chosen)
                     return new(chosen, $"{head.Name} returns {Unify.Show(chosen)}, as {chosen.Spelling.Because}", all.At)
                         { OwnChoices = true };
@@ -861,7 +862,7 @@ internal sealed partial class Inference(ITypeSource source)
         {
             if (shape.Entries.FirstOrDefault(e => e.Key == key.Name) is not { } entry) return null;
             var left = entry.Optional && !HoldsNil(entry.Type);
-            var field = new Inferred(Read(left ? TypeSubstitution.Union(entry.Type, TypeExpr.Nil) : entry.Type), target.Why, target.At) { OwnChoices = true };
+            var field = new Inferred(Read(left ? TypeSubstitution.Union(entry.Type, TypeExpr.Nil) : entry.Type), target.Why, target.At) { OwnChoices = target.OwnChoices };
             // Where nil comes only of a target that a lookup gave, it is that lookup's.
             return absent && target.Lookup && !left && !HoldsNil(entry.Type) ? LookedUpNil(field) : field;
         }

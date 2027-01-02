@@ -42,6 +42,32 @@ public sealed class StrictOtherChoiceTests
     [InlineData("(defn f [] :returns String (need (if true \"b\" \"a\")))")]
     public void A_union_that_fits_is_not_reported(string source) => Assert.Empty(Found(source));
 
+    [Theory]
+    [InlineData("(defn f [(x :type (or String Integer nil))] :returns String (if (matches? (or String Integer) x) (need x) \"\"))")]
+    [InlineData("(defn pick<T> [(x :type T)] :returns (or T Integer) x)\n(defn f [] :returns String (need (pick \"a\")))")]
+    public void A_union_from_a_type_test_or_a_generic_result_is_reported(string source) =>
+        Assert.Equal("other-case", Assert.Single(Found(source)).Code);
+
+    [Theory]
+    [InlineData("(defn f [(name :type String) (ready :type Boolean)] :returns String (need (if ready name 1)))")]
+    [InlineData("(defn make [] {:a (if true 1 \"a\")})\n(defn f [] :returns String (need (:a (make))))")]
+    public void A_union_that_nothing_declares_is_not_asked_about(string source) =>
+        Assert.DoesNotContain(Found(source), f => f.Code == "other-case");
+
+    [Fact]
+    public void A_predicate_that_calls_itself_is_read_once() =>
+        Assert.DoesNotContain(
+            Found("(defn all-ok? [n] :returns Boolean (or (nil? n) (and (:ok n) (all-ok? (:next n)))))\n"
+                  + "(defn f [(n :type Any)] :returns Integer (if (all-ok? n) 1 0))"),
+            f => f.Code == "other-case");
+
+    [Fact]
+    public void A_type_test_of_a_dictionary_entry_does_not_outlast_a_put() =>
+        Assert.DoesNotContain(
+            Found("(defn f [(d :type (MutableDictionary String Any))] :returns Integer\n"
+                  + "  (if (string? (get d \"k\")) (do (put! d \"k\" 1) (inc (get d \"k\"))) 0))"),
+            f => f.Code == "wrong-type");
+
     // The key may be added to the map later, so the code that a test of it guards is not an error.
     [Theory]
     [InlineData("(if (number? (:k m)) (inc (:k m)) 0)")]
