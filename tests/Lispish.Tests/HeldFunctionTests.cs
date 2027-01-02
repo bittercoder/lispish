@@ -132,6 +132,7 @@ public sealed class HeldFunctionTests
     [InlineData("(in-seq (list inc name-of))", "an item of gs")]
     [InlineData("(in-seq (cons inc (list name-of)))", "an item of gs")]
     [InlineData("(in-seq (map identity [inc name-of]))", "an item of gs")]
+    [InlineData("(in-seq (cons inc [name-of]))", "an item of gs")]
     [InlineData("(in-box (Box name-of))", ":item of x")]
     [InlineData("(in-shape {:f name-of})", ":f of x")]
     [InlineData("(in-tuple [name-of 1])", "item 1 of x")]

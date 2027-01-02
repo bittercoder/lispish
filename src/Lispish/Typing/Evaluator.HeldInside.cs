@@ -10,7 +10,7 @@ public sealed partial class Evaluator
 {
     // The types that what a collection holds has been held to, so that one passed on in recursion is walked once. Keyed by
     // what holds the items, which the rest of a vector shares with the whole.
-    private readonly ConditionalWeakTable<object, System.Collections.Generic.List<(int Start, TypeExpr Type)>> _heldInside = new();
+    private readonly ConditionalWeakTable<object, System.Collections.Generic.List<(int Start, TypeExpr Type, Environment Scope)>> _heldInside = new();
 
     // Whether a value of the type may hold a function that the type says something of.
     private static bool HoldsFunction(TypeExpr type) => type switch
@@ -84,7 +84,7 @@ public sealed partial class Evaluator
                     ? HoldInside(holder, declared, value, chosen, scope)
                     : value;
             case (MapValue map, ShapeType shape):
-                return Once(map, type, () =>
+                return Once(map, type, scope, () =>
                 {
                     var items = map.Items;
                     foreach (var entry in shape.Entries)
@@ -96,44 +96,44 @@ public sealed partial class Evaluator
                             items = items.Remove(key).Add(key, made);
                     }
 
-                    return ReferenceEquals(items, map.Items) ? map : new MapValue(items);
+                    return ReferenceEquals(items, map.Items) ? map : new MapValue(items) { Position = map.Position };
                 });
             case (MapValue map, NamedType { Arguments: [_, var of] }):
-                return Once(map, type, () =>
+                return Once(map, type, scope, () =>
                 {
                     var items = map.Items;
                     foreach (var (key, held) in map.Items)
                         if (Of(held, of, "a value") is var made && !ReferenceEquals(made, held))
                             // SetItem keeps a value that equals the new one, as a held copy does.
                             items = items.Remove(key).Add(key, made);
-                    return ReferenceEquals(items, map.Items) ? map : new MapValue(items);
+                    return ReferenceEquals(items, map.Items) ? map : new MapValue(items) { Position = map.Position };
                 });
             case (SetValue set, NamedType { Arguments: [var item] }):
-                return Once(set, type, () =>
+                return Once(set, type, scope, () =>
                 {
                     var made = set.Items.Select(held => Of(held, item, "an item")).ToArray();
                     return made.Zip(set.Items).All(p => ReferenceEquals(p.First, p.Second))
                         ? set
-                        : new SetValue(set.Items.Clear().Union(made));
+                        : new SetValue(set.Items.Clear().Union(made)) { Position = set.Position };
                 });
             case (VectorValue vector, TupleType tuple):
-                return Once(vector, type, () =>
+                return Once(vector, type, scope, () =>
                     Rebuilt(vector.Items, i => i < tuple.Items.Count
                         ? Of(vector.Items[i], tuple.Items[i], $"item {i + 1}")
-                        : vector.Items[i]) is { } items ? new VectorValue(items) : vector);
+                        : vector.Items[i]) is { } items ? new VectorValue(items) { Position = vector.Position } : vector);
             case (VectorValue vector, NamedType { Arguments: [var item] }):
-                return Once(vector, type, () =>
+                return Once(vector, type, scope, () =>
                     Rebuilt(vector.Items, i => Of(vector.Items[i], item, "an item")) is { } items
-                        ? new VectorValue(items)
+                        ? new VectorValue(items) { Position = vector.Position }
                         : vector);
             case (VectorTail tail, NamedType { Arguments: [var item] }):
-                return Once(tail, type, () =>
+                return Once(tail, type, scope, () =>
                     Rebuilt(tail.Items, i => i < tail.Start ? tail.Items[i] : Of(tail.Items[i], item, "an item")) is { } items
                         ? new VectorTail(items, tail.Start)
                         : tail);
             case (RecordValue { Type.Sum: not null } record, _)
                 when TypeArguments.Applied(type) is (_, { Count: > 0 } arguments):
-                return Once(record, type, () =>
+                return Once(record, type, scope, () =>
                 {
                     var values = record.Values;
                     foreach (var field in TypeArguments.Plan(record.Type, arguments))
@@ -146,15 +146,15 @@ public sealed partial class Evaluator
                     return values == record.Values ? record : record with { Values = values };
                 });
             case (ConsSequence or List, NamedType { Arguments: [var item] }):
-                return HoldSequence((ISequence)value, type, item, Of);
+                return HoldSequence(holder, declared, (ISequence)value, type, item, scope, Of);
             default:
                 return value;
         }
     }
 
     // The items that are made so far, up to any that are lazy, which are held as they are made.
-    private SExprBase HoldSequence(ISequence sequence, TypeExpr type, TypeExpr item,
-        Func<SExprBase, TypeExpr, string, SExprBase> of) => Once((SExprBase)sequence, type, () =>
+    private SExprBase HoldSequence(string holder, DeclaredParameter declared, ISequence sequence, TypeExpr type, TypeExpr item, Environment scope,
+        Func<SExprBase, TypeExpr, string, SExprBase> of) => Once((SExprBase)sequence, type, scope, () =>
     {
         var heads = new System.Collections.Generic.List<SExprBase>();
         var changed = false;
@@ -167,9 +167,18 @@ public sealed partial class Evaluator
             rest = next;
         }
 
+        // A cons may end in a vector or the rest of one.
+        if (rest is VectorValue or VectorTail)
+        {
+            var tail = HoldInside(holder, declared, (SExprBase)rest, type, scope);
+            changed |= !ReferenceEquals(tail, rest);
+            rest = (ISequence)tail;
+        }
+
         if (!changed) return (SExprBase)sequence;
-        if (sequence is List) return new List([.. heads]);
-        for (var i = heads.Count - 1; i >= 0; i--) rest = new ConsSequence(heads[i], rest);
+        var at = ((SExprBase)sequence).Position;
+        if (sequence is List) return new List([.. heads]) { Position = at };
+        for (var i = heads.Count - 1; i >= 0; i--) rest = new ConsSequence(heads[i], rest) { Position = at };
         return (SExprBase)rest;
     });
 
@@ -191,23 +200,30 @@ public sealed partial class Evaluator
     }
 
     // What make gives for the type, which is the value itself if what it holds has been through here before.
-    private SExprBase Once(SExprBase value, TypeExpr type, Func<SExprBase> make)
+    private SExprBase Once(SExprBase value, TypeExpr type, Environment scope, Func<SExprBase> make)
     {
-        // A test is run where the type was declared, so the same type elsewhere may hold to something else.
-        if (CallSignature.IsTested(type)) return make();
         var (key, start) = HeldBy(value);
         if (_heldInside.TryGetValue(key, out var done))
         {
             lock (done)
-                if (done.Exists(d => d.Start <= start && ReferenceEquals(d.Type, type)))
+                // The scope too, as a test is run where the type was declared.
+                if (done.Exists(d => d.Start <= start && ReferenceEquals(d.Type, type) && ReferenceEquals(d.Scope, scope)))
                     return value;
         }
 
         var made = make();
         var (first, from) = HeldBy(made);
         Remember(first, from, type);
-        // The rest of a list is a value of its own, which recursion passes on.
-        if (made is List list)
+        // The rest of a list or a cons is a value of its own, which recursion passes on.
+        var chain = made;
+        while (chain is ConsSequence cons)
+        {
+            chain = (SExprBase)cons.Tail;
+            var (next, at) = HeldBy(chain);
+            Remember(next, at, type);
+        }
+
+        if (chain is List list)
             for (var rest = list; rest.Count > 1; rest = rest.Rest)
                 Remember(rest.Rest, 0, type);
         return made;
@@ -215,7 +231,7 @@ public sealed partial class Evaluator
         void Remember(object held, int at, TypeExpr of)
         {
             var seen = _heldInside.GetValue(held, _ => []);
-            lock (seen) seen.Add((at, of));
+            lock (seen) seen.Add((at, of, scope));
         }
     }
 
