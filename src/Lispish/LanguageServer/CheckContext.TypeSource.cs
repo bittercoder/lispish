@@ -333,14 +333,17 @@ internal sealed partial class Server
         // What a protocol says that its function of a name returns, which every call of it is held to.
         private Inferred? ProtocolCall(string function)
         {
-            _protocolResults ??= server.ProtocolResults(file, lists);
-            if (!_protocolResults.TryGetValue(function, out var written)
-                || _typeSource.ReadType(written, []) is not { } type || Unify.HasVariables(type))
-                return null;
-            return new(type, $"{function} returns {Unify.Show(type)}");
+            var origin = OriginHere(function);
+            var (declaring, own) = origin is { } found ? (found.File, found.Name) : (file, function);
+            if (declaring.IsBuiltIn) return null;
+            var source = declaring.Uri == file.Uri ? lists : server.Parsed(declaring);
+            if (server.ProtocolResult(declaring, source, own) is not { } written) return null;
+            // The type is written in the names of the file that declares the protocol.
+            var type = Read(written, Named(declaring, source, quiet: true)).Type;
+            return type.Equals(TypeExpr.Any) || Unify.HasVariables(type)
+                ? null
+                : new(type, $"{function} returns {Unify.Show(type)}");
         }
-
-        private Dictionary<string, SExprBase>? _protocolResults;
 
         // The .NET type of a name that is not one of Lispish's own.
         private static Type? OfDotNet(string name) =>

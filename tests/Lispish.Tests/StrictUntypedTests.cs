@@ -55,4 +55,22 @@ public sealed class StrictUntypedTests
     [Fact]
     public void A_name_set_to_something_unknown_stays_unknown() =>
         Assert.Equal("strict", Assert.Single(Found("(defn f [x] :returns Integer (let [v 0] (set! v x) v))")).Code);
+
+    [Theory]
+    [InlineData("(defn f [(p :type (List Number))] :returns nil (println (some-of (reduce + p))))")]
+    [InlineData("(defn f [(c :type Boolean)] :returns nil (println (some-of (if c (number) nil))))")]
+    public void Nil_is_not_reported_where_it_is_taken(string source) =>
+        Assert.Empty(Found("(defn some-of [(n :type (or Integer nil))] :returns Any n)\n" + source));
+
+    [Fact]
+    public void A_macro_given_one_local_says_nothing_of_another_of_the_name() => Assert.Contains(
+        Found("""
+            (defmacro touch [x] x)
+            (defn g [] :returns Integer (let [total 0] (set! total 1) (touch total)))
+            (defn f [] :returns Integer (let [total 0] (set! total 2) (text total) total))
+            """), f => f.Code == "wrong-type");
+
+    [Fact]
+    public void One_end_that_gives_a_task_does_not_excuse_another() => Assert.NotEmpty(Found(
+        "(defn-async a [] :returns Integer 1)\n(defn f [(c :type Boolean) x] :returns (Task Integer) (if c (a) x))"));
 }

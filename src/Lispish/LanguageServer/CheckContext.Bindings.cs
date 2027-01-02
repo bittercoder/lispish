@@ -544,7 +544,7 @@ internal sealed partial class Server
             var locals = _setLocals.Where(l => _boundSetLocals.Add(l.Key)).ToArray();
             if (locals.Length == 0) return;
             var written = locals.ToDictionary(l => l.Key, _ => new System.Collections.Generic.List<SExprBase>());
-            var hidden = new HashSet<string>(StringComparer.Ordinal);
+            var hidden = new HashSet<int>();
             foreach (var (form, headIsLocal, _, _) in Judged)
             {
                 if (headIsLocal || form.First is not Symbol head) continue;
@@ -555,13 +555,22 @@ internal sealed partial class Server
                         values.Add(form[2]);
                 }
                 // A macro of the program's may set! a name that it is given.
-                else if (_typeSource.IsMacro(head)) hidden.UnionWith(form.Rest.SelectMany(SymbolsIn));
+                else if (_typeSource.IsMacro(head))
+                    foreach (var given in form.Rest.SelectMany(SymbolsWithin))
+                        if (OnlyDeclaration(given) is { } passed) hidden.Add(passed);
             }
 
             foreach (var (at, (name, start)) in locals)
-                if (!hidden.Contains(name.Name) && _typedSetLocals.Add(at))
+                if (!hidden.Contains(at) && _typedSetLocals.Add(at))
                     Inference.BindSetLocal(at, name, start, written[at]);
         }
+
+        private static IEnumerable<Symbol> SymbolsWithin(SExprBase code) => code switch
+        {
+            Symbol symbol => [symbol],
+            List list => list.SelectMany(SymbolsWithin),
+            _ => Evaluator.ItemsIn(code).SelectMany(SymbolsWithin)
+        };
 
         private void BindValue(SExprBase name, SExprBase value)
         {
