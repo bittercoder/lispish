@@ -130,11 +130,11 @@ internal sealed partial class Server
             }
         }
 
-        // = compares each argument with the next. The others ask that all differ, so they compare every two.
+        // /= asks that all differ, so it compares every two. The others compare each argument with the next.
         private static IEnumerable<(int Left, int Right)> ComparedPairs(string name, int count) =>
             from right in Enumerable.Range(2, Math.Max(0, count - 2))
             from left in Enumerable.Range(1, right - 1)
-            where name != "=" || left == right - 1
+            where name == "/=" || left == right - 1
             select (left, right);
 
         private TypeExpr? ArrayType(SExprBase given) =>
@@ -167,26 +167,23 @@ internal sealed partial class Server
         private void JudgeKinds(string name, List call)
         {
             if (name is not ("=" or "/=" or "!=" or "not=")) return;
-            var values = call.Rest.ToArray();
-            for (var i = 1; i < values.Length; i++)
-                // /= compares every pair, and the others the neighbouring ones.
-                for (var j = name == "/=" ? 0 : i - 1; j < i; j++)
+            foreach (var (left, right) in ComparedPairs(name, call.Count))
+            {
+                if (KindsOf(call[left]) is not var (first, firstKinds) || KindsOf(call[right]) is not var (second, secondKinds)
+                    || firstKinds.Overlaps(secondKinds)) continue;
+                var position = call[right].Position.IsKnown ? call[right].Position : call.First!.Position;
+                if (!position.IsKnown) return;
+                var (one, other) = (Inference.Article(Unify.Show(first)), Inference.Article(Unify.Show(second)));
+                var message = $"{name} can't compare {Blame.ShownWithin(call[left], 60)}, {one}, with "
+                              + $"{Blame.ShownWithin(call[right], 60)}, {other}";
+                Emit(new Diagnostic(Evaluator.DifferentKindsTitle)
                 {
-                    if (KindsOf(values[j]) is not var (first, firstKinds) || KindsOf(values[i]) is not var (second, secondKinds)
-                        || firstKinds.Overlaps(secondKinds)) continue;
-                    var position = values[i].Position.IsKnown ? values[i].Position : call.First!.Position;
-                    if (!position.IsKnown) return;
-                    var (one, other) = (Inference.Article(Unify.Show(first)), Inference.Article(Unify.Show(second)));
-                    var message = $"{name} can't compare {Blame.ShownWithin(values[j], 60)}, {one}, with "
-                                  + $"{Blame.ShownWithin(values[i], 60)}, {other}";
-                    Emit(new Diagnostic("Values of different kinds")
-                    {
-                        Primary = new Label(position, $"this is {other}"),
-                        Text = $"{message}.",
-                        Hint = Evaluator.DifferentKindsHint
-                    }, position, message, "wrong-type");
-                    return;
-                }
+                    Primary = new Label(position, $"this is {other}"),
+                    Text = $"{message}.",
+                    Hint = Evaluator.DifferentKindsHint
+                }, position, message, "wrong-type");
+                return;
+            }
         }
 
         // The type of a value with the kinds that = tells apart in it, or null where it may be compared with anything.

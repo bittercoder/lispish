@@ -345,7 +345,6 @@ internal sealed partial class Inference
         return found;
     }
 
-    // (apply f x... more) gives what f does.
     // A parameter of a function that is given to another to call.
     internal sealed record TakenParameter(string Called, string Name, TypeExpr Type, bool IsRest, bool IsRequired);
 
@@ -405,6 +404,7 @@ internal sealed partial class Inference
             if (!ReportGiven("apply", name.Name, spread, taken.Type, item, whole, spread.Position, true)) break;
     }
 
+    // (apply f x... more) gives what f does.
     private Inferred? Applied(SExprBase function, SExprBase[] arguments)
     {
         JudgeApplied(function, arguments);
