@@ -45,6 +45,12 @@ public class SizedIntegerTests
     public void AResultThatDoesNotFitIsAnError(string program) =>
         Assert.Contains("does not fit", Assert.Throws<EvalException>(() => Run(program)).Message);
 
+    [Theory]
+    [InlineData("(type-of (as Int32 (cast Int32 2)))", "Int32")]
+    [InlineData("(defn f [(x :type Integer)] (type-of x)) (f (cast Int32 1))", "Int32")]
+    [InlineData("(defgeneric kind [x]) (defmethod kind [(x byte)] :byte) (defmethod kind [(x int)] :int) (def (p :type Byte) 5) (kind p)", ":byte")]
+    public void ASizeGoesWithTheValue(string program, string expected) => Assert.Equal(expected, Run(program));
+
     [Fact]
     public void ASizedIntegerEqualsThePlainOne()
     {

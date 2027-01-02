@@ -30,8 +30,8 @@ Add(2, "3");
 ```
 
 Adding two `Int32` values gives an `Int32`. A sum that doesn't fit is an error, where C# wraps round by default. The
-first `add` declares its result as `Integer`, which accepts any whole number. [Sized integers](numbers.md#sized-integers)
-has the rules.
+first `add` declares its result as `Integer`, which accepts any whole number. That doesn't change the sum, which is
+still an `Int32`. [Sized integers](numbers.md#sized-integers) has the rules.
 
 Lispish has type variables, which are like C#'s generic type parameters. Write them after the function's name. To require
 an interface, as a `where` clause does, use `where-type`:

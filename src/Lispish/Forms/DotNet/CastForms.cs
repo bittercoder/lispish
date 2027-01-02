@@ -15,7 +15,8 @@ internal abstract class ConversionForm(string name) : BuiltInForm(name)
         return Step.Value(Result(DotNet.ToLispish(converted.Value), converted.Type));
     }
 
-    protected virtual SExprBase Result(SExprBase value, Type type) => value;
+    // A sized integer type gives, or keeps, the size.
+    private static SExprBase Result(SExprBase value, Type type) => Sizes.Cast(value, type);
 
     /// <summary>The value of the form, with the type it is to be passed as.</summary>
     public TypedValue Convert(EvalContext context, List form)
@@ -68,8 +69,6 @@ internal sealed class CastForm() : ConversionForm("cast")
 
     protected override bool TryConvert(SExprBase value, Type type, out object? result) =>
         DotNet.TryCast(value, type, out result);
-
-    protected override SExprBase Result(SExprBase value, Type type) => Sizes.Cast(value, type);
 
     protected override TypedValue NotOfType(List form, Type type, SExprBase value) =>
         throw new EvalException($"cast: cannot cast {value.ToSyntax()} to {DotNet.NameOf(type)}", form.Position);

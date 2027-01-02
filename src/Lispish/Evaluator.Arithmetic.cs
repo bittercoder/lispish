@@ -87,7 +87,7 @@ public sealed partial class Evaluator
     private static SExprBase Multiply(SExprBase a, SExprBase b) => Arithmetic(a, b, "*", Op.Multiply);
     private static SExprBase Divide(SExprBase a, SExprBase b) => Arithmetic(a, b, "/", Op.Divide);
     private static SExprBase Negate(SExprBase a) =>
-        Sizes.Of(a) is var size && Sizes.IsSigned(size) ? Sizes.Make(-Sizes.Whole(a), size, "-", false)
+        Sizes.Of(a) is var size && Sizes.IsSigned(size) ? Sizes.Make(-(Int128)Sizes.Whole(a), size, "-", false)
         : a is not DotNetObject ? Subtract(new IntValue(0), a)
         : DotNet.TryOperator("op_UnaryNegation", out var negated, a) ? negated
         : throw new EvalException($"-: cannot use {a.ToSyntax()}", default);
@@ -133,8 +133,9 @@ public sealed partial class Evaluator
         result = null!;
         var size = Sizes.Combine(Sizes.Of(a), Sizes.Of(b));
         if (size == IntSize.None) return false;
-        var (x, y) = (Sizes.Whole(a), Sizes.Whole(b));
-        if (op == Op.Divide && (y.IsZero || !(x % y).IsZero)) return false;
+        // Twice the width of the largest size, so that nothing wraps.
+        var (x, y) = ((Int128)Sizes.Whole(a), (Int128)Sizes.Whole(b));
+        if (op == Op.Divide && (y == 0 || x % y != 0)) return false;
         var value = op switch { Op.Add => x + y, Op.Subtract => x - y, Op.Multiply => x * y, _ => x / y };
         result = Sizes.Make(value, size, name, a is ByteValue && b is ByteValue);
         return true;

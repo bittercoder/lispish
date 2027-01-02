@@ -92,6 +92,7 @@ The rules for two sizes are:
 
 - The larger size wins, so an `Int16` and an `Int32` give an `Int32`.
 - If neither size holds the other, as with `Int32` and `System.UInt32`, the result has no size.
+- A size stays when the value is passed as an `Integer`.
 - Division gives a ratio when the answer isn't whole.
 - A sized integer equals the plain one, and prints the same way.
 

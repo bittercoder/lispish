@@ -1,5 +1,3 @@
-using System.Numerics;
-
 namespace Lispish;
 
 // The sized integers: which values have a size, the size that a declared type or a cast gives, and their ranges.
@@ -13,7 +11,7 @@ internal static class Sizes
         _ => IntSize.None
     };
 
-    internal static BigInteger Whole(SExprBase value) => value is ByteValue b ? b.Value : ((IntValue)value).Value;
+    internal static long Whole(SExprBase value) => value is ByteValue b ? b.Value : ((IntValue)value).Value;
 
     internal static bool IsSigned(IntSize size) =>
         size is IntSize.SByte or IntSize.Int16 or IntSize.Int32 or IntSize.Int64;
@@ -40,21 +38,21 @@ internal static class Sizes
         : IntSize.None;
 
     // A Byte that two Bytes make is a ByteValue, as they are, and prints as one.
-    internal static SExprBase Make(BigInteger value, IntSize size, string name, bool asByte)
+    internal static SExprBase Make(Int128 value, IntSize size, string name, bool asByte)
     {
         var (min, max) = Range(size);
         if (value < min || value > max) throw Overflow(value, size, name);
         return asByte ? new ByteValue((byte)value) : new IntValue((long)value) { Size = size };
     }
 
-    private static EvalException Overflow(BigInteger value, IntSize size, string name)
+    private static EvalException Overflow(Int128 value, IntSize size, string name)
     {
         var (min, max) = Range(size);
         var article = size is IntSize.SByte or IntSize.Int16 or IntSize.Int32 or IntSize.Int64 ? "an" : "a";
         var type = size.ToString();
         var remedy = name == "+" && size == IntSize.Byte
             ? "To total many bytes, start from an Integer, as in (reduce + 0 bytes)."
-            : "An Integer has no range. Make one of them an Integer first, as in (+ a 0), or declare Integer.";
+            : "An Integer has no range. Make one of them an Integer first, as in (+ a 0).";
         return new EvalException($"{name}: {value} does not fit in {article} {type}", default)
         {
             Explain = _ => new Diagnostic("Integer overflow")
@@ -84,7 +82,7 @@ internal static class Sizes
         if (size == IntSize.None || Of(value) == size) return value;
         var whole = Whole(value);
         var (min, max) = Range(size);
-        return whole >= min && whole <= max ? new IntValue((long)whole) { Size = size, Position = value.Position } : value;
+        return whole >= min && whole <= max ? new IntValue(whole) { Size = size, Position = value.Position } : value;
     }
 
     internal static SExprBase Cast(SExprBase value, Type type) =>
