@@ -21,6 +21,7 @@ public sealed class TypeVariableResultTests
     [InlineData("(defn held<A> [(a :type (Atom A))] :returns A (deref a))")]
     [InlineData("(defn got<A> [(m :type (Map Keyword A)) (d :type A)] :returns A (get m :k d))")]
     [InlineData("(defn applied<A> [(f :type (fn [A] A)) (a :type A)] :returns A (f a))")]
+    [InlineData("(defn f<A> [(a :type A) b] :returns A (let [b a] b))")]
     public void A_value_of_the_variable_is_not(string code) =>
         Assert.DoesNotContain(Found("strict", code), f => f.Severity == 1);
 

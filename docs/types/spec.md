@@ -171,7 +171,8 @@ Exceptions, which strict mode doesn't report on purpose:
 Status: gap. The gaps in P1, N8 and C4 get past strict mode, and so do these:
 
 - The run never checks a result declared as a type variable. Only `check` does. Strict mode reports an `Any` or an
-  untyped parameter that is returned there. A value of unknown type gets through, as below.
+  untyped parameter that is returned there. A value of unknown type gets through, as below, and so does a name
+  that `set!` changes anywhere in the file.
 
   ```lisp reported
   (defn pick<A> [(a :type A) (b :type Any)] :returns A (if true b a))
