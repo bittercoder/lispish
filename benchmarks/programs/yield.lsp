@@ -4,6 +4,6 @@
     (while (< i n)
       (await (System.Threading.Tasks.Task:Run (cast System.Action (fn [] nil))))
       (set! i (+ i 1)))
-    (expect Integer i)))
+    i))
 
 (defn main [] :returns Integer (.Result (run 10000)))

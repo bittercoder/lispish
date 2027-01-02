@@ -36,6 +36,12 @@ internal sealed partial class Server
     private static bool Declares(List form, string protocol) =>
         form is { Count: > 1, First: Symbol { Name: "defprotocol" } } && form[1] is Symbol name && name.Name == protocol;
 
+    // The written result of the function of a name of a protocol that a file declares, or null.
+    private SExprBase? ProtocolResult(FileInfo declaring, SourceLists source, string function) =>
+        ProtocolText.All(declaring.Text, Syntax.Of(declaring.Text)).TryGetValue(function, out var written)
+            ? ProtocolResult(declaring, source, written.Protocol, function).Returns
+            : null;
+
     // The type that a function of a protocol is declared to return, as written, and whether the file itself wrote it.
     private (SExprBase? Returns, bool Own) ProtocolResult(FileInfo file, SourceLists source, string protocol, string function) =>
         ProtocolFunction(file, source, protocol, function) is var (signature, own) ? (signature?.Returns, own) : (null, false);

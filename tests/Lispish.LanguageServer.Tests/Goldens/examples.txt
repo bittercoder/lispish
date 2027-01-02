@@ -25,7 +25,7 @@ both 13:7-13:9 error strict: what id returns is unknown | Write :returns and a t
 == examples/playground/170-types-finding.lsp
 strict 7:7-7:15 hint strict: total-of returns Integer, as worked out | Write it, so that it is checked and stays so.
 == examples/playground/171-types-protocols.lsp
-strict 9:7-9:16 hint strict: print-all returns (LazySeq Any), as worked out | Write it, so that it is checked and stays so.
+strict 9:7-9:16 hint strict: print-all returns (LazySeq String), as worked out | Write it, so that it is checked and stays so.
 == examples/playground/172-types-intersections.lsp
 strict 9:7-9:12 hint strict: label returns String, as worked out | Write it, so that it is checked and stays so.
 == examples/playground/201-column-types.lsp

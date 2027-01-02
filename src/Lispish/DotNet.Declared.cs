@@ -126,6 +126,7 @@ internal static partial class DotNet
     {
         // What is passed by reference is given back beside the result.
         if (fitting.Any(m => m.GetParameters().Any(p => p.ParameterType.IsByRef && !p.IsIn))) return null;
+        if (fitting.Length > 0 && fitting.All(m => m.ReturnType == typeof(void))) return TypeExpr.Nil;
         var results = fitting.Select(ResultType).Distinct().ToArray();
         return results is [var one] ? one : null;
     }
