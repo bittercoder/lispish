@@ -91,6 +91,7 @@ both 2:10-2:16 error bad-form: String is not a type of exception | catch takes a
 both 3:46-3:51 error bad-form: System.ArgumentOutOfRangeException has no Nope | Name a property of the exception, such as :Message.
 both 3:55-3:56 hint unused: 'e' is never used
 == tests/Lispish.Tests/ErrorCases/catch-no-type.lsp
+both 1:13-1:14 error wrong-type: this is an Integer | Pass a value of type (or Seq nil) in its place.
 both 1:23-1:24 warning undefined-symbol: 'e' is not defined
 both 1:25-1:26 hint unused: 'e' is never used
 == tests/Lispish.Tests/ErrorCases/catch-not-a-property.lsp
@@ -320,6 +321,8 @@ strict 2:7-2:12 hint strict: greet returns Person, as worked out | Write it, so 
 both 4:8-4:11 error wrong-type: this is (Map Keyword String) | Give person a value that fits, or change the declared type.
 == tests/Lispish.Tests/ErrorCases/cli-check-strict-copy-other-choice/main.lsp
 strict 2:85-2:90 error other-case: this may be another type, as it is (or Integer String) | Test which it is first, with match or matches?, or declare name as (or Integer String).
+== tests/Lispish.Tests/ErrorCases/cli-check-strict-declared-result/main.lsp
+both 3:3-3:9 error strict: the type of person is unknown until it runs | Declare what person takes, or check it with expect.
 == tests/Lispish.Tests/ErrorCases/cli-check-strict-delegate-parameter/main.lsp
 both 3:35-3:39 error wrong-type: this is a String | Pass a value of type Number in its place.
 == tests/Lispish.Tests/ErrorCases/cli-check-strict-delegate-result/main.lsp
@@ -1693,7 +1696,7 @@ both 1:35-1:36 error wrong-type: this is an Integer | Pass a value of type (or S
 == tests/Lispish.Tests/ErrorCases/process-demonitor-kind.lsp
 both 1:12-1:13 error wrong-type: this is an Integer | Pass a value of type Ref in its place.
 == tests/Lispish.Tests/ErrorCases/process-receive-outside-async.lsp
-strict 1:7-1:8 error strict: what f returns is unknown | Write :returns and a type after its parameters.
+strict 1:7-1:8 hint strict: f returns Integer, as worked out | Write it, so that it is checked and stays so.
 == tests/Lispish.Tests/ErrorCases/process-register-name.lsp
 both 1:11-1:19 error wrong-type: this is a String | Pass a value of type Keyword in its place.
 both 1:20-1:23 error wrong-type: this is nil | Pass a value of type Pid in its place.
@@ -1774,9 +1777,9 @@ both 2:18-2:22 error wrong-type: this is a String | Give value a value that fits
 == tests/Lispish.Tests/ErrorCases/read-file-missing.lsp
 both 1:2-1:7 warning undefined-symbol: 'slurp' is not defined | (System.IO.File:ReadAllText path) reads a file as a string.
 == tests/Lispish.Tests/ErrorCases/receive-after-empty.lsp
-strict 1:13-1:14 error strict: what f returns is unknown | Write :returns and a type after its parameters.
+strict 1:13-1:14 hint strict: f returns nil, as worked out | Write it, so that it is checked and stays so.
 == tests/Lispish.Tests/ErrorCases/receive-after-keyword.lsp
-strict 1:7-1:8 error strict: what f returns is unknown | Write :returns and a type after its parameters.
+strict 1:7-1:8 hint strict: f returns Integer, as worked out | Write it, so that it is checked and stays so.
 == tests/Lispish.Tests/ErrorCases/receive-list-pattern.lsp
 strict 1:7-1:10 hint strict: run returns Pid, as worked out | Write it, so that it is checked and stays so.
 == tests/Lispish.Tests/ErrorCases/receive-nothing.lsp

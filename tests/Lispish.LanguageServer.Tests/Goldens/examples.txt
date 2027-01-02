@@ -31,7 +31,7 @@ strict 9:7-9:12 hint strict: label returns String, as worked out | Write it, so 
 == examples/playground/201-column-types.lsp
 strict 11:7-11:12 hint strict: total returns (Frame {:units Int64}), as worked out | Write it, so that it is checked and stays so.
 == examples/playground/420-channels.lsp
-both 17:11-17:12 hint unused: 'i' is never used
+both 18:11-18:12 hint unused: 'i' is never used
 == examples/playground/430-transactions.lsp
 strict 8:7-8:10 hint strict: fee returns Number, as worked out | Write it, so that it is checked and stays so.
 == examples/unions/unions.lsp
