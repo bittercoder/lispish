@@ -261,8 +261,9 @@ internal sealed partial class Inference
             case Holds.Nil:
                 return new(TypeExpr.Nil, found?.Why, found?.At ?? default);
             case Holds.Some:
-                // Code where a test found a value that nil cannot pass does not run, so nothing is said of it.
-                return found is null || IsNil(found) ? null : Some(found);
+                if (found is null) return null;
+                // Code where a value that is nil passed this test never runs, so no use of the value there is wrong.
+                return IsNil(found) ? found with { Type = new NamedType("Nothing") } : Some(found);
             case Holds.Is:
                 if (fact.Type!.Equals(TypeExpr.Any)) return found;
                 // What list? or hash-map? holds of may be of several types, but each is a sequence, or a map.
