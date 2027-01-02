@@ -161,7 +161,6 @@ internal sealed partial class Server
             _typeSource.ResultOf = head =>
             {
                 if (Defined(head) is not { } called) return null;
-                if (!byName[called].Any() && ProtocolCall(called) is { } declared) return declared;
                 if (byName[called].Any()) SolveCycle(called);
                 if (recursing.Contains(head)) return new(new NamedType("Nothing"));
                 if (results.TryGetValue(called, out var known)) return known;
@@ -171,6 +170,8 @@ internal sealed partial class Server
                 var (defining, own) = origin is { } found ? (found.File, found.Name) : (file, called);
                 // What a module that ships with Lispish gives is in its types, not in how it is written.
                 if (origin?.File.IsBuiltIn == true) return null;
+                if (!byName[called].Any() && ProtocolCall(called, defining, own) is { } declared)
+                    return results[called] = declared;
                 var gives = origin is null && !byName[own].Any() ? server.ResultInSession(own)
                     : defining.Uri != file.Uri ? server.ResultElsewhere(defining, own)
                     : BodyHere(own) is { } body ? TypeOf(body)
@@ -256,11 +257,13 @@ internal sealed partial class Server
             _ => static _ => false
         };
 
-        private static IEnumerable<string> SymbolsIn(SExprBase code) => code switch
+        private static IEnumerable<string> SymbolsIn(SExprBase code) => SymbolsWithin(code).Select(s => s.Name);
+
+        private static IEnumerable<Symbol> SymbolsWithin(SExprBase code) => code switch
         {
-            Symbol symbol => [symbol.Name],
-            List list => list.SelectMany(SymbolsIn),
-            _ => Evaluator.ItemsIn(code).SelectMany(SymbolsIn)
+            Symbol symbol => [symbol],
+            List list => list.SelectMany(SymbolsWithin),
+            _ => Evaluator.ItemsIn(code).SelectMany(SymbolsWithin)
         };
 
         private void SetUpCalls()
@@ -331,11 +334,8 @@ internal sealed partial class Server
         }
 
         // What a protocol says that its function of a name returns, which every call of it is held to.
-        private Inferred? ProtocolCall(string function)
+        private Inferred? ProtocolCall(string function, FileInfo declaring, string own)
         {
-            var origin = OriginHere(function);
-            var (declaring, own) = origin is { } found ? (found.File, found.Name) : (file, function);
-            if (declaring.IsBuiltIn) return null;
             var source = declaring.Uri == file.Uri ? lists : server.Parsed(declaring);
             if (server.ProtocolResult(declaring, source, own) is not { } written) return null;
             // The type is written in the names of the file that declares the protocol.

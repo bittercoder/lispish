@@ -15,8 +15,7 @@ internal sealed partial class Server
         private readonly Dictionary<int, (Symbol Name, SExprBase Start, bool IsAgent)> _cells = [];
         private readonly HashSet<int> _boundCells = [];
         // The locals of a let that set! writes to, by where each is declared.
-        private readonly Dictionary<int, (Symbol Name, SExprBase Start)> _setLocals = [];
-        private readonly HashSet<int> _boundSetLocals = [];
+        private readonly System.Collections.Generic.List<(int At, Symbol Name, SExprBase Start)> _setLocals = [];
         // Those of them that every write to is seen, so have a type.
         private readonly HashSet<int> _typedSetLocals = [];
 
@@ -535,15 +534,16 @@ internal sealed partial class Server
             if (value is not NilValue && name is Symbol { Position.IsKnown: true } symbol && IsAssigned(symbol)
                 && ResolutionOf(symbol) is { } resolution
                 && resolution.Occurrences.Count(o => o.IsDeclaration) == 1)
-                _setLocals[resolution.Declaration!.Range.Start] = (symbol, value);
+                _setLocals.Add((resolution.Declaration!.Range.Start, symbol, value));
         }
 
         // A local that only set! writes to holds what it starts as or what is written.
         private void BindSetLocals()
         {
-            var locals = _setLocals.Where(l => _boundSetLocals.Add(l.Key)).ToArray();
+            var locals = _setLocals.ToArray();
+            _setLocals.Clear();
             if (locals.Length == 0) return;
-            var written = locals.ToDictionary(l => l.Key, _ => new System.Collections.Generic.List<SExprBase>());
+            var written = locals.ToDictionary(l => l.At, _ => new System.Collections.Generic.List<SExprBase>());
             var hidden = new HashSet<int>();
             foreach (var (form, headIsLocal, _, _) in Judged)
             {
@@ -560,17 +560,10 @@ internal sealed partial class Server
                         if (OnlyDeclaration(given) is { } passed) hidden.Add(passed);
             }
 
-            foreach (var (at, (name, start)) in locals)
+            foreach (var (at, name, start) in locals)
                 if (!hidden.Contains(at) && _typedSetLocals.Add(at))
                     Inference.BindSetLocal(at, name, start, written[at]);
         }
-
-        private static IEnumerable<Symbol> SymbolsWithin(SExprBase code) => code switch
-        {
-            Symbol symbol => [symbol],
-            List list => list.SelectMany(SymbolsWithin),
-            _ => Evaluator.ItemsIn(code).SelectMany(SymbolsWithin)
-        };
 
         private void BindValue(SExprBase name, SExprBase value)
         {
