@@ -243,7 +243,7 @@ public sealed partial class Evaluator
         if (SourceStore.Find(at) is not { Text: var text } source) return first;
         try
         {
-            var forms = SourceReading.ReadAll(text);
+            var forms = SourceStore.FormsOf(source);
             if (forms is not [List { IsEmpty: false, First: Symbol { Name: "module" }, Position: var module }, ..])
                 return first;
             var end = Parser.EndOfExpression(source, Fix.OffsetOf(text, module)!.Value)!.Value;
