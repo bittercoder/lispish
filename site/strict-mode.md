@@ -182,5 +182,4 @@ Strict mode also asks a `match` to handle every case, and reports values that ma
 
 ## What it doesn't find
 
-Strict mode doesn't check that every value will fit. A `where` test, a key that may be missing and an argument of a .NET
-call are some of what it leaves to the run. See [what strict mode doesn't find](strict-mode-limits.md).
+Strict mode doesn't check that every value will fit. See [what strict mode doesn't find](strict-mode-limits.md).

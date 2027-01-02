@@ -190,16 +190,17 @@ Status: gap. The gaps in P1 get past strict mode, and so do these:
   (f ["a"])
   ```
 
-Undecided. None of these is reported, and nothing records whether that's on purpose:
+Undecided. None of these is reported, and nothing records whether that's on purpose. All are on the
+[limits page](../../site/strict-mode-limits.md):
 
-| ID | Not reported | On the [limits page](../../site/strict-mode-limits.md)? |
-|---|---|---|
-| P3-d | A number given where a narrower one is wanted, such as a `Number` for an `Integer` | Yes |
-| P3-e | A member of an inferred `(or ...)` that doesn't fit, as in `(if ready 1 "a")` | Yes |
-| P3-f | A key that may be missing: `Optional` in the type given, not mentioned by it, or the type given is a plain `Map` | Yes |
-| P3-g | Any other broader type, apart from a union for one of its cases, such as `Object` for a `String`, `(Seq Integer)` for a `(List Integer)`, or `Keyword` for an enum | Yes |
-| P3-h | An argument or result of unknown type where a `fn`, `Function` or `Object` is declared. `Object` refuses `nil` | Yes |
-| P3-i | What a function is given when it's called by another, as in `(apply number (list "a"))`, `(map number x)` with a plain `List`, or a `Function` parameter | Yes |
+| ID | Not reported |
+|---|---|
+| P3-d | A number given where a narrower one is wanted, such as a `Number` for an `Integer` |
+| P3-e | A member of an inferred `(or ...)` that doesn't fit, as in `(if ready 1 "a")` |
+| P3-f | A key that may be missing: `Optional` in the type given, not mentioned by it, or the type given is a plain `Map` |
+| P3-g | Any other broader type, apart from a union for one of its cases, such as `Object` for a `String`, `(Seq Integer)` for a `(List Integer)`, or `Keyword` for an enum |
+| P3-h | An argument or result of unknown type where a `fn`, `Function` or `Object` is declared. `Object` refuses `nil` |
+| P3-i | What a function is given when it's called by another, as in `(apply number (list "a"))`, `(map number x)` with a plain `List`, or a `Function` parameter |
 
 **P4. No silence.** Every piece of code has a type, or is unknown for a reason that the checker can give.
 

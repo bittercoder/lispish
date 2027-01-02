@@ -107,6 +107,7 @@ These errors have the code `other-case`. Strict mode reports them when the `(or 
 declared. The value can be the declared name or a copy of it, such as `shown` in `(let [shown id] ...)`. It can also be
 a record field such as `(:id order)` or a call to a function with an `(or ...)` in its `:returns`. It can also be
 an item of a declared collection, such as `(first ids)` where `ids` is a `(Vector (or String Integer))`.
+Some cases are missed: see [what strict mode doesn't find](strict-mode-limits.md#values-that-may-not-fit).
 
 A test narrows the type in the code that it guards. This works on a field too, so after `(matches? String (:id order))`,
 `(:id order)` is a string.
