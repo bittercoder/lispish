@@ -156,6 +156,9 @@ internal sealed record DelegateArgument(int Argument, string Parameter, Function
 // what goes through the type variables of their signatures. Unknown is null, and nothing is said of it.
 internal sealed partial class Inference(ITypeSource source)
 {
+    // Those of the program that is being read.
+    public Conversions Conversions { get; init; } = new();
+
     private readonly Dictionary<int, Func<Inferred?>> _bindings = [];
 
     private readonly Dictionary<int, Inferred?> _bound = [];
@@ -959,7 +962,7 @@ internal sealed partial class Inference(ITypeSource source)
         bool items, bool converts = true)
     {
         if (Unify.HasVariables(type)
-            || Raises(site, converts ? ImplicitConversion.Arriving(given, type) : given, type, declared: origin?.Stated == true) is not { } raised)
+            || Raises(site, converts ? ImplicitConversion.Arriving(given, type, Conversions) : given, type, declared: origin?.Stated == true) is not { } raised)
             return true;
         Report(
             $"{caller}: {called} takes {Article(Unify.Show(type))}, but is given {Article(Unify.Show(given))}",

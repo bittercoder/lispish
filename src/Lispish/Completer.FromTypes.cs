@@ -220,7 +220,7 @@ public sealed partial class Completer
         var types = TypesWritten(text, list, names);
         var converts = Signatures.Converts(text, cursor);
         return [.. names.Where((_, i) => types[i] is { } held
-            && (Fits(held, wanted) || converts && Fits(ImplicitConversion.Arriving(held, wanted), wanted)))];
+            && (Fits(held, wanted) || converts && Fits(ImplicitConversion.Arriving(held, wanted, DeclaredConversions(text)), wanted)))];
     }
 
     private static bool Fits(TypeExpr held, TypeExpr wanted)

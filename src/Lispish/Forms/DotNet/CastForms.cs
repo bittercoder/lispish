@@ -16,8 +16,27 @@ internal abstract class ConversionForm(string name) : BuiltInForm(name)
     public TypedValue Convert(EvalContext context, List form)
     {
         var name = Check(context, form);
+        if (UsesOwnConversions && context.HasOwnConversions)
+        {
+            var given = context.Eval(form[2]);
+            if (context.TryOwnConversion(name, given, form.Position, out var made))
+            {
+                var held = DotNet.Natural(made)!;
+                return new TypedValue(held, held.GetType());
+            }
+
+            return Converting(context, form, TypeNamed(context, name, forPattern: true), given);
+        }
+
         var type = TypeNamed(context, name, forPattern: true);
-        var value = context.Eval(form[2]);
+        return Converting(context, form, type, context.Eval(form[2]));
+    }
+
+    /// <summary>Whether a defconversion of the program's own is one of the conversions.</summary>
+    protected virtual bool UsesOwnConversions => false;
+
+    protected TypedValue Converting(EvalContext context, List form, Type type, SExprBase value)
+    {
         try
         {
             if (TryConvert(value, type, out var result)) return new TypedValue(result, type);
@@ -60,6 +79,19 @@ internal sealed class CastForm() : ConversionForm("cast")
         WrittenParts = ["Type", "type", "value"],
         Parts = [FormPart.Data("type"), P.Value("value")]
     };
+
+    protected override bool UsesOwnConversions => true;
+
+    // A record stays the Lispish value that it is, where .NET would be given the object.
+    public override Step Evaluate(EvalContext context, List form)
+    {
+        if (!context.HasOwnConversions) return base.Evaluate(context, form);
+        var name = Check(context, form);
+        var value = context.Eval(form[2]);
+        return context.TryOwnConversion(name, value, form.Position, out var made)
+            ? Step.Value(made)
+            : Step.Value(DotNet.ToLispish(Converting(context, form, TypeNamed(context, name, forPattern: true), value).Value));
+    }
 
     protected override bool TryConvert(SExprBase value, Type type, out object? result) =>
         DotNet.TryCast(value, type, out result);
