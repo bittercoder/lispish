@@ -46,7 +46,7 @@ public sealed partial class Evaluator
     {
         if (PatternRefusal.Of((List)args[^1]) is not var (label, message, hint)) return Boolean(false);
         if (args.Count == 1) return Boolean(true);
-        if (args[^1] is List { First: Symbol head } && HiddenCase(head.Name, _expandingIn ?? _global) is { } hidden)
+        if (args[^1] is List { IsEmpty: false, First: Symbol head } && HiddenCase(head.Name, _expandingIn ?? _global) is { } hidden)
         {
             label = MatchShape.NotReadAsCase(head.Name);
             message = $"match: {label}";
