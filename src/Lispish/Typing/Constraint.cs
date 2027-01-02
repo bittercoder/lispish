@@ -39,7 +39,7 @@ internal sealed record Constraint(string name, string? doc, IReadOnlyList<TypeEx
     public Func<SExprBase, IReadOnlyList<SExprBase>, string?>? ProvenSays { get; init; }
 
     /// <summary>The <c>:check</c> and <c>:error</c> as values or as code, from which that is proven.</summary>
-    public (SExprBase Check, SExprBase? Error)? Source { get; init; }
+    public (SExprBase Check, SExprBase Error)? Source { get; init; }
 
     public bool IsBuiltIn => Native is not null;
 

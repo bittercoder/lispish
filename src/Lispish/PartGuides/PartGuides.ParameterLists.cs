@@ -48,7 +48,7 @@ internal sealed partial class PartGuides
                     new CallShape("(name :type Type)", "What is given here has to be of this type."))))),
             ("defconstraint", new(constraintCheck,
                 "A function of the value and the parameters that says whether the value fits.", check)),
-            ("defconstraint", new($"[:error {constraintCheck}]",
+            ("defconstraint", new("(fn [value parameter...] message)",
                 "A function of the value and the parameters that gives the text of the error.", check)),
             ("defprotocol", new("(function [parameter...] :returns? type?)...",
                 "Each function of the protocol and its parameters, as in (area [shape]).",

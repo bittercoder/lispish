@@ -707,7 +707,7 @@ public sealed partial class Evaluator
         if (ChoicesOf(declared.Type) is { } choices)
             return WrongChoice(name, declared, choices, given, written, at);
 
-        var (shown, kind, expected, must) = Said(declared, given);
+        var (shown, kind, expected, must) = Said(declared, given, out var bound);
         var because = declared.Type.Spelling.Because is { } why ? $". {why}" : "";
         // Only what is read and not run has a result judged as a value that was given.
         if (declared.Name == TheResult)
@@ -718,7 +718,7 @@ public sealed partial class Evaluator
             Explain = _ => new Diagnostic(TitleFor(declared.Type, given))
             {
                 Primary = new Label(default, written.IsKnown ? $"this is {kind}" : $"{name} is given {shown}, {kind}"),
-                Headline = BoundHeadline(declared, given),
+                Headline = bound is null ? null : $"{declared.Name} {bound}",
                 Text = declared.Type.Spelling.Because is { } reason ? $"{reason}." : null,
                 Secondary = declared.At.IsKnown ? [new Label(declared.At, $"{declared.Name} is declared here")] : [],
                 ExpectedIntro = $"{name} expects {declared.Name} to be:",
@@ -749,7 +749,12 @@ public sealed partial class Evaluator
         };
 
     // What was given, what it is, and what was asked for, with names in full where the short ones read alike.
-    private static (string Shown, string Kind, string Expected, string Must) Said(DeclaredParameter declared, SExprBase given)
+    private static (string Shown, string Kind, string Expected, string Must) Said(DeclaredParameter declared, SExprBase given) =>
+        Said(declared, given, out _);
+
+    // bound is what a broken constraint says a value must do, for an editor's headline.
+    private static (string Shown, string Kind, string Expected, string Must) Said(
+        DeclaredParameter declared, SExprBase given, out string? bound)
     {
         var shown = Blame.ShownWithin(given, 60);
         var kind = Blame.Describe(given);
@@ -790,7 +795,7 @@ public sealed partial class Evaluator
                 expected = (BuiltInType.All.ContainsKey(named.Name) ? "lispish/" : "") + named.Name;
         }
 
-        return Complaint(declared.Type, given) is { } complaint
+        return Complaint(declared.Type, given, out bound) is { } complaint
             ? (shown, kind, $"{expected}, which {complaint}", complaint)
             : (shown, kind, expected, $"must be {expected}");
     }
@@ -817,17 +822,20 @@ public sealed partial class Evaluator
     };
 
     // What the :error of a program's own constraint says, where that is what refuses the value.
-    private static string? Complaint(TypeExpr type, SExprBase given)
+    private static string? Complaint(TypeExpr type, SExprBase given, out string? bound)
     {
+        bound = null;
         if (TypeSubstitution.WithoutNil(type) is not BoundedType bounded || !Admit.Accepts(given, bounded.Type)) return null;
         var reading = EditorLimits.IsReading;
         var broken = BrokenBound(bounded, given);
         if (broken?.Constraint is not { } refused) return null;
+        if (refused.Must is { } must && broken.Values is [var limit]) bound = $"{must} {limit.ToSyntax()}";
         var said = reading && !refused.IsBuiltIn
             ? refused.ProvenSays?.Invoke(given, broken.Values)
             : refused.Says?.Invoke(given, broken.Values);
         if (said is null) return null;
-        return ReferenceEquals(bounded, type) ? said : said + ", or be nil";
+        bound = ReferenceEquals(bounded, type) ? said : said + ", or be nil";
+        return bound;
     }
 
     // The first that refuses, as a later check may rely on an earlier one.
@@ -840,12 +848,6 @@ public sealed partial class Evaluator
                 ? !(b.Test is { } test && Refused(test, given)) && holds(given, b.Values)
                 : true));
     }
-
-    private static string? BoundHeadline(DeclaredParameter declared, SExprBase given) =>
-        TypeSubstitution.WithoutNil(declared.Type) is BoundedType bounded && Admit.Accepts(given, bounded.Type)
-        && BrokenBound(bounded, given) is { Constraint.Must: { } must, Values: [var limit] }
-            ? $"{declared.Name} {must} {limit.ToSyntax()}"
-            : null;
 
     // What a where test says it is, in place of how it is written.
     private static string? Description(TypeExpr type) => type switch

@@ -1,0 +1,7 @@
+error: Bad constraint
+  ┌─ defconstraint-no-error.lsp:1:16
+  │
+1 │ (defconstraint c :on Integer [] :check (fn [v] true))
+  │                ^ this is not complete
+
+Write what it is on, its parameters, its check and what to say when the check fails, as in (defconstraint even :on Integer [] :check (fn [n] (even? n)) :error (fn [n] "must be even")).

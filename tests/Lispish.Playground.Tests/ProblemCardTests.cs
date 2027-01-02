@@ -32,5 +32,17 @@ public class ProblemCardTests
         Assert.Equal("0", found.Actual);
     }
 
+    [Fact]
+    public void A_constraint_of_the_programs_own_says_it_with_its_error()
+    {
+        var found = Assert.Single(_checker.Check("""
+            (defconstraint even-number :on Integer [] :check (fn [n] (even? n)) :error (fn [n] "must be even"))
+            (defn f [(n :type (Integer :even-number))] n)
+            (f 3)
+            """));
+
+        Assert.Equal("n must be even", found.Headline);
+    }
+
     private readonly PlaygroundChecker _checker = new();
 }
