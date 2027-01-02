@@ -181,13 +181,17 @@ internal sealed partial class Inference
         return type is DeclaredType { IsRecord: true } || type.Declared is { Definition.Kind: not TypeDefKind.Choice } ? type : null;
     }
 
-    // Says what a test found of names, in code that runs in the order given once it has.
-    private void Say(IEnumerable<(Symbol Name, Fact Fact)> facts, params IEnumerable<SExprBase> codes)
+    // Says what a test found of names, in code that runs in the order given once it gave this.
+    private void Say(SExprBase test, bool passed, params IEnumerable<SExprBase> codes) =>
+        // What is written later in the test undoes what an earlier part of it found.
+        Say(Facts(test, passed), Writes(test), codes);
+
+    private void Say(IEnumerable<(Symbol Name, Fact Fact)> facts, bool written, params IEnumerable<SExprBase> codes)
     {
         foreach (var (name, fact) in facts)
         {
             if (IsAssigned(name)) continue;
-            var walk = new Walk(name, source.BindingOf(name), fact);
+            var walk = new Walk(name, source.BindingOf(name), fact) { Stale = written };
             foreach (var code in codes) Mark(code, walk);
         }
     }
@@ -227,7 +231,7 @@ internal sealed partial class Inference
                                 && name.Name == tested.Name && source.BindingOf(name) == walk.Declaration:
                 Hold();
                 break;
-            case List list when Redefines(list, tested.Name):
+            case List list when Redefines(list, tested.Name, walk.Declaration):
                 // Its value is worked out before the name holds it.
                 foreach (var item in list.Rest.Skip(1)) Mark(item, walk);
                 walk.Ended = true;
@@ -258,15 +262,20 @@ internal sealed partial class Inference
         }
     }
 
-    private bool Redefines(List form, string name) =>
+    private bool Redefines(List form, string name, int? declaration) =>
         form is { Count: >= 3, First: Symbol head } && source.IsLanguage(head)
         && Evaluator.Unprefixed(head.Name) is var word && (DefinitionHeads.IsDefine(word) || DefinitionHeads.IsDefn(word))
         && (form[1] is List annotated && TypeSyntax.IsAnnotated(annotated) ? TypeSyntax.Split(annotated).Parameter : form[1])
             is Symbol defined
-        && defined.Name == name;
+        && defined.Name == name
+        // A definition inside a body makes a local, which is another name by the same spelling.
+        && source.BindingOf(defined) == declaration;
 
     private bool Writes(SExprBase code) => code switch
     {
+        // Data and written types are not run.
+        List { IsEmpty: false, First: Symbol { Name: "quote" } } => false,
+        List list when TypeSyntax.IsAnnotated(list) => false,
         List list => CallWrites(list) || list.Any(Writes),
         VectorValue vector => vector.Items.Any(Writes),
         SetValue set => set.Items.Any(Writes),
@@ -274,29 +283,60 @@ internal sealed partial class Inference
         _ => false
     };
 
-    // The functions being asked whether they write, so that one that calls itself ends.
+    // Whether each function of the file that has been asked about writes, and those of the question being answered.
+    private readonly Dictionary<string, bool> _writers = new(StringComparer.Ordinal);
     private readonly HashSet<string> _writersBeingRead = new(StringComparer.Ordinal);
+    private int _writersDepth;
+
+    // The built-in functions that call what they are given.
+    private static readonly HashSet<string> Calling = new(StringComparer.Ordinal)
+    {
+        "map", "mapcat", "mapv", "filter", "filterv", "remove", "reduce", "some", "every?", "any?", "take-while",
+        "for-each", "%for-each", "apply", "sort-by", "group-by", "min-by", "max-by"
+    };
 
     // Whether a call, itself and not its arguments, could change what something holds.
     private bool CallWrites(List call)
     {
-        if (call.IsEmpty || call.First is KeywordValue) return false;
-        if (call.First is not Symbol head) return true;
+        if (call.IsEmpty || TypeSyntax.IsAnnotated(call)) return false;
+        // What is called may be what another call gives.
+        if (call.First is not Symbol head) return call.First is List;
         // A function that is given to another is called by it.
         if (call.Rest.OfType<Symbol>().Any(given => source.DefinitionOf(given) is { } passed && DefinitionWrites(given, passed)))
             return true;
         if (source.IsLanguage(head))
-            return head.Package is not null || head.Name.Contains('.') || head.Name.EndsWith('!')
-                || EffectTable.Of(head.Name) == "effects";
+            return head.Package is not null || head.Name.Contains('.') || Changes(head.Name)
+                || Calling.Contains(head.Name) && call.Count > 1 && call[1] is Symbol function && MayChange(function);
         if (source.DefinitionOf(head) is { } definition) return DefinitionWrites(head, definition);
         return source.CalleeOf(head) is not Callable.Constructor && DeclaredPredicate(head) is null;
     }
 
+    private static bool Changes(string builtIn) => builtIn.EndsWith('!') || EffectTable.Of(builtIn) == "effects";
+
+    // Whether a function that is given by a name, and is not one that the file defines, could write.
+    private bool MayChange(Symbol function) =>
+        source.IsLanguage(function)
+            ? function.Package is not null || Changes(function.Name)
+            : source.DefinitionOf(function) is null && source.CalleeOf(function) is not Callable.Constructor
+              && DeclaredPredicate(function) is null;
+
     private bool DefinitionWrites(Symbol name, List definition)
     {
+        if (_writers.TryGetValue(name.Name, out var known)) return known;
+        // One that is being read, or has been and does not write, adds nothing.
         if (!_writersBeingRead.Add(name.Name)) return false;
-        var writes = definition.Rest.Skip(1).Any(Writes);
-        _writersBeingRead.Remove(name.Name);
+        _writersDepth++;
+        var writes = definition.Skip(DefnLayout.BodyAt(definition)).Any(Writes);
+        _writersDepth--;
+        if (writes) _writers[name.Name] = true;
+        // Only once the whole of a cycle has been read is it known that none of it writes.
+        if (_writersDepth == 0)
+        {
+            if (!writes)
+                foreach (var read in _writersBeingRead) _writers[read] = false;
+            _writersBeingRead.Clear();
+        }
+
         return writes;
     }
 
@@ -352,6 +392,7 @@ internal sealed partial class Inference
     private static bool NeverChanges(TypeExpr type)
     {
         var held = TypeSubstitution.WithoutNil(type);
+        if (held is UnionType union) return union.Choices.All(NeverChanges);
         return held is NamedType { Name: "Map" } or DeclaredType { IsRecord: true }
             || Intersection.ShapeIn(held) is not null || held.Declared is { Definition.Kind: TypeDefKind.Sum };
     }

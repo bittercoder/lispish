@@ -71,11 +71,11 @@ internal sealed partial class Inference
             var slot = shaped.Slots[i];
             // A :when among names and values keeps what comes after it from what did not pass.
             if (slot.Part is { Name: ":when", Placement: PartPlacement.Option })
-                Say(Facts(slot.Code, true), shaped.Slots.Skip(i + 1).Select(later => later.Code));
+                Say(slot.Code, true, shaped.Slots.Skip(i + 1).Select(later => later.Code));
 
             if (slot.Type is not { Kind: PartTypeKind.Body } body) continue;
             foreach (var test in shaped.Slots.Where(s => body.When is not null && s.Part.Name == body.When))
-                Say(Tested(test.Code), slot.Code);
+                Say(Tested(test.Code), Writes(test.Code), slot.Code);
             foreach (var (name, type) in shaped.Typing.Introduces)
                 if (!IsAssigned(name))
                     // It is declared nowhere, and the shape's own writing of it may be of another file.

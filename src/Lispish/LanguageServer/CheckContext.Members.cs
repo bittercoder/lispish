@@ -53,7 +53,7 @@ internal sealed partial class Server
             }
             else if (Evaluator.MayBeChain(head) && !file.Named(head.Name).Any()
                      && Evaluator.DotParts(head.Name.TrimStart('?')) is { Count: > 1 } parts
-                     && !_reassigned.Contains(parts[0].Text)
+                     && !IsAssigned(new Symbol(parts[0].Text) { Position = head.Position })
                      && !(head.Position.IsKnown && resolver.Resolve(_index.Offset(head.Position)) is { Declaration: not null }))
             {
                 var owner = new Symbol(string.Join('.', parts.Take(parts.Count - 1).Select(p => p.Text))) { Position = head.Position };

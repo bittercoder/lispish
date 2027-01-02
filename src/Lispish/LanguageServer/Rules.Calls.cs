@@ -11,8 +11,8 @@ internal sealed partial class Server
             foreach (var (call, use) in Context.Server.CallSites(File, Text, Syntax, ByStart, Resolver, Opaque))
             {
                 // An accessor such as (remove [this handler] ...) is no call of the function by its name.
-                if (use.IsLocal || Reassigned.Contains(use.Name) || Context.Headers.Contains(call.Start)
-                    || Lists.At(call.Start) is not { } written)
+                if (use.IsLocal || Context.Headers.Contains(call.Start) || Lists.At(call.Start) is not { } written
+                    || written.First is Symbol called && Context.IsAssigned(called))
                     continue;
                 JudgeCall(use.Name, written, new TextRange(call.Start, call.End));
             }
@@ -35,7 +35,7 @@ internal sealed partial class Server
                 var start = Index.Offset(function.Position);
                 var span = new TextRange(start, start + function.Name.Length);
                 JudgeRequest(call, span);
-                if (ByStart.TryGetValue(start, out var use) && !use.IsLocal && !Reassigned.Contains(use.Name))
+                if (ByStart.TryGetValue(start, out var use) && !use.IsLocal && !Context.IsAssigned(function))
                     JudgeCall(use.Name, call, span);
             }
         }
@@ -119,7 +119,7 @@ internal sealed partial class Server
             if (given is List { Count: >= 3, First: Symbol { Name: "fn" or "lambda" } } lambda)
                 return BindingList.Items(lambda[1]);
             if (given is not Symbol { Position.IsKnown: true } name
-                || !ByStart.TryGetValue(Index.Offset(name.Position), out var use) || use.IsLocal || Reassigned.Contains(use.Name)
+                || !ByStart.TryGetValue(Index.Offset(name.Position), out var use) || use.IsLocal || Context.IsAssigned(name)
                 || File.Named(use.Name).Where(d => d.SymbolKind != 6).Take(2).ToList() is not [{ Broken: false } definition]
                 || Lists.At(definition.Start) is not { Count: > 2, First: Symbol head } form)
                 return null;

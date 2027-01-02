@@ -23,30 +23,30 @@ internal sealed partial class Inference
             : parts.Length;
         for (var i = 1; i < inSequence; i++)
             if (Passed(parts[i]) is var (test, held))
-                Say(Facts(test, held),
+                Say(test, held,
                     parts.Skip(i + 1).Where(p => p is not List { IsEmpty: false, First: Symbol { Name: "catch" or "finally" } }));
 
         switch (head.Name)
         {
             case "check-on-error" when parts.Length == 5:
-                Say(Facts(parts[2], true), parts[4]);
+                Say(parts[2], true, parts[4]);
                 break;
             case "if" when parts.Length > 2:
-                Say(Facts(parts[1], true), parts[2]);
-                if (parts.Length > 3) Say(Facts(parts[1], false), parts[3]);
+                Say(parts[1], true, parts[2]);
+                if (parts.Length > 3) Say(parts[1], false, parts[3]);
                 break;
             case "when" or "unless" when parts.Length > 2:
-                Say(Facts(parts[1], head.Name == "when"), parts.Skip(2));
+                Say(parts[1], head.Name == "when", parts.Skip(2));
                 break;
             case "and" or "or":
                 for (var i = 1; i < parts.Length - 1; i++)
-                    Say(Facts(parts[i], head.Name == "and"), parts.Skip(i + 1));
+                    Say(parts[i], head.Name == "and", parts.Skip(i + 1));
                 break;
             case "cond":
                 for (var i = 1; i + 1 < parts.Length; i += 2)
                 {
-                    Say(Facts(parts[i], true), parts[i + 1]);
-                    Say(Facts(parts[i], false), parts.Skip(i + 2));
+                    Say(parts[i], true, parts[i + 1]);
+                    Say(parts[i], false, parts.Skip(i + 2));
                 }
 
                 break;
@@ -65,7 +65,7 @@ internal sealed partial class Inference
         for (var i = 0; i < forms.Count; i++)
         {
             if (Passed(forms[i]) is not var (test, held)) continue;
-            Say(Facts(test, held), forms.Skip(i + 1));
+            Say(test, held, forms.Skip(i + 1));
         }
     }
 
@@ -104,11 +104,11 @@ internal sealed partial class Inference
                 if (RecordOf(clause.Pattern) is { } record) facts.Add((tested, new(Holds.Is, record)));
             }
 
-            if (clause.Guard is null) Say(facts, clause.Result);
+            if (clause.Guard is null) Say(facts, false, clause.Result);
             else
             {
-                Say(facts, clause.Guard, clause.Result);
-                Say(Facts(clause.Guard, true), clause.Result);
+                Say(facts, false, clause.Guard, clause.Result);
+                Say(clause.Guard, true, clause.Result);
             }
         }
     }

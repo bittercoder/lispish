@@ -30,7 +30,8 @@ internal sealed partial class Server
             if (origin is null) return false;
             var source = origin == file ? lists : new SourceLists(origin.Text);
             return origin.Named(name.Name).Any(d => source.At(d.Start) is { First: Symbol head }
-                && Evaluator.Unprefixed(head.Name) is var word && (DefinitionHeads.IsDefine(word) || DefinitionHeads.IsDefn(word)));
+                // A type's definition makes its predicate, and any other form that names it defines another.
+                && Evaluator.Unprefixed(head.Name) is not ("defrecord" or "defunion"));
         }
 
         private List? DefinitionOf(Symbol name) =>
@@ -390,7 +391,7 @@ internal sealed partial class Server
         {
             if (Imports is not { } imports || symbol.Package is not null || !Evaluator.MayBeChain(symbol)
                 || Evaluator.DotParts(symbol.Name.TrimStart('?')) is not { Count: > 1 } parts
-                || _reassigned.Contains(parts[0].Text)
+                || IsAssigned(new Symbol(parts[0].Text) { Position = symbol.Position })
                 // A name that is itself defined is that, as it is to the run.
                 || file.Named(symbol.Name).Any()
                 || symbol.Position.IsKnown && resolver.Resolve(_index.Offset(symbol.Position)) is { Declaration: not null })
