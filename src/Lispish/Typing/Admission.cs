@@ -3,12 +3,26 @@ namespace Lispish;
 // How an argument reaches a parameter.
 internal enum Way { Exact, Derived, Converted }
 
-// Which arguments a parameter or record field lets in, as :filter, :strict or :rejects says.
+// What :accepts adds: a value of the type is made into one for the parameter by the converter.
+internal sealed record Acceptance(SExprBase Written, SExprBase Converter)
+{
+    public required TypeExpr Type { get; init; }
+
+    // Null where the program is only read.
+    public SExprBase? Function { get; init; }
+}
+
+// Which arguments a parameter or record field lets in, as :filter, :strict, :rejects or :accepts says.
 internal sealed record Admission(bool Exact, bool Derived, bool Converted)
 {
-    internal static readonly string[] Options = ["strict", "filter", "rejects"];
+    internal static readonly string[] Options = ["strict", "filter", "rejects", "accepts"];
 
     private static readonly string[] Ways = [":exact", ":derived", ":converted"];
+
+    public IReadOnlyList<Acceptance> Accepts { get; init; } = [];
+
+    // The acceptance for a value, whose type nothing but the language's own test looks at.
+    public Acceptance? Accepting(SExprBase value) => Accepts.FirstOrDefault(a => Admit.Accepts(value, a.Type));
 
     // The types of :rejects, as they are written.
     public IReadOnlyList<Symbol> Rejects { get; init; } = [];
@@ -41,9 +55,19 @@ internal sealed record Admission(bool Exact, bool Derived, bool Converted)
         var at = TypeSyntax.TypeAt(items);
         Admission? said = null;
         SExprBase? first = null;
+        IReadOnlyList<Acceptance>? accepts = null;
         for (var i = at + 2; i < items.Length; i += 2)
         {
             var option = (KeywordValue)items[i];
+            if (option.Name == "accepts")
+            {
+                if (accepts is not null)
+                    throw Bad(":accepts is written only once", option, "this is a second :accepts",
+                        "Give every conversion in one vector.");
+                accepts = Accepting(i + 1 < items.Length ? items[i + 1] : null, option);
+                continue;
+            }
+
             if (first is not null)
                 throw Bad($":{option.Name} cannot be written with another option", option, "this is a second option",
                     "Write one of :strict, :filter and :rejects, and only once.");
@@ -64,7 +88,32 @@ internal sealed record Admission(bool Exact, bool Derived, bool Converted)
             };
         }
 
-        return said is { Exact: true, Derived: true, Converted: true, Written: null, Rejects.Count: 0 } ? null : said;
+        if (said is { Exact: true, Derived: true, Converted: true, Written: null, Rejects.Count: 0 }) said = null;
+        return accepts is null ? said : (said ?? new Admission(true, true, true)) with { Accepts = accepts };
+    }
+
+    private static IReadOnlyList<Acceptance> Accepting(SExprBase? value, KeywordValue option)
+    {
+        const string Example = "Write :accepts (:type String :converter f), with your own type and function.";
+        var written = value is List one ? [one] : value is null ? null : BindingList.Items(value)?.ToArray();
+        if (written is not { Length: > 0 })
+            throw Bad(":accepts takes a type and a converter", value is null ? option : At(value, option),
+                "this is not a conversion", Example);
+        var found = new System.Collections.Generic.List<Acceptance>();
+        foreach (var each in written)
+        {
+            if (each is not List { Count: 4 } list || list[0] is not KeywordValue { Name: "type" }
+                || list[2] is not KeywordValue { Name: "converter" })
+                throw Bad($":accepts takes (:type T :converter f), got {each.ToSyntax()}", At(each, option),
+                    "this is not a conversion", Example);
+            var type = TypeSyntax.Read(list[1]);
+            if (found.Any(a => a.Type.Equals(type)))
+                throw Bad($":accepts lists {type} twice", At(list[1], option), "this type is listed already",
+                    "Keep one converter for each type.");
+            found.Add(new Acceptance(list[1], list[3]) { Type = type });
+        }
+
+        return found;
     }
 
     private static Admission? Strict(SExprBase value, KeywordValue option) => value switch

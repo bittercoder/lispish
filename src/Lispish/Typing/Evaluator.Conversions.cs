@@ -9,16 +9,68 @@ public sealed partial class Evaluator
     private SExprBase FilterFunction(string parameter, SExprBase written, Environment env)
     {
         var made = Eval(written, env);
-        if (made is not ClosureValue closure || closure.Required > 2 || !closure.IsVariadic && closure.Required + closure.OptionalCount < 2)
+        if (made is not ClosureValue closure || !TakesArguments(closure, 2))
             throw Admission.Bad($"The filter of {parameter} has to be a function of a type and a way, got {Blame.ShownWithin(made, 60)}",
                 written, "this is not a function of two arguments", "Write it as (fn [given way] ...).");
-        var walk = new EffectWalk(this, Declarations()) { SkipsUndefined = true };
-        walk.Asked(closure, closure.Name ?? "the filter");
-        if (walk.Found.Causes.FirstOrDefault() is { } cause)
-            throw Admission.Bad($"The filter of {parameter} has to be pure, but calls {cause.Called}",
-                cause.At.IsKnown ? new Symbol(cause.Called) { Position = cause.At } : written,
-                "a filter cannot do this", "Take the call out. A filter decides from the type and the way alone.");
+        RequirePureAt(closure, written, $"The filter of {parameter}", _ => true, "a filter cannot do this",
+            "Take the call out. A filter decides from the type and the way alone.");
         return made;
+    }
+
+    private SExprBase ConverterFunction(string parameter, SExprBase written, Environment env)
+    {
+        var made = Eval(written, env);
+        if (made is not ClosureValue closure || !TakesArguments(closure, 1))
+            throw Admission.Bad($"The converter of {parameter} has to be a function of one argument, got {Blame.ShownWithin(made, 60)}",
+                written, "this is not a function of one argument", "Write it as (fn [given] ...).");
+        // What a .NET method does is not known, and parsing with one is what a converter is mostly for.
+        RequirePureAt(closure, written, $"The converter of {parameter}", effect => effect != Effect.Unknown,
+            "a converter cannot do this", "Take the call out. A converter only makes a value from the one it is given.");
+        return made;
+    }
+
+    private static bool TakesArguments(ClosureValue closure, int count) =>
+        closure.Required <= count && (closure.IsVariadic || closure.Required + closure.OptionalCount >= count);
+
+    private void RequirePureAt(ClosureValue closure, SExprBase written, string what, Func<Effect, bool> refuses,
+        string label, string hint)
+    {
+        var walk = new EffectWalk(this, Declarations()) { SkipsUndefined = true };
+        walk.Asked(closure, closure.Name ?? what);
+        if (walk.Found.Causes.FirstOrDefault(c => refuses(c.Effect)) is { } cause)
+            throw Admission.Bad($"{what} has to be pure, but calls {cause.Called}",
+                cause.At.IsKnown ? new Symbol(cause.Called) { Position = cause.At } : written, label, hint);
+    }
+
+    private SExprBase Accepted(string parameter, Acceptance acceptance, SExprBase value, SourcePosition at)
+    {
+        SExprBase made = NilValue.Instance;
+        EvalException? failed = null;
+        try
+        {
+            made = Invoke(acceptance.Function!, [value], at);
+        }
+        catch (EvalException e)
+        {
+            failed = e;
+        }
+
+        if (failed is not null) throw ConverterFailed(parameter, failed, at);
+        return made;
+    }
+
+    private static EvalException ConverterFailed(string parameter, EvalException thrown, SourcePosition at)
+    {
+        var message = $"The converter of {parameter} failed: {thrown.Message}";
+        return new EvalException(message, at.IsKnown ? at : thrown.Position, thrown)
+        {
+            Explain = _ => new Diagnostic("Conversion failed")
+            {
+                Primary = new Label(default, "this argument was being converted"),
+                Text = message,
+                Hint = "Give a value that the converter accepts."
+            }
+        };
     }
 
     private static EvalException FilterFailed(string parameter, EvalException thrown, SourcePosition at)

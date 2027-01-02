@@ -564,6 +564,13 @@ public sealed partial class Evaluator
             admission = admission with
             {
                 Rejected = rejected,
+                Accepts =
+                [
+                    .. admission.Accepts.Select(a => a with
+                    {
+                        Type = ReadType(a.Written, env), Function = ConverterFunction(declared.Name, a.Converter, env)
+                    })
+                ],
                 Function = admission.Written is { } written ? FilterFunction(declared.Name, written, env) : null
             };
         }
@@ -709,12 +716,21 @@ public sealed partial class Evaluator
         tried = null;
         _justRefused = null;
         var fits = Fits(value, declared.Type, scope, at);
-        if (converts && declared.Admission is { } admission && Refusal(admission, declared.Name, value, declared.Type, fits, at) is { } refused)
+        var accepted = converts ? declared.Admission?.Accepting(value) : null;
+        // What :accepts lists gets past a filter, as the parameter asked for it by name.
+        if (accepted is not null && (!fits || Refusal(declared.Admission!, declared.Name, value, declared.Type, fits, at) is not null))
+        {
+            value = Accepted(declared.Name, accepted, value, at);
+            _justRefused = null;
+            fits = Fits(value, declared.Type, scope, at);
+            tried = new ImplicitConversion.Made(value);
+        }
+        else if (accepted is null && converts && declared.Admission is { } admission && Refusal(admission, declared.Name, value, declared.Type, fits, at) is { } refused)
         {
             (tried, fits) = (refused, false);
         }
         // Only a value that does not fit is looked at for a conversion, so that one that does costs nothing more.
-        else if (!fits && converts && (tried = ImplicitConversion.Of(value, declared.Type)) is ImplicitConversion.Made made)
+        else if (accepted is null && !fits && converts && (tried = ImplicitConversion.Of(value, declared.Type)) is ImplicitConversion.Made made)
         {
             value = made.Value;
             _justRefused = null;

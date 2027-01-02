@@ -226,7 +226,28 @@ returns a truthy value to let the argument in:
 A filter function has to be [pure](effects.md). `lispish check` doesn't run it, so it reports what the function refuses
 only as the program runs.
 
-Write only one of `:strict`, `:filter` and `:rejects` on a parameter. All three work on a record's field too. `lispish check` reports an argument that they refuse, where it can tell before the
+Write only one of `:strict`, `:filter` and `:rejects` on a parameter.
+
+### Adding a conversion
+
+`:accepts` lets a parameter take a type that has no implicit conversion. Give it the type and a function that converts:
+
+```lisp
+(defn wait [(seconds :type Double
+                     :accepts (:type String :converter (fn [s] (System.Double:Parse s))))]
+  seconds)
+
+(wait "2.5")
+;=> 2.5
+```
+
+Give a vector to list several, as in `:accepts [(:type String :converter f) (:type Boolean :converter g)]`. A type that
+`:accepts` lists gets in even if `:strict` or `:filter` would refuse it. The converter's result has to fit the declared
+type, and isn't converted again.
+
+A converter can't print, change anything or read anything that can change. `lispish check` doesn't run it.
+
+`:strict`, `:filter`, `:rejects` and `:accepts` work on a record's field too. `lispish check` reports an argument that they refuse, where it can tell before the
 program runs. A keyword that names an enum member counts as converted.
 
 A .NET type in a signature works the same way. It accepts a value of that type, or of a type that derives from it or

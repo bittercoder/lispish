@@ -223,6 +223,8 @@ public sealed partial class Evaluator
             return null;
         }
 
+        // A converter is not run, so a value that :accepts lists is taken to arrive well.
+        if (converts && TypeSyntax.IsLiteral(code) && declared.Admission?.Accepting(code) is not null) return null;
         var arrives = converts && Arrival(code, declared.Type) is not null;
         if (arrives && declared.Admission is { Converted: false }) return whole();
         if (converts && declared.Admission?.IsRejected(code) == true && (arrives || found is null)) return whole();
@@ -369,7 +371,7 @@ public sealed partial class Evaluator
         return Judged(function, declared.Name, declared, given, call.Position,
             () =>
             {
-                var tried = !converts ? null
+                var tried = !converts || declared.Admission?.Accepting(given) is not null && TypeSyntax.IsLiteral(given) ? null
                     : declared.Admission is { } admission && TypeSyntax.IsLiteral(given)
                       && Refusal(admission with { Function = null }, declared.Name, given, declared.Type,
                           Admit.Accepts(given, declared.Type), default) is { } refused ? refused
@@ -377,6 +379,8 @@ public sealed partial class Evaluator
                 return Unconverted(function, declared.Name, declared, given, tried, given, call.Position)
                     ?? WrongType(function, declared, AsChecked(given, tried), given.Position, call.Position);
             }, converts) is { } wrong ? wrong
+        : converts && declared.Admission is { Accepts.Count: > 0 } admitted && declaredAs(given) is { } listed
+          && admitted.Accepts.Any(a => Relations.Fits(listed.Type, a.Type)) ? null
         : JudgedItems(function, declared, given, declaredAs, isLanguage, judgements) is { } item ? item
         : declaredAs(given) is { } from && RaisedBy(given, from, declared.Type, judgements,
             converts && declared.Admission is not { Converted: false }) is { } raised

@@ -1,0 +1,9 @@
+error: Conversion failed
+  ┌─ filter-converter-failed.lsp:2:1
+  │
+2 │ (f "a")
+  │ ^^^^^^^ this argument was being converted
+
+The converter of n failed: Division by zero (filter-converter-failed.lsp, line 1, column 69)
+
+Give a value that the converter accepts.

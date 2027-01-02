@@ -48,6 +48,6 @@ public sealed partial class Evaluator
                 $"Write it as :rejects [{string.Join(' ', after.Skip(1).Select(a => a.ToSyntax()))}].");
         if (after.OfType<KeywordValue>().FirstOrDefault(k => !Admission.IsOption(k)) is not { } wrong) return null;
         return Admission.Bad($"{wrong.ToSyntax()} is not an option of a parameter", wrong, "this is not an option",
-            Suggest.DidYouMeanKeyword(wrong.Name, Admission.Options) ?? "The options are :strict, :filter and :rejects.");
+            Suggest.DidYouMeanKeyword(wrong.Name, Admission.Options) ?? "The options are :strict, :filter, :rejects and :accepts.");
     }
 }

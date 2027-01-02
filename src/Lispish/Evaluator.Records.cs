@@ -473,9 +473,12 @@ public sealed partial class Evaluator
             if (type.Types[i] is not { } declared) continue;
             var given = values[i];
             var fits = Fits(given, declared.Type, type.Scope!, default);
+            var accepted = declared.Admission?.Accepting(given);
             var refusal = declared.Admission is { } admission ? Refusal(admission, declared.Name, given, declared.Type, fits, default) : null;
             if (refusal is not null) fits = false;
-            var tried = fits ? null : (ImplicitConversion.Outcome?)refusal ?? ImplicitConversion.Of(given, declared.Type);
+            var tried = fits ? null
+                : accepted is not null ? new ImplicitConversion.Made(Accepted(declared.Name, accepted, given, default))
+                : (ImplicitConversion.Outcome?)refusal ?? ImplicitConversion.Of(given, declared.Type);
             if (tried is ImplicitConversion.Made made)
             {
                 values[i] = made.Value;

@@ -92,6 +92,10 @@ M1-e allows it. What's given to .NET is converted, as .NET does it: an argument 
 - M1-g: **other filters.** `:rejects` names types that a parameter refuses, by the type of the argument itself. `:filter`
   may be a pure function of that type's name and the way, and a falsy answer refuses the argument. One parameter takes
   one of `:strict`, `:filter` and `:rejects`.
+- M1-h: **added conversions.** `:accepts` gives a type and a converter. A value of that type that doesn't fit, or that
+  the filter refuses, is passed to the converter, and the result has to fit without another conversion. A converter with
+  a known effect, or one that reads what can change, is an error where it's written. One that calls what isn't known, such
+  as a .NET method, isn't. Strict mode takes a value of a listed type to arrive well, and runs no converter.
 - Exception to M1-g: strict mode runs no filter function. It reports what `:rejects` names for a written value, and for a
   name declared as `Integer`, `String`, `Double` or `Decimal`.
 - Exception to M1-f: strict mode reports a derived value that isn't let in only where its class is known to derive from

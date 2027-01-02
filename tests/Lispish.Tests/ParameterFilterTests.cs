@@ -75,6 +75,37 @@ public class ParameterFilterTests
     [InlineData("(def (n :type Integer) 3) (g n)")]
     public void Strict_mode_reports_a_rejected_type(string code) => Assert.Contains("does not take", Assert.Single(Errors(Picky + code)));
 
+    private const string Wait = "(defn wait [(seconds :type Double :strict true "
+        + ":accepts (:type String :converter (fn [s] (System.Double:Parse s))))] seconds) "
+        + "(defrecord Named [(size :type Integer :accepts (:type String :converter (fn [s] (count s))))]) ";
+
+    [Theory]
+    [InlineData("(wait \"2.5\")", "2.5")]
+    [InlineData("(wait 2.5)", "2.5")]
+    [InlineData("(:size (Named \"abc\"))", "3")]
+    public void What_accepts_lists_is_converted_past_strict(string source, string expected) =>
+        Assert.Equal(expected, Eval(Wait + source));
+
+    [Theory]
+    [InlineData("(wait 2)", "does not convert")]
+    [InlineData("(defn f [(n :type Integer :accepts (:type String :converter (fn [s] s)))] n) (f \"a\")", "must be Integer")]
+    [InlineData("(defn f [(n :type Integer :accepts (:type String :converter (fn [s] (/ 1 0))))] n) (f \"a\")",
+        "The converter of n failed")]
+    [InlineData("(defn f [(n :type Integer :accepts (:type String :converter (fn [s] (println s))))] n)", "has to be pure")]
+    [InlineData("(defn f [(n :type Integer :accepts String)] n)", "takes a type and a converter")]
+    public void A_conversion_that_cannot_be_made_says_why(string source, string said) =>
+        Assert.Contains(said, Assert.ThrowsAny<EvalException>(() => Eval(Wait + source)).Message);
+
+    [Theory]
+    [InlineData("(println (wait \"1\") (Named \"ab\"))")]
+    [InlineData("(def (s :type String) \"1\") (println (wait s))")]
+    public void Strict_mode_accepts_what_accepts_lists(string code) => Assert.Empty(Errors(Wait + code));
+
+    [Theory]
+    [InlineData("(wait 1)")]
+    [InlineData("(wait :a)")]
+    public void Strict_mode_still_reports_what_is_not_listed(string code) => Assert.Single(Errors(Wait + code));
+
     [Theory]
     [InlineData("(def (d :type Double) 2.0) (println (area d))")]
     [InlineData("(println (area 1.5) (Box 2.0))")]
