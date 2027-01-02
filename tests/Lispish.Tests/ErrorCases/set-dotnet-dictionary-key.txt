@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ set-dotnet-dictionary-key.lsp:2:19
+  │
+2 │ (set! (.Item ages :ada) 36)
+  │                   ^^^^ this is a Keyword
+
+.Item expects this argument to be:
+
+    a key of type String
+
+But it was given:
+
+    :ada

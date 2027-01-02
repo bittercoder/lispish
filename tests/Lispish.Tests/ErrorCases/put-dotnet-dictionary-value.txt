@@ -6,7 +6,7 @@ error: Bad argument
 
 The put! function expects this argument to be:
 
-    a value of type Integer
+    a value of type Int32
 
 But this argument has this value:
 

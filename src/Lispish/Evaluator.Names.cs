@@ -1,3 +1,4 @@
+using Lispish.LanguageServer;
 namespace Lispish;
 
 public sealed partial class Evaluator
@@ -55,6 +56,9 @@ public sealed partial class Evaluator
             EffectLine(effect), DocOf(name), own ? MetaLine(name, env) : null,
             own ? PlaceLine((value as ClosureValue)?.DefinedAt ?? (value as GenericFunction)?.DefinedAt ?? default) : null);
     }
+
+    // Whose definitions code that is typed at the session may use.
+    internal Environment SessionScope => _replScope ?? _global;
 
     /// <summary>What is said of the types of what a name at the top level calls, or null.</summary>
     internal string? TypeNoteOf(string name, bool sayUnknown = true)
@@ -201,7 +205,9 @@ public sealed partial class Evaluator
                 : [];
         var definedAt = value is ClosureValue closure ? closure.DefinedAt
             : value is GenericFunction generic ? generic.DefinedAt : default;
-        return [.. ways.Select(s => s with { Doc = doc, DefinedAt = definedAt })];
+        return [.. ways.Select(s => (value is ClosureValue untyped
+            ? s.WorkedBy(() => new Checker(() => this, session: untyped.Environment).ResultShown(name, untyped))
+            : s) with { Doc = doc, DefinedAt = definedAt })];
     }
 
     // Whether a value is what the language itself has by a name.

@@ -5,12 +5,14 @@ public sealed partial class Completer
     /// <summary>The signature of a function that another file defines, where a host can see other files.</summary>
     internal Func<string, int, CallSignature?>? Elsewhere { get; init; }
 
+    internal Func<string, string, string?>? Worked { get; init; }
+
     /// <summary>The constraints that other files bring, where a host can see them.</summary>
     internal Func<IEnumerable<(string Name, Constraint Constraint)>>? RequiredConstraints { get; init; }
 
     private SignatureHelper Signatures => new(evaluator)
     {
-        Imported = Imported, Forms = Forms, Elsewhere = Elsewhere, RequiredConstraints = RequiredConstraints
+        Imported = Imported, Forms = Forms, Elsewhere = Elsewhere, Worked = Worked, RequiredConstraints = RequiredConstraints
     };
 
     // Every constraint that a type in the text can name, built in or not.

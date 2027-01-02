@@ -475,6 +475,7 @@ internal sealed partial class Inference
 
         return held is null || held.Equals(TypeExpr.Any)
             ? null
-            : new(held, $"{key.ToSyntax()} holds {Unify.Show(held)}", whole.At);
+            : new(held, $"{key.ToSyntax()} holds {Unify.Show(held)}", whole.At)
+                { OwnChoices = whole.OwnChoices || CaseOf(type) is not null };
     }
 }

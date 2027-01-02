@@ -74,7 +74,7 @@ public class DocstringTests : IDisposable
 
     [Fact]
     public void Doc_PrintsTheSignatureAndTheDoc() =>
-        Assert.Equal("\"(inc x)\\nEffect: pure.\\nAdds one.\"", Last("(defn inc\n  \"Adds one.\"\n  [x] (+ x 1)) (doc-string 'inc)"));
+        Assert.Equal("\"(inc x)\\nReturns Number.\\nEffect: pure.\\nAdds one.\"", Last("(defn inc\n  \"Adds one.\"\n  [x] (+ x 1)) (doc-string 'inc)"));
 
     [Fact]
     public void Doc_PrintsWhatDocStringGives()
@@ -84,7 +84,7 @@ public class DocstringTests : IDisposable
         Console.SetOut(written);
         try { Last("(defn inc\n  \"Adds one.\"\n  [x] (+ x 1)) (doc inc)"); }
         finally { Console.SetOut(before); }
-        Assert.Equal("(inc x)\nEffect: pure.\nAdds one.", written.ToString().TrimEnd().Replace("\r", ""));
+        Assert.Equal("(inc x)\nReturns Number.\nEffect: pure.\nAdds one.", written.ToString().TrimEnd().Replace("\r", ""));
     }
 
     [Fact]

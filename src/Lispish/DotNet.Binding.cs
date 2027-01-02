@@ -24,7 +24,7 @@ internal static partial class DotNet
     }
 
     // An out parameter takes no argument. (A ref one does, and so does an in one.)
-    private static bool IsOutOnly(ParameterInfo parameter) =>
+    internal static bool IsOutOnly(ParameterInfo parameter) =>
         parameter.ParameterType.IsByRef && parameter.IsOut && !parameter.IsIn;
 
     private static Type ValueType(ParameterInfo parameter) => parameter.ParameterType is { IsByRef: true } byRef
@@ -393,11 +393,18 @@ internal static partial class DotNet
         if (extensions.Length > 0)
         {
             var (candidates, all) = ApplicableExtensions(extensions, args.ToArray(), typeArguments);
+            if (candidates.Count == 0 && methods.Length == 0 && value is null && type is not null
+                && NotHeld(dotted, Closed(extensions, type), rest, skipped: 1) is { } unfit)
+                throw unfit;
             if (candidates.Count > 0 || methods.Length == 0 && value is null)
                 return Call(Choose(candidates, all, dotted, extensions), null, dotted, args);
         }
 
-        if (methods.Length > 0) Choose([], rest, dotted, methods); // which says why none of them will do
+        if (methods.Length > 0)
+        {
+            if (NotHeld(dotted, methods, rest, skipped: 1) is { } refused) throw refused;
+            Choose([], rest, dotted, methods); // which says why none of them will do
+        }
         // GetType works on collections too, which otherwise expose no .NET members.
         if (receiver is null && name == "GetType" && rest.Length == 0 && args[0] is not NilValue)
             return ToLispish(args[0].GetType());
@@ -502,7 +509,7 @@ internal static partial class DotNet
     /// <summary>
     /// Sets a property or field of the first argument of <c>.Member</c>, or its indexer at the other arguments.
     /// </summary>
-    public static void WriteMember(string dotted, IReadOnlyList<SExprBase> args, SExprBase value)
+    public static void WriteMember(string dotted, IReadOnlyList<SExprBase> args, SExprBase value, List? form = null)
     {
         var receiver = Receiver(dotted, args);
         var type = MemberType(args[0], receiver);
@@ -525,7 +532,15 @@ internal static partial class DotNet
         {
             var setters = indexers.Select(p => p.GetSetMethod()).OfType<MethodInfo>().ToArray<MethodBase>();
             if (setters.Length == 0) throw new EvalException($"{dotted} cannot be set", default);
-            Invoke(setters, receiver, [.. indices, value], dotted);
+            SExprBase[] given = [.. indices, value];
+            if (!TryResolve(setters, given, null, dotted, out var chosen))
+            {
+                if (NotHeld(dotted, setters, given) is { } refused)
+                    throw form is null ? refused : PlacedInSet(refused, form);
+                chosen = Choose([], given, dotted, setters);
+            }
+
+            Call(chosen, receiver, dotted, given);
             return;
         }
 
@@ -533,6 +548,14 @@ internal static partial class DotNet
             .FirstOrDefault(m => m is FieldInfo or PropertyInfo)
             ?? throw UnknownMember(type, name, false, default, $"{Blamed.TypeName(type)} has no public instance member named {name}");
         Write(member, receiver, indices, value, dotted);
+    }
+
+    // The indices are written in the place of the set!, after the member and its object, and the value after the place.
+    private static EvalException PlacedInSet(EvalException refused, List form)
+    {
+        var place = (List)form[1];
+        var at = refused.Blame!.Argument + 2;
+        return Evaluator.PlaceOn(refused, at < place.Count ? place[at] : form[2], form.Position);
     }
 
     // The property or field of a name, and the type that set! gives it, which is null where it cannot be written; null if

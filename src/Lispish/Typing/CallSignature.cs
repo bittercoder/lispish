@@ -227,6 +227,12 @@ public sealed record CallSignature
     /// <summary>Why the result is not known, or null if it is.</summary>
     public string? UnknownBecause => Knowledge == Knowledge.Unknown ? $"{Name} does not say what it returns" : null;
 
+    // What the checker works out that a function gives, where it declares nothing. Only asked where it is shown.
+    internal Lazy<string?>? Worked { get; init; }
+
+    internal CallSignature WorkedBy(Func<string?> worked) =>
+        CanDeclareResult ? this with { Worked = new(worked) } : this;
+
     // Whether it is a function of the program's, which could say what it returns and does not.
     internal bool CanDeclareResult { get; init; }
 
@@ -254,6 +260,8 @@ public sealed record CallSignature
             var checkedLater = Knowledge == Knowledge.CheckedAtRunTime ? ", checked when it runs" : "";
             said.Add($"{gives} {result}{how}{checkedLater}.");
         }
+        else if (Result is null && Worked?.Value is { } worked)
+            said.Add($"Returns {worked}.");
         else if (Result is null && IsFunction && sayUnknown)
             said.Add($"Returns: unknown until it runs, as {Name} does not say what it returns."
                 + (CanDeclareResult ? " Write :returns and a type after its parameters." : ""));
@@ -280,7 +288,8 @@ public sealed record CallSignature
     internal CallSignature With(IEnumerable<Parameter> written) => new(Name, written)
     {
         TypeVariables = TypeVariables, Result = Result, Effect = Effect, Knowledge = Knowledge, Doc = Doc,
-        DefinedAt = DefinedAt, Rules = Rules, CanDeclareResult = CanDeclareResult, IsFunction = IsFunction, IsAwaited = IsAwaited
+        DefinedAt = DefinedAt, Rules = Rules, CanDeclareResult = CanDeclareResult, IsFunction = IsFunction, IsAwaited = IsAwaited,
+        Worked = Worked
     };
 
     /// <summary>What it does, or null if that was not written.</summary>

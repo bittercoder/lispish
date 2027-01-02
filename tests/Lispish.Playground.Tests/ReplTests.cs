@@ -162,6 +162,22 @@ public class ReplTests
     }
 
     [Fact]
+    public async Task Help_AndSignature_ShowWhatIsWorkedOut()
+    {
+        const string cost = "(defn order-cost [(cups :type Integer)] (* cups 3))";
+        const string typed = cost + "\n(order-cost ";
+        Assert.Equal("Returns Integer.", _session.Signature(typed, typed.Length)!.Result);
+        Assert.Equal("Returns Integer.", _session.Help("order-cost", typed, typed.Length - 3)!.Types);
+
+        await Run(cost);
+        Assert.Equal("Returns Integer.", _session.Signature("(order-cost ", 12)!.Result);
+        Assert.Equal("Returns Integer.", _session.Help("order-cost", "", 0)!.Types);
+
+        const string total = "(defn total [(n :type Integer)] (order-cost n))\n(total ";
+        Assert.Equal("Returns Integer.", _session.Signature(total, total.Length)!.Result);
+    }
+
+    [Fact]
     public async Task Signature_ShowsTheCallAtTheCursor_IncludingWhatTheSessionDefined()
     {
         await Run("(defn frobnicate [x y] x)");

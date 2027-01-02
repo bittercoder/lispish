@@ -101,6 +101,23 @@ line; `PartGuideTests` shows how.
 Follow the `writing-errors` skill. List the ways the form can be written wrongly, run each, and record an error case for
 each error.
 
+### A name that has to be quoted
+
+A function gets its arguments evaluated. Where a parameter takes a name (a type, a field, a column, an export) as a
+symbol or string, someone will write it bare, as in `(type-name? System.Guid)`. It is looked up as a variable and fails
+with `Unbound symbol` before your code runs, so no check inside the function can catch it.
+
+- Write the quote in the doc's example, as in `(type-name? 'System.Guid)`. "A symbol or string" alone doesn't say it.
+- Run the form with the name bare. The error must say to quote it, with the call written out, and offer the fix where
+  one edit does it. The hint goes where unbound symbols are explained, in `Evaluator.Hints.cs` (see `TypeNameHint`).
+- Record that as an error case.
+- Try the bare name when it is also something that exists, such as a variable or a function. Then nothing is unbound,
+  and the form is given the value. Check for that in the form, and say what was expected.
+- A macro or special form gets the name as written. Decide there whether `'name` is accepted too, or is an error that
+  says to drop the quote.
+
+If the name is never meant to be worked out at run time, consider a macro or special form that takes it bare.
+
 ## Playground example
 
 Every new form appears in a Playground example. The examples are the files in `examples/playground/`, shown on the
@@ -155,5 +172,6 @@ pnpm repl:web                                    # open the page and try yours, 
 - [ ] Each structured part has a `PartGuide`, seen in the editor, and no line in `vague-parts/`.
 - [ ] In the reference, and in the guide page for its topic.
 - [ ] Each way to get it wrong has a friendly, recorded error.
+- [ ] A name it takes quoted or as a string has been tried bare, and the error says to quote it.
 - [ ] In a Playground example of 14 lines or fewer, which you have run.
 - [ ] A note in `changes/`, as the `releasing` skill says.
