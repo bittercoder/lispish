@@ -83,6 +83,23 @@ public class ProblemCardTests
     }
 
     [Fact]
+    public void A_lazy_sequence_where_a_list_is_wanted_says_so()
+    {
+        var found = Assert.Single(_checker.Check("(defn f [(xs :type List)] xs)\n(f (map inc [1 2]))"));
+
+        Assert.Contains("lazy", found.Headline);
+    }
+
+    [Fact]
+    public void A_name_that_is_an_article_is_left_in_the_advice()
+    {
+        var found = _checker.Check(
+            "(language :types :strict)\n(defn f [(n :type Integer)] n)\n(defn g [(a :type (or Integer nil))] (f a))");
+
+        Assert.Contains(found, p => p.Hint?.StartsWith("Give a value for nil", StringComparison.Ordinal) == true);
+    }
+
+    [Fact]
     public void Advice_past_a_bound_says_what_would_fit()
     {
         var found = Assert.Single(_checker.Check("(defn f [(n :type (Integer :min 1))] n)\n(f 0)"));

@@ -491,7 +491,6 @@ public sealed partial class Evaluator
         {
             Explain = _ => new Diagnostic("Wrong type")
             {
-                Headline = Headlines.MustBe(declared.Name, declared.Type, Description(declared.Type)),
                 Primary = new Label(default, $"this is a lazy sequence, not {Inference.Article(expected)}"),
                 Secondary = from is null ? [] : [new Label(known.At, from)],
                 Text = message,
@@ -581,7 +580,8 @@ public sealed partial class Evaluator
         {
             Explain = _ => new Diagnostic("Wrong type")
             {
-                Headline = Headlines.MustBe(declared.Name, declared.Type, Description(declared.Type)),
+                Headline = Differs(from.Type, declared.Type).Length > 0
+                    ? null : Headlines.MustBe(declared.Name, declared.Type, Description(declared.Type)),
                 Primary = new Label(default, $"this is {Inference.Article(from.Written)}"),
                 Secondary = from.At.IsKnown ? [new Label(from.At, from.Why!)] : [],
                 Text = message,
@@ -604,7 +604,8 @@ public sealed partial class Evaluator
         {
             Explain = _ => new Diagnostic("Wrong type")
             {
-                Headline = Headlines.MustBe(declared.Name, declared.Type, Description(declared.Type)),
+                Headline = Differs(from.Type, declared.Type).Length > 0
+                    ? null : Headlines.MustBe(declared.Name, declared.Type, Description(declared.Type)),
                 Primary = new Label(default, from.Type.Spelling.Because is { } why
                     ? $"{why}, so this gives {from.Type}, not {expected}"
                     : from.Matched ? $"matches? has found this to be {from.Written}" : $"this is declared {from.Written}"),

@@ -686,6 +686,29 @@ describe('the Playground', { timeout: 300_000 }, () => {
         assert.deepEqual(errors, []);
     });
 
+    test('a place link scrolls to a declaration that is out of view', async () => {
+        const card = page.locator('.lispish-hover-card');
+        const program = page.getByLabel('Lispish program');
+        await setProgram(`(defn f [(n :type Integer)] n)\n${'\n'.repeat(80)}(f "a")`);
+        await page.locator('.lispish-problem-mark').filter({ hasText: '"a"' }).waitFor();
+        await program.press('ControlOrMeta+End');
+        await program.press('ArrowLeft');
+        await program.press('ArrowLeft');
+        const link = card.getByRole('button', { name: /is declared here, line 1/ });
+        // The page may still be scrolling to the cursor, which closes the card, so it is asked for until it stays.
+        for (let tries = 0; tries < 20 && !await link.isVisible(); tries++) {
+            await program.press('F1');
+            await page.waitForTimeout(500);
+        }
+        await link.click();
+        assert.ok(await program.evaluate(e => {
+            const top = e.getBoundingClientRect().top;
+            const box = e.closest('.lispish-editor').getBoundingClientRect();
+            return top >= Math.max(0, box.top - 20) && top < Math.min(innerHeight, box.bottom);
+        }));
+        assert.deepEqual(errors, []);
+    });
+
     test('the hover card is opened, used and left from the keyboard', async () => {
         const card = page.locator('.lispish-hover-card');
         const program = page.getByLabel('Lispish program');

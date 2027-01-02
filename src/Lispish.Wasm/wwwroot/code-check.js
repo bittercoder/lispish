@@ -144,6 +144,18 @@ export function createCodeCheck(runtime, editor) {
             .flatMap(([intro, value]) => [create('p', {}, ...marked(intro)), create('pre', {}, code(value))]);
     }
 
+    // Setting a selection does not scroll to it, in the editor or on the page.
+    function reveal(offset) {
+        const scroller = editor.element;
+        const box = scroller.getBoundingClientRect();
+        let at = editor.placeOf(offset);
+        if (at.top < box.top || at.bottom > box.bottom) {
+            scroller.scrollTop += at.top - box.top - box.height / 3;
+            at = editor.placeOf(offset);
+        }
+        if (at.top < 0 || at.bottom > innerHeight) scrollBy(0, at.top - innerHeight / 3);
+    }
+
     // A button that selects, in the program, the place that is said.
     function placeLink({ start, length, message }) {
         const line = text.slice(0, start).split('\n').length;
@@ -153,6 +165,7 @@ export function createCodeCheck(runtime, editor) {
             close();
             input.focus();
             input.setSelectionRange(start, start + length);
+            reveal(start);
         });
         return link;
     }

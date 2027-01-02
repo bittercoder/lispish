@@ -121,11 +121,17 @@ public sealed class PlaygroundChecker
         };
     }
 
-    // The names that the headline shows as code are shown so in the advice too.
-    private static string AsCode(string hint, string headline) =>
-        headline.Split('`').Where((_, i) => i % 2 == 1).Distinct().Aggregate(hint, (said, name) =>
-            Regex.Replace(said, $@"(?<=\b(?:Give|Declare|declare|Make|let|start|for|type of) ){Regex.Escape(name)}(?![\w?!*/-])",
-                _ => $"`{name}`"));
+    // The names that the headline shows as code are shown so in the advice too. A name that is also an article, and
+    // code that the advice quotes on an indented line, are left as they are.
+    private static string AsCode(string hint, string headline)
+    {
+        var names = headline.Split('`').Where((name, i) => i % 2 == 1 && name is not ("a" or "an")).Distinct().ToList();
+        return string.Join('\n', hint.Split('\n').Select(line => line.StartsWith("    ", StringComparison.Ordinal)
+            ? line
+            : names.Aggregate(line, (said, name) => Regex.Replace(said,
+                $@"(?<=\b(?:Give|Declare|declare|Make|let|start|for|type of) ){Regex.Escape(name)}(?![\w?!*/-])",
+                _ => $"`{name}`"))));
+    }
 
     private static string TitleOf(string? code) => code switch
     {

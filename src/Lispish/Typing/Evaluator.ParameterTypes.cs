@@ -723,9 +723,9 @@ public sealed partial class Evaluator
             {
                 Fixes = ConvertingNumber(declared.Type, given, written)?.Fixes ?? [],
                 Primary = new Label(default, written.IsKnown ? $"this is {kind}" : $"{name} is given {shown}, {kind}"),
-                Headline = bound is null
-                    ? Headlines.MustBe(declared.Name, declared.Type, Description(declared.Type), given)
-                    : $"{Headlines.Named(declared.Name)} {bound}",
+                Headline = bound is not null ? $"{Headlines.Named(declared.Name)} {bound}"
+                    : ToldApart(kind, given, declared.Type) ? null
+                    : Headlines.MustBe(declared.Name, declared.Type, Description(declared.Type), given),
                 CardHint = Fitting(declared, given),
                 Text = declared.Type.Spelling.Because is { } reason ? $"{reason}." : null,
                 Secondary = declared.At.IsKnown ? [new Label(declared.At, $"{declared.Name} is declared here")] : [],
@@ -746,7 +746,8 @@ public sealed partial class Evaluator
         {
             Explain = _ => new Diagnostic("Wrong result")
             {
-                Headline = Headlines.MustReturn(name, returns.Type, Description(returns.Type), given),
+                Headline = ToldApart(said.Kind, given, returns.Type)
+                    ? null : Headlines.MustReturn(name, returns.Type, Description(returns.Type), given),
                 Primary = new Label(default, $"this is {said.Kind}"),
                 Text = returns.Type.Spelling.Because is { } reason ? $"{reason}, so the result is {returns.Type}." : null,
                 Secondary = returns.At.IsKnown ? [new Label(returns.At, "the result is declared here")] : [],
@@ -816,6 +817,10 @@ public sealed partial class Evaluator
         var seq = list.Arguments is [var item] ? $"(Seq {item})" : "Seq";
         return Admit.Accepts(NilValue.Instance, declared) ? $"(or {seq} nil)" : seq;
     }
+
+    // Whether Said has more to say of what was given than its type, which a short headline would leave out.
+    private static bool ToldApart(string kind, SExprBase given, TypeExpr type) =>
+        kind != Blame.Describe(given) || given is LazySeq && AsksForList(type);
 
     private static bool AsksForList(TypeExpr type) =>
         TypeSubstitution.WithoutNil(type) is NamedType { Name: "List" };
@@ -990,7 +995,8 @@ public sealed partial class Evaluator
         {
             Explain = _ => new Diagnostic("Wrong result")
             {
-                Headline = Headlines.MustReturn(name, returns.Type, Description(returns.Type), given),
+                Headline = ToldApart(kind, given, returns.Type)
+                    ? null : Headlines.MustReturn(name, returns.Type, Description(returns.Type), given),
                 Primary = new Label(default, $"this call of {name} gives {kind}"),
                 Text = returns.Type.Spelling.Because is { } reason ? $"{reason}, so the result is {returns.Type}." : null,
                 Secondary = returns.At.IsKnown
@@ -1058,7 +1064,8 @@ public sealed partial class Evaluator
         {
             Explain = _ => new Diagnostic(TitleFor(declared.Type, value))
             {
-                Headline = Headlines.MustBe(name.Name, declared.Type, Description(declared.Type), value),
+                Headline = ToldApart(kind, value, declared.Type)
+                    ? null : Headlines.MustBe(name.Name, declared.Type, Description(declared.Type), value),
                 Primary = new Label(default, $"this is {kind}"),
                 Secondary = declared.At.IsKnown ? [new Label(declared.At, $"{name.Name} is declared here")] : [],
                 Hint = Advice(declared, value)

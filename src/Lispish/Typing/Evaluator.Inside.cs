@@ -18,7 +18,8 @@ public sealed partial class Evaluator
             {
                 Explain = _ => new Diagnostic(TitleFor(wrong.Type, wrong.Value))
                 {
-                    Headline = Headlines.MustBe(where, wrong.Type, Description(wrong.Type), wrong.Value),
+                    Headline = ToldApart(kind, wrong.Value, wrong.Type)
+                        ? null : Headlines.MustBe(where, wrong.Type, Description(wrong.Type), wrong.Value),
                     Primary = new Label(default, pointsAtIt ? $"this is {kind}" : $"{where} is {kind}"),
                     Secondary = declared.At.IsKnown ? [new Label(declared.At, $"{declared.Name} is declared here")] : [],
                     ExpectedIntro = $"{name} expects {where} to be:",
