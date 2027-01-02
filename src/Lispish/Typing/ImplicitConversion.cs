@@ -18,6 +18,17 @@ internal static class ImplicitConversion
 
     internal sealed record Failed(Type To, Exception Thrown) : Outcome;
 
+    // The filter of the parameter does not let in an argument that arrives this way.
+    internal sealed record Refused(Way Way) : Outcome
+    {
+        // By what it is the type of, and not by the way alone.
+        public bool ByType { get; init; }
+    }
+
+    internal static bool Exists(SExprBase value, TypeExpr wanted) =>
+        value is not NilValue && DotNet.Natural(value) is { } held
+        && Targets(wanted).Any(t => Converts(held.GetType(), t.Type));
+
     // Null where there is no conversion.
     internal static Outcome? Of(SExprBase value, TypeExpr wanted)
     {
@@ -93,7 +104,8 @@ internal static class ImplicitConversion
             return choices.SequenceEqual(union.Choices) ? given : TypeSubstitution.Union([.. choices]);
         }
 
-        if (given is BoundedType bounded) given = bounded.Type;
+        // Conversion changes a value and so what is said of it, but not which class an object is of.
+        if (given is BoundedType bounded && ClassConstraints.ModeOf(given) is null) given = bounded.Type;
         if (given is not NamedType { Arguments.Count: 0 } named || given.Equals(TypeExpr.Nil)
             || Relations.Fits(given, wanted) || Source(named.Name) is not { } source)
             return given;

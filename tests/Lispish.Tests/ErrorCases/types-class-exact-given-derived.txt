@@ -1,0 +1,17 @@
+error: Value not allowed
+  ┌─ types-class-exact-given-derived.lsp:4:7
+  │
+3 │ (defn copy [(a :type (Animal :exact))] a)
+  │                      --------------- a is declared here
+4 │ (copy (new Dog))
+  │       ^^^^^^^^^ this is a Dog
+
+copy expects a to be:
+
+    (Animal :exact)
+
+But it was given:
+
+    #<Dog>
+
+Give a a value that fits, or change its declared type.

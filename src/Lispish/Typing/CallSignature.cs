@@ -71,6 +71,27 @@ public sealed record Parameter
     // What was read to make it, where Written leaves some of that out.
     private string? Source { get; init; }
 
+    // Which arguments a parameter of a program's or a library's function lets in; null for a built-in's.
+    private Admission? _admission;
+
+    internal Admission? Admission => _admission ??= ReadAdmission();
+
+    private Admission? ReadAdmission()
+    {
+        if (Source is null) return null;
+        try
+        {
+            return Parser.ParseAll(Source.StartsWith("& ", StringComparison.Ordinal) ? Source[2..] : Source) is [List annotated]
+                ? Lispish.Admission.Of(annotated) ?? new Admission(true, true, true)
+                : null;
+        }
+        catch (Exception e) when (e is ParseException or EvalException)
+        {
+            // A filter that is half-written or wrong, which the definition reports.
+            return null;
+        }
+    }
+
     // How many arguments it can take, where it is not the rest: "[n [:drop | :slide]]" and "[:width columns]" take two.
     internal int Arguments => Written.StartsWith('[') ? Written.Split(' ').Length - 2 * Written.Split(" | ").Length + 2 : 1;
 

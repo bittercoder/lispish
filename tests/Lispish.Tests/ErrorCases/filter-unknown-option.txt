@@ -1,0 +1,7 @@
+error: Bad filter
+  ┌─ filter-unknown-option.lsp:1:29
+  │
+1 │ (defn area [(w :type Double :stict true)] w)
+  │                             ^^^^^^ this is not an option
+
+Did you mean :strict?

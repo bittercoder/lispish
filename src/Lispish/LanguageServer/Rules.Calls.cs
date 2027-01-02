@@ -19,7 +19,9 @@ internal sealed partial class Server
 
             foreach (var (form, headIsLocal, isStep, span) in Judged)
             {
-                if (headIsLocal || isStep || Skipped.Holds(span)) continue;
+                if (isStep || Skipped.Holds(span)) continue;
+                if (form.First is Symbol called) JudgeHeld(called, form, span);
+                if (headIsLocal) continue;
                 if (form is { Count: > 2, First: Symbol thread } && IsThread(thread.Name)
                     && TypeSource.IsLanguage(thread))
                     JudgeSteps(form);
@@ -36,9 +38,40 @@ internal sealed partial class Server
                 var start = Index.Offset(function.Position);
                 var span = new TextRange(start, start + function.Name.Length);
                 JudgeRequest(call, span);
+                JudgeHeld(function, call, span);
                 if (ByStart.TryGetValue(start, out var use) && !use.IsLocal && !Context.IsAssigned(function))
                     JudgeCall(use.Name, call, span);
             }
+        }
+
+        // A call of a name declared as a fn type, which the run checks against that type without converting anything.
+        private void JudgeHeld(Symbol head, List call, TextRange span)
+        {
+            if (!head.Position.IsKnown || Thrown.Holds(span) || TypeSource.CalleeOf(head) is not null
+                || Context.Inference.HeldAs(head) is not { } type)
+                return;
+            var arguments = call.Rest.ToArray();
+            var at = Context.DeclaredAs(head)?.At ?? default;
+            var least = type.Parameters.Count;
+            var most = type.Rest is null && type.Keys is null ? least : int.MaxValue;
+            if (arguments.Length < least || arguments.Length > most)
+            {
+                var wanted = Evaluator.CountOfArguments(Evaluator.ArgumentRange(least, most));
+                var message = $"{head.Name} takes {wanted}, but is called with {arguments.Length}";
+                Emit(new Diagnostic("Wrong number of arguments")
+                {
+                    Primary = new Label(head.Position, $"{Evaluator.Arguments(arguments.Length)} given"),
+                    Secondary = at.IsKnown ? [new Label(at, $"{head.Name} is declared here")] : [],
+                    Text = message,
+                    Hint = $"Call {head.Name} with {wanted}, or change its declared type."
+                }, head.Position, message, "arity");
+                return;
+            }
+
+            foreach (var (place, wanted, argument) in Evaluator.HeldArguments(type, arguments))
+                if (KeptType.Asks(wanted))
+                    Judge(head.Name, new DeclaredParameter(place, wanted, wanted.ToString(), at),
+                        argument, call);
         }
 
         // A request or a message that no clause takes crashes the server.
@@ -66,6 +99,15 @@ internal sealed partial class Server
             }, at, $"{kind}: {problem}", "wrong-type");
         }
 
+        // (new Animal) is exactly an Animal, so it is wrong where a class that derives from Animal is wanted.
+        private void JudgeClasses(string name, ClosureValue closure, List written)
+        {
+            if (closure.Types is not { } types) return;
+            foreach (var (place, argument) in Evaluator.Placed(closure, written))
+                if (types.Each[place] is { } declared && Context.NeverMade(declared, argument))
+                    Report(Evaluator.WrongClass(name, declared, (List)argument));
+        }
+
         private void JudgeCall(string name, List written, TextRange span)
         {
             if (Thrown.Holds(span)) return;
@@ -75,7 +117,7 @@ internal sealed partial class Server
             {
                 foreach (var (field, argument) in record.Fields.Zip(written.Rest))
                 {
-                    var declared = new DeclaredParameter(field.Name, field.Type, field.Type.ToString(), Here(record.Name, field.At));
+                    var declared = new DeclaredParameter(field.Name, field.Type, field.Type.ToString(), Here(record.Name, field.At)) { Admission = field.Admission };
                     Judge(name, declared, argument, written, converts: true);
                 }
             }
@@ -88,6 +130,7 @@ internal sealed partial class Server
                 if (!macro)
                 {
                     JudgeArities(closure, written);
+                    JudgeClasses(name, closure, written);
                     if (closure.Types is { } types)
                         foreach (var (place, argument) in Evaluator.Placed(closure, written))
                             if (types.Each[place] is { } declared)
@@ -354,7 +397,7 @@ internal sealed partial class Server
                 {
                     var field = record.Fields[at];
                     if (i + 1 >= call.Count) continue;
-                    var declared = new DeclaredParameter(field.Name, field.Type, field.Type.ToString(), Here(record.Name, field.At));
+                    var declared = new DeclaredParameter(field.Name, field.Type, field.Type.ToString(), Here(record.Name, field.At)) { Admission = field.Admission };
                     Judge(record.Name, declared, call[i + 1], call, converts: true);
                     continue;
                 }

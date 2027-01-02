@@ -1,0 +1,11 @@
+error: Conversion refused
+  ┌─ filter-conversion-refused.lsp:2:7
+  │
+1 │ (defn area [(w :type Double :strict true)] w)
+  │                      ------ w is declared here
+2 │ (area 1)
+  │       ^ 1 is an Integer, which w does not convert
+
+area: w must be Double, but 1 is an Integer, which w does not convert
+
+Convert it yourself, as in (double 1).

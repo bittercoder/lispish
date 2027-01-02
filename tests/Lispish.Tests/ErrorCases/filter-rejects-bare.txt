@@ -1,0 +1,7 @@
+error: Bad filter
+  ┌─ filter-rejects-bare.lsp:1:46
+  │
+1 │ (defn area [(w :type Number :rejects Integer Decimal)] w)
+  │                                              ^^^^^^^ this is outside the vector
+
+Write it as :rejects [Integer Decimal].

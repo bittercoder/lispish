@@ -52,6 +52,7 @@ internal sealed partial class Server
                     : WalkChain(symbol, 0) is { } read
                     ? new(read, $"{symbol.Name} gives {Unify.Show(read)}")
                     : OfSession(symbol) ?? OfDefinitions(symbol) ?? OfLanguage(symbol);
+            _typeSource.DeclaredAs = DeclaredAs;
             _typeSource.Property = Property;
             _typeSource.IsMacro = head =>
                 head.Position.IsKnown && byStart.TryGetValue(_index.Offset(head.Position), out var use) && !use.IsLocal

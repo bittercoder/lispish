@@ -1,0 +1,7 @@
+error: Bad filter
+  ┌─ filter-accepts-keys.lsp:1:36
+  │
+1 │ (defn f [(n :type Integer :accepts (:type String :using count))] n)
+  │                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^ this is not a conversion
+
+Write :accepts (:type String :converter f), with your own type and function.

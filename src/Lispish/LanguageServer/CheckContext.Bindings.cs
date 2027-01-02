@@ -190,6 +190,32 @@ internal sealed partial class Server
             return (new DeclaredParameter(name, meant, Unify.Show(meant), position), ofDotNet && !value);
         }
 
+        // Whether new of one of the file's classes, named as the parameter's type is written, cannot be of that type.
+        // The checker reads such a type as Any, so its written name is all that says which class it is.
+        public bool NeverMade(DeclaredParameter declared, SExprBase argument)
+        {
+            var mode = ClassConstraints.ModeOf(declared.Type);
+            if (argument is not List { Count: >= 2, First: Symbol { Name: "new" } head } call || call[1] is not Symbol made
+                || !TypeSource.IsLanguage(head) || !_extends.ContainsKey(made.Name))
+                return false;
+            var wanted = mode is null ? declared.Written : declared.Written.TrimStart('(').Split(' ')[0];
+            if (!_extends.ContainsKey(wanted)) return false;
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            var derives = false;
+            for (var at = _extends[made.Name]; at is not null && seen.Add(at); at = _extends.GetValueOrDefault(at))
+            {
+                derives |= at == wanted;
+                // A base from another file may derive from the class wanted. One of .NET's cannot.
+                if (!_extends.ContainsKey(at) && DotNet.FindTypeOrNull(at) is null) return false;
+            }
+            return mode switch
+            {
+                ClassConstraints.Exact => made.Name != wanted,
+                ClassConstraints.Derived => !derives,
+                _ => made.Name != wanted && !derives
+            };
+        }
+
         // A union without cases of its own reads as Any, and still holds its values to the cases.
         private static bool SaysSomething(TypeExpr type) => !type.Equals(TypeExpr.Any) || type.Declared is not null;
 
@@ -223,12 +249,14 @@ internal sealed partial class Server
             if (_classes.ContainsKey(name))
             {
                 _classes[name] = [];
+                _extends.Remove(name);
                 return;
             }
 
             var bases = members.Form.Skip(2).OfType<List>()
                 .Where(m => m is { IsEmpty: false, First: KeywordValue { Name: "extends" } })
                 .SelectMany(m => m.Rest.OfType<Symbol>());
+            _extends[name] = bases.FirstOrDefault()?.Name;
             foreach (var extended in bases)
             foreach (var property in members.Properties.Keys)
                 _redeclared.Add((extended.Name, property));

@@ -1,0 +1,7 @@
+error: Bad filter
+  ┌─ filter-accepts-again.lsp:1:68
+  │
+1 │ (defn f [(n :type Integer :accepts (:type String :converter count) :accepts (:type String :converter count))] n)
+  │                                                                    ^^^^^^^^ this is a second :accepts
+
+Give every conversion in one vector.

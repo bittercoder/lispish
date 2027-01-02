@@ -87,6 +87,23 @@ M1-e allows it. What's given to .NET is converted, as .NET does it: an argument 
   of either type. The converted value then has to fit, constraints included. A number with no exact value in the target
   is an error. So is a value that two choices of an `(or ...)` could each convert. Nothing is converted inside a
   collection, by `def`, `set!`, `expect`, `matches?` or a pattern, or for a parameter's default.
+- M1-f: **filters.** A parameter or a record field says which arguments it takes, with `:filter` and a list of `:exact`,
+  `:derived` and `:converted`. `:strict true` is `[:exact :derived]`. A value arrives as `:exact` if it's of the declared
+  type itself, as `:derived` if it fits otherwise, and as `:converted` if M1-e would convert it, or it's a keyword for an
+  enum. An argument that arrives a way that isn't listed is refused, before anything is converted. A filter that nothing
+  could pass is an error where it's written. A filter belongs to the parameter and isn't part of its type.
+- M1-g: **other filters.** `:rejects` names types that a parameter refuses, by the type of the argument itself. `:filter`
+  may be a pure function of that type's name and the way, and a falsy answer refuses the argument. One parameter takes
+  one of `:strict`, `:filter` and `:rejects`.
+- M1-h: **added conversions.** `:accepts` gives a type and a converter. A value of that type that doesn't fit, or that
+  the filter refuses, is passed to the converter, and the result has to fit without another conversion. A converter with
+  a known effect, or one that reads what can change, is an error where it's written. One that calls what isn't known, such
+  as a .NET method, isn't. Strict mode takes a value of a listed type to arrive well, and runs no converter.
+- Exception to M1-g: strict mode runs no filter function. It reports what `:rejects` names for a written value, and for a
+  name declared as `Integer`, `String`, `Double` or `Decimal`.
+- Exception to M1-f: strict mode reports a derived value that isn't let in only where its class is known to derive from
+  the declared one. A record that belongs to a union, and a value that satisfies a protocol, are reported as the program
+  runs.
 - Exception to M1-e: strict mode reports such a number only where it's written out. One that is worked out while the
   program runs is found then.
 
@@ -311,6 +328,26 @@ reported (P2-b).
 **R10. .NET types.** Yes if .NET can assign one to the other. No if both are sealed and neither can be assigned to the other.
 Otherwise Maybe, as a subclass or an interface could fit both.
 
+**R11. `:exact` and `:derived`.** `(A :exact)` is the class `A` alone and `(A :derived)` what derives from `A`, at any
+depth. For a class `B` that derives from `A`:
+
+| Given | Wanted | Answer |
+|---|---|---|
+| `(A :exact)` or `(A :derived)` | `A` | Yes |
+| `A` | `(A :exact)` or `(A :derived)` | Maybe |
+| `(A :exact)` | `(A :derived)`, or the other way | No |
+| `(B :exact)`, `(B :derived)` or `B` | `(A :derived)` | Yes |
+| `(A :exact)` | `B` | No |
+
+What `new` makes is `(A :exact)` where it is passed on as it is, through a name or not, and not once it has been put in
+a collection or joined with another branch. A type that no value fits, or that the constraint adds nothing to, is an
+error where it is written. A test for one of the two that fails leaves the other, if the type was `A`.
+
+Gaps: the checker reads a class that the file declares with `defclass` as `Any`, so it relates .NET classes only. For a
+file's own class it reports just a `new` written as the argument to a function's parameter, and a `:exact` or
+`:derived` that a `defclass` makes useless is found when the program runs. `match` coverage does not combine the two.
+Tests: `ClassConstraintTests`.
+
 Status of R1 to R10: holds, apart from what R5 leaves undecided. Tests: `RelateTests`, `TypeIdentityTests`,
 `TypeRelationPropertyTests`.
 
@@ -430,8 +467,24 @@ only a sequence of its length, so its names are the items.
 **F4. What `&` takes in a binding is a sequence or `nil`.** If the type of what's taken apart is unknown, that is
 `(or (Seq Any) nil)`.
 
-**F5. Calling a function-typed parameter.** What calling a parameter declared as `(fn [A] B)` gives is unknown to the
-checker. The run checks it is `B` (P6), so the checker may give it that type. It does not yet. Status: gap.
+**F5. Calling a function-typed name.** A call of a name that is itself declared `(fn [A] B)`, or `(or (fn [A] B) nil)`,
+gives `B`, as the run holds the function to it (P6). The checker judges the arguments and their number against `A`.
+Nothing is converted, as the run converts nothing for a held function. A function that calls the name with items, such
+as `map`, has the items judged, and not their number.
+
+- A function from a collection, a `deref` or a `match` isn't held, so what it gives is unknown.
+- `B` that is `Any` or has a type variable is unknown.
+- A copy of the name, as in `(let [h g] ...)`, is treated as unknown too.
+
+```lisp reported
+(defn f [(g :type (fn [Integer] Integer))] :returns Integer (g "a"))
+```
+
+```lisp clean
+(defn f [(g :type (fn [Integer] Integer))] :returns Integer (g 1))
+```
+
+Status: holds. Tests: `HeldFunctionCheckTests`.
 
 ## Narrowing
 
