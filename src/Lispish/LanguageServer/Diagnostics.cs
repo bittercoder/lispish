@@ -30,6 +30,8 @@ internal sealed record Finding(TextRange Range, int Severity, string? Code, stri
 
     public string? Headline => Whole?.Headline;
 
+    public string? CardHint => Whole?.CardHint;
+
     /// <summary>What the parser raised, if the document does not parse.</summary>
     public ParseException? Parse { get; init; }
 

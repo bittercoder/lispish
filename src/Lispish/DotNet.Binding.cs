@@ -317,9 +317,7 @@ internal static partial class DotNet
                     ? constructor.Invoke(BindingFlags.OptionalParamBinding, null, call.chosen.Arguments, null)
                     : call.chosen.Method.Invoke(
                         call.receiver, BindingFlags.OptionalParamBinding, null, call.chosen.Arguments, null),
-                static call => call.chosen.Method is MethodInfo { IsGenericMethod: true } generic
-                    ? generic.GetGenericArguments()[0]
-                    : null);
+                static call => AskedType(call.chosen.Method, call.chosen.Arguments));
         if (chosen.Outputs.Length == 0) return CheckResult(chosen.Method, ToLispish(result), name);
 
         // The return value, if there is one, then what was left in each out and ref parameter.
@@ -328,6 +326,12 @@ internal static partial class DotNet
             outputs = outputs.Prepend(CheckResult(chosen.Method, ToLispish(result), name));
         return new List(outputs.ToArray());
     }
+
+    // The type that a call names, such as the one to read JSON as.
+    private static Type? AskedType(MethodBase method, object?[] arguments) =>
+        method is MethodInfo { IsGenericMethod: true } generic
+            ? generic.GetGenericArguments()[0]
+            : arguments.OfType<Type>().FirstOrDefault();
 
     private static readonly ConcurrentDictionary<(string, ImportSet), BuiltinFunction> InstanceMembers = new();
 
@@ -665,11 +669,9 @@ internal static partial class DotNet
         var (written, path) = (found.Groups[1].Value, found.Groups[2].Value);
         var at = path == "$" ? "" : $" at {path}";
         // .NET does not say which union it was reading, so its cases are known only where the call names it.
-        var unions = RecordClasses.Select(r => r.Value.Union).OfType<RecordUnion>();
-        var named = path == "$" ? asked : null;
-        var union = named is null ? null : unions.FirstOrDefault(u => u.Base == named);
+        var union = path == "$" && asked is not null ? UnionOf(asked) : null;
         // Nor whether it was a union at all, which another library's hierarchy is not.
-        if (union is null && (named is not null || !unions.Any())) return null;
+        if (union is null && (path == "$" || asked is null || !ReachesUnion(asked, []))) return null;
         return new($"{name} failed: \"$type\"{at} is \"{written}\", which is no case of the union", default, e)
         {
             Details = new Diagnostic("Unknown union case")
@@ -680,6 +682,21 @@ internal static partial class DotNet
                     : $"The cases of {union.Name} are {Suggest.Join([.. union.Cases.Select(c => $"\"{c.Name}\"")])}. Write one of them as the value of \"$type\"."
             }
         };
+    }
+
+    private static RecordUnion? UnionOf(Type type) =>
+        RecordClasses.Select(r => r.Value.Union).OfType<RecordUnion>().FirstOrDefault(u => u.Base == type);
+
+    // Whether JSON that is read as a type can hold a union of the program's. The cases of one are read in its place.
+    private static bool ReachesUnion(Type type, HashSet<Type> seen)
+    {
+        // The limit is for a generic class that holds itself at another type, each of which is new.
+        if (seen.Count > 500 || !seen.Add(type)) return false;
+        if (UnionOf(type) is not null) return true;
+        if (type.IsArray) return ReachesUnion(type.GetElementType()!, seen);
+        return type.GetGenericArguments().Any(argument => ReachesUnion(argument, seen))
+               || type.GetProperties(BindingFlags.Public | BindingFlags.Instance)
+                   .Any(property => ReachesUnion(property.PropertyType, seen));
     }
 
     [GeneratedRegex(@"unrecognized type discriminator id '(.*)'\. Path: (\S+)", RegexOptions.Singleline)]

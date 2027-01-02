@@ -39,11 +39,8 @@
   (cond (%dictionary? x) "dictionary"
         (some? (.GetMethod (.GetType x) "IsSubsetOf")) "set"))
 
-; A .NET set or list has Contains, as some dictionaries do, so get turns them away. OrderedDictionary<K,V> is a list too.
-(defn %set-or-list? [x] :returns Boolean
-  (and (some? (as System.Collections.IEnumerable x))
-       (not (%dictionary? x))
-       (or (some? (as System.Collections.IList x)) (some? (.GetMethod (.GetType x) "IsSubsetOf")))))
+; A .NET set or list has Contains, as some dictionaries do, so get turns them away.
+(defn %set-or-list? [x] :returns Boolean (some? (%keyless x)))
 
 ; The value for a key, or else the default, which is nil if none is given. A vector or string is read by index.
 (defn get

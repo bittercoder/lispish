@@ -118,10 +118,11 @@ internal sealed partial class Server
                     || resolution.Occurrences.Count(o => o.IsDeclaration) != 1)
                     continue;
                 var at = declaration.Range.Start;
-                if (Context.DeclaredAt.GetValueOrDefault(at) is { } assigned)
-                    JudgeDeclared(assigned, form, takesNil: false);
-                else if (Context.AssignedAt.TryGetValue(at, out var member))
+                // A member's parameter may take nil where .NET says so, which its declaration here does not.
+                if (Context.AssignedAt.TryGetValue(at, out var member))
                     JudgeDeclared(member.Declared, form, member.TakesNil);
+                else if (Context.DeclaredAt.GetValueOrDefault(at) is { } assigned)
+                    JudgeDeclared(assigned, form, takesNil: false);
                 else if (changes && starts.Value.TryGetValue(at, out var start))
                     JudgeStarted(target, start, form);
             }
@@ -309,7 +310,7 @@ internal sealed partial class Server
         private TypeExpr? Given(SExprBase code, HashSet<string> theirs)
         {
             // A name that set! writes to may hold another value by the time it is returned.
-            if (code is Symbol named && Reassigned.Contains(named.Name)) return null;
+            if (code is Symbol named && Context.IsAssigned(named)) return null;
             if (code is Symbol && Context.DeclaredAs(code) is { } declared) return declared.Type;
             // A call that is given such a value may give it back, whatever is worked out of it.
             if (Mentions(code, theirs)

@@ -65,6 +65,15 @@ public sealed class TypedCollectionCheckTests
     [InlineData(Made + "(.get_Item made 1)")]
     public void An_accessor_is_not_judged_as_a_member(string source) => Assert.Empty(Errors(source));
 
+    // A set that is not an ISet<> is one too, both for a check and for a run.
+    [Fact]
+    public void Get_on_a_read_only_set_is_reported() => Assert.Single(Errors(
+        "(defn f [(s :type System.Collections.Generic.IReadOnlySet<int>)] :returns nil (get s 1) nil)"));
+
+    [Fact]
+    public void Get_on_a_read_only_dictionary_is_not_reported() => Assert.Empty(Errors(
+        "(defn f [(d :type System.Collections.Generic.IReadOnlyDictionary<string,int>)] :returns nil (get d \"a\") nil)"));
+
     [Theory]
     [InlineData("(.SetAt d 0 5 1)", "a key of type String")]
     [InlineData("(.SetAt d 0 \"a\" \"x\")", "a value of type Int32")]

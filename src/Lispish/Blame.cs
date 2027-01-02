@@ -84,6 +84,7 @@ internal static class Blamed
             var value = Blame.Shown(blame.Actual);
             return new Diagnostic("Type mismatch")
             {
+                Headline = Headlines.Needs(blame.Function, blame.Expected),
                 Primary = mapped ? new Label(default, $"this is {Blame.Describe(blame.Actual)}")
                     : blame.LabelsCall ? new Label(default, $"{blame.Function} is given {Blame.Describe(blame.Actual)} in this") : null,
                 ExpectedIntro = blame.Every

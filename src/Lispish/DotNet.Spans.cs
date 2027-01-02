@@ -103,13 +103,16 @@ internal static partial class DotNet
                 arguments[i] = parameters[i].DefaultValue;
 
         var stub = Guard(name, () => MayUnload(method) ? Compile(method) : Stubs.GetOrAdd(method, Compile));
-        try
+        return Guard((stub, method, receiver, arguments, name), static call => call.name, static call =>
         {
-            return stub(receiver, arguments);
-        }
-        catch (Exception e) when (e is not EvalException) // thrown by the method itself, with nothing around it
-        {
-            throw new EvalException($"{name} failed: {e.Message}", default, e);
-        }
+            try
+            {
+                return call.stub(call.receiver, call.arguments);
+            }
+            catch (Exception e) // wrapped as reflection wraps it, so that it is worded the same
+            {
+                throw new TargetInvocationException(e);
+            }
+        }, static call => AskedType(call.method, call.arguments));
     }
 }

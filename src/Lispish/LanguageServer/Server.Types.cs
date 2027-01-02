@@ -54,6 +54,18 @@ internal sealed partial class Server
         }
     }
 
+    // The calls that the steps of a ->, ->> or doto make. Every step of a doto is given what it starts with.
+    private static IEnumerable<List> ThreadedCalls(List form)
+    {
+        if (form.First is not Symbol { Name: "doto" }) return Steps(form, last: ((Symbol)form.First).Name == "->>").Select(s => s.Call);
+        var value = form[1];
+        return form.Skip(2).Select(step =>
+        {
+            var items = step is List { IsEmpty: false } written ? written.ToArray() : [step];
+            return BindingList.Build([items[0], value, .. items[1..]], step.Position);
+        });
+    }
+
     // The forms that bind or test a value.
     private static readonly HashSet<string> ReadsAValue =
         new(StringComparer.Ordinal) { "def", "let", "if", "when", "unless", "while", "not", "and", "or", "cond", "for", "doseq" };

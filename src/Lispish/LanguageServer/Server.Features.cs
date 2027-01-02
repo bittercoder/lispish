@@ -83,11 +83,33 @@ internal sealed partial class Server
                 : (-1, -1);
         var uri = UriOf(parameters);
         if (from < 0)
-            return OriginAt(uri, offset) is { File.IsBuiltIn: false } origin && origin.File.Named(origin.Name).FirstOrDefault(d => d.SymbolKind != 6) is { } there
-                ? new JsonObject { ["uri"] = DisplayUri(origin.File.Uri), ["range"] = new TextIndex(origin.File.Text).Range(there.NameStart, there.NameEnd) }
+            return (OriginAt(uri, offset) ?? SharedProtocolFunction(uri, name)) is { File.IsBuiltIn: false } origin && PlaceOf(origin) is var (first, last)
+                ? new JsonObject { ["uri"] = DisplayUri(origin.File.Uri), ["range"] = new TextIndex(origin.File.Text).Range(first, last) }
                 : null;
         return new JsonObject { ["uri"] = uri, ["range"] = index.Range(from, to) };
     }
+
+    // A protocol's function that a file with no module shares with the files that it is loaded or required with.
+    private Origin? SharedProtocolFunction(string uri, string name) =>
+        _workspace.Find(uri) is { } file
+        && SharingLoaders(file).Prepend(file)
+            .SelectMany(from => Reached(from, Shared).Prepend(from))
+            .FirstOrDefault(f => ProtocolText.All(f.Text, Syntax.Of(f.Text)).ContainsKey(name)) is { } declaring
+            ? new Origin(declaring, name)
+            : null;
+
+    // The files with no module whose definitions a file's loads and plain requires make global.
+    private IEnumerable<FileInfo> Shared(FileInfo file) =>
+        file.Requires.Where(r => r.IsLoad || r.Alias is null && r.Refer.Count == 0)
+            .Select(r => _workspace.Resolve(file, r)).OfType<FileInfo>().Where(f => f.ModuleName is null);
+
+    // Where an origin's name is written. A protocol's function is no definition of its own.
+    private static (int Start, int End)? PlaceOf(Origin origin) =>
+        origin.File.Named(origin.Name).FirstOrDefault(d => d.SymbolKind != 6) is { } definition
+            ? (definition.NameStart, definition.NameEnd)
+            : ProtocolText.All(origin.File.Text, Syntax.Of(origin.File.Text)).GetValueOrDefault(origin.Name) is { } written
+                ? (written.Signature.Children[0].Start, written.Signature.Children[0].End)
+                : null;
 
     // What the name under the cursor means, with the text index to turn its places into ranges.
     private (Resolution Resolution, TextIndex Index)? ResolveAt(JsonNode? parameters)
@@ -402,8 +424,15 @@ internal sealed partial class Server
         }
 
         if (_crossFile.LoadedNames(file) is { } loaded) names.AddRange(loaded);
+        foreach (var loader in SharingLoaders(file))
+        {
+            names.AddRange(loader.Definitions.Where(d => d.SymbolKind != 6).Select(d => d.Name));
+            names.AddRange(loader.Requires.SelectMany(r => r.Refer).Select(r => r.Local));
+            if (_crossFile.LoadedNames(loader) is { } theirs) names.AddRange(theirs);
+        }
+
         names.AddRange(_workspace.LibrariesOf(uri)?.ListedNames ?? []);
-        return names.Where(n => n.StartsWith(typed, StringComparison.OrdinalIgnoreCase) && n != typed);
+        return names.Distinct().Where(n => n.StartsWith(typed, StringComparison.OrdinalIgnoreCase) && n != typed);
     }
 
     private static int CursorOffset(TextIndex index, JsonNode? parameters) =>

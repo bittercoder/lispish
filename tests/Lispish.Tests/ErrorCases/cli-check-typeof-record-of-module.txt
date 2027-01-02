@@ -1,0 +1,10 @@
+error: Not a .NET type
+  ┌─ main.lsp:3:18
+  │
+3 │ (println (typeof shapes/Box))
+  │                  ^^^^^^^^^^ shapes/Box is a record
+
+typeof: shapes/Box is a record, which is not a .NET type
+
+To ask whether a value is one, write (matches? shapes/Box value).
+Checked 2 files: 1 error.

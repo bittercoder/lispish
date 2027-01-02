@@ -106,6 +106,12 @@ internal interface ITypeSource
     // positions.
     (string Parameter, List Test)? TestOf(Symbol head);
 
+    // Whether the program defines a name for itself, other than by declaring a type that makes it.
+    bool IsRedefined(Symbol head);
+
+    // The whole form that defines a function of the file by this name, or null.
+    List? DefinitionOf(Symbol name);
+
     // The library's Flow, whatever the program calls by that name.
     TypeExpr? GraphType { get; }
 
@@ -136,6 +142,9 @@ internal sealed partial class Inference(ITypeSource source)
 
     // What answers for code whose type .NET says, where that is asked for.
     public Func<SExprBase, Inferred?>? Foreign { get; set; }
+
+    // Whether set! writes to what is declared at a place, so that what it started as says nothing of it.
+    public Func<int, bool> IsAssignedAt { get; set; } = static _ => false;
 
     public void Bind(int declaration, Func<Inferred?> type) => _bindings[declaration] = type;
 
@@ -209,6 +218,7 @@ internal sealed partial class Inference(ITypeSource source)
 
     public Inferred? OfBinding(int declaration)
     {
+        if (IsAssignedAt(declaration)) return null;
         if (_bound.TryGetValue(declaration, out var found)) return found;
         if (!_bindings.TryGetValue(declaration, out var work) || !_working.Add(declaration)) return null;
         found = work();
