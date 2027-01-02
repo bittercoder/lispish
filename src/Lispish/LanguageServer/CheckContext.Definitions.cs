@@ -55,13 +55,12 @@ internal sealed partial class Server
 
         private static bool MayDeclareConversions(SExprBase code, bool top) =>
             code is List { IsEmpty: false } list
-            && (list.First is Symbol { Name: "load" } || !top && list.First is Symbol { Name: "defconversion" }
+            && (Evaluator.Is(list.First, "load") || !top && Evaluator.Is(list.First, "defconversion")
                 || list.Any(part => MayDeclareConversions(part, top: false)));
 
         // Each definition of the document, for the names of its types and its defaults.
         private void ReadDefinitions(IReadOnlyList<SymbolResolver.Call> calls)
         {
-            ReportMissingConversions();
             foreach (var (written, _, _, _) in calls)
             {
                 if (!written.Position.IsKnown) continue;

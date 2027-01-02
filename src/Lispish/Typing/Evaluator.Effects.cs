@@ -530,7 +530,7 @@ public sealed partial class Evaluator
             }
 
             // The type of the value isn't known, so each :explicit conversion to the type may be the one.
-            if (name == "cast" && items is [Symbol made, ..])
+            if (name == "cast" && !evaluator._conversions.IsEmpty && items is [Symbol made, ..])
                 foreach (var own in evaluator._conversions.ExplicitTo(made.Name, KeyNamed(made, env)))
                     Converting(own, caller, at);
             foreach (var item in items) Code(item, env, locals, caller);
