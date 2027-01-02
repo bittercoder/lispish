@@ -15,6 +15,12 @@ internal sealed record Inferred(TypeExpr Type, string? Why = null, SourcePositio
     // from the program, and strict mode does not ask about it.
     public bool OwnChoices { get; init; }
 
+    // That branches were joined to make it, so its choices are the program's but no declaration says the type.
+    public bool Branched { get; init; }
+
+    // Whether a declaration says the type, rather than what was worked out.
+    public bool Stated => OwnChoices && !Branched;
+
     // The map that was written, for as long as the value is that map: a copy with another type is another value.
     public (MapValue Map, TypeExpr Type)? Literal { get; init; }
 
@@ -110,7 +116,7 @@ internal interface ITypeSource
     TypeExpr? GraphType { get; }
 
     // Whether a type given where another is taken is to be reported.
-    Question? Raises(SExprBase site, TypeExpr given, TypeExpr wanted, bool fromLookup);
+    Question? Raises(SExprBase site, TypeExpr given, TypeExpr wanted, bool fromLookup, bool declared = false);
 
     // A key that some cases of a union do not have.
     void MayLackKey(string message, SourcePosition at, string label, Inferred origin, string hint);
@@ -830,7 +836,8 @@ internal sealed partial class Inference(ITypeSource source)
     private bool ReportGiven(string caller, string called, SExprBase site, TypeExpr type, TypeExpr given, Inferred? origin, SourcePosition at,
         bool items)
     {
-        if (Unify.HasVariables(type) || Raises(site, given, type) is not { } raised) return true;
+        if (Unify.HasVariables(type)
+            || Raises(site, given, type, declared: origin?.Stated == true) is not { } raised) return true;
         Report(
             $"{caller}: {called} takes {Article(Unify.Show(type))}, but is given {Article(Unify.Show(given))}",
             at, items ? "this is called with each item" : $"this is called with {Article(Unify.Show(given))}",
@@ -862,7 +869,7 @@ internal sealed partial class Inference(ITypeSource source)
         {
             var parameter = i < parameters.Count && !parameters[i].IsRest ? parameters[i] : parameters.LastOrDefault(p => p.IsRest);
             if (parameter?.Type is not { } type) continue;
-            var from = new Inferred(given[i], origin?.Why, origin?.At ?? default);
+            var from = new Inferred(given[i], origin?.Why, origin?.At ?? default) { OwnChoices = origin?.OwnChoices == true };
             if (callee is Callable.Program)
                 ReportGiven(caller, name.Name, name, type, given[i], origin, PositionOf(name, call), items);
             bindings.Match(type, given[i], from);
@@ -957,8 +964,8 @@ internal sealed partial class Inference(ITypeSource source)
             ? FieldType(declared.Type, sum, made, arguments)
             : field.Type;
 
-    private static SourcePosition PositionOf(SExprBase written, List call) =>
-        written.Position.IsKnown ? written.Position : call.Position;
+    private static SourcePosition PositionOf(SExprBase written, List? call) =>
+        written.Position.IsKnown ? written.Position : call?.Position ?? default;
 
     private static string Said(SExprBase code) => Blame.ShownWithin(code, 60);
 

@@ -331,13 +331,13 @@ public sealed partial class Evaluator
         {
             // What a written collection holds has been judged item by item, so only its kind is left.
             VectorValue or SetValue or MapValue => judgements.Raised(given, Head(from.Type), Head(wanted), from.Lookup),
-            Symbol or List => judgements.Raised(given, from.Type, wanted, from.Lookup, IsDeclared(from))
+            Symbol or List => judgements.Raised(given, from.Type, wanted, from.Lookup, IsDeclared(from), from.Branched)
                 ?? (from.Type.Spelling.Because is not null && Relations.Refuses(Head(from.Type), Head(wanted)) ? Question.NeverFits : null),
             _ => null
         };
 
     // A call with no Why is typed by what the function is declared to return.
-    private static bool IsDeclared(DeclaredParameter known) =>
+    internal static bool IsDeclared(DeclaredParameter known) =>
         known.CopyOf is not null || known.OwnChoices || known is { Why: null, Matched: false };
 
     private static EvalException Said(Question raised, string function, DeclaredParameter declared, SExprBase given,
@@ -547,7 +547,7 @@ public sealed partial class Evaluator
         {
             if (TypeSyntax.IsLiteral(item)) return IsRefused(item, Expected(type));
             if (item is not (Symbol or List) || declaredAs(item) is not { } known
-                || judgements.Raised(item, known.Type, type, known.Lookup, IsDeclared(known)) is not { } question)
+                || judgements.Raised(item, known.Type, type, known.Lookup, IsDeclared(known), known.Branched) is not { } question)
                 return false;
             raised[item] = question;
             return true;

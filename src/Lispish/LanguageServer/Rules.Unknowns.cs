@@ -161,7 +161,65 @@ internal sealed partial class Server
                         Unknown(head, record.Fields[i].Name, record.Fields[i].Type, values[i], threaded);
                     break;
             }
+
+            if (TypeSource.IsLanguage(head) && GivesItems.Contains(head.Name)) Called(head, call, threaded);
         }
+
+        // The functions of the language that call the function that they are given with items.
+        private static readonly HashSet<string> GivesItems = new(StringComparer.Ordinal)
+            { "apply", "map", "mapcat", "filter", "remove" };
+
+        private void Called(Symbol head, List call, SExprBase? threaded)
+        {
+            var arguments = call.Rest.ToArray();
+            if (arguments.Length < 2) return;
+            var parameters = Inference.TakenBy(arguments[0]);
+            if (head.Name != "apply")
+            {
+                for (var i = 1; i < arguments.Length; i++)
+                    if (Inference.ParameterAt(parameters, i - 1) is { } taken)
+                        UnknownItems(head, taken, arguments[i], threaded);
+                return;
+            }
+
+            var (placed, spread) = Inference.Spread(arguments[1..]);
+            for (var i = 0; i < placed.Count; i++)
+                if (Inference.ParameterAt(parameters, i) is { } taken)
+                    Unknown(head, taken.Name, taken.Type, placed[i], threaded);
+            if (spread is not null
+                && parameters.Skip(placed.Count).FirstOrDefault(p => (p.IsRequired || p.IsRest) && Asks(p.Type)) is { } first)
+                UnknownItems(head, first, spread, threaded);
+        }
+
+        private void UnknownItems(Symbol head, Inference.TakenParameter taken, SExprBase collection, SExprBase? threaded)
+        {
+            if (!Asks(taken.Type) || collection is not (Symbol or List { IsEmpty: false })
+                || (KnownAs(collection)?.Type is { } held && !HoldsUnknown(held))
+                || DeclaredByBadType(collection))
+                return;
+            var composed = ReferenceEquals(collection, threaded);
+            var at = composed || !collection.Position.IsKnown ? head.Position : collection.Position;
+            // One that is unknown as a whole may have been said already.
+            if (!at.IsKnown || Findings.Exists(f => f.Code == "strict" && f.Range.Start == Index.Offset(at))) return;
+            var said = composed ? "what is threaded in" : Blame.ShownWithin(collection, 60);
+            var wanted = Unify.Show(taken.Type);
+            var unknown = $"the type of each item of {said} is unknown until it runs";
+            Add(new Diagnostic("Unknown value")
+            {
+                Primary = new Label(at, unknown),
+                Text = $"{head.Name}: {taken.Called}'s {taken.Name} takes {Inference.Article(wanted)}, and {unknown}",
+                Hint = $"Declare what {said} holds, or check each item with expect."
+            }, at, Error);
+        }
+
+        // Whether a collection says nothing of its items. One that is not a sequence is not asked about.
+        private static bool HoldsUnknown(TypeExpr type) => TypeSubstitution.WithoutNil(type) switch
+        {
+            var any when any.Equals(TypeExpr.Any) => true,
+            NamedType { Name: "List" or "Vector" or "Set" or "Seq" or "LazySeq", Arguments: var items } =>
+                items.All(i => i.Equals(TypeExpr.Any)),
+            _ => false
+        };
 
         // Whether a parameter of a type asks anything of what it is given.
         private static bool Asks(TypeExpr type) => !type.Equals(TypeExpr.Any) && !Unify.HasVariables(type) && type switch

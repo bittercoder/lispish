@@ -67,6 +67,10 @@ internal sealed class Policy
             ? Question.UnknownServer
         : null;
 
+    private static bool HasRefused(Reason why) => why.Given is UnionType union
+        ? union.Choices.Any(c => Relations.Relate(c, why.Wanted).IsRefusal)
+        : why.Because is { } below && HasRefused(below);
+
     private static bool IsOtherChoice(Reason why) => why.Given is UnionType
         ? why.Kind == ReasonKind.SomeChoicesDoNot
         : why.Because is { } below && IsOtherChoice(below);
@@ -108,15 +112,18 @@ internal sealed class Policy
 
     /// <param name="fromLookup">Whether the value judged is what a lookup gave.</param>
     /// <param name="declared">Whether the type judged is one that was written for the value.</param>
-    public Question? Raised(Verdict verdict, bool fromLookup = false, bool declared = false)
+    /// <param name="branched">Whether branches made the type, which declares its choices and nothing else.</param>
+    public Question? Raised(Verdict verdict, bool fromLookup = false, bool declared = false, bool branched = false)
     {
         var question = RaisedBy(verdict);
-        if (question is null && declared && verdict.Why is { } broad && IsBroader(broad)) question = Question.BroaderType;
+        if (question is null && declared && !branched && verdict.Why is { } broad && IsBroader(broad)) question = Question.BroaderType;
         if (question == Question.MayBeNil && fromLookup
             // A lookup does not account for nil among what the value holds.
             && verdict.Why!.Given is UnionType union && union.Choices.Contains(TypeExpr.Nil)) question = Question.NilFromLookup;
         // The or that a library's result is typed as says less than one that was written.
         if (question == Question.OtherChoice && !declared) return null;
+        // Branches make a union of whatever they give, so only a member that cannot fit is another type.
+        if (question == Question.OtherChoice && branched && !HasRefused(verdict.Why!)) return null;
         return question is { } asked && Asks(asked) ? asked : null;
     }
 }
