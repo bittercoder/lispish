@@ -66,6 +66,24 @@ internal static partial class DotNet
         _ => value
     };
 
+    // What a sized integer is to a number or a type parameter, which is the .NET type of its size. To anything else,
+    // such as Object, it is a long as other integers are, so that it is the same key in a .NET collection.
+    private static object? Passed(SExprBase value) => value is IntValue { Size: not IntSize.None } sized
+        ? sized.Size switch
+        {
+            IntSize.SByte => (object)(sbyte)sized.Value,
+            IntSize.Byte => (byte)sized.Value,
+            IntSize.Int16 => (short)sized.Value,
+            IntSize.UInt16 => (ushort)sized.Value,
+            IntSize.Int32 => (int)sized.Value,
+            IntSize.UInt32 => (uint)sized.Value,
+            _ => sized.Value
+        }
+        : Natural(value);
+
+    private static bool TakesSize(Type target) =>
+        target == typeof(BigInteger) || !target.IsEnum && Type.GetTypeCode(target) is >= TypeCode.SByte and <= TypeCode.Decimal;
+
     // What an argument costs to pass as it is to a parameter that takes anything.
     private const int ObjectCost = 30;
 
@@ -91,8 +109,8 @@ internal static partial class DotNet
             return TryConvertToArray(value, element, out converted);
         if (value is KeywordValue keyword && target.IsEnum) return TryConvertToEnum(keyword.Name, target, out converted);
         if (Evaluator.IsCallable(value) && TryConvertToDelegate(value, target, out converted)) return true;
-        var natural = Natural(value);
         var underlying = Nullable.GetUnderlyingType(target);
+        var natural = TakesSize(underlying ?? target) ? Passed(value) : Natural(value);
 
         if (natural is null)
         {
@@ -114,7 +132,11 @@ internal static partial class DotNet
             return true;
         }
 
-        BigInteger? integer = natural switch { byte b => b, long l => l, BigInteger b => b, _ => null };
+        BigInteger? integer = natural switch
+        {
+            byte b => b, sbyte b => b, short s => s, ushort s => s, int i => i, uint i => i, long l => l,
+            BigInteger b => b, _ => null
+        };
         if (integer is { } n)
         {
             for (var i = 0; i < Integrals.Length; i++)
@@ -124,6 +146,9 @@ internal static partial class DotNet
                 if (n < min || n > max) return false;
                 // A byte widens to long, which is what Lispish's other integers are, before anything else.
                 var cost = natural is byte && target == typeof(long) ? 1 : i + 2;
+                // As in C#, a size goes to a type that holds all of it before one that holds only this number.
+                if (value is IntValue { Size: not IntSize.None } && !HoldsEveryWhole(target, natural.GetType()))
+                    cost += Integrals.Length;
                 converted = new(System.Convert.ChangeType((long)BigInteger.Min(n, long.MaxValue), type), cost);
                 if (type == typeof(ulong)) converted = converted with { Value = (ulong)n };
                 return true;

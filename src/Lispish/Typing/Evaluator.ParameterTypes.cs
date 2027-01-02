@@ -326,6 +326,7 @@ public sealed partial class Evaluator
     {
         NilValue => value,
         ByteValue => new Symbol("Byte"),
+        IntValue { Size: not IntSize.None and var size } => new Symbol(size.ToString()),
         TypeAliasValue => new Symbol("Type"),
         IntValue or BigIntValue => new Symbol("Integer"),
         FloatValue => new Symbol("Single"),
@@ -688,6 +689,7 @@ public sealed partial class Evaluator
     // Keywords, written for a value of an enum, are made that value where one is asked for.
     private static SExprBase Converted(SExprBase value, TypeExpr type)
     {
+        if (value is IntValue or ByteValue) return Sizes.Declared(value, type);
         if (value is not (KeywordValue or SetValue)) return value;
         return TypeSubstitution.WithoutNil(type) is UnionType union ? ToChoice(value, union) : ToEnum(value, type) ?? value;
     }
