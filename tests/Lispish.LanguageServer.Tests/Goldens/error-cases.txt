@@ -176,7 +176,7 @@ both 1:1-1:2 error parse: Unterminated list, missing ')'
 == tests/Lispish.Tests/ErrorCases/cli-check-broken-require/main.lsp
 both 1:10-1:22 warning module: require: broken.lsp does not parse: Unterminated list, missing ')' on line 1
 == tests/Lispish.Tests/ErrorCases/cli-check-case-without-test/main.lsp
-both 5:6-5:8 warning bad-form: (sq x) binds the whole value to x, as sq? is not in scope | Export sq? from shapes, and name it in :refer if the require has one.
+both 5:6-5:8 warning bad-form: (sq s) binds the whole value to s, as sq? is not in scope | Export sq? from shapes, and name it in :refer if the require has one.
 == tests/Lispish.Tests/ErrorCases/cli-check-defunion-name/main.lsp
 both 1:1-1:32 warning bad-form: the macro defunion refused this
 == tests/Lispish.Tests/ErrorCases/cli-check-extend-type-capital.lsp
