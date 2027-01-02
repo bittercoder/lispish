@@ -93,7 +93,7 @@ internal sealed partial class Server
                 {
                     if (Context.AssignedProperty(owner, property) is { } held)
                     {
-                        if (!DotNet.WidensToFloat(form[2], KnownAs(form[2])?.Type, TypeRules.Carry(held.Declared.Type).Carrier))
+                        if (!DotNet.WidensNumber(form[2], KnownAs(form[2])?.Type, TypeRules.Carry(held.Declared.Type).Carrier))
                             JudgeDeclared(held.Declared, form, held.TakesNil);
                     }
                     else if (KnownAs(owner)?.Type is { } owned && DotNet.ExactTypes(owned) is [var type])
@@ -350,7 +350,7 @@ internal sealed partial class Server
                     || Thrown.Holds(new TextRange(Index.Offset(member.Written.Position), Index.Offset(member.Written.Position))))
                     continue;
                 var returns = TypeRules.Carry(meant).Carrier;
-                if (DotNet.DropsResult(returns) || DotNet.WidensToFloat(last, KnownAs(last)?.Type, returns)
+                if (DotNet.DropsResult(returns) || DotNet.WidensNumber(last, KnownAs(last)?.Type, returns)
                     || KnownAs(last) is { } given && (given.Type.Equals(TypeExpr.Nil) && DotNet.TakesNilResult(returns)
                         || Context.Judgements.Raised(last, given.Type, meant, given.Lookup) is not { } raised
                         || raised is Question.MayBeNil or Question.NilFromLookup && DotNet.TakesNilResult(returns)))

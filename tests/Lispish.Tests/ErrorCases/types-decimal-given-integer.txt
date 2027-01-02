@@ -1,0 +1,19 @@
+error: Wrong type
+  ┌─ types-decimal-given-integer.lsp:2:12
+  │
+1 │ (defn share [(total :type Decimal) (people :type Decimal)] (/ total people))
+  │                                                  ------- people is declared here
+2 │ (share 10M 4)
+  │            ^ this is an Integer
+
+share expects people to be:
+
+    Decimal
+
+But it was given:
+
+    4
+
+Convert the number to a Decimal:
+
+    (share 10M 4M)
