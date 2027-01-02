@@ -928,7 +928,7 @@ public sealed partial class Evaluator
         declared.BuiltIn
         ? BuiltInAdvice(declared)
         : given is AtomCell { Kept: { } kept } && AsksForAtom(declared.Type)
-        ? $"An atom keeps the type it was first declared with, here as {kept.Name}. Declare {declared.Name} as (Atom {kept.Type}), or pass another atom."
+        ? $"An atom keeps the type it was first declared with. Declare {declared.Name} as (Atom {kept.Type}), or pass another atom."
         : given is LazySeq or VectorTail or ConsSequence
         && TypeSubstitution.WithoutNil(declared.Type) is NamedType { Name: "List" } list
         ? $"Declare {declared.Name} as {SeqInPlaceOf(declared.Type, list)}, which takes any sequence."

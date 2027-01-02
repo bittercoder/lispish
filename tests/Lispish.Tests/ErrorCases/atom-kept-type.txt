@@ -15,4 +15,4 @@ But it was given:
 
     #<atom 1>
 
-An atom keeps the type it was first declared with, here as a. Declare a as (Atom Integer), or pass another atom.
+An atom keeps the type it was first declared with. Declare a as (Atom Integer), or pass another atom.

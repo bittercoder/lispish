@@ -165,7 +165,7 @@ public sealed partial class Evaluator
             var cell = Cell("compare-and-set!", args[0], 0);
             RefuseInTransaction("compare-and-set! of an atom", at);
             var current = cell.Value;
-            if (!current.Equals(args[1])) return Boolean(false);
+            if (!current.Equals(AsHeld(args[1], cell.Kept))) return Boolean(false);
             while (true)
             {
                 var state = cell.State;
