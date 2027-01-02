@@ -8,7 +8,8 @@ type accepts. [Types on parameters](typed-parameters.md) explains where types go
 | Written | Accepts |
 |---|---|
 | `Integer`, `Number` | A whole number of any size, or a number of any kind |
-| `Byte`, `Int16`, `Int32`, `Int64`, `Single`, `Double`, `Decimal` | A number that .NET would take as that type |
+| `Byte`, `Int16`, `Int32`, `Int64`, `Decimal` | A number that .NET would take as that type |
+| `Double`, `Single` | Only [a number of that type](types.md#types-and-net), so `1.0` but not `1` |
 | `BigInteger`, `Ratio` | A large whole number, or a fraction |
 | `String`, `Char`, `Boolean`, `Keyword`, `Symbol`, `Function` | A value of that kind |
 | `DateTime`, `Guid` | A .NET date and time, or GUID |

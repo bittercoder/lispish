@@ -135,6 +135,23 @@ that type's range. The value isn't converted:
 ;error> n must be Int32
 ```
 
+`Double` accepts only a `Double`. An integer such as `3` isn't one, so write `3.0`. To convert a number you already have,
+call `double`:
+
+```lisp
+(defn area [(width :type Double) (height :type Double)]
+  (* width height))
+
+(def sides 3)
+(area (double sides) 2.5)
+;=> 7.5
+(area sides 2.5)
+;error> width must be Double
+```
+
+`Single` works the same way. Convert to it with `(cast Single x)`. When you call a .NET method, .NET still converts an
+integer to a `double` for you.
+
 `nil` is .NET's `null`. A parameter of type `String` doesn't accept it. Write `(or String nil)` to allow it. This is
 like `string?` in C#, except that Lispish also checks it as the program runs.
 

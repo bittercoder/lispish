@@ -254,6 +254,7 @@ public sealed partial class Evaluator
             && DictionaryTypes.Of(dictionary.Type) is var (key, value))
             foreach (var (name, wanted, argument) in new[] { ("key", key, call[2]), ("value", value, call[3]) })
                 if (!wanted.Equals(TypeExpr.Any) && !Unify.HasVariables(wanted)
+                    && !DictionaryTypes.Widens(dictionary.Type, wanted, argument, declaredAs(argument)?.Type)
                     && Unfit(signature.Name, new DeclaredParameter(name, wanted, wanted.ToString(), dictionary.At), argument,
                         call, declaredAs, isLanguage, judgements) is { } refused)
                     yield return refused;
@@ -567,7 +568,9 @@ public sealed partial class Evaluator
                 Primary = new Label(default, $"this is {Inference.Article(from.Written)}"),
                 Secondary = from.At.IsKnown ? [new Label(from.At, from.Why!)] : [],
                 Text = message,
-                Hint = declared.BuiltIn ? BuiltInAdvice(declared) : $"Give {declared.Name} a value that fits, or change the declared type."
+                Hint = ConvertingToFloat(declared.Type, from.Type, given.Position)?.Hint
+                    ?? (declared.BuiltIn ? BuiltInAdvice(declared) : $"Give {declared.Name} a value that fits, or change the declared type."),
+                Fixes = ConvertingToFloat(declared.Type, from.Type, given.Position)?.Fixes ?? []
             }
         };
     }
@@ -591,7 +594,9 @@ public sealed partial class Evaluator
                 Text = message,
                 Hint = from.Matched
                     ? $"Give {declared.Name} a value that fits, or change the test."
-                    : $"Give {declared.Name} a value that fits, or change one of the declared types."
+                    : ConvertingToFloat(declared.Type, from.Type, given.Position)?.Hint
+                        ?? $"Give {declared.Name} a value that fits, or change one of the declared types.",
+                Fixes = ConvertingToFloat(declared.Type, from.Type, given.Position)?.Fixes ?? []
             }
         };
     }

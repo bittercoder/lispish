@@ -495,7 +495,7 @@ public sealed partial class Evaluator
                         Within = inside is null ? null : inside.PositionIn,
                         Hint = inside is null || said.Type is DeclaredProtocol ? Advice(said, given)
                             : given is NilValue ? $"To let it be nil, declare it as (or {said.Written} nil)."
-                            : "Give a value that fits, or change the declared type."
+                            : ConvertingToFloat(said.Type, given, default)?.Hint ?? "Give a value that fits, or change the declared type."
                     });
             }
 

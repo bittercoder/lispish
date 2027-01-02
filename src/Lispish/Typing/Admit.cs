@@ -202,8 +202,12 @@ internal static partial class Admit
         { IsGenericTypeDefinition: true } open => value is DotNetObject { Value: { } held } && TypeRules.Is(held.GetType(), open),
         // A character is no number, though .NET converts one to decimal and some other number types.
         { } found when value is CharacterValue && IsNumber(Nullable.GetUnderlyingType(found) ?? found) => false,
+        { } found when IsFloatingPoint(Nullable.GetUnderlyingType(found) ?? found) =>
+            DotNet.Natural(value)?.GetType() == (Nullable.GetUnderlyingType(found) ?? found),
         { } found => DotNet.TryConvert(value, found, out _)
     };
+
+    private static bool IsFloatingPoint(System.Type type) => type == typeof(double) || type == typeof(float);
 
     private static bool IsNumber(System.Type type) => type != typeof(char) && type.GetInterfaces()
         .Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(System.Numerics.INumberBase<>));

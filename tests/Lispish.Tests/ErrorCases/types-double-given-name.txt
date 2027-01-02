@@ -1,0 +1,20 @@
+error: Wrong type
+  ┌─ types-double-given-name.lsp:3:7
+  │
+1 │ (defn half [(n :type Double)] :returns Double (/ n 2.0))
+  │                      ------ n is declared here
+  ⋮
+3 │ (half count)
+  │       ^^^^^ this is an Integer
+
+half expects n to be:
+
+    Double
+
+But it was given:
+
+    5
+
+Convert the number to a Double:
+
+    (half (double count))

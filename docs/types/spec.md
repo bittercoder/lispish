@@ -52,13 +52,28 @@ surprise you:
 | `Any` | Every value, `nil` included |
 | `Object` | Every value except `nil` |
 | `Nothing` | None |
-| `Double`, `Ratio` | Integers too: `1` fits both. `1.0` doesn't fit `Integer` |
+| `Double`, `Single` | Only a value of that type. `1` doesn't fit `Double`, so the caller writes `1.0` or `(double n)` |
+| `Ratio` | Integers too, as `(/ 4 2)` is `2`. `1.0` doesn't fit `Integer` |
 | A .NET type | Any value that converts to it, so `:Monday` fits `System.DayOfWeek` |
 | `(suggest ...)` | Every value |
 | `{:k T}` | Any map whose `:k` fits `T`. Other keys are allowed |
 | `(fn [A] B)` | Anything that can be called. What it takes and returns isn't looked at |
 | `(LazySeq T)`, and `(Seq T)` for a lazy sequence | Any lazy sequence. Its items aren't looked at |
 | A type variable with no constraint | Every value |
+
+The body of a function gets the value that was passed, and it's never converted. A `Double` that is an integer would do
+integer arithmetic, so `(/ 1 3)` would give a ratio. What's given to .NET is converted, as .NET does it: an argument of a
+.NET method, the result of a class's own method, and what is put in a property or a `Dictionary<string,double>`.
+
+```lisp reported
+(defn area [(w :type Double) (h :type Double)] :returns Double (/ w h))
+(area 1 3)
+```
+
+- Exception M1-a: a keyword given for a .NET enum becomes the enum's value. A record's `Decimal` field turns an integer
+  into a `Decimal`.
+- Undecided: a `Decimal` parameter still takes an integer, and a .NET type takes what .NET would convert, such as a
+  `DateTime` for a `DateTimeOffset`. The body gets the value unconverted, so a member of the declared type may be missing.
 
 Whether a value fits can change. An atom, a mutable dictionary or a `where` test can give another answer later.
 
@@ -193,7 +208,7 @@ Undecided. None of these is reported, and nothing records whether that's on purp
 
 | ID | Not reported | On the [strict mode page](../../site/strict-mode.md)? |
 |---|---|---|
-| P3-d | A number given where a narrower one is wanted, such as a `Double` for an `Integer` | Only `Int32` and ratios |
+| P3-d | A number given where a narrower one is wanted, such as a `Number` for an `Integer` | Only `Int32` and ratios |
 | P3-e | A member of an inferred `(or ...)` that doesn't fit, as in `(if ready 1 "a")` | Yes |
 | P3-f | A key that may be missing: `Optional` in the type given, not mentioned by it, or the type given is a plain `Map` | No |
 | P3-g | Any other broader type, apart from a union for one of its cases, such as `Object` for a `String`, `(Seq Integer)` for a `(List Integer)`, or `Keyword` for an enum | No |
@@ -246,7 +261,7 @@ a kind of value.
 answer is No when the type it narrows is No, and Maybe otherwise.
 
 **R4. Numbers.** A narrower number is Yes for a broader one, such as `Byte` for `Int32`, and `Decimal` for `Number`. The
-other way is Maybe.
+other way is Maybe. `Double` and `Single` are No for every number type but themselves and `Number`, and so is the other way.
 
 **R5. Collections.** `(List A)` for `(List B)` is judged by its items, and so are the other collections, the keys and
 values of a `Map`, and any sequence for a `Seq`. If the items are No, the answer is Maybe with the reason that only an
@@ -256,7 +271,8 @@ empty collection fits, which is reported as a No is (M4, P2-a).
   [ADR 0012](../adr/0012-a-queue-keeps-the-type-it-was-made-with.md).
 - An atom, a tref and a mutable dictionary are judged by their items, so an `(Atom Integer)` is Yes for
   `(Atom (or Integer String))`. That's true when it's asked, but the function that takes it may put a `String` in.
-  Undecided: they could be required to match exactly, as a queue is, which would close one of P1's gaps.
+  Status: gap. They have to match exactly, as a queue does. Matching alone doesn't close P1's gap, as a plain `Atom` or an
+  untyped parameter can still be written to. A queue is safe because it keeps its type and checks each `put!`.
 
 **R6. Tuples.** No if the lengths differ or any place is No. Yes if every place is Yes.
 
@@ -616,13 +632,12 @@ cover. A literal covers itself. `(or ...)` covers what any part does. These cove
 
 Status of C1 to C3: holds. Tests: `MatchCoveragePropertyTests`, `MatchCoverageTests`.
 
-**C4. A type pattern covers only what it takes.** `(Double q)` takes a .NET `Double`. An `Integer` fits the type `Double`
-(M1), but the pattern refuses it. So `(Double q)` mustn't count as covering a declared `Double`, or the pattern should
-take whatever fits. Status: gap.
+**C4. A type pattern covers only what it takes.** `(Double q)` takes what fits `Double` (M1), so it covers a declared
+`Double`. Status: gap. A `Decimal` or other .NET type still fits values that its pattern refuses:
 
 ```lisp missed
-(defn f [(c :type (or Double String))] :returns Integer
-  (match c (Double q) 1 (String s) 2))
+(defn f [(c :type (or Decimal String))] :returns Integer
+  (match c (Decimal q) 1 (String s) 2))
 (f 1)
 ```
 

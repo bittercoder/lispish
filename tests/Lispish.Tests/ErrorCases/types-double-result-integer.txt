@@ -1,0 +1,17 @@
+error: Wrong result
+  ┌─ types-double-result-integer.lsp:2:1
+  │
+1 │ (defn start [] :returns Double 0)
+  │                         ------ the result is declared here
+2 │ (start)
+  │ ^^^^^^^ this call of start gives an Integer
+
+start declares that it returns:
+
+    Double
+
+But it gave:
+
+    0
+
+Convert the number to a Double first, as in (double n).
