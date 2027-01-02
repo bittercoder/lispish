@@ -20,6 +20,9 @@ For a `main.lsp` with a misspelt name, one line goes to standard error. It's lai
  "calls":[]}
 ```
 
+`lispish --errors=json check` writes what the check finds the same way, a line for each error or warning. The summary,
+such as `Checked 2 files: 1 error.`, still goes to standard output.
+
 The exit code is the same as without the option. Your program's own output still goes to standard output. Anything it
 writes to standard error itself isn't changed.
 
@@ -28,7 +31,7 @@ writes to standard error itself isn't changed.
 | Key | Holds |
 | --- | --- |
 | `severity` | `"error"` or `"warning"` |
-| `source` | `"script"`, `"process"`, `"flow"`, `"task"`, `"async"` or `"callback"`. See below |
+| `source` | `"script"`, `"check"`, `"process"`, `"flow"`, `"task"`, `"async"` or `"callback"`. See below |
 | `process` | the crashed process, such as `"#<pid 1>"`. Only for `"process"` |
 | `flow`, `node` | the names of the flow and the node that failed. Only for `"flow"` |
 | `task` | `"go"`, `"ch/each"` or `"ch/sink"`. Only for `"task"` |
@@ -46,6 +49,7 @@ The `source` says what reported the error:
 | Source | Reports |
 | --- | --- |
 | `"script"` | an error that stopped your script |
+| `"check"` | what `lispish check` found |
 | `"process"` | a [crashed process](process-failure.md) |
 | `"flow"` | a [flow that failed](flows-running.md#when-a-node-fails) with nothing waiting for it |
 | `"task"` | a [`go`, `ch/each` or `ch/sink` task](async.md#errors-nothing-looks-at) that failed with nothing looking at it |

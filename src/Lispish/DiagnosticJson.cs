@@ -58,6 +58,16 @@ public static class DiagnosticJson
         });
     }
 
+    /// <summary>What <c>lispish check</c> found: an error or a warning, with its places.</summary>
+    internal static string Finding(Diagnostic diagnostic, string? message = null) => Write(json =>
+    {
+        json.WriteString("severity", diagnostic.IsWarning ? "warning" : "error");
+        json.WriteString("source", "check");
+        json.WriteString("title", diagnostic.Title);
+        json.WriteString("message", message ?? diagnostic.Title);
+        Body(json, diagnostic);
+    });
+
     /// <summary>A warning that has no place in the source.</summary>
     public static string Warning(string message) => Write(json =>
     {

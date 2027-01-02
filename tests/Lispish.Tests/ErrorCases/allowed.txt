@@ -156,3 +156,5 @@ cli-check-two-libraries: caret: the fault is in the command line or the library'
 cli-new-kind-not-near: location: the fault is in the command line or the library's files, so there is no line to show
 cli-new-kind-not-near: caret: the fault is in the command line or the library's files, so there is no line to show
 cli-check-library-language: location: the mistake is in the .csproj, and that is the line shown
+cli-doc-unknown-name: location: the fault is in the command line, so there is no source to show
+cli-doc-unknown-name: caret: the fault is in the command line, so there is no source to show

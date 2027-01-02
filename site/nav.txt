@@ -220,6 +220,9 @@ debugging-processes.md
 debugging-library.md
 debugging-flows.md
 live-flows.md
+[Coding agents]
+agents.md
+agent-mistakes.md
 [In the browser]
 playground.md
 browser.md
