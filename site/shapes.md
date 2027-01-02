@@ -131,7 +131,7 @@ Lispish can't look inside a function to see what it returns. So a function type 
 anything that can be called. The types are checked later, at each call.
 
 ```lisp
-(defn apply-once [(step :type (fn [Integer] Integer))] :returns Integer
+(defn apply-once [(step :type (fn [Integer] Integer))] :returns Any
   (step 1))
 
 (defn label [(n :type Integer)] :returns String
