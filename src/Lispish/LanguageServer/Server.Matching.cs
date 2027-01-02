@@ -27,7 +27,11 @@ internal sealed partial class Server
         var parts = form.ToArray();
         var clauses = new System.Collections.Generic.List<CoverClause>();
         for (var i = 2; i + 1 < parts.Length; i += 2)
-            clauses.Add(new(CaseValue(parts[i]), false, false));
+        {
+            // What any other member of .NET holds is not known here.
+            if (CaseValue(parts[i]) is not { } value) return;
+            clauses.Add(new(value, false, false));
+        }
         var known = CoverType.Of(whole);
         var missing = MatchCoverage.Missing(clauses, known.Ctors is null ? CoverType.Whole(whole) : known);
         if (missing.Count == 0 || SeverityOf("strict", Error) is not (> 0 and var shown)) return;
@@ -55,14 +59,21 @@ internal sealed partial class Server
         var found = Diagnostics.From(text, diagnostic, keyword, diagnostic.Text, shown, "strict");
         if (seen.Add((found.Range, found.Message, "strict"))) findings.Add(found);
 
-        static CoverPattern CaseValue(SExprBase value) => value switch
+        static CoverPattern? CaseValue(SExprBase value)
         {
-            List list => new CoverPattern.Or([.. list.Select(CaseValue)]),
-            // A .NET member stands for its value, which only a member of an enum says here.
-            Symbol symbol when symbol.Name.LastIndexOf(':') is >= 0 and var colon =>
-                new CoverPattern.Con(CoverCtor.Constant(new KeywordValue(symbol.Name[(colon + 1)..])), []),
-            _ => new CoverPattern.Con(CoverCtor.Constant(value), [])
-        };
+            if (value is List list)
+            {
+                var any = list.Select(CaseValue).ToList();
+                return any.Contains(null) ? null : new CoverPattern.Or([.. any.Select(p => p!)]);
+            }
+
+            if (value is not Symbol { Package: { } package } symbol)
+                return new CoverPattern.Con(CoverCtor.Constant(value), []);
+            // A member of an enum is the same value however it is written.
+            return DotNet.TryFindType(package, out var type) && type.IsEnum
+                ? new CoverPattern.Con(CoverCtor.Constant(new KeywordValue(symbol.Name)), [])
+                : null;
+        }
     }
 
     private sealed record CaseForm(string Text, TextIndex Index, List Form, TypeExpr? Subject, Policy Policy);
@@ -115,16 +126,24 @@ internal sealed partial class Server
         var missing = MatchCoverage.Missing(clauses, declared ?? CoverType.Unknown);
         var code = "incomplete-match";
         var known = byInferred ? CoverType.Of(subject) : CoverType.Unknown;
-        // A dict pattern fits a shape that has its keys, which the patterns here do not say.
-        if (byInferred && known.Ctors is null && Listless(form[1], subject) is { } whole
-            && !(Intersection.ShapeIn(whole) is not null && written.Any(c => c.Pattern is List { IsEmpty: false, First: Symbol { Name: "dict" } })))
+        if (byInferred && Listless(form[1], subject) is { } whole)
         {
-            // A sequence has no list of its own, but the patterns that take one apart say which there are.
-            known = whole is NamedType { Name: "Seq" or "LazySeq" } sequence
-                && written.Any(c => c.Pattern is VectorValue or List { IsEmpty: false, First: Symbol { Name: "list" or "cons" } })
-                    ? CoverType.Of(new NamedType("List", sequence.Arguments.ToArray()))
-                    : CoverType.Whole(whole);
-            if (reachable.Ctors is null) reachable = known;
+            var apart = written.Any(c => c.Pattern is VectorValue or List { IsEmpty: false, First: Symbol { Name: "list" or "cons" } });
+            // The patterns of lists do not say what a type pattern can take, so a sequence is judged as one thing there.
+            var typed = !apart && whole is TupleType or NamedType { Name: "List" or "Vector" }
+                && clauses.Any(c => c.Pattern.Alternated.Any(p => p is CoverPattern.OfType of && Relations.Never(whole, of.Type)));
+            // A dict pattern fits a shape that has its keys, which the patterns here do not say.
+            var keyed = Intersection.ShapeIn(whole) is not null
+                && written.Any(c => c.Pattern is List { IsEmpty: false, First: Symbol { Name: "dict" } });
+            // A list pattern takes apart any sequence but a string, which a sequence of unknown items may be.
+            var sequence = apart && whole is NamedType { Name: "Seq" or "LazySeq", Arguments: [var item] }
+                && Relations.Never(new NamedType("Char"), item) ? new NamedType("List", item) : null;
+            if (sequence is not null) reachable = known = CoverType.Of(sequence);
+            else if (typed || known.Ctors is null && !keyed)
+            {
+                known = CoverType.Whole(whole);
+                if (typed || reachable.Ctors is null) reachable = known;
+            }
         }
 
         if (known.Ctors is not null && MatchCoverage.Missing(clauses, known) is { Count: > 0 } more)

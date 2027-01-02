@@ -7,7 +7,7 @@ namespace Lispish;
 // The type declared for one parameter, or for a name that def binds.
 internal sealed record DeclaredParameter(string Name, TypeExpr Type, string Written, SourcePosition At)
 {
-    // Whether the type was not declared but is what a matches? found.
+    // What found the type where none was declared, as a matches? or the pattern of a match, or null.
     public string? FoundBy { get; init; }
 
     // The declaration of the name that this is a copy of, as a let or a match makes.

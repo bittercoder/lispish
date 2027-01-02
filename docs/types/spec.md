@@ -609,7 +609,7 @@ Some things aren't judged:
 
 - A value written out in the `match` or `case`, such as `(match 3 1 :one)`. More is known of it than its type.
 - A shape that is matched with a `dict` pattern.
-- A list, vector or tuple that a type pattern is tried on counts as covered.
+- A list, vector or tuple that has both list patterns and type patterns counts as covered by the type patterns.
 
 Status: holds. Tests: `StrictCoverageTests`.
 

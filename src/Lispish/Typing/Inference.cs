@@ -3,7 +3,7 @@ namespace Lispish;
 // A type that was worked out, and why it is what it is, for an error to say.
 internal sealed record Inferred(TypeExpr Type, string? Why = null, SourcePosition At = default)
 {
-    // That a (matches? type name) which has held says so, rather than a declaration.
+    // What found the type where none was declared, as a matches? or the pattern of a match, or null.
     public string? FoundBy { get; init; }
 
     // The type that first, get or the like gave. A copy with another type has nil from elsewhere too, or none.

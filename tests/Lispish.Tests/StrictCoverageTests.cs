@@ -23,7 +23,9 @@ public sealed class StrictCoverageTests
     [InlineData("String", "(case x \"a\" 1 (\"b\" \"c\") 2)", "case: not exhaustive, missing String")]
     [InlineData("Boolean", "(case x true 1)", "case: not exhaustive, missing false")]
     [InlineData("(one-of :a :b)", "(case x :a 1)", "case: not exhaustive, missing :b")]
-    [InlineData("System.DayOfWeek", "(case x System.DayOfWeek:Monday 1)", "case: not exhaustive, missing")]
+    [InlineData("System.DayOfWeek", "(case x System.DayOfWeek:Monday 1)", "case: not exhaustive, missing :Sunday, :Tuesday")]
+    [InlineData("Seq", "(match x [] 0 [a & _] 1)", "match: not exhaustive, missing Seq")]
+    [InlineData("(one-of 2147483647 0)", "(case x 0 2)", "case: not exhaustive, missing 2147483647")]
     public void A_value_that_is_left_out_is_reported_in_strict_mode(string type, string body, string said)
     {
         Assert.StartsWith(said, Assert.Single(Found(type, body)));
@@ -44,7 +46,14 @@ public sealed class StrictCoverageTests
     [InlineData("(Seq Integer)", "(match x [] 0 [a & _] a)")]
     [InlineData("Any", "(match 3 1 :one 2 :two)")]
     [InlineData("Any", "(case 9 0 :none)")]
+    [InlineData("(one-of 2147483647 0)", "(case x System.Int32:MaxValue 1 0 2)")]
+    [InlineData("(Vector Integer)", "(match x (System.Collections.IEnumerable all) 1)")]
     public void What_covers_the_type_is_left_alone(string type, string body) => Assert.Empty(Found(type, body));
+
+    [Fact]
+    public void A_type_pattern_that_no_tuple_fits_leaves_the_tuple_out() =>
+        Assert.Contains("match: not exhaustive, missing (Tuple Integer String)",
+            Found("(Tuple Integer String)", "(match x (Integer i) i)"));
 
     [Theory]
     [InlineData("String", "(match x (Integer i) 1 _ 2)", "no value of String fits (Integer i)")]
