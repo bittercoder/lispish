@@ -1,0 +1,15 @@
+error: Unknown value
+  ┌─ cli-check-server-reply-untyped.lsp:8:9
+  │
+8 │   (show (await (call c :get))))
+  │         ^^^^^^^^^^^^^^^^^^^^^ the type of (await (call c :get)) is unknown until it runs
+
+show: k takes a Keyword, and the type of (await (call c :get)) is unknown until it runs
+
+Write :returns and a type after the state name of the counter clause that takes :get.
+
+    (defserver counter
+      (init [] 0)
+      (call :get n :returns Keyword (reply :ok n)))
+Checked 1 file: 1 error.
+To turn strict mode off, write (language :types :loose) at the top of a file.

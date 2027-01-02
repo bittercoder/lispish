@@ -213,7 +213,8 @@ internal sealed partial class Server
                     case "defunion":
                         Union(form, name, variables);
                         break;
-                    case "defserver":
+                    // A built-in type's name stays the type's, as it does when the program runs.
+                    case "defserver" when !BuiltInType.All.ContainsKey(name):
                         var served = form;
                         types.TryAdd(name, new ServerType(new ServerDefinition(name, module,
                             () => ReplyClause.In(served, Meaning, Rule))));

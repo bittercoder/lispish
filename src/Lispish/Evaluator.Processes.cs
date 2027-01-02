@@ -168,7 +168,9 @@ public sealed partial class Evaluator
     // What defserver is made of.
     private void DefineServers()
     {
-        DefineBuiltin("%server-definition", args => new ServerDefinition(((StringValue)args[0]).Value));
+        DefineBuiltin("%server-definition", args => new ServerDefinition(((StringValue)args[0]).Value, Ran: true,
+            Read: () => ReplyClause.In((List)args[1], name => TypeWithoutRunning(name) ?? TypeExpr.Any,
+                name => ConstraintNamedBy(name, _global))));
         DefineBuiltin("%server-mark", args =>
         {
             if (FunctionOfServer(args[0]) is { } function) function.Server = new((ServerDefinition)args[1]);

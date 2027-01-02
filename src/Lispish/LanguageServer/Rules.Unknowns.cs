@@ -258,7 +258,9 @@ internal sealed partial class Server
         {
             if (code is List { Count: 2, First: Symbol { Name: "await" } } waited) code = waited[1];
             if (code is not List call || Inference.CalledServer(call) is not var (server, clauses)
-                || clauses.FirstOrDefault(c => c.Replies is null) is not { } clause)
+                || clauses.FirstOrDefault(c => c.Replies is null) is not { } clause
+                // One that is written and cannot be read is reported where it is.
+                || clause.Written is [_, _, _, KeywordValue { Name: "returns" }, ..])
                 return null;
 
             var fixes = new System.Collections.Generic.List<Fix>();

@@ -127,7 +127,7 @@ internal static class TypeSyntax
         const string Example = "Write the name of a server that defserver defines, as in (Pid counter).";
         if (rest is not [Symbol name]) throw Wrong(list, Example);
         // With no place of its own, so that a reader does not report it as a type that is not there.
-        var meant = Meant(new Symbol(name.Name), naming)
+        var meant = Meant(name with { Position = default }, naming)
             ?? throw Bad($"no server is named {name.Name}", name.Position, "no server has this name", Example);
 
         // A name that nothing can tell of, as where the file that defines it is not read, says nothing of the pid. A

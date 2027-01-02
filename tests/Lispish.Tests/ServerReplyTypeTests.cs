@@ -1,3 +1,4 @@
+using System.Globalization;
 using Lispish.LanguageServer;
 
 namespace Lispish.Tests;
@@ -24,6 +25,22 @@ public sealed class ServerReplyTypeTests
     {
         using var evaluator = new Evaluator();
         return evaluator.EvalAll(source).ToSyntax();
+    }
+
+    private static string RunFiles(string main, string m)
+    {
+        var folder = Directory.CreateTempSubdirectory("lispish-").FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(folder, "m.lsp"), m);
+            File.WriteAllText(Path.Combine(folder, "main.lsp"), main);
+            using var evaluator = new Evaluator();
+            return evaluator.EvalFile(Path.Combine(folder, "main.lsp")).ToSyntax();
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
     }
 
     private static EvalException Fails(string source)
@@ -121,4 +138,59 @@ public sealed class ServerReplyTypeTests
     [InlineData("(call :a n :returns Integr (reply n n))")]
     public void Returns_is_only_for_a_call_clause_and_follows_the_state(string clause) =>
         Fails($"(defserver s (init [] 0) {clause})");
+
+    // A REPL checks each input on its own, against what the session has defined.
+    [Theory]
+    [InlineData("(defn-async f [(c :type (Pid counter))] :returns Integer (+ 1 (await (call c :get))))", "0")]
+    [InlineData("(defn-async f [] :returns Integer (+ 1 (await (call (spawn counter 1) :get))))", "0")]
+    [InlineData("(defn-async f [(c :type (Pid counter))] :returns Integer (+ 1 (await (call c (list :add 1)))))", "1")]
+    public void A_server_of_an_earlier_input_keeps_its_reply_types(string input, string reports)
+    {
+        using var evaluator = new Evaluator();
+        evaluator.EvalAll(Counter);
+
+        var found = new Checker(() => evaluator, session: evaluator.GlobalScope, strict: true).CheckText(input);
+
+        Assert.Equal(reports, found.Count.ToString(CultureInfo.InvariantCulture));
+    }
+
+    [Theory]
+    [InlineData("[n]", "[a b]")]
+    [InlineData("(n m)", "(a b c)")]
+    public void A_clause_whose_rest_is_taken_apart_may_not_take_the_request(string first, string second) =>
+        Assert.Single(Errors($"""
+            (defserver s
+              (init [] 0)
+              (call (list :add & {first}) n :returns Integer (reply 1 n))
+              (call (list :add & {second}) n :returns Keyword (reply :two n)))
+            (defn-async f [(c :type (Pid s))] :returns Boolean (await (call c (list :add 1 2))))
+            """));
+
+    [Fact]
+    public void A_pid_type_that_a_macro_writes_finds_the_server_of_the_macros_module() =>
+        Assert.Equal("5", RunFiles("""
+            (require "m.lsp" :refer (taking started))
+            (defn-async go- [] (await ((taking) (started))))
+            (await (go-))
+            """, """
+            (module m (export taking started))
+            (defserver s (init [] 0) (call :get n (reply 5 n)))
+            (defn started [] (spawn s))
+            (defmacro taking []
+              `(fn-async [(c# :type (Pid s))] (await (call c# :get))))
+            """));
+
+    [Fact]
+    public void A_clause_with_a_returns_that_cannot_be_read_is_not_offered_another() =>
+        Assert.DoesNotContain(
+            Errors("""
+                (defserver s (init [] 0) (call :get n :returns Integr (reply 1 n)))
+                (defn g [(k :type Integer)] :returns nil nil)
+                (defn-async f [(c :type (Pid s))] :returns nil (g (await (call c :get))))
+                """).SelectMany(f => f.Fixes ?? []),
+            fix => fix.Title.StartsWith("Write :returns", StringComparison.Ordinal));
+
+    [Fact]
+    public void A_server_named_as_a_built_in_type_leaves_the_type_alone() =>
+        Assert.Empty(Errors("(defserver Agent (init [] 0))\n(defn f [(a :type Agent)] :returns nil nil)"));
 }

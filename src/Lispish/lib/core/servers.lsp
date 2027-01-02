@@ -225,7 +225,7 @@
         message (gensym "message")
         state (gensym "state")
         args (gensym "args")
-        server (%server-definition (str name))
+        server (%server-definition (str name) (cons 'defserver (cons name clauses)))
         types (map (fn [clause] (nth 4 (%assume List clause)))
                    (filter (fn [clause] (%server-typed? (%assume List clause))) (%server-clauses clauses "call")))
         arms (fn [of]

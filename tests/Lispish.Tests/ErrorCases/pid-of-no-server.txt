@@ -1,0 +1,15 @@
+error: Wrong type
+  ┌─ pid-of-no-server.lsp:2:23
+  │
+2 │ (expect (Pid counter) (spawn (fn-async [] nil)))
+  │                       ^^^^^^^^^^^^^^^^^^^^^^^^^ this is a pid of no server
+
+expect was told to expect:
+
+    (Pid counter)
+
+But it was given:
+
+    #<pid N>
+
+Give a value that fits, or expect another type.

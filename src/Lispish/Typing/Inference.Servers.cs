@@ -80,7 +80,9 @@ internal sealed partial class Inference
             if (fit < least) least = fit;
         }
 
-        return least;
+        // What follows & takes what is left, which may be refused unless it is only given a name.
+        var takesAnyRest = rest < 0 || parts.Skip(rest + 1).All(p => p is Symbol);
+        return takesAnyRest || least < Fit.May ? least : Fit.May;
     }
 
     // The items of a list or vector that is written out, or null.
