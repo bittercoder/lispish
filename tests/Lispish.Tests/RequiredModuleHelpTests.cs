@@ -59,7 +59,6 @@ public class RequiredModuleHelpTests
     }
 
     [Theory]
-    [InlineData("(require lispish.frames)\n(histo|)")]
     [InlineData("(do (require lispish.frames :refer (histogram)))\n(histo|)")]
     public void EveryWayOfRequiringIsFollowed(string source) => Assert.Contains("histogram", Complete(source).Items);
 

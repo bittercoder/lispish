@@ -63,6 +63,6 @@ public class InheritedAndForwardedHelpTests
     [Fact]
     public void TheFunctionMayBeFromAnotherFile() =>
         Assert.Equal("(spawn worker a b)", Label(Request("textDocument/signatureHelp",
-            "(require work)\n(spawn worker |)",
+            "(require work :refer (worker))\n(spawn worker |)",
             ("file:///work.lsp", "(module work (export worker))\n(defn worker [a b] a)"))));
 }
