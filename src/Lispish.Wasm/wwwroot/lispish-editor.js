@@ -510,6 +510,7 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
         /** Where a character of the text is on the page. */
         placeOf,
         popups,
+        listOpen: () => !suggestionList.hidden,
         /** Has a function called whenever a popup opens, closes or moves. */
         onPopups: changed => void (popupsChanged = changed),
         sync,

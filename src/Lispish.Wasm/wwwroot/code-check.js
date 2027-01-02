@@ -30,7 +30,7 @@ export function createCodeCheck(runtime, editor) {
 
     // A name that is still being typed, with names offered for it, is not yet said to be unknown.
     function reported() {
-        if (!editor.popups().listOpen) return problems;
+        if (!editor.listOpen()) return problems;
         const cursor = input.selectionStart;
         // The problem may be of what was there before more of the name was typed.
         const typing = p => p.title === 'Not defined' && p.start < cursor
@@ -38,9 +38,13 @@ export function createCodeCheck(runtime, editor) {
         return problems.filter(p => !typing(p));
     }
 
+    let painted; // what the marks were last made of
     function paint() {
         const spans = [];
         const points = reported().map(p => [p.start, endOf(p), p.severity]);
+        const painting = JSON.stringify([text, points]);
+        if (painting === painted) return;
+        painted = painting;
         // Where marks cross, the worse one shows.
         const edges = [...new Set(points.flatMap(([from, to]) => [from, to]))].sort((a, b) => a - b);
         for (let i = 0; i + 1 < edges.length; i++) {
@@ -76,7 +80,6 @@ export function createCodeCheck(runtime, editor) {
                 fresh = true;
                 paint();
                 // An open card takes them in, with the place links and fixes that only they have.
-                drawn = undefined;
                 if (card.hidden) answer = undefined;
                 else if (answer) {
                     const { scrollTop } = card;
@@ -254,9 +257,10 @@ export function createCodeCheck(runtime, editor) {
         }
 
         // Rebuilt only when what it says changes, so that it is not scrolled back and its buttons stay.
-        const drawing = `${described} ${here.length}`;
-        if (drawing !== drawn) {
-            drawn = drawing;
+        const same = drawn?.described === described && drawn.here.length === here.length
+            && here.every((problem, i) => problem === drawn.here[i]);
+        if (!same) {
+            drawn = { described, here };
             card.replaceChildren(
                 ...here.map(problemPart),
                 ...described ? [create('div', { class: 'lispish-hover-doc' }, ...prose(hover.markdown))] : []);

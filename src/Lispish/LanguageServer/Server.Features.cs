@@ -203,8 +203,9 @@ internal sealed partial class Server
         var name = text[start..end];
         var uri = UriOf(parameters);
         var cursor = CursorOffset(index, parameters);
+        var resolved = EditingResolverOf(uri, text)?.Resolve(cursor);
         // An alias may be only the start of what is written, as in Alias:Member.
-        if (EditingResolverOf(uri, text)?.Resolve(cursor) is { IsLocal: false } resolution
+        if (resolved is { IsLocal: false } resolution
             && resolution.Occurrences.FirstOrDefault(o => o.Range.Start <= cursor && cursor <= o.Range.End) is { } at
             && AliasNamed(uri, text, resolution.Name) is not null)
             (start, end, name) = (at.Range.Start, at.Range.End, resolution.Name);
@@ -215,7 +216,7 @@ internal sealed partial class Server
             ? null
             : OriginAt(uri, start);
         // What was worked out of a name that declares no type.
-        var typed = EditingResolverOf(uri, text)?.Resolve(cursor) is { Declaration: { } declared }
+        var typed = resolved is { Declaration: { } declared }
                     && WorkedOut(uri, text).TryGetValue(declared.Range.Start, out var known)
             ? $"Type: {Unify.Show(known)}"
             : null;
@@ -233,10 +234,15 @@ internal sealed partial class Server
             };
 
         // A parameter or other local is described by the line that binds it, whatever else has its name.
-        var markdown = LocalMarkdown(uri, text, cursor) ?? (Evaluator.IsRemovedName(name)
+        var local = resolved is { IsLocal: true, Declaration: { } binding }
+            ? CompleterFor(uri).LocalDeclaredAt(text, binding.Range.Start)
+            : null;
+        var markdown = local is not null
+            ? $"```lispish\n{local.Example}\n```\n{local.Kind}\n\n{local.Doc}"
+            : Evaluator.IsRemovedName(name)
             && Definitions.Find(text, KnownForms).All(d => d.Name != name)
                 ? null
-                : Describe(uri, text, origin, name, FormsFor(uri), local: starts is { IsLocal: true })?.Markdown);
+                : Describe(uri, text, origin, name, FormsFor(uri), local: starts is { IsLocal: true })?.Markdown;
         if (typed is not null) markdown = markdown is null ? typed : $"{markdown}\n\n{typed}";
         if (markdown is null) return null;
 
@@ -245,17 +251,6 @@ internal sealed partial class Server
             ["contents"] = new JsonObject { ["kind"] = "markdown", ["value"] = markdown },
             ["range"] = index.Range(start, end)
         };
-    }
-
-    private string? LocalMarkdown(string uri, string text, int cursor)
-    {
-        if (EditingResolverOf(uri, text)?.Resolve(cursor) is not { IsLocal: true, Declaration: { } declaration }) return null;
-        var start = declaration.Range.Start;
-        // A function defined inside a form is described as any definition is.
-        if (CompleterFor(uri).BindingOf(text, start) is not { } bound || bound == CompletionScope.DefinedAround) return null;
-        var from = text.LastIndexOf('\n', start) + 1;
-        var to = text.IndexOf('\n', start);
-        return $"```lispish\n{text[from..(to < 0 ? text.Length : to)].Trim()}\n```\nlocal\n\nA {bound}.";
     }
 
     // What a name means, as a one-line detail and markdown: a definition in the text, one imported from the workspace, or a built-in.
