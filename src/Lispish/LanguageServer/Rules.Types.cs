@@ -358,8 +358,9 @@ internal sealed partial class Server
             foreach (var (form, headIsLocal, isStep, span) in Judged)
             {
                 if (headIsLocal || isStep || Skipped.Holds(span) || Thrown.Holds(span)) continue;
-                if (form is { Count: > 2, First: Symbol { Name: "->" or "->>" } thread } && TypeSource.IsLanguage(thread))
-                    foreach (var (_, call, _) in Steps(form, last: thread.Name == "->>"))
+                if (form is { Count: > 2, First: Symbol thread } && IsThread(thread.Name)
+                    && TypeSource.IsLanguage(thread))
+                    foreach (var (_, call, _) in Steps(form))
                         CheckMember(call);
                 else CheckMember(form);
             }

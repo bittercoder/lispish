@@ -39,18 +39,23 @@ internal sealed partial class Server
         return null;
     }
 
+    // The forms whose steps are written without the value that they are given.
+    private static bool IsThread(string head) => head is "->" or "->>" or "doto";
+
     // The calls that a threading form's steps make, each with what the steps before it give, or null for the first.
-    private static IEnumerable<(SExprBase Head, List Call, SExprBase? Threaded)> Steps(List form, bool last)
+    private static IEnumerable<(SExprBase Head, List Call, SExprBase? Threaded)> Steps(List form)
     {
         var parts = form.ToArray();
+        var thread = ((Symbol)form.First).Name;
         var value = parts[1];
         foreach (var step in parts.Skip(2))
         {
             var items = step is List { IsEmpty: false } written ? written.ToArray() : [step];
-            SExprBase[] made = last ? [.. items, value] : [items[0], value, .. items[1..]];
+            SExprBase[] made = thread == "->>" ? [.. items, value] : [items[0], value, .. items[1..]];
             var call = BindingList.Build(made, step.Position);
             yield return (items[0], call, value == parts[1] ? null : value);
-            value = call;
+            // doto gives every step the same value.
+            if (thread != "doto") value = call;
         }
     }
 

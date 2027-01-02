@@ -20,16 +20,17 @@ internal sealed partial class Server
             foreach (var (form, headIsLocal, isStep, span) in Judged)
             {
                 if (headIsLocal || isStep || Skipped.Holds(span)) continue;
-                if (form is { Count: > 2, First: Symbol { Name: "->" or "->>" } thread } && TypeSource.IsLanguage(thread))
-                    JudgeSteps(form, last: thread.Name == "->>");
+                if (form is { Count: > 2, First: Symbol thread } && IsThread(thread.Name)
+                    && TypeSource.IsLanguage(thread))
+                    JudgeSteps(form);
                 else
                     JudgeRequest(form, span);
             }
         }
 
-        private void JudgeSteps(List form, bool last)
+        private void JudgeSteps(List form)
         {
-            foreach (var (head, call, _) in Steps(form, last))
+            foreach (var (head, call, _) in Steps(form))
             {
                 if (head is not Symbol { Position.IsKnown: true } function) continue;
                 var start = Index.Offset(function.Position);

@@ -25,7 +25,7 @@ internal sealed partial class Server
                 // A declaration of metadata is written like a function and is none.
                 if (word == "defmeta") continue;
                 if (DefinitionHeads.IsDefn(word) || DefinitionHeads.IsDefine(word)) Result(word, form);
-                else if (head.Name is "->" or "->>" && TypeSource.IsLanguage(head)) Threaded(form, head.Name == "->>");
+                else if (IsThread(head.Name) && TypeSource.IsLanguage(head)) Threaded(form);
                 else if (head.Name == "match" && TypeSource.IsLanguage(head)) continue;
                 else Arguments(head, form);
             }
@@ -135,9 +135,9 @@ internal sealed partial class Server
         }
 
         // Each step is judged as the call that it makes, with what the steps before it give in its place.
-        private void Threaded(List form, bool last)
+        private void Threaded(List form)
         {
-            foreach (var (head, call, before) in Steps(form, last))
+            foreach (var (head, call, before) in Steps(form))
                 if (head is Symbol function) Arguments(function, call, before);
         }
 

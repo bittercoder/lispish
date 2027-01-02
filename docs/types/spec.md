@@ -188,14 +188,6 @@ Status: gap. The gaps in P1, N8 and C4 get past strict mode, and so do these:
   (g "a")
   ```
 
-- A call written directly in `try`, `catch` or `doto` isn't judged, in either mode. Inside a `let` or `do` there, it is:
-
-  ```lisp missed
-  (defn text [(s :type String)] :returns Integer 1)
-  (defn f [] :returns Integer (try (text 1) (finally (println "done"))))
-  (f)
-  ```
-
 - A declared `(or ...)` is asked about when it's a parameter or a field, but not when it's an item that `first` gives:
 
   ```lisp missed

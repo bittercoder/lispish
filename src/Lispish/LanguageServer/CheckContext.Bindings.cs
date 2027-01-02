@@ -336,8 +336,8 @@ internal sealed partial class Server
                     // A message's type is not known, but a pattern that names a case says what its fields hold.
                     foreach (var clause in Inference.MatchClauses(form, 1))
                         BindPattern(clause.Pattern, () => null);
-                else if (language && head.Name is "->" or "->>" && form.Count > 2)
-                    BindThreaded(form, last: head.Name == "->>");
+                else if (language && IsThread(head.Name) && form.Count > 2)
+                    BindThreaded(form);
                 // A step is bound with the thread that it is in, which has the value that it is given first.
                 else if (!headIsLocal && !isStep)
                     BindGiven(form);
@@ -382,9 +382,9 @@ internal sealed partial class Server
             }
         }
 
-        private void BindThreaded(List form, bool last)
+        private void BindThreaded(List form)
         {
-            foreach (var (_, call, _) in Steps(form, last))
+            foreach (var (_, call, _) in Steps(form))
                 if (call.First is List { Count: >= 3, First: Symbol { Name: "fn" or "lambda" } } called)
                     BindCalled(called, call);
                 else BindGiven(call);

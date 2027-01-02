@@ -13,8 +13,8 @@ internal sealed partial class Server
             foreach (var (form, headIsLocal, isStep, span) in Judged)
             {
                 if (headIsLocal || isStep || Skipped.Holds(span) || form.First is not Symbol head) continue;
-                if (form is { Count: > 2 } && head.Name is "->" or "->>" && TypeSource.IsLanguage(head))
-                    foreach (var (step, call, _) in Steps(form, last: head.Name == "->>"))
+                if (form is { Count: > 2 } && IsThread(head.Name) && TypeSource.IsLanguage(head))
+                    foreach (var (step, call, _) in Steps(form))
                     {
                         if (step is Symbol member) Judge(member, call, imports);
                     }

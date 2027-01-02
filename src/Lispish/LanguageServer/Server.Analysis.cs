@@ -33,9 +33,13 @@ internal sealed partial class Server
     // Forms whose list arguments are clauses or steps, not calls as written.
     private static readonly HashSet<string> ClauseHeads =
     [
-        "condp", "extend", "->", "->>", "doto", "try", "catch", "defendpoints", "defserver", "select", "flow",
-        "pipeline"
+        "condp", "extend", "defendpoints", "defserver", "select", "flow", "pipeline"
     ];
+
+    // Whether the list at a place in a form of a head is a clause, or a step of a thread, rather than a call as written.
+    // A thread's first argument is a call, unless the thread is itself a step.
+    private static bool IsClausePlace(string? parentHead, int place, bool parentIsStep) =>
+        parentHead is not null && (ClauseHeads.Contains(parentHead) || IsThread(parentHead) && (parentIsStep || place > 1));
 
     // Forms whose lists are names, fields, patterns or signatures, not calls.
     private static readonly HashSet<string> NotCalls =
@@ -745,30 +749,34 @@ internal sealed partial class Server
         Dictionary<int, SymbolResolver.Use> byStart, SymbolResolver resolver, Spans opaque)
     {
         var userMacro = Remembered(name => IsUserMacro(file, name));
-        IEnumerable<(Node, SymbolResolver.Use)> Visit(List<Node> nodes, string? parentHead)
+        IEnumerable<(Node, SymbolResolver.Use)> Visit(List<Node> nodes, string? parentHead, bool parentIsStep)
         {
-            foreach (var node in nodes.Where(n => n.IsContainer))
+            for (var place = 0; place < nodes.Count; place++)
             {
+                var node = nodes[place];
+                if (!node.IsContainer) continue;
+                var clause = IsClausePlace(parentHead, place, parentIsStep);
                 var head = node is { Head: { } h } ? h : null;
                 if (opaque.Around(new TextRange(node.Start, node.End)) is { } span)
                 {
-                    if (span.Start == node.Start && opaque.IsForm(span) && head is not null && (parentHead is null || !ClauseHeads.Contains(parentHead))
+                    if (span.Start == node.Start && opaque.IsForm(span) && head is not null && !clause
                         && byStart.TryGetValue(head.Start, out var macro) && !macro.IsLocal && !macro.IsDeclaration
                         && userMacro(macro.Name) && !HasSplice(text, node))
                         yield return (node, macro);
                     continue;
                 }
 
-
-                if (head is not null && (parentHead is null || !ClauseHeads.Contains(parentHead))
+                if (head is not null && !clause
                     && byStart.TryGetValue(head.Start, out var use) && !use.IsDeclaration && !HasSplice(text, node)
                     && !resolver.IsNotACall(node.Start))
                     yield return (node, use);
-                foreach (var inner in Visit(node.Children, head is null ? null : text[head.Start..head.End])) yield return inner;
+                var isStep = clause && parentHead is not null && IsThread(parentHead);
+                foreach (var inner in Visit(node.Children, head is null ? null : text[head.Start..head.End], isStep))
+                    yield return inner;
             }
         }
 
-        return Visit(syntax.Top, null);
+        return Visit(syntax.Top, null, false);
     }
 
     // The (throws? ...) of a test, whose calls are meant to be wrong. Their names are still looked at, as a misspelled
@@ -850,13 +858,14 @@ internal sealed partial class Server
         var index = new TextIndex(text);
         foreach (var (form, headIsLocal, _, _) in resolver.Calls)
         {
-            if (headIsLocal || form is not { Count: > 2, First: Symbol { Name: "->" or "->>", Position.IsKnown: true } thread }
+            if (headIsLocal || form is not { Count: > 2, First: Symbol { Position.IsKnown: true } thread }
+                || !IsThread(thread.Name)
                 || file.Named(thread.Name).Any())
                 continue;
             var at = index.Offset(form.Position);
             var whole = new TextRange(at, Parser.EndOfExpression(text, at) ?? at + 1);
             if (opaque.Holds(whole) || skipped.Holds(whole) || thrown.Holds(whole)) continue;
-            foreach (var (head, call, _) in Steps(form, thread.Name == "->>"))
+            foreach (var (head, call, _) in Steps(form))
             {
                 if (head is not Symbol { Position.IsKnown: true } function) continue;
                 var start = index.Offset(function.Position);
