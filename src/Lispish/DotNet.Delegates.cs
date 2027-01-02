@@ -33,11 +33,11 @@ internal static partial class DotNet
 
         var parameters = signature.GetParameters();
         if (parameters.Any(p => p.ParameterType.IsByRef || p.ParameterType.IsByRefLike)) return false;
-        var lookup = Evaluator.IsLookup(function);
+        var lookup = Evaluator.IsLookup(Evaluator.Unheld(function));
         if (lookup)
         {
             // A Comparison would be given two items to order, which a lookup cannot do.
-            var (required, most) = Evaluator.LookupArity(function);
+            var (required, most) = Evaluator.LookupArity(Evaluator.Unheld(function));
             if (parameters.Length < required || parameters.Length > most || IsComparison(target)) return false;
         }
 

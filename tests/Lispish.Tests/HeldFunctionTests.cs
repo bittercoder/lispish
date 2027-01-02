@@ -88,6 +88,8 @@ public sealed class HeldFunctionTests
     [InlineData("(defn two [(g :type (fn [Integer] Any))] :returns Any (g \"a\"))\n(await (go (two later)))", "g takes an Integer")]
     [InlineData("(defn two [(g :type (fn [Integer] Any))] :returns Any (g \"a\"))\n(defn-async run [] (await (two later)))\n(await (run))", "g takes an Integer")]
     [InlineData("(def (f :type (fn [Integer] Any)) later)\n(defn-async run [] (await (f \"a\")))\n(await (run))", "f takes an Integer")]
+    [InlineData("(defn two [(g :type (fn [Any Any Any] Any))] :returns Any (g 1 2 3))\n(two :name)", "g is called with 3 arguments, but :name takes 1 to 2")]
+    [InlineData("(count-of {:a \"a\"} :a)", "but {...} gave")]
     public void Every_kind_of_function_is_held(string source, string said) => Assert.Contains(said, Fails(More + source));
 
     [Theory]
@@ -98,6 +100,9 @@ public sealed class HeldFunctionTests
     [InlineData("(def (f :type (fn [Integer] Any)) later)\n(await (f 1))", "\"a\"")]
     // An event is taken off with the function that was put on, whether or not either was held.
     [InlineData("(def seen (atom 0))\n(defclass door (event Opened System.EventHandler) (method Open [this] void (raise-event this Opened System.EventArgs:Empty)))\n(defn note [sender e] (swap! seen inc))\n(defn off [d (g :type (fn [Any Any] Any))] (remove! (.Opened d) g))\n(def d (new door))\n(add! (.Opened d) note)\n(off d note)\n(.Open d)\n@seen", "0")]
+    [InlineData("(defn two [(g :type (fn [&key {:size Integer}] Any))] :returns Any (g :by :size :size 1))\n(two (fn [&key size by] by))", ":size")]
+    [InlineData("(defn-async down [(self :type (fn [Any Integer] Any)) (n :type Integer)] (if (= n 0) 0 (await (self self (dec n)))))\n(await (down down 100000))", "0")]
+    [InlineData("(defn two [(g :type (fn [Any] Any)) (h :type (fn [Any] Integer))] :returns Any ((expect Function h) {:a 1}))\n(two inc :a)", "1")]
     public void Every_kind_of_function_still_runs(string source, string result) => Assert.Equal(result, Run(More + source));
 
     [Fact]
