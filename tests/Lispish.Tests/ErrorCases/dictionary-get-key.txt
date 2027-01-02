@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ dictionary-get-key.lsp:2:13
+  │
+2 │ (get scores 1)
+  │             ^ this is an Integer
+
+The get function expects this argument to be:
+
+    a key of type String
+
+But this argument has this value:
+
+    1

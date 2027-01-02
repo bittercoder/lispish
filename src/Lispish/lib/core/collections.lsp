@@ -56,7 +56,8 @@
                                "To read an item by its position, use nth."
                                "To ask whether a .NET set holds an item, use has?."))
         (check-on-error dictionary (some? (as System.Collections.IEnumerable dictionary)) "a dictionary"
-                        (has? dictionary key))
+                        (check-on-error key (%dictionary-takes? dictionary 0 key) (%dictionary-wants dictionary 0)
+                                        (has? dictionary key)))
         (if (some? (as System.Collections.Generic.IDictionary<string,object> dictionary))
             (.Item (as System.Collections.Generic.IDictionary<string,object> dictionary) key)
             (.Item dictionary key))

@@ -258,9 +258,17 @@ public sealed partial class Evaluator
                         call, declaredAs, isLanguage, judgements) is { } refused)
                     yield return refused;
 
-        if (signature.Name is "get" && builtIn && call.Count is 3 or 4 && declaredAs(call[1]) is { } target
-            && GetByPosition(call, target.Type) is { } unkeyed)
-            yield return unkeyed;
+        if (signature.Name is "get" && builtIn && call.Count is 3 or 4 && declaredAs(call[1]) is { } target)
+        {
+            if (GetByPosition(call, target.Type) is { } unkeyed) yield return unkeyed;
+            else if (DictionaryTypes.Of(target.Type) is { Key: var sought } && !sought.Equals(TypeExpr.Any)
+                     && !Unify.HasVariables(sought)
+                     // get gives the default for a nil key.
+                     && call[2] is not NilValue
+                     && Unfit(signature.Name, new DeclaredParameter("key", sought, sought.ToString(), target.At), call[2],
+                         call, declaredAs, isLanguage, judgements) is { } unsought)
+                yield return unsought;
+        }
 
         foreach (var (name, written, argument) in Placed(signature, call))
         {

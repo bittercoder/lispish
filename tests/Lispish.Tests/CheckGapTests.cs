@@ -68,4 +68,35 @@ public sealed class CheckGapTests
     [Fact]
     public void A_modules_private_name_is_not_within_reach_of_what_it_loads() => Assert.Contains("'secret' is not defined",
         Checked(("m.lsp", "(module m (export))\n(defn secret [] 1)\n(load \"inner.lsp\")"), ("inner.lsp", "(println (secret))")));
+
+    private const string Ints = "(def ints (new System.Collections.Generic.List<int>))\n";
+    private const string Ages = "(def ages (new System.Collections.Generic.Dictionary<string,int>))\n";
+    private const string Shared = "(def shared (new System.Collections.Concurrent.ConcurrentDictionary<string,int>))\n";
+
+    [Theory]
+    [InlineData(Ints + "(.Add ints \"a\")")]
+    [InlineData(Ints + "(.Insert ints 0 \"a\")")]
+    [InlineData(Ints + "(.Item ints \"a\")")]
+    [InlineData(Ints + "(set! (.Item ints 0) \"a\")")]
+    [InlineData(Ints + "(-> ints (.Add \"a\"))")]
+    [InlineData(Ages + "(-> ages (.Add \"a\" \"x\"))")]
+    [InlineData(Ages + "(get ages 1)")]
+    [InlineData("(def ages (mutable-dict (String Integer)))\n(get ages :a)")]
+    [InlineData(Shared + "(.TryRemove shared 1)")]
+    public void A_wrong_item_or_key_is_reported(string source) => Assert.Single(Found(source));
+
+    [Theory]
+    [InlineData(Ints + "(.Add ints 1)\n(.Insert ints 0 2)\n(.Item ints 0)\n(set! (.Item ints 0) 3)\n(-> ints (.Add 4))")]
+    [InlineData(Ages + "(-> ages (.Add \"a\" 1))\n(get ages \"a\")\n(get ages nil)\n(get ages \"b\" 0)")]
+    [InlineData(Shared + "(.TryRemove shared \"a\")")]
+    [InlineData("(def labels (new System.Collections.Generic.List<string>))\n(.Add labels nil)")]
+    public void A_right_item_or_key_is_not_reported(string source) => Assert.Empty(Found(source));
+
+    [Fact]
+    public void The_error_of_a_wrong_key_names_get_when_run()
+    {
+        using var evaluator = new Evaluator();
+        var error = Assert.Throws<EvalException>(() => evaluator.EvalAll(Ages + "(get ages 1)"));
+        Assert.DoesNotContain("ContainsKey", DiagnosticRenderer.Render(error));
+    }
 }
