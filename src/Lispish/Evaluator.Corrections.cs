@@ -1,4 +1,3 @@
-using System.Runtime.CompilerServices;
 using System.Reflection;
 
 namespace Lispish;
@@ -325,9 +324,6 @@ public sealed partial class Evaluator
         return (call, new List([.. values]));
     }
 
-    // Each error that is explained asks for the forms around it, and a check of a long program may explain many.
-    private static readonly ConditionalWeakTable<SourceText, IReadOnlyList<SExprBase>> ReadForFixes = [];
-
     // The lists, as they are in the source, around what is at a position, the innermost first. The first has it as one
     // of its items. There are none if the source is not kept.
     private static System.Collections.Generic.List<List> EnclosingForms(SourcePosition at, bool itself = false)
@@ -337,7 +333,7 @@ public sealed partial class Evaluator
 
         try
         {
-            foreach (var expression in ReadForFixes.GetValue(source, static s => SourceReading.ReadAll(s.Text)))
+            foreach (var expression in SourceStore.FormsOf(source))
                 if (Holds(expression)) break;
         }
         catch (ParseException)

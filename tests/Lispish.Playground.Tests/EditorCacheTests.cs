@@ -45,4 +45,17 @@ public class EditorCacheTests
         Assert.Contains("1.5", checker.Hover("(def unit 1.5)\nunit", 16)!.Markdown);
         Assert.DoesNotContain("1.5", checker.Hover("(def unit 1)\nunit", 14)!.Markdown);
     }
+
+    [Fact]
+    public void Each_part_of_a_name_keeps_what_is_said_of_it()
+    {
+        const string text = "(require lispish.stm :as s)\n(s:tref 1)";
+        var member = text.IndexOf("tref", StringComparison.Ordinal);
+        var alias = member - 2;
+        var asked = new PlaygroundChecker();
+
+        asked.Hover(text, member);
+
+        Assert.Equal(new PlaygroundChecker().Hover(text, alias), asked.Hover(text, alias));
+    }
 }

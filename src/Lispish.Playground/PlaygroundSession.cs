@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace Lispish.Playground;
 
 /// <summary>
@@ -8,7 +10,6 @@ public sealed partial class PlaygroundSession
 {
     private readonly Action<PlaygroundOutput> _output;
     private State _state;
-    private readonly SameText _editing = new();
     private bool _once; // whether what is run is all there is, so that a fix of it is run from the start
 
     /// <param name="output">
@@ -24,16 +25,16 @@ public sealed partial class PlaygroundSession
     public string? ModuleName => _state.ModuleName;
 
     /// <summary>What could be typed at the cursor, from what the session has defined and what .NET has.</summary>
-    public Completions Complete(string text, int cursor, bool all = false) => _state.Completer.Complete(_editing.Of(text), cursor, all);
+    public Completions Complete(string text, int cursor, bool all = false) => _state.Completer.Complete(SameText.Of(text), cursor, all);
 
     /// <summary>How the call that the cursor is in is written, or null if it is in none that is known.</summary>
-    public SignatureLine? Signature(string text, int cursor) => _state.Signatures.At(_editing.Of(text), cursor);
+    public SignatureLine? Signature(string text, int cursor) => _state.Signatures.At(SameText.Of(text), cursor);
 
     /// <summary>The signatures of all the calls around the cursor, innermost first.</summary>
-    public IReadOnlyList<SignatureLine> Signatures(string text, int cursor) => _state.Signatures.Enclosing(_editing.Of(text), cursor);
+    public IReadOnlyList<SignatureLine> Signatures(string text, int cursor) => _state.Signatures.Enclosing(SameText.Of(text), cursor);
 
     /// <summary>All that is written of a name that completion offered: how it is written, what kind it is and what it does.</summary>
-    public NameHelp? Help(string name, string text, int cursor) => _state.Completer.Help(name, _editing.Of(text), cursor);
+    public NameHelp? Help(string name, string text, int cursor) => _state.Completer.Help(name, SameText.Of(text), cursor);
 
     /// <summary>Starts again, with nothing defined. What was left running is no longer heard from.</summary>
     public void Reset()
@@ -108,7 +109,6 @@ public sealed partial class PlaygroundSession
     private async Task<bool> RunAsync(string source, long? stepLimit, string stopped)
     {
         var state = _state; // a reset part way through does not move the rest to the new one
-        state.MayHaveChanged();
         state.LimitSteps(stepLimit);
         ConsoleRouter.SendTo(text => state.Emit(OutputKind.Printed, text));
 
@@ -123,6 +123,7 @@ public sealed partial class PlaygroundSession
             return false;
         }
 
+        state.MayHaveChanged();
         foreach (var expression in expressions)
         {
             try
@@ -163,17 +164,17 @@ public sealed partial class PlaygroundSession
                 UnseenFailed = said => Emit(OutputKind.Error, said)
             };
             Unavailable.In(_evaluator);
-            var worked = SignatureHelper.WorkedAlone(_evaluator);
-            Completer = new Completer(_evaluator) { Worked = (text, name) => Worked(worked, text, name) };
-            Signatures = new SignatureHelper(_evaluator) { Worked = (text, name) => Worked(worked, text, name) };
+            var alone = SignatureHelper.WorkedAlone(_evaluator);
+            Func<string, string, string?> kept = (text, name) => Worked(alone, text, name);
+            Completer = new Completer(_evaluator) { Worked = kept };
+            Signatures = new SignatureHelper(_evaluator) { Worked = kept };
             _pager = new ReplPager(new LineWriter(line => Emit(OutputKind.Value, line)), color: false, _evaluator, ShowDisplay);
             _evaluator.DisplaySink = ShowDisplay;
         }
 
         public string? ModuleName { get; private set; }
 
-        private readonly Dictionary<string, string?> _worked = [];
-        private string? _workedIn;
+        private readonly ConditionalWeakTable<string, Dictionary<string, string?>> _worked = [];
         private bool _ran;
 
         // What has been run may define more from then on, as what was left running does.
@@ -185,13 +186,8 @@ public sealed partial class PlaygroundSession
         private string? Worked(Func<string, string, string?> ask, string text, string name)
         {
             if (_ran) return ask(text, name);
-            if (!ReferenceEquals(text, _workedIn))
-            {
-                _worked.Clear();
-                _workedIn = text;
-            }
-
-            return _worked.TryGetValue(name, out var known) ? known : _worked[name] = ask(text, name);
+            var known = _worked.GetOrCreateValue(text);
+            return known.TryGetValue(name, out var result) ? result : known[name] = ask(text, name);
         }
 
         public Evaluator Evaluator => _evaluator;

@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using Lispish.LanguageServer;
 
@@ -58,10 +59,8 @@ public sealed record PlaygroundHover(int Start, int Length, string Markdown);
 /// </summary>
 public sealed class PlaygroundChecker
 {
-    private readonly SameText _editing = new();
-
-    private readonly List<PlaygroundHover> _hovered = [];
-    private string? _hoveredIn;
+    // What hovering has found at each offset of a text, null where there was nothing to say.
+    private readonly ConditionalWeakTable<string, Dictionary<int, PlaygroundHover?>> _hovered = [];
 
     private readonly Lazy<Checker> _checker = new(() =>
     {
@@ -73,7 +72,7 @@ public sealed class PlaygroundChecker
     /// <summary>What is wrong with the program, in the order of where it is.</summary>
     public IReadOnlyList<PlaygroundProblem> Check(string source)
     {
-        source = _editing.Of(source);
+        source = SameText.Of(source);
         return [.. _checker.Value.CheckText(source)
             .Where(f => f.Severity <= 2) // errors and warnings
             .OrderBy(f => f.Range.Start)
@@ -89,19 +88,19 @@ public sealed class PlaygroundChecker
     public PlaygroundHover? Hover(string source, int offset)
     {
         if (offset < 0 || offset >= source.Length) return null;
-        var text = _editing.Of(source);
-        if (!ReferenceEquals(text, _hoveredIn))
-        {
-            _hovered.Clear();
-            _hoveredIn = text;
-        }
+        var text = SameText.Of(source);
+        var said = _hovered.GetOrCreateValue(text);
+        if (said.TryGetValue(offset, out var before)) return before;
+        var hover = _checker.Value.Hover(text, offset) is var (range, markdown)
+            ? new PlaygroundHover(range.Start, range.End - range.Start, markdown)
+            : null;
+        said[offset] = hover;
 
-        // A pointer moves about within a name and comes back to one, and what is said of it takes long to work out for a
-        // long program.
-        if (_hovered.Find(h => offset >= h.Start && offset < h.Start + h.Length) is { } said) return said;
-        if (_checker.Value.Hover(text, offset) is not var (range, markdown)) return null;
-        var hover = new PlaygroundHover(range.Start, range.End - range.Start, markdown);
-        _hovered.Add(hover);
+        // A pointer moves about within a name, so what is said of a plain one is kept for all of it. A name with parts,
+        // such as Alias:member, has more than one thing to be said of it.
+        if (hover is not null && text.AsSpan(hover.Start, hover.Length).IndexOfAny(':', '.', '/') < 0)
+            for (var at = hover.Start; at < hover.Start + hover.Length; at++)
+                said[at] = hover;
         return hover;
     }
 
