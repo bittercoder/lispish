@@ -39,6 +39,8 @@ public sealed partial class Evaluator
             signature: ["x"], doc: "True if x is a list. A lazy sequence is not one.");
         DefineSequenceProtocol();
 
+        DefineBuiltin("%size", args => Size(args[0]) is { } size ? Numbers.Int(size) : NilValue.Instance);
+
         DefineBuiltin("%answer", args => Boolean(Answer(args[1], ((StringValue)args[0]).Value, default)));
         DefineBuiltin("%seqable?", args => Boolean(IsSeqable(args[0])));
         DefineBuiltin("%string?", args => Boolean(args[0] is StringValue));
@@ -64,6 +66,17 @@ public sealed partial class Evaluator
     internal static bool IsSeqable(SExprBase value) =>
         value is NilValue or MapValue or SetValue or DotNetObject { Value: System.Collections.IEnumerable }
         || value is ISequence && Sequences.IsSequence(value);
+
+    // How many items one of Lispish's own collections holds, without copying it; null for anything else.
+    internal static int? Size(SExprBase value) => value switch
+    {
+        List list => list.Count,
+        VectorValue vector => vector.Count,
+        VectorTail tail => tail.Count,
+        MapValue map => map.Count,
+        SetValue set => set.Count,
+        _ => null
+    };
 
     // A .NET collection read as a lazy sequence. It is enumerated afresh every time one is made, and only as far as
     // it is read, so an endless one is no trouble.
