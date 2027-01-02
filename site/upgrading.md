@@ -57,7 +57,7 @@ while your program still runs.
 
 ## From 0.9
 
-A [queue](transaction-queues.md) from `lispish.stm` isn't a record in {{next}}. Code that reads `(:items queue)` or
+A [queue](transaction-queues.md) from `lispish.stm` isn't a record in 0.10.0. Code that reads `(:items queue)` or
 `(:limit queue)` stops working. Use the functions of `lispish.stm` to work with a queue.
 
 ## From 0.8
