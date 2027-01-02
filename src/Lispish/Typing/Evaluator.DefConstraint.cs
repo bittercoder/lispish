@@ -3,10 +3,10 @@ namespace Lispish;
 public sealed partial class Evaluator
 {
     internal const string DefconstraintUsage =
-        "(defconstraint name [doc] :on Type [parameter...] :check (fn [value parameter...] ...) [:error (fn [value parameter...] ...)])";
+        "(defconstraint name [doc] :on Type [parameter...] :check (fn [value parameter...] ...) :error (fn [value parameter...] message))";
 
     internal sealed record ConstraintSource(
-        Symbol Name, string? Doc, SExprBase[] On, SExprBase[] Parameters, SExprBase Check, SExprBase? Error);
+        Symbol Name, string? Doc, SExprBase[] On, SExprBase[] Parameters, SExprBase Check, SExprBase Error);
 
     /// <summary>The parts of <c>defconstraint</c>, checked as far as they can be without running it.</summary>
     internal static ConstraintSource ReadDefconstraint(List form)
@@ -47,9 +47,9 @@ public sealed partial class Evaluator
             }
         }
 
-        var missing = on is not { Length: > 0 } ? ":on" : parameters is null ? "its parameters" : check is null ? ":check" : null;
+        var missing = on is not { Length: > 0 } ? ":on" : parameters is null ? "its parameters" : check is null ? ":check" : error is null ? ":error" : null;
         return missing is null
-            ? new ConstraintSource(name, doc?.Value, on!, parameters!, check!, error)
+            ? new ConstraintSource(name, doc?.Value, on!, parameters!, check!, error!)
             : throw Unwritten(name.Position, "this is not complete", $"defconstraint: {name.Name} needs {missing}");
     }
 
@@ -59,8 +59,8 @@ public sealed partial class Evaluator
             Explain = _ => new Diagnostic("Bad constraint")
             {
                 Primary = new Label(default, label),
-                Hint = hint ?? "Write what it is on, its parameters and its check, as in "
-                    + "(defconstraint even :on Integer [] :check (fn [n] (even? n)))."
+                Hint = hint ?? "Write what it is on, its parameters, its check and what to say when the check fails, as in "
+                    + "(defconstraint even :on Integer [] :check (fn [n] (even? n)) :error (fn [n] \"must be even\"))."
             }
         };
 
@@ -98,16 +98,14 @@ public sealed partial class Evaluator
         }
 
         var check = Function(":check", source.Check);
-        var error = source.Error is { } given ? Function(":error", given) : null;
+        var error = Function(":error", source.Error);
         var at = form.Position;
         var constraint = declared with
         {
             Source = (check, error),
             Reread = source.On.Any(written => NamesAlias(written, env)) ? () => OnNow(source, declared.On, env) : null,
             Run = (value, args) => Answer(Invoke(check, [value, .. args], at), $"the :check of {name.Name}", at),
-            Says = error is null
-                ? null
-                : (value, args) => Invoke(error, [value, .. args], at) is StringValue said
+            Says = (value, args) => Invoke(error, [value, .. args], at) is StringValue said
                     ? said.Value
                     : throw Unwritten(at, "this gives no string",
                         $"the :error of {name.Name} must give a string", "Return the text, such as (str \"has to be at least \" n).")

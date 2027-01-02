@@ -107,6 +107,7 @@ public class PartGuideTests
     [InlineData("(declare-dotnet System.Math (member Abs |", "[parameter...]")]
     [InlineData("(declare-dotnet System.Math :effect |", "[:effect effect]")]
     [InlineData("(defconstraint c :on Integer [] :check |", "(fn [value parameter...] ...)")]
+    [InlineData("(defconstraint c :on Integer [] :check even? :error |", "(fn [value parameter...] message)")]
     [InlineData("(defclass A (method f [this |", "parameter...")]
     [InlineData("(defmethod g [(x |", "type")]
     public void ThePartOfABindingOrParameterListIsTheOneAtTheCursor(string source, string current)

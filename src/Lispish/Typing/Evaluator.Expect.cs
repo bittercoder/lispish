@@ -37,7 +37,7 @@ public sealed partial class Evaluator
                 Actual = shown,
                 Hint = given is NilValue
                     ? $"To let it be nil, expect (or {declared.Written} nil)."
-                    : "Give a value that fits, or expect another type."
+                    : ConvertingToFloat(declared.Type, given, default)?.Hint ?? "Give a value that fits, or expect another type."
             }
         };
     }

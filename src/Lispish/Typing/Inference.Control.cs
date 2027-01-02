@@ -138,14 +138,20 @@ internal sealed partial class Inference
         return clauses;
     }
 
+    // Whether the part of a case at a place is a result: one that follows a value, or the default.
+    internal static bool IsCaseResult(int at, int count) => at >= 2 && (at % 2 == 1 || at == count - 1);
+
     // What the task of a call gives, by what the async function declares.
     private Inferred? Awaited(Symbol called) =>
-        source.CalleeOf(called) is Callable.Program
+        source.CalleeOf(called) switch
         {
-            Closure: { IsAsync: true, TypeVariables.Count: 0, Returns: { Type.Spelling.Match: null } returns }
-        } && !returns.Type.Equals(TypeExpr.Any)
-            ? new(returns.Type, $"{called.Name} returns {Unify.Show(returns.Type)}", returns.At) { OwnChoices = true }
-            : null;
+            Callable.Program { Closure: { IsAsync: true, TypeVariables.Count: 0, Returns: { Type.Spelling.Match: null } returns } }
+                when !returns.Type.Equals(TypeExpr.Any) =>
+                new(returns.Type, $"{called.Name} returns {Unify.Show(returns.Type)}", returns.At) { OwnChoices = true },
+            // Only an async function of the program's can have a result to work out, and another file is read to ask.
+            null or Callable.Program { Closure: { IsAsync: true, Returns: null } } => source.AwaitedOf(called),
+            _ => null
+        };
 
     // What a value is where it is known not to be nil.
     private static Inferred Some(Inferred found) => found with { Type = NotNil(found.Type) };
@@ -237,6 +243,10 @@ internal sealed partial class Inference
             case "match" when parts.Length > 3:
                 // Where no clause fits, it throws.
                 result = Joined(MatchClauses(call).Select(c => c.Result));
+                return true;
+            // Each value is data, and each result follows one. Where none is left over and none matches, it throws.
+            case "case" when parts.Length > 2:
+                result = Joined(parts.Where((_, i) => IsCaseResult(i, parts.Length)));
                 return true;
             case "try":
                 var clauses = parts.Skip(1).Where(p => IsClause(p, "catch") || IsClause(p, "finally")).ToList();

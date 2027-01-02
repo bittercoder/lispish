@@ -92,7 +92,10 @@ internal sealed partial class Server
                 if (PropertyOf(form[1]) is var (owner, property))
                 {
                     if (Context.AssignedProperty(owner, property) is { } held)
-                        JudgeDeclared(held.Declared, form, held.TakesNil);
+                    {
+                        if (!DotNet.WidensToFloat(form[2], KnownAs(form[2])?.Type, TypeRules.Carry(held.Declared.Type).Carrier))
+                            JudgeDeclared(held.Declared, form, held.TakesNil);
+                    }
                     else if (KnownAs(owner)?.Type is { } owned && DotNet.ExactTypes(owned) is [var type])
                         JudgeDotNetProperty(type, property, form);
                     continue;
@@ -104,7 +107,8 @@ internal sealed partial class Server
                     && (DictionaryTypes.Of(written.Type)?.Value ?? DictionaryTypes.ItemOfList(written.Type)) is { } value)
                 {
                     // A type variable may stand for anything, nil included.
-                    if (!Unify.HasVariables(value))
+                    if (!Unify.HasVariables(value)
+                        && !DictionaryTypes.Widens(written.Type, value, form[2], KnownAs(form[2])?.Type))
                         JudgeDeclared(new DeclaredParameter("value", value, value.ToString(), written.At), form, takesNil: false);
                     continue;
                 }
@@ -345,7 +349,7 @@ internal sealed partial class Server
                     || Thrown.Holds(new TextRange(Index.Offset(member.Written.Position), Index.Offset(member.Written.Position))))
                     continue;
                 var returns = TypeRules.Carry(meant).Carrier;
-                if (DotNet.DropsResult(returns)
+                if (DotNet.DropsResult(returns) || DotNet.WidensToFloat(last, KnownAs(last)?.Type, returns)
                     || KnownAs(last) is { } given && (given.Type.Equals(TypeExpr.Nil) && DotNet.TakesNilResult(returns)
                         || Context.Judgements.Raised(last, given.Type, meant, given.Lookup) is not { } raised
                         || raised is Question.MayBeNil or Question.NilFromLookup && DotNet.TakesNilResult(returns)))

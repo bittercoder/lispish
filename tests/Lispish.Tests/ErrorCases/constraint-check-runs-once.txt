@@ -8,7 +8,7 @@ error: Value not allowed
 
 halve expects n to be:
 
-    (Integer :even-number)
+    (Integer :even-number), which has to be even
 
 But it was given:
 

@@ -7,6 +7,8 @@
   (`.claude/skills/writing-errors`). A new or reworded error needs a case in
   `tests/Lispish.Tests/ErrorCases`, recorded with `scripts/record-errors.sh`; read its output before calling the work
   done.
+- **Types.** Before changing how types are checked, inferred or compared, read `docs/types/spec.md`, which says what has
+  to be true. A change that closes, finds or decides a gap updates it in the same pull request.
 - **Comments.** Before writing or changing code, use the `writing-comments` skill. Most code should have no comments;
   public API always has XML docs.
 - **Releases.** A change that a user would notice adds a note in `changes/`. Never edit a version number or

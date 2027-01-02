@@ -9,7 +9,32 @@ namespace Lispish.Playground;
 /// <param name="Message">What is wrong and, on a further line, what to do about it.</param>
 /// <param name="Fixes">The ways to put it right.</param>
 public sealed record PlaygroundProblem(
-    int Start, int Length, string Severity, string Message, IReadOnlyList<PlaygroundFix> Fixes);
+    int Start, int Length, string Severity, string Message, IReadOnlyList<PlaygroundFix> Fixes)
+{
+    /// <summary>The kind of problem, such as "Wrong type".</summary>
+    public required string Title { get; init; }
+
+    /// <summary>What is wrong, in one line.</summary>
+    public required string Headline { get; init; }
+
+    /// <summary>More on why, or null.</summary>
+    public string? Text { get; init; }
+
+    /// <summary>What was wanted, such as a type or how a call is written, or null.</summary>
+    public string? Expected { get; init; }
+
+    /// <summary>The sentence that introduces <see cref="Expected"/>, or null.</summary>
+    public string? ExpectedIntro { get; init; }
+
+    /// <summary>What was found in its place, or null.</summary>
+    public string? Actual { get; init; }
+
+    /// <summary>The sentence that introduces <see cref="Actual"/>, or null.</summary>
+    public string? ActualIntro { get; init; }
+
+    /// <summary>What to do about it, or null.</summary>
+    public string? Hint { get; init; }
+}
 
 /// <summary>What is said of the name at a place in a program.</summary>
 /// <param name="Start">Where the name starts.</param>
@@ -39,10 +64,8 @@ public sealed class PlaygroundChecker
             .Select(f =>
             {
                 var (start, length) = Marked(source, f.Range);
-                return new PlaygroundProblem(
-                    start, length, f.Severity == 1 ? "error" : "warning",
-                    Said(f),
-                    [.. f.Fixes.Select(fix => new PlaygroundFix(fix.Title, Applied(source, fix.Edits)))]);
+                return Problem(
+                    f, start, length, [.. f.Fixes.Select(fix => new PlaygroundFix(fix.Title, Applied(source, fix.Edits)))]);
             })];
     }
 
@@ -62,6 +85,36 @@ public sealed class PlaygroundChecker
         var before = source.AsSpan(0, start).TrimEnd().Length;
         return before > 0 ? (before - 1, 1) : (start, length);
     }
+
+    private static PlaygroundProblem Problem(Finding finding, int start, int length, IReadOnlyList<PlaygroundFix> fixes)
+    {
+        var whole = finding.Whole;
+        // Beside what was wanted and given, a label such as "this is an Integer" does not say what is wrong.
+        var said = finding.Headline
+            ?? (whole is { Expected: not null, Actual: not null } && finding.Detail is { } detail ? detail : finding.Message);
+        var lines = said.Split('\n', 2);
+        string?[] more = [lines.Length > 1 ? lines[1].Trim() : null, whole?.Text];
+        var text = string.Join("\n\n", more.Where(p => !string.IsNullOrEmpty(p)).Distinct());
+        return new PlaygroundProblem(
+            start, length, finding.Severity == 1 ? "error" : "warning", Said(finding), fixes)
+        {
+            Title = whole?.Title ?? TitleOf(finding.Code),
+            Headline = lines[0],
+            Text = text.Length > 0 ? text : null,
+            Expected = whole?.Expected,
+            ExpectedIntro = whole?.Expected is null ? null : whole.ExpectedIntro,
+            Actual = whole?.Actual,
+            ActualIntro = whole?.Actual is null ? null : whole.ActualIntro,
+            Hint = string.IsNullOrEmpty(finding.Hint) ? null : finding.Hint
+        };
+    }
+
+    private static string TitleOf(string? code) => code switch
+    {
+        null => "Problem",
+        "undefined-symbol" => "Not defined",
+        _ => char.ToUpperInvariant(code[0]) + code[1..].Replace('-', ' ')
+    };
 
     // All that was said of it, without the code, which the editor shows.
     private static string Said(Finding finding)

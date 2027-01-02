@@ -42,36 +42,130 @@ internal sealed partial class Server
                 && languages(head.Name);
             var byName = file.Definitions.Where(d => d.SymbolKind != 6).ToLookup(d => d.Name, StringComparer.Ordinal);
             var results = new Dictionary<string, Inferred?>(StringComparer.Ordinal);
-            var ending = new Dictionary<string, SExprBase?>(StringComparer.Ordinal);
+            // The calls that end a function in a cycle of them give nothing of their own, so that what each function
+            // of the cycle gives is what their other ends do.
+            var recursing = new HashSet<Symbol>(ReferenceEqualityComparer.Instance);
+            var seenCycles = new HashSet<string>(StringComparer.Ordinal);
+            var awaited = new Dictionary<string, Inferred?>(StringComparer.Ordinal);
+            SExprBase? BodyHere(string name) => Body(byName[name], lists);
+            Inferred? Given(string name, Inferred? gives)
+            {
+                if (gives is null || gives.Type.Equals(TypeExpr.Any) || gives.Type is NamedType { Name: "Nothing" })
+                    return null;
+                var type = SumTypes.Widened(gives.Type);
+                return new(type, $"{name} gives {Unify.Show(type)}");
+            }
+
+            // The name of the definition that a call is of, where it is one whose result can be worked out.
+            string? Defined(Symbol head) =>
+                head.Position.IsKnown && byStart.TryGetValue(_index.Offset(head.Position), out var use)
+                && !use.IsLocal && !_reassigned.Contains(use.Name)
+                    ? use.Name
+                    : null;
+
+            // Which functions mention which, and the other way about, read once for all that is asked.
+            (ILookup<string, string> To, ILookup<string, string> From)? edges = null;
+            (ILookup<string, string> To, ILookup<string, string> From) Edges()
+            {
+                if (edges is { } read) return read;
+                var mentions = byName.Select(group => group.Key)
+                    .SelectMany(from => BodyHere(from) is { } body
+                        ? SymbolsIn(body).Distinct().Where(byName.Contains).Select(to => (From: from, To: to))
+                        : [])
+                    .ToList();
+                edges = (mentions.ToLookup(m => m.From, m => m.To, StringComparer.Ordinal),
+                    mentions.ToLookup(m => m.To, m => m.From, StringComparer.Ordinal));
+                return edges.Value;
+            }
+
+            // The names that lead from a name and back to it.
+            HashSet<string> CycleOf(string name)
+            {
+                static HashSet<string> Reached(string start, ILookup<string, string> next)
+                {
+                    var reached = new HashSet<string>(StringComparer.Ordinal);
+                    var left = new System.Collections.Generic.Stack<string>([start]);
+                    while (left.TryPop(out var from))
+                        foreach (var to in next[from])
+                            if (reached.Add(to))
+                                left.Push(to);
+                    return reached;
+                }
+
+                var cycle = Reached(name, Edges().To);
+                if (cycle.Count > 0) cycle.IntersectWith(Reached(name, Edges().From));
+                return cycle;
+            }
+
+            bool IsGeneric(string name) => CalleeOnce(name) is var (closure, _) && closure.TypeVariables.Count > 0;
+
+            // Where every function of a cycle only ends in calls of the others, each gives what any of their other ends do.
+            void SolveCycle(string name)
+            {
+                if (!seenCycles.Add(name)) return;
+                var cycle = CycleOf(name);
+                if (cycle.Count == 0) return;
+                seenCycles.UnionWith(cycle);
+                var bodies = cycle.Order(StringComparer.Ordinal).Select(member => (Name: member, Body: BodyHere(member))).ToList();
+                if (bodies.Any(m => m.Body is null || IsGeneric(m.Name) || _reassigned.Contains(m.Name)
+                                    || !OnlyEndsIn(m.Body, cycle)))
+                    return;
+                foreach (var (member, body) in bodies)
+                {
+                    results[member] = null;
+                }
+
+                // Another cycle may be solved while this one is, so only these calls are unmarked afterwards.
+                var marked = bodies.SelectMany(m => CallsOf(m.Body!, cycle)).ToList();
+                recursing.UnionWith(marked);
+
+                // Typed apart, as what these calls give here is not what they give anywhere else.
+                var joined = Inference.Assuming(() =>
+                {
+                    Inferred? all = null;
+                    foreach (var (_, body) in bodies)
+                    {
+                        if (TypeOf(body!) is not { } found) return null;
+                        all = all is null ? found : new(Unify.Join(all.Type, found.Type));
+                    }
+
+                    return all;
+                });
+                recursing.ExceptWith(marked);
+                foreach (var (member, _) in bodies) results[member] = Given(member, joined);
+            }
+
             _typeSource.ResultOf = head =>
             {
-                if (!head.Position.IsKnown || !byStart.TryGetValue(_index.Offset(head.Position), out var use)
-                    || use.IsLocal || _reassigned.Contains(use.Name))
-                    return null;
-                // A call that a function only ends in, of itself, gives nothing of its own, so that what the function
-                // gives is what its other ends do.
-                if (!ending.TryGetValue(use.Name, out var itself))
-                    ending[use.Name] = itself = byName[use.Name].Any() && Body(byName[use.Name], lists) is { } last
-                                                && Mentions(last, use.Name) && OnlyEndsIn(last, use.Name)
-                                                && !CalledBack(use.Name, last, file, lists)
-                        ? last
-                        : null;
-                if (itself is not null && Holds(itself, head))
-                    return new(new NamedType("Nothing"));
-                if (results.TryGetValue(use.Name, out var known)) return known;
+                if (Defined(head) is not { } called) return null;
+                if (byName[called].Any()) SolveCycle(called);
+                if (recursing.Contains(head)) return new(new NamedType("Nothing"));
+                if (results.TryGetValue(called, out var known)) return known;
                 // A function in terms of itself gives nothing that is known from that call.
-                results[use.Name] = null;
-                var origin = server._crossFile.OriginOf(file, use.Name) ?? server.OriginInLoader(file, use.Name);
-                var (defining, own) = origin is { } found ? (found.File, found.Name) : (file, use.Name);
+                results[called] = null;
+                var origin = server._crossFile.OriginOf(file, called) ?? server.OriginInLoader(file, called);
+                var (defining, own) = origin is { } found ? (found.File, found.Name) : (file, called);
                 // What a module that ships with Lispish gives is in its types, not in how it is written.
                 if (origin?.File.IsBuiltIn == true) return null;
                 var gives = origin is null && !byName[own].Any() ? server.ResultInSession(own)
                     : defining.Uri != file.Uri ? server.ResultElsewhere(defining, own)
-                    : Body(byName[own], lists) is { } body ? TypeOf(body)
+                    : BodyHere(own) is { } body ? TypeOf(body)
                     : null;
-                return results[use.Name] = gives is null || gives.Type.Equals(TypeExpr.Any) || gives.Type is NamedType { Name: "Nothing" }
-                    ? null
-                    : new(SumTypes.Widened(gives.Type), $"{use.Name} gives {Unify.Show(SumTypes.Widened(gives.Type))}");
+                return results[called] = Given(called, gives);
+            };
+            _typeSource.AwaitedOf = head =>
+            {
+                if (Defined(head) is not { } called) return null;
+                if (awaited.TryGetValue(called, out var known)) return known;
+                awaited[called] = null;
+                var origin = server._crossFile.OriginOf(file, called);
+                if (origin?.File.IsBuiltIn == true) return null;
+                var (defining, own) = origin is { } found ? (found.File, found.Name) : (file, called);
+                var gives = defining.Uri != file.Uri ? server.ResultElsewhere(defining, own, async: true)
+                    : Body(byName[own], lists, async: true) is { } body ? TypeOf(body)
+                    : null;
+                // A type variable says nothing of what this call gives.
+                return awaited[called] = gives is not null && Unify.HasVariables(gives.Type) ? null : Given(called, gives);
             };
             _typeSource.FrameVerb = head =>
                 head.Position.IsKnown && byStart.TryGetValue(_index.Offset(head.Position), out var use) && use.IsLocal
@@ -107,51 +201,43 @@ internal sealed partial class Server
             }, at, message, "unknown-column");
         }
 
-        private static bool Holds(SExprBase code, Symbol symbol) =>
-            code is List list ? list.Any(item => Holds(item, symbol)) : ReferenceEquals(code, symbol);
-
-        // Whether a function that the body mentions leads back to the name. What it gives would be worked out without the
-        // name's other ends, so nothing is assumed of the name.
-        private static bool CalledBack(string name, SExprBase body, FileInfo within, SourceLists source)
+        // Whether every mention in some code of any of the names is a call that gives the code's own value.
+        private static bool OnlyEndsIn(SExprBase code, HashSet<string> names)
         {
-            var seen = new HashSet<string>(StringComparer.Ordinal) { name };
-            var bodies = new System.Collections.Generic.Stack<SExprBase>([body]);
-            while (bodies.TryPop(out var next))
-                foreach (var other in within.Definitions.Select(d => d.Name).Where(n => Mentions(next, n) && seen.Add(n)))
-                {
-                    if (Body(within, source, other) is not { } its) continue;
-                    if (Mentions(its, name)) return true;
-                    bodies.Push(its);
-                }
-
-            return false;
-        }
-
-        // Whether every mention of a name in some code is a call that gives the code's own value.
-        private static bool OnlyEndsIn(SExprBase code, string name)
-        {
-            if (code is not List { IsEmpty: false, First: Symbol head } list) return !Mentions(code, name);
+            if (code is not List { IsEmpty: false, First: Symbol head } list) return !SymbolsIn(code).Any(names.Contains);
             var items = list.ToArray();
-            if (head.Name == name) return items.Skip(1).All(a => !Mentions(a, name));
-            var ends = Evaluator.Unprefixed(head.Name) switch
-            {
-                "if" or "if-let" => (Func<int, bool>)(i => i >= 2),
-                "when" or "unless" or "when-let" => i => i >= 2 && i == items.Length - 1,
-                "do" or "let" => i => i == items.Length - 1,
-                "cond" => i => i % 2 == 0,
-                _ => static _ => false
-            };
-            return Enumerable.Range(1, items.Length - 1).All(i => ends(i) ? OnlyEndsIn(items[i], name) : !Mentions(items[i], name));
+            if (names.Contains(head.Name)) return !items.Skip(1).SelectMany(SymbolsIn).Any(names.Contains);
+            var ends = EndsOf(head.Name, items.Length);
+            return Enumerable.Range(1, items.Length - 1)
+                .All(i => ends(i) ? OnlyEndsIn(items[i], names) : !SymbolsIn(items[i]).Any(names.Contains));
         }
 
-        private static bool Mentions(SExprBase code, string name) => code switch
+        // The calls of any of the names that OnlyEndsIn has found to give the code's own value.
+        private static IEnumerable<Symbol> CallsOf(SExprBase code, HashSet<string> names)
         {
-            Symbol symbol => symbol.Name == name,
-            List list => list.Any(item => Mentions(item, name)),
-            VectorValue vector => vector.Items.Any(item => Mentions(item, name)),
-            SetValue set => set.Items.Any(item => Mentions(item, name)),
-            MapValue map => map.Items.Any(e => Mentions(e.Key, name) || Mentions(e.Value, name)),
-            _ => false
+            if (code is not List { IsEmpty: false, First: Symbol head } list) return [];
+            if (names.Contains(head.Name)) return [head];
+            var items = list.ToArray();
+            var ends = EndsOf(head.Name, items.Length);
+            return Enumerable.Range(1, items.Length - 1).Where(ends).SelectMany(i => CallsOf(items[i], names));
+        }
+
+        // Which parts of a form, by place, can give the form's own value.
+        private static Func<int, bool> EndsOf(string head, int count) => Evaluator.Unprefixed(head) switch
+        {
+            "if" or "if-let" => i => i >= 2,
+            "when" or "unless" or "when-let" => i => i >= 2 && i == count - 1,
+            "do" or "let" => i => i == count - 1,
+            "cond" => i => i % 2 == 0,
+            "case" => i => Inference.IsCaseResult(i, count),
+            _ => static _ => false
+        };
+
+        private static IEnumerable<string> SymbolsIn(SExprBase code) => code switch
+        {
+            Symbol symbol => [symbol.Name],
+            List list => list.SelectMany(SymbolsIn),
+            _ => Evaluator.ItemsIn(code).SelectMany(SymbolsIn)
         };
 
         private void SetUpCalls()

@@ -1,0 +1,19 @@
+error: Wrong type
+  ┌─ types-double-given-integer.lsp:2:7
+  │
+1 │ (defn area [(w :type Double) (h :type Double)] :returns Double (/ w h))
+  │                      ------ w is declared here
+2 │ (area 1 3.0)
+  │       ^ this is an Integer
+
+area expects w to be:
+
+    Double
+
+But it was given:
+
+    1
+
+Convert the number to a Double:
+
+    (area 1.0 3.0)

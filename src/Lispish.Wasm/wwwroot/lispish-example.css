@@ -143,10 +143,32 @@
 .lispish-hover-card p { margin: 0 0 6px; white-space: pre-wrap; }
 .lispish-hover-card p:last-child { margin-bottom: 0; }
 .lispish-hover-card pre,
-.lispish-hover-card code,
-.lispish-problem-message { font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.lispish-hover-card code { font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 .lispish-hover-card pre { margin: 0 0 6px; padding: 0; border: 0; background: none; color: inherit; white-space: pre-wrap; }
 .lispish-hover-card .lispish-fix { margin-bottom: 0; }
+
+.lispish-problem-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.lispish-kind-badge.lispish-problem-badge-error { --kind: var(--lispish-error); }
+.lispish-kind-badge.lispish-problem-badge-warning { --kind: var(--amber, #d99a1b); }
+.lispish-hover-card .lispish-problem-headline { font-size: 14px; font-weight: 600; }
+.lispish-problem code { padding: 0 4px; border-radius: 4px; background: color-mix(in srgb, var(--lispish-text) 9%, transparent); }
+.lispish-problem pre code { padding: 0; background: none; }
+.lispish-problem dl { display: grid; grid-template-columns: max-content 1fr; align-items: baseline; gap: 4px 14px; margin: 8px 0 0; }
+.lispish-problem dt {
+    color: var(--lispish-muted);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+.lispish-problem dd { margin: 0; white-space: pre-wrap; }
+.lispish-hover-card .lispish-problem-hint {
+    margin: 10px 0 0;
+    padding: 6px 10px;
+    border-left: 3px solid var(--lispish-bracket1);
+    border-radius: 0 6px 6px 0;
+    background: color-mix(in srgb, var(--lispish-bracket1) 11%, transparent);
+}
 
 .lispish-input {
     box-sizing: border-box;

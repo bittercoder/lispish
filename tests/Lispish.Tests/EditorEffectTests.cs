@@ -80,7 +80,7 @@ public sealed class EditorEffectTests
         using var evaluator = new Evaluator();
         evaluator.EvalAll("""
             (def ran (atom 0))
-            (defconstraint loud :on Integer [] :check (fn [v] (swap! ran inc) false))
+            (defconstraint loud :on Integer [] :check (fn [v] (swap! ran inc) false) :error (fn [v & more] "is refused"))
             (defconstraint ok :on Integer [] :check (fn [v] false) :error (fn [v] "has to be ok"))
             (defn f [(x :type (Integer :loud))] x)
             (defn g [(x :type (Integer :ok))] x)
@@ -114,7 +114,7 @@ public sealed class EditorEffectTests
     {
         var file = Path.GetTempFileName();
         using var evaluator = new Evaluator();
-        evaluator.EvalAll($"(defconstraint gone :on String [] :check {check}) (defn f [(x :type (String :gone))] x)");
+        evaluator.EvalAll($"(defconstraint gone :on String [] :check {check} :error (fn [v] \"no\")) (defn f [(x :type (String :gone))] x)");
 
         evaluator.EvalAll($"(check (f \"{file.Replace("\\", "/")}\"))");
 

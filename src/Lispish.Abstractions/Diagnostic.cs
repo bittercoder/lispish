@@ -28,6 +28,9 @@ public sealed record Diagnostic
 
     public string Title { get; init; }
 
+    // What an editor's problem card opens with, where the exception's message would not say it as plainly.
+    internal string? Headline { get; init; }
+
 
     /// <summary>Whether it is something that may be wrong, as <c>lispish check</c> reports, rather than an error.</summary>
     public bool IsWarning { get; init; }
