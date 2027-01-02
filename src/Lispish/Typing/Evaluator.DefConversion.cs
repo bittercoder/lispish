@@ -225,7 +225,7 @@ public sealed partial class Evaluator
     // The same of :accepts with a type alone, as far as the text tells. A type that is named any other way, as by a
     // deftype or from another module, is left to running.
     internal static IEnumerable<EvalException> MissingConversions(SExprBase code, Conversions conversions,
-        IReadOnlySet<string> declaredHere)
+        IReadOnlySet<string> declaredHere, IReadOnlySet<string> namedElsewhere)
     {
         if (code is not List { IsEmpty: false } list) yield break;
         if (list.First is Symbol { Name: "quote" or "quasiquote" or "defmacro" }) yield break;
@@ -237,7 +237,7 @@ public sealed partial class Evaluator
 
         foreach (var part in list)
             foreach (var inner in part is VectorValue vector ? vector.Items : [part])
-                foreach (var found in MissingConversions(inner, conversions, declaredHere))
+                foreach (var found in MissingConversions(inner, conversions, declaredHere, namedElsewhere))
                     yield return found;
 
         EvalException? Unpassable(List annotated)
@@ -256,7 +256,8 @@ public sealed partial class Evaluator
                     var exists = choices.Any(to =>
                         conversions.Declares((ImplicitConversion.NameOf(acceptance.Type), null),
                             (ImplicitConversion.NameOf(to), null), explicitToo: true)
-                        || from is Type source && Conversions.KeyOf(to) is Type target && DotNet.HasOperator(source, target));
+                        || from is Type source && (conversions.DeclaresFrom(source, ImplicitConversion.NameOf(to))
+                            || Conversions.KeyOf(to) is Type target && DotNet.HasOperator(source, target)));
                     if (!exists) return NoConversion(parameter.Name, wanted, acceptance);
                 }
             }
@@ -268,6 +269,7 @@ public sealed partial class Evaluator
             return null;
         }
 
-        bool Known(TypeExpr type) => declaredHere.Contains(type.ToString()) || Conversions.KeyOf(type) is not null;
+        bool Known(TypeExpr type) => declaredHere.Contains(type.ToString())
+            || !namedElsewhere.Contains(type.ToString()) && Conversions.KeyOf(type) is not null;
     }
 }

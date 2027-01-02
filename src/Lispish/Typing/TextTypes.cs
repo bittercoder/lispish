@@ -153,8 +153,16 @@ internal static class TextTypes
 
     // The records and unions that the text declares.
     public static IReadOnlySet<string> OwnTypes(string text) =>
-        Declaring(text, "defrecord", "defunion").Select(f => f.Skip(1).FirstOrDefault()).OfType<Symbol>()
-            .Select(s => s.Name).ToHashSet(StringComparer.Ordinal);
+        Declaring(text, "defrecord", "defunion").SelectMany(f => f.Skip(2).OfType<List>()
+                .Where(c => f.First is Symbol { Name: var head } && Evaluator.Unprefixed(head) == "defunion" && !c.IsEmpty)
+                .Select(c => c.First).Prepend(f.Skip(1).FirstOrDefault()))
+            .OfType<Symbol>().Select(s => s.Name).ToHashSet(StringComparer.Ordinal);
+
+    // Names that may mean something other than the .NET type of that name: a deftype's, or one that is required.
+    public static IReadOnlySet<string> NamesGiven(string text) =>
+        Declaring(text, "deftype").Select(f => f.Skip(1).FirstOrDefault())
+            .Concat(Declaring(text, "require").SelectMany(f => f.Skip(2).OfType<List>().SelectMany(l => l)))
+            .OfType<Symbol>().Select(s => s.Name).ToHashSet(StringComparer.Ordinal);
 
     private static IEnumerable<List> Declaring(string text, params string[] words)
     {

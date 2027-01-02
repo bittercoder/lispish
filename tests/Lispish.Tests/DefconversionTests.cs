@@ -176,6 +176,17 @@ public class DefconversionTests
         Assert.DoesNotContain("already", output.ToString());
     }
 
+    [Theory]
+    [InlineData("(defrecord Id [(v :type String)]) (defconversion :explicit [(u :type String)] :returns Id (Id u)) "
+        + "(defn f [(id :type Id :accepts System.String)] id)")]
+    [InlineData("(defrecord Id [(v :type Integer)]) (do (defconversion :explicit [(n :type Integer)] :returns Id (Id n))) "
+        + "(defn f [(id :type Id :accepts Integer)] id)")]
+    public void Check_does_not_report_a_conversion_that_running_finds(string source)
+    {
+        Eval(source);
+        Assert.DoesNotContain(Check(source), f => f.Severity <= 2);
+    }
+
     private static IEnumerable<Finding> Check(string source) =>
         new Checker(() => new Evaluator()).CheckText("(language :types :strict)\n" + source);
 }

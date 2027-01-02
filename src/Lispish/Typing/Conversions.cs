@@ -65,11 +65,22 @@ internal sealed class Conversions
 
     private static bool Same(string? one, string? other) => one is null || other is null || one == other;
 
-    public IEnumerable<UserConversion> ExplicitTo(string to)
+    // Those that a value of the type may take: from the type itself, a case of the union or a class derived from it.
+    public IEnumerable<UserConversion> Taking(object from, object to) => _all.Where(c => to.Equals(c.ToKey)
+        && (from.Equals(c.FromKey)
+            || c.FromKey is RecordType { Union: { } union } && from.Equals(UnionKey(union.Space, union.Name))
+            || c.FromKey is Type derived && from is Type source && source.IsAssignableFrom(derived)));
+
+    // The key tells two types of one name apart; the name is for a type that has none.
+    public IEnumerable<UserConversion> ExplicitTo(string name, object? key)
     {
-        var name = Bare(to);
-        return _all.Where(c => c.Explicit && c.To == name);
+        var bare = Bare(name);
+        return _all.Where(c => c.Explicit && (key is not null && c.ToKey is not null ? key.Equals(c.ToKey) : c.To == bare));
     }
+
+    // Whether one of the text's is from a .NET type by another of its names, as String is of System.String.
+    public bool DeclaresFrom(Type from, string to) =>
+        _all.Exists(c => c.To == to && from.Equals(KeyOf(new NamedType(c.From))));
 
     public bool LeadsTo(string to)
     {

@@ -383,7 +383,18 @@ public sealed partial class Evaluator
             Add(mark == "reads" ? Effect.Reads : Effect.Effects, caller, name, at, repeats);
         }
 
-        // The causes within a function, each as reached through the call of it.
+        private object? KeyNamed(Symbol type, Environment env)
+        {
+            try
+            {
+                return Conversions.KeyOf(evaluator.ReadType(type, env));
+            }
+            catch (EvalException)
+            {
+                return null;
+            }
+        }
+
         // What :accepts may run on the way in.
         private void Accepting(TypeExpr wanted, Admission? admission, string caller, SourcePosition at)
         {
@@ -392,8 +403,9 @@ public sealed partial class Evaluator
                     Converting(converter, "the converter", caller, at);
                 else if (acceptance.Converter is null && Conversions.KeyOf(acceptance.Type) is { } from)
                     foreach (var choice in ImplicitConversion.Choices(wanted))
-                        if (Conversions.KeyOf(choice) is { } to && evaluator._conversions.Between(from, to) is { } own)
-                            Converting(own, caller, at);
+                        if (Conversions.KeyOf(choice) is { } to)
+                            foreach (var own in evaluator._conversions.Taking(from, to))
+                                Converting(own, caller, at);
         }
 
         private void Converting(UserConversion conversion, string caller, SourcePosition at)
@@ -404,13 +416,19 @@ public sealed partial class Evaluator
 
         private void Converting(ClosureValue closure, string name, string caller, SourcePosition at)
         {
-            if (_walking.ContainsKey(closure)) return;
+            if (_walking.TryGetValue(closure, out var walked))
+            {
+                if (walked != _frame) _calledBack++;
+                return;
+            }
+
             var from = _causes.Count;
             Closure(closure, name);
             for (var i = from; i < _causes.Count; i++)
                 _causes[i] = _causes[i] with { At = at, Chain = [(caller, name), .. _causes[i].Chain] };
         }
 
+        // The causes within a function, each as reached through the call of it.
         private void Named(ClosureValue closure, string name, List call, Environment env, Locals locals,
             string caller, SourcePosition at)
         {
@@ -513,7 +531,7 @@ public sealed partial class Evaluator
 
             // The type of the value isn't known, so each :explicit conversion to the type may be the one.
             if (name == "cast" && items is [Symbol made, ..])
-                foreach (var own in evaluator._conversions.ExplicitTo(made.Name))
+                foreach (var own in evaluator._conversions.ExplicitTo(made.Name, KeyNamed(made, env)))
                     Converting(own, caller, at);
             foreach (var item in items) Code(item, env, locals, caller);
 
