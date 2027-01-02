@@ -72,8 +72,16 @@ internal sealed partial class Server
                 Require(require, required);
         // Followed through every file that this one reaches, so asked once.
         if (isRoot)
+        {
             foreach (var (alias, full) in _crossFile.ImportedAliases(file))
                 types.TryAdd(alias, new NamedType(full));
+            // What a file that loads this one declares, or requires, is there when this one runs.
+            if (file.ModuleName is null)
+                foreach (var sharing in SharingLoaders(file))
+                foreach (var (name, type) in TypesOf(sharing, Parsed(sharing), null, constraints, isRoot: false, seen, null).All)
+                    types.TryAdd(name, type);
+        }
+
         return result;
 
         // A type's name goes with what a module exports of it, under the names that the require gives.

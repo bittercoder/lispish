@@ -11,7 +11,7 @@ internal sealed partial class Server
         public DeclaredType? RecordCalled(string name)
         {
             if (_called.TryGetValue(name, out var known)) return known;
-            var origin = server._crossFile.OriginOf(file, name);
+            var origin = server._crossFile.OriginOf(file, name) ?? server.OriginInLoader(file, name);
             var (defining, own) = origin is { } found ? (found.File, found.Name) : (file, name);
             var once = !defining.IsBuiltIn
                 && defining.Named(own).Where(d => d.SymbolKind != 6).Take(2).ToList()
@@ -164,7 +164,7 @@ internal sealed partial class Server
         private (Origin? Origin, FileInfo File, System.Collections.Generic.List<Definition> Definitions) DefinitionsOf(
             string name)
         {
-            var origin = server._crossFile.OriginOf(file, name);
+            var origin = server._crossFile.OriginOf(file, name) ?? server.OriginInLoader(file, name);
             var (defining, own) = origin is { } found ? (found.File, found.Name) : (file, name);
             return (origin, defining, defining.Named(own).Where(d => d.SymbolKind != 6).Take(2).ToList());
         }

@@ -45,4 +45,17 @@ public class LoadedAndProtocolDefinitionTests
         Assert.NotNull(found);
         Assert.EndsWith("p.lsp", (string)found["uri"]!);
     }
+
+    [Fact]
+    public void Completion_in_a_loaded_file_offers_the_names_of_what_loads_it()
+    {
+        using var ws = new TempWorkspace(
+            ("main.lsp", "(require \"u.lsp\" :refer (helpful))\n(def heights 3)\n(load \"part.lsp\")\n"),
+            ("u.lsp", "(module u (export helpful))\n(defn helpful [] 1)\n"),
+            ("part.lsp", "(he)\n"));
+        using var client = Start(ws, "part.lsp");
+        var offered = client.Request("textDocument/completion", At(ws, "part.lsp", 0, 3)).ToJsonString();
+        Assert.Contains("\"heights\"", offered);
+        Assert.Contains("\"helpful\"", offered);
+    }
 }

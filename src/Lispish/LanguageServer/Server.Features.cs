@@ -419,8 +419,15 @@ internal sealed partial class Server
         }
 
         if (_crossFile.LoadedNames(file) is { } loaded) names.AddRange(loaded);
+        foreach (var loader in SharingLoaders(file))
+        {
+            names.AddRange(loader.Definitions.Where(d => d.SymbolKind != 6).Select(d => d.Name));
+            names.AddRange(loader.Requires.SelectMany(r => r.Refer).Select(r => r.Local));
+            if (_crossFile.LoadedNames(loader) is { } theirs) names.AddRange(theirs);
+        }
+
         names.AddRange(_workspace.LibrariesOf(uri)?.ListedNames ?? []);
-        return names.Where(n => n.StartsWith(typed, StringComparison.OrdinalIgnoreCase) && n != typed);
+        return names.Distinct().Where(n => n.StartsWith(typed, StringComparison.OrdinalIgnoreCase) && n != typed);
     }
 
     private static int CursorOffset(TextIndex index, JsonNode? parameters) =>

@@ -89,4 +89,37 @@ public sealed class CheckNotDotNetTests : IDisposable
     [Fact]
     public void A_right_doto_step_is_not_reported() => Assert.DoesNotContain("warning",
         Check("(def sb (new System.Text.StringBuilder))\n(doto sb (.Append \"x\") .ToString (.Append 1))"));
+
+    [Fact]
+    public void A_loaded_file_knows_the_types_of_what_its_loader_defines()
+    {
+        _folder.Write("part.lsp", """
+            (defn a [(n :type Integer)] (twice n))
+            (defn b [] (origin))
+            (defn e [(p :type Pt)] (:x p))
+            (defn f [] (near 1))
+            """);
+        var said = Check("""
+            (require geo :refer (Box))
+            (defrecord Pt [(x :type Integer)])
+            (defn origin [] (Pt 0))
+            (defn twice [(n :type Integer)] :returns Integer (* 2 n))
+            (defn near [(n :type Integer)] n)
+            (load "part.lsp")
+            """);
+        Assert.Equal("", said);
+    }
+
+    [Fact]
+    public void A_loaded_file_is_told_of_a_wrong_value_for_what_its_loader_defines()
+    {
+        _folder.Write("part.lsp", "(twice \"s\")\n(Pt \"t\")\n");
+        var said = Check("""
+            (defrecord Pt [(x :type Integer)])
+            (defn twice [(n :type Integer)] :returns Integer (* 2 n))
+            (load "part.lsp")
+            """);
+        Assert.Contains("\"s\"", said);
+        Assert.Contains("\"t\"", said);
+    }
 }
