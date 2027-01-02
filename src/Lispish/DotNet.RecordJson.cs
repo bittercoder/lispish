@@ -153,10 +153,11 @@ internal static partial class DotNet
             case NamedType named:
                 return ReadNamed(ref reader, named, owner, options);
             case UnionType union when reader.TokenType == JsonTokenType.Number:
+                var exact = reader.TryGetDecimal(out var money) ? new DecimalValue(money) : null;
                 var number = ReadNumber(ref reader);
-                // JSON writes 2.0 as 2.
-                var real = new DoubleValue(Evaluator.ToDouble(number));
-                return !Admit.Accepts(number, union) && Admit.Accepts(real, union) ? real : number;
+                // JSON writes 2.0 and 2M as 2.
+                SExprBase?[] readings = [number, new DoubleValue(Evaluator.ToDouble(number)), exact];
+                return readings.FirstOrDefault(v => v is not null && Admit.Accepts(v, union)) ?? number;
             default:
                 return ReadUntyped(ref reader, owner, options);
         }
