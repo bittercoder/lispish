@@ -9,11 +9,11 @@ System.Math:Max can be given:
     (Decimal Decimal)
     (Double Double)
     (Integer Integer)
+    (Single Single)
     (System.Byte System.Byte)
     (System.Int16 System.Int16)
     (System.IntPtr System.IntPtr)
     (System.SByte System.SByte)
-    (System.Single System.Single)
     (System.UInt16 System.UInt16)
     (System.UInt32 System.UInt32)
     and 2 more
