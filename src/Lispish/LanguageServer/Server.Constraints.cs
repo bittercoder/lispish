@@ -5,6 +5,9 @@ namespace Lispish.LanguageServer;
 internal sealed partial class Server
 {
     // Read from the text of each file that is required, without running it.
+    private IEnumerable<UserConversion> RequiredConversions(string uri) =>
+        _workspace.Find(uri) is { } file ? RequiredFiles(file).SelectMany(module => TextTypes.Conversions(module.Text)) : [];
+
     private IEnumerable<(string Name, Constraint Constraint)> RequiredConstraints(string uri)
     {
         if (_workspace.Find(uri) is not { } file) yield break;

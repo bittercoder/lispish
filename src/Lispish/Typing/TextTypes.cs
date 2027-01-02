@@ -121,6 +121,58 @@ internal static class TextTypes
         }
     }
 
+    // What the text's defconversion forms declare, by the names of the types.
+    public static IEnumerable<UserConversion> Conversions(string text)
+    {
+        // Asked at each check and completion, of every required file, most of which declare none.
+        if (!text.Contains("defconversion", StringComparison.Ordinal)) yield break;
+        var forms = Declaring(text, "defconversion").ToList();
+        if (forms.Count == 0) yield break;
+        var own = OwnTypes(text);
+        var module = ModuleNames.Declared([.. Declaring(text, "module")])?.Name ?? "";
+        foreach (var form in forms)
+        {
+            Evaluator.ConversionSource source;
+            try
+            {
+                source = Evaluator.ReadDefconversion(form);
+            }
+            catch (EvalException)
+            {
+                continue;
+            }
+
+            yield return new UserConversion(Bare(source.From), Bare(source.To), source.Explicit)
+            {
+                FromModule = own.Contains(source.From.Name) ? module : null,
+                ToModule = own.Contains(source.To.Name) ? module : null
+            };
+        }
+
+        static string Bare(Symbol name) => TypeSyntax.Canonical(Lispish.Conversions.Bare(name.Name));
+    }
+
+    // The records and unions that the text declares.
+    public static IReadOnlySet<string> OwnTypes(string text)
+    {
+        var found = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var form in Declaring(text, "defrecord", "defunion"))
+        {
+            if (form.Skip(1).FirstOrDefault() is Symbol name) found.Add(name.Name);
+            if (!Evaluator.Is(form.First, "defunion")) continue;
+            foreach (var declared in form.Skip(2).OfType<List>())
+                if (!declared.IsEmpty && declared.First is Symbol of) found.Add(of.Name);
+        }
+
+        return found;
+    }
+
+    // Names that may mean something other than the .NET type of that name: a deftype's, or one that is required.
+    public static IReadOnlySet<string> NamesGiven(string text) =>
+        Declaring(text, "deftype").Select(f => f.Skip(1).FirstOrDefault())
+            .Concat(Declaring(text, "require").SelectMany(f => f.Skip(2).OfType<List>().SelectMany(l => l)))
+            .OfType<Symbol>().Select(s => s.Name).ToHashSet(StringComparer.Ordinal);
+
     private static IEnumerable<List> Declaring(string text, params string[] words)
     {
         foreach (var node in Syntax.Of(text).Top)

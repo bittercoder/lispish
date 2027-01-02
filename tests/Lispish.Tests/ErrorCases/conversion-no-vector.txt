@@ -1,0 +1,7 @@
+error: Bad conversion
+  ┌─ conversion-no-vector.lsp:1:16
+  │
+1 │ (defconversion Double)
+  │                ^^^^^^ this is not a vector of one parameter
+
+Write it as (defconversion [(c :type Celsius)] :returns Fahrenheit (Fahrenheit (+ 32.0 (* 1.8 (:degrees c))))).

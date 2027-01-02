@@ -74,12 +74,18 @@ M1-e allows it. What's given to .NET is converted, as .NET does it: an argument 
   `(or ...)`. It stays a keyword if another choice takes it as it is.
 - Exception M1-b: an integer fits a sized integer type, such as `Int32`, if it's in the type's range. It also fits
   `System.Numerics.BigInteger`. A character fits `System.Text.Rune`.
-- M1-f: **size.** A `cast` or `as` to a sized integer type, or a value passed, returned or bound where one is declared, gets
-  that size. The size is no part of the value: it fits, equals and hashes as it did without one. `type-of` names it, and
-  `+`, `-`, `*` and `/` of two sized integers give a sized one, which is an error to overflow. `System.UInt64` has no
-  size. Neither does an item of a collection, or the first value of an atom or tref. A .NET parameter that is a number or a type parameter is given
-  the size's .NET type, so a generic .NET object made from one, such as a `Tuple<int>`, is not equal to one made from a
-  plain integer. The relation and the checker don't know of sizes.
+- M1-f: **size.** A `cast` or `as` to a sized integer type, or a value passed, returned or bound where one is declared,
+  gets that size. The size is no part of the value: it fits, equals and hashes as it did without one, so an unsized
+  integer in range still fits. `type-of` names it, and `+`, `-`, `*` and `/` of two sized integers give a sized one,
+  which is an error to overflow. What a list, vector, set, map, tuple, shape or generic record holds gets its size in
+  a copy, at any depth, and the value given is unchanged. A lazy sequence sizes each item as it is used. The first
+  value of an atom or tref gets a size when its type is claimed. A type pattern such as `(Int32 i)` binds a sized `i`,
+  and `matches?` sizes nothing. A .NET parameter that is a number or a type parameter is given the size's .NET type, so
+  a generic .NET object made from one, such as a `Tuple<int>`, is not equal to one made from a plain integer.
+  `System.UInt64` has no size. The relation and the checker don't know of sizes.
+- Exception M1-g: a mutable .NET value, such as an array, `List<T>` or a mutable dictionary, is never copied. What is
+  read from it is a plain integer, as all that .NET returns is. Items added to a collection with `conj` or `assoc` have
+  no size until it is passed again.
 - Exception M1-c: a function fits a delegate type, such as `System.Func<Int32,Int32>`, if the delegate can call it. The
   body gets the function.
 - Exception M1-e: a keyword, map, set or vector given for a `fn` type that asks something of it becomes a function that
@@ -106,6 +112,14 @@ M1-e allows it. What's given to .NET is converted, as .NET does it: an argument 
   the filter refuses, is passed to the converter, and the result has to fit without another conversion. A converter with
   a known effect, or one that reads what can change, is an error where it's written. One that calls what isn't known, such
   as a .NET method, isn't. Strict mode takes a value of a listed type to arrive well, and runs no converter.
+- M1-i: **the program's own conversions.** `defconversion` says how to make one type from another, and M1-e uses one that
+  isn't `:explicit` before any conversion of C#'s or .NET's. A conversion is from the value's own record, or else its
+  union, and no two are chained. One that isn't `:explicit` is an error where it's written unless it's pure. `cast` uses
+  both kinds. `:accepts` with a type alone uses either kind, or a .NET operator. Strict mode takes a value that has a
+  conversion to arrive well, and runs none. What `:accepts` or `cast` may run counts in the effects of what runs it.
+  Gap: `lispish check` does not count these effects, as it has run no `defconversion`.
+  A conversion is replaced only by a later reading of it, as when it is entered again at the REPL.
+- Exception to M1-i: a .NET method that is given a value uses no `defconversion`.
 - Exception to M1-g: strict mode runs no filter function. It reports what `:rejects` names for a written value, and for a
   name declared as `Integer`, `String`, `Double` or `Decimal`.
 - Exception to M1-f: strict mode reports a derived value that isn't let in only where its class is known to derive from
@@ -256,7 +270,14 @@ given: at every call, every return and every `set!`. From ADR 0002.
 - An async function gives a task, so its result is checked as one: it does not fit `(fn [A] Integer)`.
 - A function passed to .NET as a delegate is the same delegate each time that it's held the same way. A handler that
   `add!` takes is the same delegate however it's held, made from how it was first added, so that `remove!` finds it.
-- Status: gap. Functions inside a collection are not held. Test: `HeldFunctionTests`.
+- A function inside a vector, list, map, set, tuple, shape, record or the lazy items of a sequence is held too, where the
+  declared type says it is a function. So is one in an atom, a tref or a mutable dictionary that is given the type. The
+  immutable parts around it are made again, and are equal to what was given.
+- Exception P6-a: these are not held, as holding them would change equality or what other code sees. A keyword, map, set
+  or vector standing for a function inside a value. A function in a .NET array or collection. A function used as the key
+  of a map.
+- Exception P6-b: a value that is nested too deeply to walk keeps the functions that far down as they are.
+- Status: holds. Test: `HeldFunctionTests`.
 
 **P7. Checking runs nothing unsafe.** An editor runs code from a program only if Lispish can tell that it's pure. From
 [ADR 0006](../adr/0006-editors-run-only-what-lispish-knows-is-pure.md).
@@ -309,13 +330,10 @@ empty collection fits, which is reported as a No is (M4, P2-a).
   record's fields, of `def` and `set!` with a type, of a declared result, and of containers inside a type's arguments,
   a map, a shape or a tuple, such as a `(Vector (Atom Integer))`.
 - A container is claimed once a call is known to be accepted, so a call refused for an argument, a keyword argument or a
-  parameter rule claims none. One container given two types by one call is refused before it keeps either.
-  Tests: `KeptContainerClaimTests`.
-- A function held to a `fn` type claims each argument as it checks it, so a call that it refuses can leave an earlier
-  one with a type. Status: gap.
-- A lazy sequence of containers claims them as it makes them, as a parameter or as a record's field, but not inside
-  another type, such as a `(Vector (LazySeq (Atom Integer)))`. That needs a lazy sequence that keeps a type, as a
-  container does. Status: gap.
+  parameter rule claims none. A refused call of a held function claims none either. One container given two types by one
+  call is refused before it keeps either. Tests: `KeptContainerClaimTests`, `HeldFunctionTests`.
+- A lazy sequence of containers claims them as it makes them, wherever it is in the declared type. One inside a value
+  that a choice of two sequence types takes is neither checked nor claimed. Status: gap.
 
 **R6. Tuples.** No if the lengths differ or any place is No. Yes if every place is Yes.
 

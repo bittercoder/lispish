@@ -2,6 +2,6 @@ error: Bad filter
   ┌─ filter-accepts-shape.lsp:1:36
   │
 1 │ (defn f [(n :type Integer :accepts String)] n)
-  │                                    ^^^^^^ this is not a conversion
+  │                                    ^^^^^^ there is no conversion from this type
 
-Write :accepts (:type String :converter f), with your own type and function.
+Define it first with defconversion, or write (:type T :converter f).

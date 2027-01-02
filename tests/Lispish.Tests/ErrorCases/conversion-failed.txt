@@ -1,0 +1,12 @@
+error: Conversion failed
+  ┌─ conversion-failed.lsp:4:1
+  │
+2 │ (defconversion [(c :type C)] :returns Double (/ 1 0))
+  │ ----------------------------------------------------- by this conversion
+  ⋮
+4 │ (f (C 1.0))
+  │ ^^^^^^^^^^^ this value was being converted
+
+The conversion from C to Double failed: Division by zero (conversion-failed.lsp, line 2, column 46)
+
+Give a value that the conversion accepts.

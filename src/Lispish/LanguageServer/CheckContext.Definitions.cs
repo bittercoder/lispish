@@ -42,6 +42,22 @@ internal sealed partial class Server
                 _writtenAt[_index.Offset(parameter.Position)] = written.Name;
         }
 
+        private void ReportMissingConversions()
+        {
+            if (!text.Contains(":accepts", StringComparison.Ordinal) || Server.FormsOf(lists) is not { } forms) return;
+            // A conversion that load or a macro declares is not in the text to be found.
+            if (forms.Any(f => MayDeclareConversions(f, top: true))) return;
+            var (own, given) = (TextTypes.OwnTypes(text), TextTypes.NamesGiven(text));
+            foreach (var missing in forms.SelectMany(f =>
+                         Evaluator.MissingConversions(f, judgements.Conversions, own, given)))
+                Report(missing);
+        }
+
+        private static bool MayDeclareConversions(SExprBase code, bool top) =>
+            code is List { IsEmpty: false } list
+            && (Evaluator.Is(list.First, "load") || !top && Evaluator.Is(list.First, "defconversion")
+                || list.Any(part => MayDeclareConversions(part, top: false)));
+
         // Each definition of the document, for the names of its types and its defaults.
         private void ReadDefinitions(IReadOnlyList<SymbolResolver.Call> calls)
         {
@@ -57,7 +73,7 @@ internal sealed partial class Server
                     && TypeSyntax.IsAnnotated(annotated) && annotated[annotated.Count - 2] is KeywordValue
                     && TypeSyntax.Split(annotated) is (Symbol name, var type))
                 {
-                    if (Evaluator.UnfitDefinition(name, type, form[2], Named(file, lists, unknown: true), ConstraintNamed) is { } wrong)
+                    if (Evaluator.UnfitDefinition(name, type, form[2], Named(file, lists, unknown: true), ConstraintNamed, judgements.Conversions) is { } wrong)
                         Report(wrong);
                     // A value that is not written out is judged by what it is known to be.
                     else if (!TypeSyntax.IsLiteral(form[2]) && form[2] is Symbol or List)
@@ -121,7 +137,7 @@ internal sealed partial class Server
                 if (Function(file, lists, form, unknown: true) is not var (closure, parameters)) continue;
                 // A macro's body is what makes the code, not what a call of it gives.
                 if (form.First is Symbol { Name: var definer } && Evaluator.Unprefixed(definer) != "defmacro"
-                    && Evaluator.UnfitResult(closure, form.Last()) is { } result)
+                    && Evaluator.UnfitResult(closure, form.Last(), judgements.Conversions) is { } result)
                     Report(result);
                 foreach (var wrong in Evaluator.UnfitDefaults(closure)) Report(wrong);
                 var body = form is { Count: 3 } && form[2] is List lambda && form.First is Symbol { Name: var def }
@@ -155,7 +171,7 @@ internal sealed partial class Server
                     written.Position);
                 var closure = new ClosureValue($"{server}'s reply", [], [], new Environment()) { Returns = declared };
                 foreach (var value in clause.Body.SelectMany(ReplyClause.Replied))
-                    if (TypeSyntax.IsLiteral(value) && Evaluator.UnfitResult(closure, value) is { } wrong) Report(wrong);
+                    if (TypeSyntax.IsLiteral(value) && Evaluator.UnfitResult(closure, value, judgements.Conversions) is { } wrong) Report(wrong);
                     else if (value is Symbol or List or VectorValue or SetValue or MapValue)
                         WrittenResults.Add((closure, clause.Written, value));
             }

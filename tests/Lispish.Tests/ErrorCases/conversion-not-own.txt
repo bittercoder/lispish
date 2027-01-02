@@ -1,0 +1,7 @@
+error: Bad conversion
+  ┌─ conversion-not-own.lsp:1:45
+  │
+1 │ (defconversion [(n :type Integer)] :returns String (str n))
+  │                                             ^^^^^^ neither type is this program's
+
+Write the conversion in the module that defines one of the two types.

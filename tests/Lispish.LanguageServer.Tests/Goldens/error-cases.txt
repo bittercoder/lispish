@@ -284,6 +284,8 @@ both 3:10-3:22 warning undefined-symbol: 'shapes/Point' is not defined | The mod
 both 2:10-2:20 warning undefined-symbol: 'geo/origin' is not defined | The module geo exports origin: (require "geo.lsp" :as geo)
 == tests/Lispish.Tests/ErrorCases/cli-check-name-after-plain-require/main.lsp
 both 3:11-3:15 warning undefined-symbol: 'area' is not defined | The module shapes exports area: (require "shapes.lsp" :refer (area))
+== tests/Lispish.Tests/ErrorCases/cli-check-new-missing-type.lsp
+both 1:15-1:19 warning unknown-type: 'Nope' is not a .NET type
 == tests/Lispish.Tests/ErrorCases/cli-check-one-file-arity/main.lsp
 strict 2:7-2:11 hint strict: area returns Number, as worked out | Write it, so that it is checked and stays so.
 strict 2:30-2:35 error strict: the type of width is unknown until it runs | Declare what width takes, or check it with expect or matches? before the call.
@@ -469,6 +471,8 @@ both 3:6-3:7 error strict: the type of n is unknown until it runs | Declare what
 both 2:7-2:9 error strict: what id returns is unknown | Write :returns and a type after its parameters.
 == tests/Lispish.Tests/ErrorCases/cli-check-strict-unknown-value/main.lsp
 both 4:6-4:19 error strict: the type of (:size order) is unknown until it runs | Check it with expect, or ask with matches? before the call.
+== tests/Lispish.Tests/ErrorCases/cli-check-swap-count.lsp
+both 3:14-3:17 error wrong-type: this is called with 1 argument | Give swap! a function that takes 1 argument, or change the parameters of add.
 == tests/Lispish.Tests/ErrorCases/cli-check-type-argument-count/main.lsp
 both 1:6-1:50 error unknown-type: wrong number of types in < > | Map takes a key type and a value type, as in Map<String,Integer>.
 == tests/Lispish.Tests/ErrorCases/cli-check-type-as-value.lsp
@@ -544,6 +548,31 @@ both 4:27-4:39 error wrong-type: this does not suit the type | Write :multiple-o
 == tests/Lispish.Tests/ErrorCases/constraint-wrong-value.lsp
 strict 4:7-4:8 hint strict: f returns Integer, as worked out | Write it, so that it is checked and stays so.
 both 4:41-4:44 error wrong-type: this is not a value of type Integer for n | Write the value itself after :multiple-of.
+== tests/Lispish.Tests/ErrorCases/conversion-accepts-none.lsp
+strict 2:7-2:8 hint strict: f returns Integer, as worked out | Write it, so that it is checked and stays so.
+both 2:36-2:37 error wrong-type: there is no conversion from this type | Define it first with defconversion, or write (:type T :converter f).
+== tests/Lispish.Tests/ErrorCases/conversion-failed.lsp
+strict 3:7-3:8 hint strict: f returns Double, as worked out | Write it, so that it is checked and stays so.
+== tests/Lispish.Tests/ErrorCases/conversion-flag.lsp
+both 2:16-2:25 warning bad-form: this is not :explicit | Write :explicit for a conversion that only cast and :accepts use, or nothing.
+== tests/Lispish.Tests/ErrorCases/conversion-from-compound.lsp
+both 1:26-1:40 warning bad-form: this is not the name of a type | Name a record, a union, a class or a built-in type.
+== tests/Lispish.Tests/ErrorCases/conversion-no-body.lsp
+both 2:39-2:45 warning bad-form: nothing follows the type | Write how to make the new value after the type.
+== tests/Lispish.Tests/ErrorCases/conversion-no-vector.lsp
+both 1:16-1:22 warning bad-form: this is not a vector of one parameter | Write it as (defconversion [(c :type Celsius)] :returns Fahrenheit (Fahrenheit (+ 32.0 (* 1.8 (:degrees c))))).
+== tests/Lispish.Tests/ErrorCases/conversion-parameter-extra.lsp
+both 2:17-2:32 warning bad-form: this is not one typed parameter | Write the type to convert from, as in [(c :type Celsius)].
+== tests/Lispish.Tests/ErrorCases/conversion-parameter-options.lsp
+both 2:28-2:35 warning bad-form: this cannot be used here | Remove it.
+== tests/Lispish.Tests/ErrorCases/conversion-parameter.lsp
+both 2:16-2:19 warning bad-form: this is not one typed parameter | Write the type to convert from, as in [(c :type Celsius)].
+== tests/Lispish.Tests/ErrorCases/conversion-returns-itself.lsp
+strict 4:7-4:8 hint strict: f returns F, as worked out | Write it, so that it is checked and stays so.
+== tests/Lispish.Tests/ErrorCases/conversion-returns.lsp
+both 2:30-2:36 warning bad-form: :returns was expected here | Write :returns after the parameter, as in :returns Fahrenheit.
+== tests/Lispish.Tests/ErrorCases/conversion-to-compound.lsp
+both 2:39-2:54 warning bad-form: this is not the name of a type | Name a record, a union, a class or a built-in type.
 == tests/Lispish.Tests/ErrorCases/declare-after-body.lsp
 both 3:3-3:27 warning bad-form: this is after other code | Put one declare first in the body, after the doc string, with every rule in it.
 == tests/Lispish.Tests/ErrorCases/declare-after-rest-key.lsp
@@ -864,9 +893,10 @@ both 1:27-1:35 warning bad-form: this is not a conversion | Write :accepts (:typ
 == tests/Lispish.Tests/ErrorCases/filter-accepts-keys.lsp
 both 1:36-1:63 warning bad-form: this is not a conversion | Write :accepts (:type String :converter f), with your own type and function.
 == tests/Lispish.Tests/ErrorCases/filter-accepts-shape.lsp
-both 1:36-1:42 warning bad-form: this is not a conversion | Write :accepts (:type String :converter f), with your own type and function.
+strict 1:7-1:8 hint strict: f returns Integer, as worked out | Write it, so that it is checked and stays so.
+both 1:36-1:42 error wrong-type: there is no conversion from this type | Define it first with defconversion, or write (:type T :converter f).
 == tests/Lispish.Tests/ErrorCases/filter-accepts-twice.lsp
-both 1:76-1:82 warning bad-form: this type is listed already | Keep one converter for each type.
+both 1:76-1:82 warning bad-form: this type is listed already | List each type once.
 == tests/Lispish.Tests/ErrorCases/filter-conversion-refused.lsp
 strict 1:7-1:11 hint strict: area returns Double, as worked out | Write it, so that it is checked and stays so.
 both 2:7-2:8 error wrong-type: 1 is an Integer, which w does not convert | Convert it yourself, as in (double 1).
@@ -2208,6 +2238,8 @@ both 1:12-1:13 error wrong-type: this is an Integer | Pass a value of type Strin
 both 1:15-1:16 error wrong-type: this is an Integer | Pass a value of type String in its place.
 == tests/Lispish.Tests/ErrorCases/show-svg-not-string.lsp
 both 1:11-1:12 error wrong-type: this is an Integer | Pass a value of type String in its place.
+== tests/Lispish.Tests/ErrorCases/sized-integer-list-overflow.lsp
+strict 1:7-1:12 hint strict: total returns (or Number nil), as worked out | Write it, so that it is checked and stays so.
 == tests/Lispish.Tests/ErrorCases/sized-integer-overflow.lsp
 strict 1:7-1:10 hint strict: add returns Number, as worked out | Write it, so that it is checked and stays so.
 == tests/Lispish.Tests/ErrorCases/stm-alter.lsp

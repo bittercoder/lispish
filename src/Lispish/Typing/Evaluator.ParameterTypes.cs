@@ -228,6 +228,12 @@ public sealed partial class Evaluator
         });
         DefineBuiltin("%union-generics", args => UnionGenerics(args[0], args[1], args[2] is StringValue module ? module.Value : ""));
         DefineBuiltin("%matches", args => Boolean(Matches(args[0], args[1], ((StringValue)args[2]).Value)));
+        DefineBuiltin("%sized-type?", args =>
+        {
+            _expansionAsked = true;
+            var type = ReadType(args[0], _expandingIn ?? _global);
+            return Boolean(type is NamedType named && Sizes.Named(named.Name) != IntSize.None);
+        });
         DefineBuiltin("type-of", args => args is [var value]
                 ? TypeOf(value)
                 : throw EvalException.Misused("type-of expects (type-of value)"),
@@ -573,10 +579,9 @@ public sealed partial class Evaluator
                 Rejected = rejected,
                 Accepts =
                 [
-                    .. admission.Accepts.Select(a => a with
-                    {
-                        Type = ReadType(a.Written, env), Function = ConverterFunction(declared.Name, a.Converter, env)
-                    })
+                    .. admission.Accepts.Select(a => a.Converter is { } converter
+                        ? a with { Type = ReadType(a.Written, env), Function = ConverterFunction(declared.Name, converter, env) }
+                        : Explicitly(declared, a with { Type = ReadType(a.Written, env) }))
                 ],
                 Function = admission.Written is { } written ? FilterFunction(declared.Name, written, env) : null
             };
@@ -689,7 +694,7 @@ public sealed partial class Evaluator
     // Keywords, written for a value of an enum, are made that value where one is asked for.
     private static SExprBase Converted(SExprBase value, TypeExpr type)
     {
-        if (value is IntValue or ByteValue) return Sizes.Declared(value, type);
+        value = Sizes.Apply(value, type);
         if (value is not (KeywordValue or SetValue)) return value;
         return TypeSubstitution.WithoutNil(type) is UnionType union ? ToChoice(value, union) : ToEnum(value, type) ?? value;
     }
@@ -737,7 +742,7 @@ public sealed partial class Evaluator
         else fits = fits && (declared.FoundBy is not null || Claim(value, declared.Type, declared, scope, at));
         bound = fits ? Checking(name, declared, Converted(value, declared.Type), scope, at) : value;
         // A type that a matches? or a pattern found only asked, so it holds a function to nothing.
-        if (fits && declared.FoundBy is null) bound = Hold(name, declared, bound, scope);
+        if (fits && declared.FoundBy is null) bound = HoldAll(name, declared, bound, scope);
         return fits;
     }
 
@@ -784,7 +789,7 @@ public sealed partial class Evaluator
         if (accepted is not null)
         {
             if (fits && refused is null) return true;
-            value = Accepted(declared.Name, accepted, value, at);
+            value = Accepted(declared.Name, accepted, declared.Type, value, at);
             tried = new ImplicitConversion.Made(value);
         }
         else if (refused is not null)
@@ -797,9 +802,14 @@ public sealed partial class Evaluator
             // Only a value that does not fit is looked at for a conversion, so that one that does costs nothing more.
             return true;
         }
-        else if ((tried = ImplicitConversion.Of(value, declared.Type)) is ImplicitConversion.Made made)
+        else if ((tried = ImplicitConversion.Of(value, declared.Type, _conversions)) is ImplicitConversion.Made made)
         {
             value = made.Value;
+        }
+        else if (tried is ImplicitConversion.Own own)
+        {
+            value = Convert(own.Conversion, value, at);
+            tried = new ImplicitConversion.Made(value);
         }
         else
         {

@@ -13,6 +13,8 @@ the items of a list, or the keys of a dictionary. The error then names the item 
 ;error> item 2 of prices must be Int32, but is "three", a String
 ```
 
+The function gets the prices as [sized integers](numbers.md#sizes-in-collections), in a copy of the list.
+
 ## Shapes
 
 A *shape* is a type for a dictionary. You write it like a dictionary, with a type in place of each value. Any
@@ -144,8 +146,26 @@ anything that can be called. The types are checked later, at each call.
 ;error> apply-once: step must give an Integer, but label gave "item 1", a String
 ```
 
-Every kind of function is checked, including protocol functions, keywords and maps. Functions inside a collection
-aren't checked.
+Every kind of function is checked, including protocol functions, keywords and maps.
+
+A function inside a vector, list, map, tuple or record is checked in the same way. This works when the function type is
+part of the declared type, as in `(Vector (fn [Integer] Integer))`.
+
+```lisp
+(defn run-first [(steps :type (Vector (fn [Integer] Integer)))] :returns Any
+  ((first steps) 1))
+
+(defn label [(n :type Integer)] :returns String
+  (str "item " n))
+
+(run-first [inc])
+;=> 2
+(run-first [label])
+;error> run-first: an item of steps must give an Integer, but label gave "item 1", a String
+```
+
+There are two exceptions. A keyword, map, set or vector that stands in for a function inside a collection isn't
+checked. Nor are the functions in a .NET array or collection.
 
 An `async` function returns a task, so it doesn't fit a type whose result is `Integer`.
 

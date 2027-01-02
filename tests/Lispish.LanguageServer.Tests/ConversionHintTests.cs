@@ -25,6 +25,7 @@ public class ConversionHintTests
     [Theory]
     [InlineData("(defn f [(w :type Double)] w)\n(f 1)", "\u2192 Double")]
     [InlineData("(defn f [(w :type Integer :accepts (:type String :converter (fn [s] (count s))))] w)\n(f \"ab\")", "\u2192 Integer")]
+    [InlineData("(defn f [&key (w :type Double)] w)\n(f :w 1)", "\u2192 Double")]
     public void A_converted_value_says_what_it_arrives_as(string text, string expected) => Assert.Equal(expected, Assert.Single(Arrivals(text)));
 
     [Theory]

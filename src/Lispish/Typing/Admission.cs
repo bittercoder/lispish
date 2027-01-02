@@ -3,8 +3,9 @@ namespace Lispish;
 // How an argument reaches a parameter.
 internal enum Way { Exact, Derived, Converted }
 
-// What :accepts adds: a value of the type is made into one for the parameter by the converter.
-internal sealed record Acceptance(SExprBase Written, SExprBase Converter)
+// What :accepts adds: a value of the type is made into one for the parameter by the converter, or, where there is none,
+// by an :explicit defconversion or .NET operator.
+internal sealed record Acceptance(SExprBase Written, SExprBase? Converter)
 {
     public required TypeExpr Type { get; init; }
 
@@ -55,10 +56,11 @@ internal sealed record Admission(bool Exact, bool Derived, bool Converted)
     // Whether the way and the type of an argument that fits can make no difference.
     public bool TakesAllThatFit => Exact && Derived && Rejected.Count == 0 && Function is null;
 
-    // A whole number type of one size, which no argument has, as every whole number arrives as an Integer.
-    private static bool IsSizedWhole(string name) =>
+    // A whole number type that no argument has, as no integer is given its size.
+    private static bool IsUnsizedWhole(string name) =>
         name != "Integer" && TypeRules.Find(name) is { } found && found != typeof(byte) && found != typeof(decimal)
-        && found != typeof(System.Numerics.BigInteger) && DotNet.WholeTypes.Contains(found);
+        && found != typeof(System.Numerics.BigInteger) && DotNet.WholeTypes.Contains(found)
+        && Sizes.Of(found) == IntSize.None;
 
     private static string? NameOf(TypeExpr type) => type switch
     {
@@ -125,25 +127,37 @@ internal sealed record Admission(bool Exact, bool Derived, bool Converted)
     private static IReadOnlyList<Acceptance> Accepting(SExprBase? value, KeywordValue option)
     {
         const string Example = "Write :accepts (:type String :converter f), with your own type and function.";
-        var written = value is List one ? [one] : value is null ? null : BindingList.Items(value)?.ToArray();
+        var written = value is Symbol or List { IsEmpty: false, First: KeywordValue }
+            ? [value]
+            : value is null ? null : BindingList.Items(value)?.ToArray();
         if (written is not { Length: > 0 })
             throw Bad(":accepts takes a type and a converter", value is null ? option : At(value, option),
                 "this is not a conversion", Example);
         var found = new System.Collections.Generic.List<Acceptance>();
         foreach (var each in written)
         {
+            if (each is Symbol bare)
+            {
+                Add(new Acceptance(bare, null) { Type = TypeSyntax.Read(bare) }, bare);
+                continue;
+            }
+
             if (each is not List { Count: 4 } list || list[0] is not KeywordValue { Name: "type" }
                 || list[2] is not KeywordValue { Name: "converter" })
                 throw Bad($":accepts takes (:type T :converter f), got {each.ToSyntax()}", At(each, option),
                     "this is not a conversion", Example);
-            var type = TypeSyntax.Read(list[1]);
-            if (found.Any(a => a.Type.Equals(type)))
-                throw Bad($":accepts lists {type} twice", At(list[1], option), "this type is listed already",
-                    "Keep one converter for each type.");
-            found.Add(new Acceptance(list[1], list[3]) { Type = type });
+            Add(new Acceptance(list[1], list[3]) { Type = TypeSyntax.Read(list[1]) }, list[1]);
         }
 
         return found;
+
+        void Add(Acceptance acceptance, SExprBase at)
+        {
+            if (found.Any(a => a.Type.Equals(acceptance.Type)))
+                throw Bad($":accepts lists {acceptance.Type} twice", At(at, option), "this type is listed already",
+                    "List each type once.");
+            found.Add(acceptance);
+        }
     }
 
     private static Admission? Strict(SExprBase value, KeywordValue option) => value switch
@@ -170,11 +184,11 @@ internal sealed record Admission(bool Exact, bool Derived, bool Converted)
         if (type is DeclaredProtocol || NameOf(type) is not { } name)
             throw Bad($":rejects takes the name of a type, and {written.Name} stands for more than one", written,
                 "this is not the type of any argument", "Name the types that values have, such as Integer and Double.");
-        var sized = IsSizedWhole(name);
-        if (sized || name is "Number" or "Any" or "Seq")
+        var unsized = IsUnsizedWhole(name);
+        if (unsized || name is "Number" or "Any" or "Seq")
             throw Bad($":rejects {written.Name} refuses nothing, as no argument has the type {written.Name}", written,
                 "no argument has this type",
-                sized ? "Write :rejects Integer to refuse every whole number, or limit the value with :min and :max."
+                unsized ? "Write :rejects Integer to refuse every whole number, or limit the value with :min and :max."
                     : "Name the types that values have, such as Integer and Double.");
     }
 
@@ -206,8 +220,7 @@ internal sealed record Admission(bool Exact, bool Derived, bool Converted)
         if (Converted || Exact && Derived || type is not NamedType { Arguments.Count: 0 } named) return;
         var found = named.Name is "Integer" or "String" or "Boolean" or "Keyword" or "Char" ? typeof(string)
             : TypeRules.Find(named.Name);
-        var sized = IsSizedWhole(named.Name);
-        if (Exact && (named.Name is "Number" or "Any" or "Seq" or "Function" || found is { IsAbstract: true } || sized && !Derived))
+        if (Exact && (named.Name is "Number" or "Any" or "Seq" or "Function" || found is { IsAbstract: true } || IsUnsizedWhole(named.Name) && !Derived))
             throw Bad($":filter :exact lets nothing in, as no value is exactly {Inference.Article(named.Name)}", written,
                 "nothing can pass this filter", "Let derived types in too, as in :filter [:exact :derived].");
         if (!Exact && (!Derived || found is { IsSealed: true }))
@@ -249,6 +262,8 @@ internal sealed record Admission(bool Exact, bool Derived, bool Converted)
     private static bool IsOfName(SExprBase value, string name) => value switch
     {
         NilValue => true,
+        // An integer with a size is an Integer too.
+        IntValue { Size: not IntSize.None and var size } => name == "Integer" || Sizes.Named(name) == size,
         IntValue or BigIntValue => name == "Integer",
         RecordValue record => record.Type.Name == name,
         DotNetObject { Value: { } held } => TypeRules.Find(name) == held.GetType(),
@@ -257,9 +272,9 @@ internal sealed record Admission(bool Exact, bool Derived, bool Converted)
 
     private static SExprBase At(SExprBase value, SExprBase option) => value.Position.IsKnown ? value : option;
 
-    internal static EvalException Bad(string message, SExprBase at, string label, string hint) =>
+    internal static EvalException Bad(string message, SExprBase at, string label, string hint, string? title = null) =>
         new(message, at.Position)
         {
-            Explain = _ => new Diagnostic("Bad filter") { Primary = new Label(default, label), Hint = hint }
+            Explain = _ => new Diagnostic(title ?? "Bad filter") { Primary = new Label(default, label), Hint = hint }
         };
 }

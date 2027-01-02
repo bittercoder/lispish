@@ -53,7 +53,7 @@ internal struct PartMatcher(IReadOnlyList<FormPart>? parts, bool startsAgain)
                     return parts[i];
         }
 
-        return NextByPlace(item is StringValue);
+        return NextByPlace(item is StringValue, item is KeywordValue);
     }
 
     /// <summary>The same, for an item of text that may not parse.</summary>
@@ -84,10 +84,10 @@ internal struct PartMatcher(IReadOnlyList<FormPart>? parts, bool startsAgain)
             else if (part.Placement == PartPlacement.Clause && part.Name == head)
                 return part;
 
-        return NextByPlace(isString);
+        return NextByPlace(isString, atom?.StartsWith(':') == true);
     }
 
-    private FormPart NextByPlace(bool isString)
+    private FormPart NextByPlace(bool isString, bool isKeyword)
     {
         if (parts is null) return Undescribed;
         while (_next < parts.Count && !parts[_next].Positional) _next++;
@@ -100,10 +100,10 @@ internal struct PartMatcher(IReadOnlyList<FormPart>? parts, bool startsAgain)
         }
 
         var found = parts[_next];
-        if (found.Special == PartSpecial.Docstring && !isString)
+        if (found.Special == PartSpecial.Docstring && !isString || found.Special == PartSpecial.Flag && !isKeyword)
         {
             _next++;
-            return NextByPlace(isString);
+            return NextByPlace(isString, isKeyword);
         }
 
         if (!found.Repeats) _next++;

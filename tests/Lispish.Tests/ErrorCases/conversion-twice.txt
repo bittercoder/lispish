@@ -1,0 +1,9 @@
+error: Bad conversion
+  ┌─ conversion-twice.lsp:3:1
+  │
+2 │ (defconversion [(c :type C)] :returns Double (:d c))
+  │ ---------------------------------------------------- the first one
+3 │ (defconversion :explicit [(c :type C)] :returns Double 0.0)
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this is a second one
+
+Keep one conversion for each pair of types.

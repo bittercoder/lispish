@@ -1,0 +1,7 @@
+error: Bad conversion
+  ┌─ conversion-abstract.lsp:2:26
+  │
+2 │ (defconversion [(s :type System.IO.Stream)] :returns C (C 1.0))
+  │                          ^^^^^^^^^^^^^^^^ no value arrives as this type
+
+Name the class that the values have.

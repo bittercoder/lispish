@@ -34,6 +34,14 @@ internal sealed partial class Server
         }
     }
 
+    // Those of the session, of the file and of every file that it requires, as loading any of them declares them.
+    internal Conversions JudgingConversions(FileInfo file) =>
+        CompleterFor(file.Uri).DeclaredConversions(file.Text);
+
+    // Every file that the file requires, directly or through another.
+    private IEnumerable<FileInfo> RequiredFiles(FileInfo file) =>
+        Reached(file, from => from.Requires.Select(r => _workspace.Resolve(from, r)).OfType<FileInfo>().Where(m => !m.IsBuiltIn));
+
     // What a check of a file may use: its definitions, and the .NET declarations that reach it.
     private Evaluator.TextScope ScopeOf(FileInfo file, IReadOnlyList<SExprBase> forms)
     {

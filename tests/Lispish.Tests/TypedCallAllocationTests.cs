@@ -42,7 +42,7 @@ public class TypedCallAllocationTests
     [Theory]
     [InlineData("(defunion shape (circle r) (dot))", "shape", "(circle 1)")]
     [InlineData("(defrecord item [n])", "item", "(item 1)")]
-    [InlineData("(defunion Box<A> (empty) (full (v :type A)))", "(Box Int32)", "(full 1)")]
+    [InlineData("(defunion Box<A> (empty) (full (v :type A)))", "(Box Int32)", "(full (cast Int32 1))")]
     [InlineData("", "(or Integer nil)", "1")]
     public void AParameterOfARecordOrUnionAllocatesNothing(string declaration, string type, string value)
     {
@@ -56,6 +56,7 @@ public class TypedCallAllocationTests
     [Theory]
     [InlineData("", "(List Integer)", "(list 1 2 3)")]
     [InlineData("", "(Vector Integer)", "[1 2 3]")]
+    [InlineData("", "(Vector Int32)", "[(cast Int32 1) (cast Int32 2)]")]
     [InlineData("", "(Set Integer)", "(set [1 2])")]
     [InlineData("", "(Map Keyword Integer)", "{:a 1}")]
     [InlineData("", "{:name String :age Integer}", "{:name \"a\" :age 1}")]

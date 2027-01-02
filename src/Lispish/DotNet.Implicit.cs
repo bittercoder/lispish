@@ -10,6 +10,10 @@ internal static partial class DotNet
             // An Integer that is in the range of a smaller type is passed as that type.
             || source == typeof(long) && Integrals.Any(i => i.Type == o.Taken));
 
+    // Whether there is an operator, implicit or explicit, that makes the one type into the other.
+    internal static bool HasOperator(Type source, Type target) =>
+        HasImplicit(source, target) || ConversionOperator(source, target) is not null;
+
     // False where there is no operator for the value. thrown is what an operator threw, where one did.
     internal static bool TryOperator(SExprBase value, Type target, out SExprBase converted, out Exception? thrown)
     {

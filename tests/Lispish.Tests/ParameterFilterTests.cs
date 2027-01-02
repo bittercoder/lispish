@@ -66,7 +66,7 @@ public class ParameterFilterTests
     [InlineData("(def seen (atom 0)) (defn h [(w :type Double :filter (fn [g w] (> @seen 0)))] w)", "has to be pure")]
     [InlineData("(defn h [(w :type Double :filter (fn [g] true))] w)", "take a type and a way")]
     [InlineData("(defn h [(w :type Double :filter (fn [g w] (> (/ 1 0) 0)))] w) (h 1.0)", "The filter of w failed")]
-    [InlineData("(defn h [(w :type Integer :rejects Int16)] w)", "refuses nothing")]
+    [InlineData("(defn h [(w :type Integer :rejects System.UInt64)] w)", "refuses nothing")]
     public void A_filter_that_cannot_be_used_says_why(string source, string said) =>
         Assert.Contains(said, Assert.ThrowsAny<EvalException>(() => Eval(source)).Message);
 
@@ -92,7 +92,7 @@ public class ParameterFilterTests
     [InlineData("(defn f [(n :type Integer :accepts (:type String :converter (fn [s] (/ 1 0))))] n) (f \"a\")",
         "The converter of n failed")]
     [InlineData("(defn f [(n :type Integer :accepts (:type String :converter (fn [s] (println s))))] n)", "has to be pure")]
-    [InlineData("(defn f [(n :type Integer :accepts String)] n)", "takes a type and a converter")]
+    [InlineData("(defn f [(n :type Integer :accepts String)] n)", "has no conversion from String")]
     public void A_conversion_that_cannot_be_made_says_why(string source, string said) =>
         Assert.Contains(said, Assert.ThrowsAny<EvalException>(() => Eval(Wait + source)).Message);
 

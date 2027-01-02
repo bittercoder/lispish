@@ -1,0 +1,7 @@
+error: Bad conversion
+  ┌─ conversion-no-body.lsp:2:39
+  │
+2 │ (defconversion [(c :type C)] :returns Double)
+  │                                       ^^^^^^ nothing follows the type
+
+Write how to make the new value after the type.

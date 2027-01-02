@@ -36,17 +36,26 @@ public sealed partial class Evaluator
         closure.Required <= count && (closure.IsVariadic || closure.RestIndex >= count);
 
     private void RequirePureAt(ClosureValue closure, SExprBase written, string what, Func<Effect, bool> refuses,
-        string label, string hint)
+        string label, string hint, string? title = null)
     {
         var walk = new EffectWalk(this, Declarations()) { SkipsUndefined = true };
         walk.Asked(closure, closure.Name ?? what);
         if (walk.Found.Causes.FirstOrDefault(c => refuses(c.Effect)) is { } cause)
             throw Admission.Bad($"{what} has to be pure, but calls {cause.Called}",
-                cause.At.IsKnown ? new Symbol(cause.Called) { Position = cause.At } : written, label, hint);
+                cause.At.IsKnown ? new Symbol(cause.Called) { Position = cause.At } : written, label, hint, title);
     }
 
-    private SExprBase Accepted(string parameter, Acceptance acceptance, SExprBase value, SourcePosition at) =>
-        Called(acceptance.Function!, [value], at, ConverterFailed, parameter);
+    private SExprBase Accepted(string parameter, Acceptance acceptance, TypeExpr wanted, SExprBase value, SourcePosition at)
+    {
+        if (acceptance.Function is { } function) return Called(function, [value], at, ConverterFailed, parameter);
+        foreach (var choice in ImplicitConversion.Choices(wanted))
+        {
+            if (_conversions.For(value, choice, explicitToo: true) is { } own) return Convert(own, value, at);
+            if (Conversions.KeyOf(choice) is Type target && DotNet.TryCast(value, target, out var made)) return DotNet.ToLispish(made);
+        }
+
+        return value;
+    }
 
     // What a filter or a converter gives, where its failing is said of the parameter.
     private SExprBase Called(SExprBase function, SExprBase[] args, SourcePosition at,
@@ -118,7 +127,7 @@ public sealed partial class Evaluator
             if (!keyword && admission.TakesAllThatFit) return null;
             way = keyword ? Way.Converted : Admission.WayOf(value, type);
         }
-        else if (ImplicitConversion.Exists(value, type) || Converted(value, type) != value) way = Way.Converted;
+        else if (ImplicitConversion.Exists(value, type, _conversions) || Converted(value, type) != value) way = Way.Converted;
         else return null;
         return Filtered(admission, parameter, value, way, at);
     }
