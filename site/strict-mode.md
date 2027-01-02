@@ -108,14 +108,31 @@ The same happens after a `when` or `unless` that throws. The code below it only 
 You don't need to declare everything. Lispish works out the types of `loop` variables and rest parameters. When it
 knows what a collection holds, it also knows what `nth`, `get` and [destructuring](destructuring.md) take out of it. It
 knows what `apply` returns when it knows what the function returns. In a [`receive`](processes.md), if a pattern names a
-[union](unions.md) case, its variables get the types of that case's fields.
+[union](unions.md) case, its variables get the types of that case's fields. A call to a [protocol](protocols.md)
+function gives the `:returns` that the protocol declares.
 
 A static .NET method has a known type when it returns a string, a character, a Boolean, an integer, a `Double` or a
 `Decimal`. It has none when it returns a collection, as `System.IO.File:ReadAllLines` does. Say what the collection
-holds with [`expect`](checking-values.md), as [text and files](text-and-files.md#strict-mode-and-arrays) shows.
+holds with [`expect`](checking-values.md), as [text and files](text-and-files.md#strict-mode-and-arrays) shows. A static
+.NET method that returns nothing gives `nil`.
 
 An empty `{}` doesn't say what the map will hold. In a `reduce` that starts with one, check what `get` returns, as in
 `(expect Integer (get counts word 0))`.
+
+A variable of `let` that you change with `set!` has the types of every value that you give it. Here `total` is an
+`Integer`:
+
+```lisp
+(defn sum-to [(n :type Integer)] :returns Integer
+  (let [total 0]
+    (dotimes [i n]
+      (set! total (+ total i)))
+    total))
+
+(sum-to 4)   ;=> 6
+```
+
+Its type stays unknown if one of the values is unknown or may be `nil`.
 
 It knows what `deref` returns for an atom or [agent](atoms.md#agents), if the file only uses it through its name. This
 doesn't work for an agent created with options such as `:error-handler`.

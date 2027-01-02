@@ -254,6 +254,14 @@ internal sealed partial class Inference
             case "fn" or "lambda" when parts.Length > 2:
                 result = new(Fn(parts), "fn makes a function");
                 return true;
+            case "dosync-async" when parts.Length > 1:
+                var committed = Last([.. parts.Skip(parts[1] is KeywordValue { Name: "isolation" } ? 3 : 1)]);
+                result = new(new NamedType(TypeNames.Task, committed?.Type ?? TypeExpr.Any), "dosync-async gives a task");
+                return true;
+            // A value of the one interface or class that it is written as.
+            case "reify" when parts.Length > 1:
+                result = Reified(parts);
+                return result is not null;
             case "let" when parts.Length > 2:
                 result = TypeOf(parts[^1]);
                 return true;
@@ -295,6 +303,12 @@ internal sealed partial class Inference
             case "%assume" when parts.Length == 3:
                 result = source.ReadType(parts[1], []) is { } assumed ? new(assumed, $"it is taken to be {assumed}") : null;
                 return true;
+            // A number that is cast is of the type, or the cast throws.
+            case "cast" when parts.Length == 3:
+                result = source.ReadType(parts[1], []) is NamedType number && Unify.IsNumber(number.Name)
+                    ? new(number, $"it is cast to {number}", parts[1].Position)
+                    : null;
+                return result is not null;
             case "expect" when parts.Length == 3:
                 result = source.ReadType(parts[1], []) is { } expected && (TakesExpectedAny || !expected.Equals(TypeExpr.Any))
                     ? new(expected, $"it is expected to be {expected}", parts[1].Position)
@@ -368,6 +382,15 @@ internal sealed partial class Inference
             : TypeOf(parts[^1])?.Type;
         if (gives is null || gives.Equals(Never) || Unify.HasVariables(gives)) gives = TypeExpr.Any;
         return new FunctionType(takes, SumTypes.Widened(gives));
+    }
+
+    private Inferred? Reified(SExprBase[] parts)
+    {
+        var bases = parts.Skip(1).OfType<List>()
+            .Where(c => c is { Count: > 0, First: KeywordValue { Name: "implements" or "extends" } }).ToList();
+        return bases is [{ Count: > 1 } only] && only[1] is Symbol written && source.ReadType(written, []) is { } type
+            ? new(type, $"reify makes a {written.Name}")
+            : null;
     }
 
     private NamedType MadeDictionary(SExprBase[] parts)
