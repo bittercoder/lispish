@@ -3,7 +3,7 @@
 <div class="hero">
 <i data-logo="hero"></i>
 <p class="headline">Be sensible at work.<br>Be <em>Lispish</em> at home.</p>
-<p class="lede">An indulgent, Lisp-derived language on the .NET runtime, for the project that is yours alone. Macros, concurrency, error messages that teach, and every .NET library a call away.</p>
+<p class="lede">Lispish is a Lisp-derived language on the .NET runtime, designed to make working with existing .NET libraries productive and enjoyable. It isn't meant for production. It's a fun alternative for your personal projects, on a reliable runtime and ecosystem you may already know from C#.</p>
 <p class="cta"><a class="button" href="docs.html">Get started</a> <a class="button outline" href="repl.html">Try it in your browser</a></p>
 </div>
 <div class="carousel" role="region" aria-roledescription="carousel" aria-label="What's in Lispish">
