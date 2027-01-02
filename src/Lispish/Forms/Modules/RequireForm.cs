@@ -60,6 +60,30 @@ internal sealed class RequireForm() : WaitingForm("require")
         CheckNames(form);
         if (form.Count % 2 != 0 || form[1] is not (Symbol or List { IsEmpty: false } or StringValue))
             throw Evaluator.Misshapen(RequireUsage, form);
+        CheckVectors(form);
+    }
+
+    // [a b] is how Clojure writes the names, and here they are written in parentheses.
+    private static void CheckVectors(List form)
+    {
+        for (var i = 2; i + 1 < form.Count; i += 2)
+            if (form[i] is KeywordValue { Name: "refer" or "rename" } option && form[i + 1] is VectorValue vector)
+            {
+                var written = new List([.. BindingList.Items(vector)!]);
+                var shape = option.Name == "refer" ? "(name...)" : "((name other)...)";
+                var message = $"require: :{option.Name} takes {shape} in parentheses, not in [ ]";
+                throw new EvalException(message, vector.Position)
+                {
+                    Explain = at => new Diagnostic("Wrong part")
+                    {
+                        Primary = new Label(default, $"write these in parentheses after :{option.Name}"),
+                        Hint = $"Write :{option.Name} {written.ToSyntax()}.",
+                        Fixes = FixEdits.Rewrite(at, vector, written, "Write it in parentheses", Confidence.Certain) is { } fix
+                            ? [fix]
+                            : []
+                    }
+                };
+            }
     }
 
     // For an async function, which evaluates what follows an option before the form is run.

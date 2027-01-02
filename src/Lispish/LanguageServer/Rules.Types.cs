@@ -397,6 +397,9 @@ internal sealed partial class Server
                 if (form is { Count: > 2, First: Symbol { Name: "->" or "->>" } thread } && TypeSource.IsLanguage(thread))
                     foreach (var (_, call, _) in Steps(form, last: thread.Name == "->>"))
                         CheckMember(call);
+                else if (form is { Count: > 2, First: Symbol { Name: "doto" } doto } && TypeSource.IsLanguage(doto))
+                    foreach (var call in DotoSteps(form))
+                        CheckMember(call);
                 else CheckMember(form);
             }
         }

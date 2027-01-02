@@ -54,6 +54,17 @@ internal sealed partial class Server
         }
     }
 
+    // Each step of a doto as the call it makes: every one is given the value that doto starts with.
+    private static IEnumerable<List> DotoSteps(List form)
+    {
+        var value = form[1];
+        foreach (var step in form.Skip(2))
+        {
+            var items = step is List { IsEmpty: false } written ? written.ToArray() : [step];
+            yield return BindingList.Build([items[0], value, .. items[1..]], step.Position);
+        }
+    }
+
     // The forms that bind or test a value.
     private static readonly HashSet<string> ReadsAValue =
         new(StringComparer.Ordinal) { "def", "let", "if", "when", "unless", "while", "not", "and", "or", "cond", "for", "doseq" };

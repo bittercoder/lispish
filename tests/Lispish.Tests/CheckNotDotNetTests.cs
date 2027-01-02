@@ -69,4 +69,24 @@ public sealed class CheckNotDotNetTests : IDisposable
     [InlineData("(require \"geo.lsp\" :refer (Box dot))\n(println (sq 1))", "(require \"geo.lsp\" :refer (Box dot sq))")]
     public void A_second_bare_name_is_added_to_the_refer_list(string source, string advised) =>
         Assert.Contains(advised, Check(source));
+
+    [Fact]
+    public void A_vector_after_refer_is_reported_once()
+    {
+        var said = Check("(require geo :refer [Box])\n(println (Box 1))");
+        Assert.Contains("write these in parentheses", said);
+        Assert.DoesNotContain("is not defined", said);
+    }
+
+    [Theory]
+    [InlineData("(def sb (new System.Text.StringBuilder))\n(doto sb (.Apend \"x\"))", "no public instance member named Apend")]
+    [InlineData("(doto (new System.Text.StringBuilder) (.Nope))", "no public instance member named Nope")]
+    [InlineData("(doto (new System.Text.StringBuilder) (.ToString 1 2 3))", "does not take 3 arguments")]
+    [InlineData("(def ints (new System.Collections.Generic.List<int>))\n(doto ints (.Add \"a\"))", "this is a String")]
+    public void A_member_call_written_as_a_doto_step_is_judged(string source, string expected) =>
+        Assert.Contains(expected, Check(source));
+
+    [Fact]
+    public void A_right_doto_step_is_not_reported() => Assert.DoesNotContain("warning",
+        Check("(def sb (new System.Text.StringBuilder))\n(doto sb (.Append \"x\") .ToString (.Append 1))"));
 }

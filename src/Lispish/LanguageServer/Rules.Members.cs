@@ -18,6 +18,11 @@ internal sealed partial class Server
                     {
                         if (step is Symbol member) Judge(member, call, imports);
                     }
+                else if (form is { Count: > 2 } && head.Name == "doto" && TypeSource.IsLanguage(head))
+                    foreach (var call in DotoSteps(form))
+                    {
+                        if (call.First is Symbol member) Judge(member, call, imports);
+                    }
                 else Judge(head, form, imports);
             }
         }

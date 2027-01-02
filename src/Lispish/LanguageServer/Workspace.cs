@@ -438,7 +438,9 @@ internal sealed class Workspace
                 case (KeywordValue { Name: "as" }, Symbol { Package: null } a):
                     alias = a.Name;
                     break;
-                case (KeywordValue { Name: "refer" }, List names):
+                // [a b] is refused where the form is checked, and read here so that the names are not reported as well.
+                case (KeywordValue { Name: "refer" }, List or VectorValue):
+                    var names = form[i + 1] is VectorValue vector ? BindingList.Items(vector)! : (IEnumerable<SExprBase>)(List)form[i + 1];
                     refer.AddRange(names.OfType<Symbol>().Select(n => new Referred(n.Name, n.Name)));
                     break;
                 case (KeywordValue { Name: "rename" }, List pairs):
