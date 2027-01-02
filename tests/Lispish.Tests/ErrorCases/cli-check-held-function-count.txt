@@ -1,0 +1,12 @@
+error: Wrong number of arguments
+  ┌─ cli-check-held-function-count.lsp:2:4
+  │
+1 │ (defn total [(price :type (fn [Integer] Integer))] :returns Integer
+  │                           ---------------------- price is declared here
+2 │   (price 2 3))
+  │    ^^^^^ 2 arguments given
+
+price takes 1 argument, but is called with 2
+
+Call price with 1 argument, or change its declared type.
+Checked 1 file: 1 error.
