@@ -10,7 +10,7 @@ internal sealed class DefconversionForm() : DefinitionForm("defconversion")
     protected override Evaluator.SpecialForm Describe() => new(Evaluator.DefconversionUsage, "Converts one type to another. A call converts by itself where a From is given and a To is wanted, and (cast To value) does it too. With :explicit only cast and :accepts use it. One without :explicit has to be pure. Write it in the module that defines From or To.")
     {
         CheckStatically = static (_, form) => Evaluator.ReadDefconversion(form),
-        Example = "(defrecord Celsius [(degrees :type Double)])\n(defconversion [(c :type Celsius)] :returns Double (:degrees c))",
+        Example = "(defconversion [(c :type Celsius)] :returns Double (:degrees c))",
         WrittenParts = ["From", "To", "name", "body"],
         Parts =
         [
