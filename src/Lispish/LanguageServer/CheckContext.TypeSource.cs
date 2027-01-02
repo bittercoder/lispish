@@ -290,6 +290,8 @@ internal sealed partial class Server
             _typeSource.DotNetCall = DotNetSignature;
             _typeSource.Constructed = written =>
             {
+                // Nothing is made where the run rejects new of a record, which is reported on its own.
+                if (RecordCalled(written.Name) is not null && !DotNet.TryFindType(written.Name, out _)) return null;
                 var read = Meant(written, out var alias);
                 var type = read switch
                 {

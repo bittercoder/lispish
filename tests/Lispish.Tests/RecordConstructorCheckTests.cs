@@ -21,6 +21,7 @@ public sealed class RecordConstructorCheckTests
     [InlineData("loose", "(map->Cup {:size \"big\"})", "undefined-symbol")]
     [InlineData("loose", "(new Cup \"big\")", "unknown-type")]
     [InlineData("strict", "(new Cup 1)", "unknown-type")]
+    [InlineData("strict", "(defn f [(s :type String)] :returns String s)\n(f (new Cup 1))", "unknown-type")]
     public void What_the_run_rejects_is_reported(string mode, string source, string code)
     {
         Assert.Equal(code, Assert.Single(Found(mode, source)).Code);
