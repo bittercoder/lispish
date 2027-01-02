@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using System.Collections.Concurrent;
 using System.Linq.Expressions;
 using System.Reflection;
@@ -94,7 +95,8 @@ internal static partial class DotNet
         return Expression.Lambda<Func<object?, object?[], object?>>(body, receiver, args).Compile();
     }
 
-    private static object? InvokeStub(MethodBase method, object? receiver, object?[] arguments, string name)
+    private static object? InvokeStub(
+        MethodBase method, object? receiver, object?[] arguments, string name, Type? asked)
     {
         // Compiled code has no notion of an argument left to its default.
         var parameters = ProfileOf(method).Parameters;
@@ -107,9 +109,14 @@ internal static partial class DotNet
         {
             return stub(receiver, arguments);
         }
-        catch (Exception e) when (e is not EvalException) // thrown by the method itself, with nothing around it
+        catch (Exception e) when (FromLispish(e) is { } error)
         {
-            throw new EvalException($"{name} failed: {e.Message}", default, e);
+            ExceptionDispatchInfo.Throw(error);
+            throw; // not reached
+        }
+        catch (Exception e) // thrown by the method itself, with no TargetInvocationException around it
+        {
+            throw Failed(name, e, asked);
         }
     }
 }

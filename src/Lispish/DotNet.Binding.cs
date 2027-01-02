@@ -311,15 +311,13 @@ internal static partial class DotNet
     {
         CheckArguments(chosen, args, skipped, name);
         var result = chosen.Profile.UsesSpans
-            ? InvokeStub(chosen.Method, receiver, chosen.Arguments, name)
+            ? InvokeStub(chosen.Method, receiver, chosen.Arguments, name, AskedType(chosen.Method))
             : Guard((chosen, receiver, name), static call => call.name, static call =>
                 call.chosen.Method is ConstructorInfo constructor
                     ? constructor.Invoke(BindingFlags.OptionalParamBinding, null, call.chosen.Arguments, null)
                     : call.chosen.Method.Invoke(
                         call.receiver, BindingFlags.OptionalParamBinding, null, call.chosen.Arguments, null),
-                static call => call.chosen.Method is MethodInfo { IsGenericMethod: true } generic
-                    ? generic.GetGenericArguments()[0]
-                    : null);
+                static call => AskedType(call.chosen.Method));
         if (chosen.Outputs.Length == 0) return CheckResult(chosen.Method, ToLispish(result), name);
 
         // The return value, if there is one, then what was left in each out and ref parameter.
@@ -328,6 +326,10 @@ internal static partial class DotNet
             outputs = outputs.Prepend(CheckResult(chosen.Method, ToLispish(result), name));
         return new List(outputs.ToArray());
     }
+
+    // The type that a call names, such as the one to read JSON as.
+    private static Type? AskedType(MethodBase method) =>
+        method is MethodInfo { IsGenericMethod: true } generic ? generic.GetGenericArguments()[0] : null;
 
     private static readonly ConcurrentDictionary<(string, ImportSet), BuiltinFunction> InstanceMembers = new();
 
