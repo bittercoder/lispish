@@ -89,14 +89,19 @@ internal sealed partial class Server
         return new JsonObject { ["uri"] = uri, ["range"] = index.Range(from, to) };
     }
 
-    // A protocol's function that a file with no module shares with the one that loads or requires it.
+    // A protocol's function that a file with no module shares with the files that it is loaded or required with.
     private Origin? SharedProtocolFunction(string uri, string name) =>
         _workspace.Find(uri) is { } file
-        && Reached(file, from => from.Requires.Where(r => r.IsLoad || r.Alias is null && r.Refer.Count == 0)
-                .Select(r => _workspace.Resolve(from, r)).OfType<FileInfo>().Where(f => f.ModuleName is null))
+        && SharingLoaders(file).Prepend(file)
+            .SelectMany(from => Reached(from, Shared).Prepend(from))
             .FirstOrDefault(f => ProtocolText.All(f.Text, Syntax.Of(f.Text)).ContainsKey(name)) is { } declaring
             ? new Origin(declaring, name)
             : null;
+
+    // The files with no module whose definitions a file's loads and plain requires make global.
+    private IEnumerable<FileInfo> Shared(FileInfo file) =>
+        file.Requires.Where(r => r.IsLoad || r.Alias is null && r.Refer.Count == 0)
+            .Select(r => _workspace.Resolve(file, r)).OfType<FileInfo>().Where(f => f.ModuleName is null);
 
     // Where an origin's name is written. A protocol's function is no definition of its own.
     private static (int Start, int End)? PlaceOf(Origin origin) =>

@@ -34,14 +34,16 @@ internal sealed partial class Server
     {
         foreach (var require in file.Requires)
         {
-            if (require.IsLoad || require.Alias is not null || require.Refer.Any(r => r.Local == name)
+            if (require.IsLoad || require.Alias is not null || require.Refer.Any(r => r.Name == name || r.Local == name)
                 || _workspace.Resolve(file, require) is not { ModuleName: { } module } target
                 || !target.Exports.Contains(name))
                 continue;
             var written = require.ByName ? module : $"\"{require.Target}\"";
             var referred = string.Join(' ', require.Refer.Select(r => r.Name).Append(name));
             var corrected = $"(require {written} :refer ({referred}))";
-            return new Advice($"The module {module} exports {name}: {corrected}", (text, _) => ReferEdit(text, syntax, written, name) is { } edit
+            // The require may also rename, which a require written out here would leave out.
+            var how = require.Refer.Any(r => r.Local != r.Name) ? $"Add {name} to the :refer list of the require." : corrected;
+            return new Advice($"The module {module} exports {name}: {how}", (text, _) => ReferEdit(text, syntax, written, name) is { } edit
                 ? [new DocumentFix($"Write {corrected}", Confidence.Likely, [edit])]
                 : []);
         }
@@ -58,7 +60,7 @@ internal sealed partial class Server
                 continue;
             if (node.Children.Count == 2) return (path.End, path.End, $" :refer ({name})");
             for (var i = 2; i + 1 < node.Children.Count; i++)
-                if (Word(text, node.Children[i]) == ":refer" && node.Children[i + 1] is { IsContainer: true } list)
+                if (Word(text, node.Children[i]) == ":refer" && node.Children[i + 1] is { Kind: NodeKind.List } list)
                     return (list.End - 1, list.End - 1, list.Children.Count == 0 ? name : " " + name);
         }
 

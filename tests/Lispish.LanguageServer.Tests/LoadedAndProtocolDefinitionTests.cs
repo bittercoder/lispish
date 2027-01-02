@@ -58,4 +58,15 @@ public class LoadedAndProtocolDefinitionTests
         Assert.Contains("\"heights\"", offered);
         Assert.Contains("\"helpful\"", offered);
     }
+
+    [Fact]
+    public void Definition_goes_to_a_protocol_function_of_the_loader()
+    {
+        using var ws = new TempWorkspace(
+            ("main.lsp", "(defprotocol Named\n  (label [t]))\n(load \"part.lsp\")\n"), ("part.lsp", "(label 1)\n"));
+        using var client = Start(ws, "part.lsp");
+        var found = client.Request("textDocument/definition", At(ws, "part.lsp", 0, 2))["result"];
+        Assert.NotNull(found);
+        Assert.EndsWith("main.lsp", (string)found["uri"]!);
+    }
 }

@@ -117,9 +117,11 @@ internal sealed partial class Server
 
             foreach (var (form, headIsLocal, _, span) in Judged)
             {
+                // (typeof Type), (cast Type value) and (as Type value).
                 if (headIsLocal || Skipped.Holds(span) || Thrown.Holds(span)
-                    || form is not { Count: 2 or 3, First: Symbol { Name: "cast" or "as" or "typeof" } conversion, Rest.First: Symbol { Package: null, Position.IsKnown: true } type }
-                    || form.Count != (conversion.Name == "typeof" ? 2 : 3) || !TypeSource.IsLanguage(conversion))
+                    || form is not ({ Count: 2, First: Symbol { Name: "typeof" } } or { Count: 3, First: Symbol { Name: "cast" or "as" } })
+                    || form is not { First: Symbol conversion, Rest.First: Symbol { Package: null, Position.IsKnown: true } type }
+                    || !TypeSource.IsLanguage(conversion))
                     continue;
                 if (OwnKind(type.Name) is { } kind) NotDotNet(conversion.Name, type, kind);
                 else if (NoSuchType(type.Name, span))
@@ -134,10 +136,10 @@ internal sealed partial class Server
                 return null;
             return origin.File.Named(origin.Name).Where(d => d.SymbolKind != 6).ToList() switch
             {
-                [{ Form: "deftype" }] => "a type that deftype makes",
+                [{ Head: "deftype" } or { Form: "deftype" }] => "a type that deftype makes",
                 // A union of types alone, with no cases, is a .NET type.
                 [{ Form: "defunion", SymbolKind: Definitions.Interface } union] =>
-                    new SourceLists(origin.File.Text).At(union.Start) is { } form
+                    Context.Server.Parsed(origin.File).At(union.Start) is { } form
                     && form.Skip(2).Any(part => part is List && !MetaClause.Is(part)) ? "a union" : null,
                 [{ Form: "defrecord" or "defunion" }] => "a record",
                 _ => null
@@ -394,11 +396,8 @@ internal sealed partial class Server
             foreach (var (form, headIsLocal, isStep, span) in Judged)
             {
                 if (headIsLocal || isStep || Skipped.Holds(span) || Thrown.Holds(span)) continue;
-                if (form is { Count: > 2, First: Symbol { Name: "->" or "->>" } thread } && TypeSource.IsLanguage(thread))
-                    foreach (var (_, call, _) in Steps(form, last: thread.Name == "->>"))
-                        CheckMember(call);
-                else if (form is { Count: > 2, First: Symbol { Name: "doto" } doto } && TypeSource.IsLanguage(doto))
-                    foreach (var call in DotoSteps(form))
+                if (form is { Count: > 2, First: Symbol { Name: "->" or "->>" or "doto" } thread } && TypeSource.IsLanguage(thread))
+                    foreach (var call in ThreadedCalls(form))
                         CheckMember(call);
                 else CheckMember(form);
             }

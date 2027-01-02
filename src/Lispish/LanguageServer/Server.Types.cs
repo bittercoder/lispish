@@ -54,15 +54,16 @@ internal sealed partial class Server
         }
     }
 
-    // Each step of a doto as the call it makes: every one is given the value that doto starts with.
-    private static IEnumerable<List> DotoSteps(List form)
+    // The calls that the steps of a ->, ->> or doto make. Every step of a doto is given what it starts with.
+    private static IEnumerable<List> ThreadedCalls(List form)
     {
+        if (form.First is not Symbol { Name: "doto" }) return Steps(form, last: ((Symbol)form.First).Name == "->>").Select(s => s.Call);
         var value = form[1];
-        foreach (var step in form.Skip(2))
+        return form.Skip(2).Select(step =>
         {
             var items = step is List { IsEmpty: false } written ? written.ToArray() : [step];
-            yield return BindingList.Build([items[0], value, .. items[1..]], step.Position);
-        }
+            return BindingList.Build([items[0], value, .. items[1..]], step.Position);
+        });
     }
 
     // The forms that bind or test a value.

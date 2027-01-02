@@ -122,4 +122,41 @@ public sealed class CheckNotDotNetTests : IDisposable
         Assert.Contains("\"s\"", said);
         Assert.Contains("\"t\"", said);
     }
+
+    [Fact]
+    public void A_distinct_type_is_not_called_a_record() =>
+        Assert.Contains("a type that deftype makes", Check("(deftype UserId Integer :distinct)\n(typeof UserId)"));
+
+    [Theory]
+    [InlineData("(require geo :refer (Box) :rename [[Box Crate]])\n(println (Crate 1))")]
+    [InlineData("(require geo :refer (Box) :rename ([Box Crate]))\n(println (Crate 1))")]
+    public void A_vector_after_rename_is_reported_once_with_its_whole_correction(string source)
+    {
+        var said = Check(source);
+        Assert.Contains("Write :rename ((Box Crate)).", said);
+        Assert.DoesNotContain("is not defined", said);
+    }
+
+    [Fact]
+    public void A_renamed_name_by_its_old_spelling_is_not_added_again() => Assert.DoesNotContain("(Box Box)",
+        Check("(require geo :refer (Box) :rename ((Box Crate)))\n(println (Box 1))"));
+
+    [Fact]
+    public void A_loaded_files_record_may_hold_one_of_its_loaders()
+    {
+        _folder.Write("part.lsp", "(defrecord Line [(a :type Pt)])\n(defn f [(l :type Line)] :returns String (:x (:a l)))\n");
+        var said = Check("(defrecord Pt [(x :type Integer)])\n(load \"part.lsp\")\n");
+        Assert.Contains("Integer", said);
+    }
+
+    [Fact]
+    public void A_type_that_two_loaders_declare_differently_is_not_judged()
+    {
+        _folder.Write("part.lsp", "(defn f [(p :type Pt)] :returns String (:x p))\n");
+        _folder.Write("one.lsp", "(defrecord Pt [(x :type Integer)])\n(load \"part.lsp\")\n");
+        _folder.Write("two.lsp", "(defrecord Pt [(x :type String)])\n(load \"part.lsp\")\n");
+        var (output, errors) = (new StringWriter(), new StringWriter());
+        Lispish.Check.Run(_folder.Path, output, errors);
+        Assert.DoesNotContain("this is Integer", _folder.Said(errors));
+    }
 }

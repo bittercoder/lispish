@@ -214,12 +214,12 @@ internal sealed partial class Server
 
     // The files that a file shares its globals with because they load it, directly or through others.
     private IEnumerable<FileInfo> SharingLoaders(FileInfo file) =>
-        Reached(file, Loaders).Where(f => f.ModuleName is null);
+        file.ModuleName is null ? Reached(file, Loaders).Where(f => f.ModuleName is null) : [];
 
     // What a name is in a file that loads this one, where this one and what it requires have nothing of it.
-    private Origin? OriginInLoader(FileInfo file, string name) =>
-        file.ModuleName is null && !file.Named(name).Any()
-            ? SharingLoaders(file).Select(loader => _crossFile.OriginOf(loader, name)).OfType<Origin>()
+    private Origin? OriginInLoader(FileInfo file, IReadOnlyList<FileInfo> loaders, string name) =>
+        !file.Named(name).Any()
+            ? loaders.Select(loader => _crossFile.OriginOf(loader, name)).OfType<Origin>()
                 .Where(o => o.File != file).Distinct().Take(2).ToList() is [var only] ? only : null
             : null;
 
