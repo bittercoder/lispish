@@ -258,6 +258,10 @@ public sealed partial class Evaluator
                         call, declaredAs, isLanguage, judgements) is { } refused)
                     yield return refused;
 
+        if (signature.Name is "get" && builtIn && call.Count is 3 or 4 && declaredAs(call[1]) is { } target
+            && GetByPosition(call, target.Type) is { } unkeyed)
+            yield return unkeyed;
+
         foreach (var (name, written, argument) in Placed(signature, call))
         {
             var declared = new DeclaredParameter(name, written, written.ToString(), default) { BuiltIn = builtIn };

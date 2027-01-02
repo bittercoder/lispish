@@ -1,0 +1,15 @@
+error: Bad argument
+  ┌─ get-list.lsp:1:15
+  │
+1 │ (println (get (list "Ada" "Grace") 0))
+  │               ^^^^^^^^^^^^^^^^^^^^ this is a List
+
+The get function expects this argument to be:
+
+    a dictionary
+
+But this argument has this value:
+
+    ("Ada" "Grace")
+
+To read an item by its position, use nth.

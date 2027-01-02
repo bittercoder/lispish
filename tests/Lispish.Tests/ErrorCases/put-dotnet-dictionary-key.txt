@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ put-dotnet-dictionary-key.lsp:2:12
+  │
+2 │ (put! ages :ada 36)
+  │            ^^^^ this is a Keyword
+
+The put! function expects this argument to be:
+
+    a key of type String
+
+But this argument has this value:
+
+    :ada

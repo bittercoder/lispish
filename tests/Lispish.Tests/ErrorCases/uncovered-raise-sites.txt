@@ -420,7 +420,6 @@ src/Lispish/lib/core/channel-processes.lsp | (throw (new System.ArgumentExceptio
 src/Lispish/lib/core/channel-processes.lsp | (throw (new System.ArgumentException "forward: the second argument is a pid"))
 src/Lispish/lib/core/channels.lsp | (throw (new System.InvalidOperationException "select: no clause was chosen"))
 src/Lispish/lib/core/collections.lsp | (raise-error nil :blame coll :expected "a dictionary or set")
-src/Lispish/lib/core/collections.lsp | (raise-error nil :blame dictionary :expected "a dictionary")
 src/Lispish/lib/core/display.lsp | (raise-error "show-image: an SVG is text, not base64; show it with show-svg")
 src/Lispish/lib/core/display.lsp | (raise-error "show-image: expected the bytes of a PNG, JPEG, GIF or WebP picture, or text that is them in base64")
 src/Lispish/lib/core/display.lsp | (raise-error "show-image: the media type must be that of an image, such as image/png")

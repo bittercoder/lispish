@@ -1,0 +1,15 @@
+error: Bad argument
+  ┌─ get-dotnet-list.lsp:3:15
+  │
+3 │ (println (get names 0))
+  │               ^^^^^ this is a System.Collections.Generic.List<System.String>
+
+The get function expects this argument to be:
+
+    a dictionary
+
+But this argument has this value:
+
+    #<System.Collections.Generic.List<System.String>>
+
+To read an item by its position, use nth.

@@ -1071,6 +1071,13 @@ strict 3:7-3:11 error strict: what swap returns is unknown | Write :returns and 
 == tests/Lispish.Tests/ErrorCases/generic-type-items.lsp
 strict 1:7-1:15 error strict: what total returns is unknown | Write :returns and a type after its parameters.
 both 3:8-3:9 error wrong-type: this is an Integer | Give amounts a value that fits, or change its declared type.
+== tests/Lispish.Tests/ErrorCases/get-dotnet-list.lsp
+both 1:6-1:11 warning shadowed-form: 'names' hides the built-in form 'names' here; lisp/names is still the built-in one
+both 3:15-3:20 error wrong-type: this is a System.Collections.Generic.List<System.String> | To read an item by its position, use nth.
+== tests/Lispish.Tests/ErrorCases/get-dotnet-set.lsp
+both 2:15-2:19 error wrong-type: this is a System.Collections.Generic.HashSet<System.String> | To ask whether a .NET set holds an item, use has?.
+== tests/Lispish.Tests/ErrorCases/get-list.lsp
+both 1:15-1:35 error wrong-type: this is (List String) | To read an item by its position, use nth.
 == tests/Lispish.Tests/ErrorCases/good-hint.lsp
 strict 1:7-1:17 error strict: what set-volume returns is unknown | Write :returns and a type after its parameters.
 == tests/Lispish.Tests/ErrorCases/good-shape.lsp
@@ -1709,6 +1716,10 @@ both 1:32-1:55 warning bad-form: a protocol's result does not depend on its argu
 both 1:29-1:37 warning bad-form: no type follows this | Write the type after it, as in (show [x] :returns String).
 == tests/Lispish.Tests/ErrorCases/protocols-wrong-result.lsp
 both 2:28-2:29 error wrong-type: this is declared Int32 | Give the result a value that fits, or change one of the declared types.
+== tests/Lispish.Tests/ErrorCases/put-dotnet-dictionary-key.lsp
+both 2:12-2:16 error wrong-type: this is a Keyword | Give key a value that fits, or change its declared type.
+== tests/Lispish.Tests/ErrorCases/put-dotnet-dictionary-value.lsp
+both 2:18-2:22 error wrong-type: this is a String | Give value a value that fits, or change its declared type.
 == tests/Lispish.Tests/ErrorCases/read-file-missing.lsp
 both 1:2-1:7 warning undefined-symbol: 'slurp' is not defined | (System.IO.File:ReadAllText path) reads a file as a string.
 == tests/Lispish.Tests/ErrorCases/receive-after-empty.lsp

@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ put-dotnet-dictionary-value.lsp:2:18
+  │
+2 │ (put! ages "Ada" "36")
+  │                  ^^^^ this is a String
+
+The put! function expects this argument to be:
+
+    a value of type Integer
+
+But this argument has this value:
+
+    "36"
