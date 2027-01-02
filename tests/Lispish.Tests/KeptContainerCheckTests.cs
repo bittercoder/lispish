@@ -110,4 +110,36 @@ public class KeptContainerCheckTests
     [InlineData("(def (c :type (Atom Integer)) (atom 1)) (nested [c])")]
     [InlineData("(nested [(atom 1)])")]
     public void WhatRunsInsideAnotherTypeIsNotReported(string source) => Assert.Empty(Errors("strict", Holders + source));
+
+    private const string Nests = """
+        (defn in-map [(m :type (Map String (Atom Integer)))] :returns Any m)
+        (defn in-shape [(m :type {:cell (Atom Integer)})] :returns Any m)
+        (defn in-tuple [(m :type (Tuple (Atom Integer) String))] :returns Any m)
+
+        """;
+
+    [Theory]
+    [InlineData("(defn f [(a :type Atom)] :returns Any (in-map {\"k\" a}))")]
+    [InlineData("(defn f [(a :type Atom)] :returns Any (in-shape {:cell a}))")]
+    [InlineData("(defn f [(a :type Atom)] :returns Any (in-tuple [a \"s\"]))")]
+    [InlineData("(defn f [(t :type (Tuple Atom String))] :returns Any (in-tuple t))")]
+    [InlineData("(defn f [(a :type Atom)] :returns (Atom Integer) a)")]
+    [InlineData("(defn f [(a :type Atom)] :returns (Vector (Atom Integer)) [a])")]
+    [InlineData("(defn f [(t :type (Tuple Atom String))] :returns Any (maybe t)) (defn maybe [(m :type (or nil (Tuple (Atom Integer) String)))] :returns Any m)")]
+    [InlineData("(defprotocol P (p [this (a :type Atom)] :returns (Atom Integer))) (defrecord R []) (extend R P (p [this a] a))")]
+    [InlineData("(def hits (atom 0)) (numbers hits) (in-map {\"k\" hits})")]
+    [InlineData("(def hits (atom 0)) (numbers hits) (defn f [] :returns (Atom Integer) hits)")]
+    public void WhatMayBeRefusedInAMapAShapeATupleOrAResultIsReportedInStrictModeOnly(string source)
+    {
+        Assert.Empty(Errors("loose", Nests + source));
+        Assert.NotEmpty(Errors("strict", Nests + source));
+    }
+
+    [Theory]
+    [InlineData("(in-map {\"k\" (atom 1)})")]
+    [InlineData("(defn f [(a :type (Atom Integer))] :returns Any (in-shape {:cell a}))")]
+    [InlineData("(defn f [(a :type (Atom Integer))] :returns (Vector (Atom Integer)) [a])")]
+    [InlineData("(defn f [] :returns (Atom Integer) (atom 1))")]
+    public void WhatRunsInAMapAShapeOrAResultIsNotReported(string source) =>
+        Assert.Empty(Errors("strict", Nests + source));
 }

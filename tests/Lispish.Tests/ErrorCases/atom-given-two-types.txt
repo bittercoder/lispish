@@ -1,0 +1,9 @@
+error: Wrong type
+  ┌─ atom-given-two-types.lsp:3:14
+  │
+3 │ (add-up hits hits)
+  │              ^^^^ this atom would have two types
+
+total and shown are given one atom, as (Atom Integer) and as (Atom Number).
+
+An atom keeps one type. Declare the same type in both places, or pass another atom.

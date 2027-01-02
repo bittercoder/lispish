@@ -225,8 +225,8 @@ that while the program runs:
 
 Here `a` may already keep a `String`. Declare it as `(Atom Integer)`. Strict mode also reports a value with no declared
 type that you pass as two different types, such as an atom that you pass as an `(Atom Integer)` and then as an
-`(Atom Number)`. It asks the same of a record's field, of a `def` or `set!` with a type, and of a container inside
-another type, such as a `(Vector (Atom Integer))`.
+`(Atom Number)`. It asks the same of a record's field, of a `def` or `set!` with a type, and of a declared result. It
+also looks inside other types, such as a `(Vector (Atom Integer))`, a map, a shape or a tuple.
 
 For a [mutable dictionary](collections.md#declaring-the-types-of-a-dictionary), strict mode also reports one declared
 with `Int32` values that you pass where `Integer` is declared, and the other way round.

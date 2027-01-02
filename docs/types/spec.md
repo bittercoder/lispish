@@ -297,13 +297,17 @@ empty collection fits, which is reported as a No is (M4, P2-a).
   also reports a plain one given where the type of its contents is declared, and one name passed as two types.
 - Where `Integer` is declared on one side and `Int32` or `Int64` on the other, the run may accept the dictionary, so
   only strict mode reports it.
-- `lispish check` asks the last two of the arguments of the program's own functions, of a record's fields, of `def` and
-  `set!` with a type, and of containers inside a type's arguments, such as a `(Vector (Atom Integer))`. It doesn't ask them
-  inside a map, a shape or a tuple, or of a keyword argument. Status: gap.
-- A container is claimed once a call is known to fit, so a refused call claims none. An atom that is given twice in one
-  call, as two types, can still keep the first. So can one in a call refused for a keyword argument or a parameter rule. A lazy sequence of containers claims them as it makes them, as a
-  parameter or as a record's field, but not inside another type, such as a `(Vector (LazySeq (Atom Integer)))`.
-  Status: gap.
+- `lispish check` asks the last two of the arguments of the program's own functions, positional or keyword, of a
+  record's fields, of `def` and `set!` with a type, of a declared result, and of containers inside a type's arguments,
+  a map, a shape or a tuple, such as a `(Vector (Atom Integer))`.
+- A container is claimed once a call is known to be accepted, so a call refused for an argument, a keyword argument or a
+  parameter rule claims none. One container given two types by one call is refused before it keeps either.
+  Tests: `KeptContainerClaimTests`.
+- A function held to a `fn` type claims each argument as it checks it, so a call that it refuses can leave an earlier
+  one with a type. Status: gap.
+- A lazy sequence of containers claims them as it makes them, as a parameter or as a record's field, but not inside
+  another type, such as a `(Vector (LazySeq (Atom Integer)))`. That needs a lazy sequence that keeps a type, as a
+  container does. Status: gap.
 
 **R6. Tuples.** No if the lengths differ or any place is No. Yes if every place is Yes.
 
