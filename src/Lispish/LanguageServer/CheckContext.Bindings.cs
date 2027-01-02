@@ -193,8 +193,10 @@ internal sealed partial class Server
         // The names that let or def binds to new of a class, by where each is declared.
         private readonly Dictionary<int, Symbol> _madeAt = [];
 
-        private void NoteMade(SExprBase target, SExprBase value)
+        // What let or def binds, noting where that is a new.
+        private void BindNamed(SExprBase target, SExprBase value)
         {
+            BindEach(target, value);
             if (target is Symbol name && Made(value) is { } made && DeclarationOf(name) is { } at) _madeAt[at] = made;
         }
 
@@ -209,10 +211,7 @@ internal sealed partial class Server
         private Symbol? MadeIn(SExprBase value)
         {
             if (value is not Symbol { Position.IsKnown: true } name) return Made(value);
-            return !IsAssigned(name) && ResolutionOf(name) is { Declaration: { } declaration } resolution
-                   && resolution.Occurrences.Count(o => o.IsDeclaration) == 1
-                ? _madeAt.GetValueOrDefault(declaration.Range.Start)
-                : null;
+            return !IsAssigned(name) && OnlyDeclaration(name) is { } at ? _madeAt.GetValueOrDefault(at) : null;
         }
 
         // The class of the file's that the argument is made from, where it cannot be of the parameter's type. The checker
@@ -220,9 +219,10 @@ internal sealed partial class Server
         public string? NeverMade(DeclaredParameter declared, SExprBase argument)
         {
             var mode = ClassConstraints.ModeOf(declared.Type);
-            if (MadeIn(argument) is not { } made || !_extends.ContainsKey(made.Name)) return null;
             var wanted = mode is null ? declared.Written : declared.Written.TrimStart('(').Split(' ')[0];
-            if (!_extends.ContainsKey(wanted)) return null;
+            // Asked of every argument, so the name's binding is looked up only for a class of the file's.
+            if (!_extends.ContainsKey(wanted) || MadeIn(argument) is not { } made || !_extends.ContainsKey(made.Name))
+                return null;
             var seen = new HashSet<string>(StringComparer.Ordinal);
             var derives = false;
             for (var at = _extends[made.Name]; at is not null && seen.Add(at); at = _extends.GetValueOrDefault(at))
@@ -364,8 +364,7 @@ internal sealed partial class Server
                 if (head.Name == "let" && form.Count > 1 && BindingList.Items(form[1]) is { } bindings)
                     for (var i = 0; i + 1 < bindings.Count; i += 2)
                     {
-                        BindEach(bindings[i], bindings[i + 1]);
-                        NoteMade(bindings[i], bindings[i + 1]);
+                        BindNamed(bindings[i], bindings[i + 1]);
                         SetLocal(bindings[i], bindings[i + 1]);
                     }
                 else if (language && head.Name == "loop" && form.Count > 2 && BindingList.Items(form[1]) is { } looped)
@@ -377,13 +376,9 @@ internal sealed partial class Server
                 }
                 else if (form.Count == 3 && Evaluator.Unprefixed(head.Name) is var definer && DefinitionHeads.IsDefine(definer)
                          && !DefinitionHeads.IsAsync(definer))
-                {
-                    var target = form[1] is List annotated && TypeSyntax.IsAnnotated(annotated)
+                    BindNamed(form[1] is List annotated && TypeSyntax.IsAnnotated(annotated)
                         ? TypeSyntax.Split(annotated).Parameter
-                        : form[1];
-                    BindEach(target, form[2]);
-                    NoteMade(target, form[2]);
-                }
+                        : form[1], form[2]);
                 else if (language && head.Name is "flow" or "pipeline" && form.Count > 2 && form[1] is Symbol graph)
                     BindValue(graph, form);
                 else if (language && head.Name == "match" && form.Count > 3)

@@ -76,6 +76,9 @@ public sealed record ClosureValue(
     /// <summary>Whether any number of arguments beyond the optional ones is accepted.</summary>
     public bool TakesMore => IsVariadic || KeyCount > 0;
 
+    // How many arguments a call may give.
+    internal (int Least, int Most) Arity => (Required, TakesMore ? int.MaxValue : Required + OptionalCount);
+
     /// <summary>The parameters as they were written, with their markers and defaults.</summary>
     public IEnumerable<string> Written()
     {

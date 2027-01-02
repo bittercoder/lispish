@@ -912,17 +912,19 @@ internal sealed partial class Inference(ITypeSource source)
     private Inferred? ResultOf(string caller, SExprBase written, List<TypeExpr> given, Inferred? origin, List call,
         bool items, bool counted, bool arityJudged)
     {
+        // Whether the number of arguments that the function takes is to be judged here.
+        var judged = counted && !arityJudged && Calls(caller, given, call);
         switch (written)
         {
             case KeywordValue key when given is [var target] && !target.Equals(TypeExpr.Any):
                 return Field(key, new(target, origin?.Why, origin?.At ?? default), call.Rest.Last(), PositionOf(written, call));
             case List { Count: >= 3, First: Symbol { Name: "fn" or "lambda" } } lambda:
                 // Where it takes the wrong type, what its body gives is not judged as well.
-                return (!counted || arityJudged || !Calls(caller, given, call) || TakesHowMany(caller, lambda, given.Count, call))
+                return (!judged || TakesHowMany(caller, lambda, given.Count, call))
                     && TakesWhatIsGiven(caller, lambda, given, origin, items) ? TypeOf(lambda.Last()) : null;
             case Symbol symbol when source.CalleeOf(symbol) is { } callee:
                 // The parameters of one that takes another number say nothing of what it would be given.
-                if (counted && !arityJudged && callee is Callable.Program { Closure: var own } && Calls(caller, given, call)
+                if (judged && callee is Callable.Program { Closure: var own }
                     && !TakesHowMany(caller, symbol, own, given.Count, call))
                     return null;
 
@@ -930,11 +932,9 @@ internal sealed partial class Inference(ITypeSource source)
             case Symbol symbol when HeldAs(symbol) is { } held:
                 if (Calls(caller, given, call))
                 {
-                    var (least, most) = Evaluator.HeldCounts(held);
-                    if (counted && (given.Count < least || given.Count > most))
-                        ReportCount(caller, symbol.Name, (least, most), given.Count, PositionOf(symbol, call),
-                            source.DeclaredAs(symbol)?.At ?? default, $"change the type of {symbol.Name}");
-                    else
+                    if (!counted || CountFits(caller, symbol.Name, Evaluator.HeldCounts(held), given.Count,
+                            PositionOf(symbol, call), $"change the type of {symbol.Name}",
+                            source.DeclaredAs(symbol)?.At ?? default))
                         for (var i = 0; i < given.Count; i++)
                             if ((i < held.Parameters.Count ? held.Parameters[i] : held.Rest) is { } type)
                                 ReportGiven(caller, symbol.Name, symbol, type, given[i], origin, PositionOf(symbol, call), items);
@@ -942,8 +942,7 @@ internal sealed partial class Inference(ITypeSource source)
 
                 return HeldResult(symbol, held);
             case Symbol symbol:
-                return counted && !arityJudged && Calls(caller, given, call)
-                    && !TakesAsWritten(caller, symbol, given.Count, call)
+                return judged && !TakesAsWritten(caller, symbol, given.Count, call)
                         ? null
                         : source.ResultOf(symbol);
             default:
@@ -961,51 +960,35 @@ internal sealed partial class Inference(ITypeSource source)
             ? new(result, $"{name.Name} is declared to give {Unify.Show(result)}") { OwnChoices = true }
             : null;
 
-    // A function that is given to a call, which calls it with another number of arguments than it takes.
-    private void ReportCount(string caller, string called, (int Least, int Most) takes, int given, SourcePosition at,
-        SourcePosition declared, string otherwise)
+    // False, and reported, where a function given to a call takes another number of arguments than it is called with.
+    private bool CountFits(string caller, string called, (int Least, int Most) takes, int given, SourcePosition at,
+        string otherwise, SourcePosition declared = default)
     {
+        if (given >= takes.Least && given <= takes.Most) return true;
         var wanted = Evaluator.CountOfArguments(Evaluator.ArgumentRange(takes.Least, takes.Most));
         var passed = Evaluator.Arguments(given);
         Report($"{caller}: {called} takes {wanted}, but is called with {passed}", at,
             $"this is called with {passed}", new Inferred(TypeExpr.Any, null, declared),
             $"Give {caller} a function that takes {passed}, or {otherwise}.",
             headline: $"`{called}` takes {wanted}, not {given}");
-    }
-
-    private static bool Takes((int Least, int Most) takes, int given) => given >= takes.Least && given <= takes.Most;
-
-    // False where a function of the program's takes another number of arguments than it is called with.
-    private bool TakesHowMany(string caller, Symbol name, ClosureValue closure, int given, List call)
-    {
-        var takes = (closure.Required, closure.TakesMore ? int.MaxValue : closure.Required + closure.OptionalCount);
-        if (Takes(takes, given)) return true;
-        ReportCount(caller, name.Name, takes, given, PositionOf(name, call), default, $"change the parameters of {name.Name}");
         return false;
     }
+
+    private bool TakesHowMany(string caller, Symbol name, ClosureValue closure, int given, List call) =>
+        CountFits(caller, name.Name, closure.Arity, given, PositionOf(name, call), $"change the parameters of {name.Name}");
 
     // The same of one that declares no types, which is read from how it is written.
-    private bool TakesAsWritten(string caller, Symbol name, int given, List call)
-    {
-        if (IsAssigned(name) || source.DefinitionOf(name) is not { First: Symbol head } form
-            || form.Count <= DefnLayout.ParametersAt(form)
-            || TextDefinition.Parameters(form, Evaluator.Unprefixed(head.Name)) is not List written)
-            return true;
-        var takes = CallSignature.Of(name.Name, written.Select(p => p.ToSyntax())).Arity;
-        if (Takes(takes, given)) return true;
-        ReportCount(caller, name.Name, takes, given, PositionOf(name, call), default, $"change the parameters of {name.Name}");
-        return false;
-    }
+    private bool TakesAsWritten(string caller, Symbol name, int given, List call) =>
+        IsAssigned(name) || source.DefinitionOf(name) is not { First: Symbol head } form
+        || form.Count <= DefnLayout.ParametersAt(form)
+        || TextDefinition.Parameters(form, Evaluator.Unprefixed(head.Name)) is not List written
+        || CountFits(caller, name.Name, CallSignature.Of(name.Name, written.Select(p => p.ToSyntax())).Arity, given,
+            PositionOf(name, call), $"change the parameters of {name.Name}");
 
-    // False where a written fn takes another number of arguments than it is called with.
-    private bool TakesHowMany(string caller, List lambda, int given, List call)
-    {
-        if (BindingList.Items(lambda[1]) is not { } written) return true;
-        var takes = CallSignature.Of("the fn", written.Select(p => p.ToSyntax())).Arity;
-        if (Takes(takes, given)) return true;
-        ReportCount(caller, "the fn", takes, given, PositionOf(lambda, call), default, "change its parameters");
-        return false;
-    }
+    private bool TakesHowMany(string caller, List lambda, int given, List call) =>
+        BindingList.Items(lambda[1]) is not { } written
+        || CountFits(caller, "the fn", CallSignature.Of("the fn", written.Select(p => p.ToSyntax())).Arity, given,
+            PositionOf(lambda, call), "change its parameters");
 
     // A function written in place is judged as a named one is.
     private bool TakesWhatIsGiven(string caller, List lambda, List<TypeExpr> given, Inferred? origin, bool items)
