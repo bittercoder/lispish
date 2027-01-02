@@ -48,7 +48,7 @@ internal static class Sizes
     private static EvalException Overflow(Int128 value, IntSize size, string name)
     {
         var (min, max) = Range(size);
-        var article = size is IntSize.SByte or IntSize.Int16 or IntSize.Int32 or IntSize.Int64 ? "an" : "a";
+        var article = IsSigned(size) ? "an" : "a";
         var type = size.ToString();
         var remedy = name == "+" && size == IntSize.Byte
             ? "To total many bytes, start from an Integer, as in (reduce + 0 bytes)."

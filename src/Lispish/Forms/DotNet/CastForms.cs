@@ -12,11 +12,9 @@ internal abstract class ConversionForm(string name) : BuiltInForm(name)
     public override Step Evaluate(EvalContext context, List form)
     {
         var converted = Convert(context, form);
-        return Step.Value(Result(DotNet.ToLispish(converted.Value), converted.Type));
+        // A sized integer type gives, or keeps, the size.
+        return Step.Value(Sizes.Cast(DotNet.ToLispish(converted.Value), converted.Type));
     }
-
-    // A sized integer type gives, or keeps, the size.
-    private static SExprBase Result(SExprBase value, Type type) => Sizes.Cast(value, type);
 
     /// <summary>The value of the form, with the type it is to be passed as.</summary>
     public TypedValue Convert(EvalContext context, List form)
