@@ -139,8 +139,10 @@ internal sealed partial class Inference(ITypeSource source)
 
     public void Bind(int declaration, Func<Inferred?> type) => _bindings[declaration] = type;
 
-    public void BindValue(int declaration, Symbol name, SExprBase value) => Bind(declaration, () =>
-        (KeptTask(value) ?? TypeOf(value)) is not { } found
+    public void BindValue(int declaration, Symbol name, SExprBase value)
+    {
+        _values[declaration] = value;
+        Bind(declaration, () => (KeptTask(value) ?? TypeOf(value)) is not { } found
             ? null
             // What a test has found a name to be is not widened again.
             : found with
@@ -148,6 +150,7 @@ internal sealed partial class Inference(ITypeSource source)
                 Type = value is Symbol tested && Narrows(tested) ? found.Type : SumTypes.Widened(found.Type),
                 Why = found.Why ?? $"{name.Name} is {Said(value)}"
             });
+    }
 
     // A call that is kept is a task of what the function says it returns. Where the call is a result instead, an async
     // function gives what the task holds, so TypeOf says nothing of it.

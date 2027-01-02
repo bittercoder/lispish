@@ -69,7 +69,7 @@ functions:
 
 ```lisp no-run
 (defn double [n] :returns Integer
-  (* n 2))   ; error: the type of n is unknown until it runs
+  (* n 2))   ; error: the type of n is unknown until it runs, as nothing says what n holds
 ```
 
 To fix it, declare the parameter, as in `(n :type Integer)`. For a value from outside your program, check it with

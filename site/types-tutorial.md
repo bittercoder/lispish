@@ -115,7 +115,7 @@ no type:
   (* 2.50M (:cups order)))
 
 (:message (first (strict-check)))
-;=> "the type of (:cups order) is unknown until it runs"
+;=> "the type of (:cups order) is unknown until it runs, as nothing says what :cups of order holds"
 ```
 
 This is the finished program. Strict mode has nothing to report.

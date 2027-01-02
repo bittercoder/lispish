@@ -43,6 +43,15 @@ public sealed class FixedPointTests
         Assert.Equal("wrong-type", Assert.Single(Found(source)).Code);
 
     [Theory]
+    [InlineData("(defn f [x] x)", "as nothing says what x holds")]
+    [InlineData("(defn-async f [(n :type Integer)] (if (= n 0) 0 (f (- n 1))))", "as f is async, so this call gives a task")]
+    [InlineData("(defn f [x] (let [y x] (need y)))", "as nothing says what x holds")]
+    [InlineData("(defn any [] :returns Any 1)\n(defn f [] (need (if true (any) \"a\")))", "as any returns Any")]
+    [InlineData("(defn f [(g :type (fn [Integer] Integer))] (g 1))", "as what g gives is only known when it runs")]
+    public void An_unknown_type_has_a_reason(string source, string reason) =>
+        Assert.Contains(Found(source), f => f.Whole?.Text?.Contains(reason) == true);
+
+    [Theory]
     [InlineData("(defn f [] :returns String (need (fstr \"a\")))")]
     [InlineData("(defn f [] (using [z (new System.IO.MemoryStream)] 1))")]
     [InlineData("(defn f [(m :type (Map Keyword Integer))] :returns Integer (?? (:a m) 0))")]

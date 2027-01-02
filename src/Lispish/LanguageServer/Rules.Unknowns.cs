@@ -99,7 +99,7 @@ internal sealed partial class Server
                 Add(new Diagnostic("Result of unknown type")
                 {
                     Primary = new Label(name.Position, $"what {said} returns is unknown"),
-                    Text = $"{said}: strict mode needs to know what it returns",
+                    Text = $"{said}: strict mode needs to know what it returns, which is unknown as {Inference.WhyUnknown(body!)}",
                     Hint = clause?.Hint ?? "Write :returns and a type after its parameters.",
                     Fixes = clause?.Fixes ?? []
                 }, name.Position, Error);
@@ -212,7 +212,7 @@ internal sealed partial class Server
                 Add(new Diagnostic("Unknown value")
                 {
                     Primary = new Label(at, $"the type of {said} is unknown until it runs"),
-                    Text = $"{function.Name}: {parameter} takes {Inference.Article(Unify.Show(wanted))}, and the type of {said} is unknown until it runs",
+                    Text = $"{function.Name}: {parameter} takes {Inference.Article(Unify.Show(wanted))}, and the type of {said} is unknown until it runs, as {Inference.WhyUnknown(argument)}",
                     Hint = hint,
                     Fixes = edits
                 }, at, Error);
@@ -245,7 +245,7 @@ internal sealed partial class Server
             Add(new Diagnostic("Unknown value")
             {
                 Primary = new Label(shownAt, $"the type of {said} is unknown until it runs"),
-                Text = $"{function.Name}: {parameter} takes {Inference.Article(Unify.Show(wanted))}, and the type of {said} is unknown until it runs",
+                Text = $"{function.Name}: {parameter} takes {Inference.Article(Unify.Show(wanted))}, and the type of {said} is unknown until it runs, as {Inference.WhyUnknown(argument)}",
                 Hint = declaration is { } own && _bare.ContainsKey(own)
                     ? $"Declare what {said} takes, or check it with expect or matches? before the call."
                     : "Check it with expect, or ask with matches? before the call.",
