@@ -157,16 +157,19 @@ internal static partial class DotNet
     private static TypeExpr? ItemsType(Type type)
     {
         var (kind, item) = type.IsSZArray ? ("Array", type.GetElementType()!)
-            : IsGenericCollection(type) ? ("Seq", type.GetGenericArguments()[0])
+            : ItemOf(type) is { } walked ? ("Seq", walked)
                 : (null, null);
         return item is not null && ScalarName(item) is { } name ? new NamedType(kind!, new NamedType(name)) : null;
     }
 
-    // IEnumerable<T> itself, or a type of System.Collections.Generic with one type argument, which is its item's.
-    private static bool IsGenericCollection(Type type) =>
-        type.IsGenericType && type.GetGenericArguments() is [var item]
-        && type.Namespace == typeof(List<>).Namespace
-        && typeof(IEnumerable<>).MakeGenericType(item).IsAssignableFrom(type);
+    // What walking a value of a type gives, where .NET says it once.
+    private static Type? ItemOf(Type type)
+    {
+        var walked = type.GetInterfaces().Append(type)
+            .Where(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IEnumerable<>))
+            .ToArray();
+        return walked is [var one] ? one.GetGenericArguments()[0] : null;
+    }
 
     /// <summary>
     /// The signature that the attributes of the public members of a name declare for a call of a number of arguments, or

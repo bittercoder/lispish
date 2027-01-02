@@ -435,7 +435,7 @@
   (let [items (reverse (%assume Seq (await (%ch-fold (fn [acc x] (cons x (%assume Seq acc))) '() in))))]
     (cond (vector? coll) (apply vector (concat coll items))
           (list? coll) (apply list (concat coll items))
-          :else (reduce conj coll items))))
+          :else (reduce conj (%assume (or Seq nil) coll) items))))
 
 (defn ch/into
   "(ch/into coll in) gives a task for coll with every item of in added, in the order they came, once in has closed. A vector stays a vector, a list a list, and a set or map is added to."

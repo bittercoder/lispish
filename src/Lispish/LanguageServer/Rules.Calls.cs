@@ -92,7 +92,10 @@ internal sealed partial class Server
             {
                 var made = Context.Made(name);
                 if (made is null && written.First is Symbol head && TypeSource.IsLanguage(head))
+                {
                     JudgeArray(head.Name, written);
+                    JudgeKinds(head.Name, written);
+                }
                 var library = made ?? Context.LibraryOnce(name);
                 if (library is null) return;
                 foreach (var wrong in Evaluator.UnfitArguments(library, written, KnownAs, TypeSource.IsLanguage, Context.Judgements,
@@ -159,6 +162,62 @@ internal sealed partial class Server
                 Fixes = offersCopy && at is Symbol && Fix.Replace(position, copy, null, Confidence.Suggestion) is { } fix ? [fix] : []
             }, position, message, "wrong-type");
         }
+
+        // = compares two values only where they are of one kind, or one of them is nil.
+        private void JudgeKinds(string name, List call)
+        {
+            if (name is not ("=" or "/=" or "!=" or "not=")) return;
+            var values = call.Rest.ToArray();
+            for (var i = 1; i < values.Length; i++)
+                // /= compares every pair, and the others the neighbouring ones.
+                for (var j = name == "/=" ? 0 : i - 1; j < i; j++)
+                {
+                    if (KindsOf(values[j]) is not var (first, firstKinds) || KindsOf(values[i]) is not var (second, secondKinds)
+                        || firstKinds.Overlaps(secondKinds)) continue;
+                    var position = values[i].Position.IsKnown ? values[i].Position : call.First!.Position;
+                    if (!position.IsKnown) return;
+                    var (one, other) = (Inference.Article(Unify.Show(first)), Inference.Article(Unify.Show(second)));
+                    var message = $"{name} can't compare {Blame.ShownWithin(values[j], 60)}, {one}, with "
+                                  + $"{Blame.ShownWithin(values[i], 60)}, {other}";
+                    Emit(new Diagnostic("Values of different kinds")
+                    {
+                        Primary = new Label(position, $"this is {other}"),
+                        Text = $"{message}.",
+                        Hint = Evaluator.DifferentKindsHint
+                    }, position, message, "wrong-type");
+                    return;
+                }
+        }
+
+        // The type of a value with the kinds that = tells apart in it, or null where it may be compared with anything.
+        private (TypeExpr Type, HashSet<string> Kinds)? KindsOf(SExprBase given)
+        {
+            if ((KnownAs(given)?.Type ?? Inference.TypeOf(given)?.Type) is not { } type) return null;
+            var held = Inference.TypeOf(given)?.DotNetHeld == true;
+            var kinds = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var choice in type is UnionType union ? union.Choices : [type])
+            {
+                if (KindOf(choice, held) is not { } kind) return null;
+                kinds.Add(kind);
+            }
+
+            return (type, kinds);
+        }
+
+        // Arrays are judged apart, and nil is compared with anything.
+        private static string? KindOf(TypeExpr type, bool heldByDotNet) => type switch
+        {
+            BoundedType bounded => KindOf(bounded.Type, heldByDotNet),
+            WhereType where => KindOf(where.Type, heldByDotNet),
+            TupleType => "sequence",
+            DeclaredType { IsRecord: true } record => $"record {record.Name}",
+            NamedType { Name: var name } when Unify.IsNumber(name) => "number",
+            NamedType { Name: "Vector" or "List" or "LazySeq" } => "sequence",
+            NamedType { Name: "String" or "Char" or "Keyword" or "Boolean" or "Symbol" or "Set" or "Map" } named => named.Name,
+            // A .NET method's sequence is an object of .NET's, and any other may be a sequence of Lispish's.
+            NamedType { Name: var name } when heldByDotNet && (name == "Seq" || name.Contains('.')) => ".NET",
+            _ => null
+        };
 
         // A function given where one that is called with another number of arguments is declared.
         private void JudgeArities(ClosureValue closure, List call)

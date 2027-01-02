@@ -204,6 +204,15 @@ Status: gap. The gaps in P1 and C4 get past strict mode, and so do these:
   (f)
   ```
 
+- The items that a built-in function is given aren't judged when it is passed to `reduce`, `some` or the like:
+
+  ```lisp missed
+  (reduce + 0 ["a"])
+  ```
+
+- `=` between a .NET collection and a vector isn't reported where the collection is only known as a `Seq`, such as a
+  parameter declared `Seq`.
+
 **P4. No silence.** Every piece of code has a type, or is unknown for a reason that the checker can give.
 
 - Status: holds. The reason is worked out when strict mode reports an unknown type. Test: `FixedPointTests`.

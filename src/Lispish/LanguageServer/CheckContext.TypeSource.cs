@@ -293,7 +293,8 @@ internal sealed partial class Server
                     NamedType { Name: var name } => OfNew(name),
                     _ => read
                 };
-                return type is null ? null : new(type, $"new {written.Name} makes this");
+                return type is null ? null : new(type, $"new {written.Name} makes this")
+                    { DotNetHeld = type is NamedType { Name: var made } && made.Contains('.') };
             };
             _typeSource.Delegates = Delegates;
             _typeSource.StaticResult = call =>
@@ -302,9 +303,11 @@ internal sealed partial class Server
                     || DotNetNamed(new Symbol(package) { Position = head.Position }) is not { } type
                     || DotNet.StaticResult(type, head.Name, call.Count - 1) is not { } result)
                     return null;
-                return new(result, $"{head.ToSyntax()} returns {Unify.Show(result)}");
+                return new(result, $"{head.ToSyntax()} returns {Unify.Show(result)}") { DotNetHeld = IsSequenceOfDotNet(result) };
             };
         }
+
+        private static bool IsSequenceOfDotNet(TypeExpr result) => TypeSubstitution.WithoutNil(result) is NamedType { Name: "Seq" };
 
         // The .NET type of a name that is not one of Lispish's own.
         private static Type? OfDotNet(string name) =>
@@ -355,7 +358,8 @@ internal sealed partial class Server
                       && DotNet.ExactTypes(target.Type) is { } types
                         ? DotNet.MemberResult(types, head.Name[1..], call.Count - 2, namespaces)
                         : null;
-                return result is null ? null : new(result, $"{head.Name} returns {Unify.Show(result)}");
+                return result is null ? null
+                    : new(result, $"{head.Name} returns {Unify.Show(result)}") { DotNetHeld = IsSequenceOfDotNet(result) };
             };
         }
 

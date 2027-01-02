@@ -52,7 +52,7 @@
     (when (any? (fn [(clause :type (or Seq nil))]
                   (let [guard (expect (or Seq nil) (nth 2 clause))]
                     (and (not (empty? guard)) (awaits? (first guard)))))
-                (expect (or Seq nil) (%match-clauses arms "receive")))
+                (%assume (Seq (or Seq nil)) (expect (or Seq nil) (%match-clauses arms "receive"))))
       (%union-fail "receive" "a guard cannot await, as it is run for each message that comes in"))
     (when (and timed? (< (count (expect (or Seq nil) final)) 2)) (raise-error "receive: after expects (after milliseconds body...)"
                                                                               :title "Missing timeout" :label "this after says nothing of how long to wait"

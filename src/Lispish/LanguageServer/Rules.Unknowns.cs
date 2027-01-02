@@ -179,7 +179,11 @@ internal sealed partial class Server
             if (KnownAs(head)?.Type is not FunctionType function) return;
             var arguments = call.Rest.ToArray();
             for (var i = 0; i < arguments.Length && i < function.Parameters.Count; i++)
+            {
+                // What such a parameter gives is declared, though a run does not check it.
+                if (arguments[i] is List { First: Symbol given } && KnownAs(given)?.Type is FunctionType) continue;
                 Unknown(head, $"argument {i + 1}", function.Parameters[i], arguments[i], null);
+            }
         }
 
         // A signature that names one type variable for the items of a collection and for what a function takes says that
@@ -275,6 +279,8 @@ internal sealed partial class Server
         {
             if (!Asks(taken.Type) || collection is not (Symbol or List { IsEmpty: false })
                 || (KnownAs(collection)?.Type is { } held && !HoldsUnknown(held))
+                // A name that the file does not bind is reported as that, if at all.
+                || collection is Symbol name && Context.DeclarationOf(name) is null
                 || DeclaredByBadType(collection))
                 return;
             var composed = ReferenceEquals(collection, threaded);

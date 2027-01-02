@@ -202,6 +202,10 @@ both 1:1-1:32 warning bad-form: the macro defunion refused this
 == tests/Lispish.Tests/ErrorCases/cli-check-dotnet-argument/main.lsp
 check 2:17-2:20 warning wrong-type: this is a String | Give it arguments of one of these types.
 strict 2:17-2:20 error wrong-type: this is a String | Give it arguments of one of these types.
+== tests/Lispish.Tests/ErrorCases/cli-check-equals-dotnet-list/main.lsp
+both 2:17-2:22 error wrong-type: this is (Vector Integer) | (equals a b) is false for two kinds, and never an error.
+== tests/Lispish.Tests/ErrorCases/cli-check-equals-kinds/main.lsp
+both 2:11-2:13 error wrong-type: this is an Integer | (equals a b) is false for two kinds, and never an error.
 == tests/Lispish.Tests/ErrorCases/cli-check-extend-type-capital.lsp
 both 2:9-2:15 warning bad-form: extend knows no type by this name | extend writes this type as string.
 == tests/Lispish.Tests/ErrorCases/cli-check-frame-column/main.lsp
@@ -341,6 +345,8 @@ both 4:37-4:40 error wrong-type: this is declared Row | Give person a value that
 == tests/Lispish.Tests/ErrorCases/cli-check-shape-key-inferred.lsp
 strict 2:7-2:12 hint strict: greet returns Person, as worked out | Write it, so that it is checked and stays so.
 both 4:8-4:11 error wrong-type: this is (Map Keyword String) | Give person a value that fits, or change the declared type.
+== tests/Lispish.Tests/ErrorCases/cli-check-sort-by-key.lsp
+both 2:19-2:25 error wrong-type: this is called with each item | Give sort-by items of Integer, or a function that takes a String.
 == tests/Lispish.Tests/ErrorCases/cli-check-strict-broader-type/main.lsp
 strict 5:9-5:10 error other-case: this may be another type, as it is Number | Check it first, with matches? or expect, or declare it as Integer where it comes from.
 == tests/Lispish.Tests/ErrorCases/cli-check-strict-copy-other-choice/main.lsp
