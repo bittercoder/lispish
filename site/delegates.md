@@ -8,7 +8,7 @@ You can pass a function where .NET wants a delegate, such as a `Func`, `Action`,
 
 ```lisp
 (import (System.Collections.Generic List))
-(def (numbers :type System.Collections.Generic.List<int>) (new List<int> (list 3 1 2)))
+(def numbers (new List<int> (list 3 1 2)))
 (.Sort numbers (fn [a b] (- b a)))
 (map identity numbers)
 ;=> (3 2 1)

@@ -225,7 +225,7 @@ Make any other collection with `new`, giving the item types in `<>`. You can cal
 functions read it without changing it.
 
 ```lisp
-(def (queue :type System.Collections.Generic.Queue<string>) (new System.Collections.Generic.Queue<string> (list "a" "b")))
+(def queue (new System.Collections.Generic.Queue<string> (list "a" "b")))
 
 (.Dequeue queue)
 ;=> "a"
