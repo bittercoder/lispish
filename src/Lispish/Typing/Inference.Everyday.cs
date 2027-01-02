@@ -481,7 +481,7 @@ internal sealed partial class Inference
     // The one kind of number that all that is applied to is, or null.
     private Inferred? ItemsOfAll(SExprBase[] arguments)
     {
-        var types = arguments.Select((argument, i) => Unbounded(
+        var types = arguments.Select((argument, i) => AsCounted(
             TypeOf(argument) is not { } found ? null
             : i < arguments.Length - 1 ? found.Type
             : ItemsOf(found.Type, "Seq"))).Distinct().ToList();

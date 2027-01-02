@@ -613,7 +613,7 @@ internal sealed partial class Inference(ITypeSource source)
             if (TypeOf(argument) is not { } bounded) return null;
             // A call that never returns gives no number of another kind.
             if (bounded.Type.Equals(Never)) continue;
-            if (Unbounded(bounded.Type) is not NamedType { Name: "Integer" or "Decimal" or "Double" } named)
+            if (AsCounted(bounded.Type) is not NamedType { Name: "Integer" or "Decimal" or "Double" } named)
                 return null;
             var found = bounded with { Type = named };
             if (one is not null && !one.Type.Equals(named)) return null;
@@ -622,6 +622,12 @@ internal sealed partial class Inference(ITypeSource source)
 
         return one ?? (arguments.Length > 0 ? new(Never) : null);
     }
+
+    // What a number counts as in arithmetic. The checker knows of no sizes, and what two sized integers give is an
+    // Integer of one size or none.
+    private static TypeExpr? AsCounted(TypeExpr? type) =>
+        Unbounded(type) is var found && found is NamedType { Arguments.Count: 0 } named
+        && Sizes.Named(named.Name) != IntSize.None ? new NamedType("Integer") : found;
 
     // A result of arithmetic need not be within the bounds of what it was worked out from.
     private static TypeExpr? Unbounded(TypeExpr? type) => type is BoundedType bounded ? bounded.Type : type;

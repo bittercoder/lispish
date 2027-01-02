@@ -109,6 +109,9 @@ public sealed partial class Evaluator
                 ? DictionaryTypes.Wanted(((IntValue)args[1]).Value == 0, held)
                 : ""),
             signature: ["dictionary", "part"], doc: "What a .NET dictionary's keys or values have to be.");
+        DefineBuiltin("%dictionary-sized", args =>
+            args[0] is DotNetObject { Value: IKeptDictionary dictionary } ? SizedValue(dictionary, args[1]) : args[1],
+            signature: ["dictionary", "value"], doc: "A value read from a dictionary, with the size that its values are declared to have.");
         DefineBuiltin("%keyless", args =>
             args[0] is DotNetObject { Value: System.Collections.IEnumerable held } && KeylessSet(held.GetType()) is { } set
                 ? Boolean(set)
@@ -129,6 +132,14 @@ public sealed partial class Evaluator
         && held.GetType() is { IsGenericType: true } type && type.GetGenericArguments() is { Length: 2 } arguments
             ? arguments[((IntValue)part).Value == 0 ? 0 : 1]
             : null;
+
+    // .NET holds a sized integer as the number alone, so the size comes from what the dictionary keeps or was made with.
+    private static SExprBase SizedValue(IKeptDictionary dictionary, SExprBase value)
+    {
+        if (value is not IntValue) return value;
+        if (dictionary.Keeps?.Value is { } kept) value = Sizes.Declared(value, kept.Type);
+        return Sizes.Cast(value, dictionary.GetType().GetGenericArguments()[1]);
+    }
 
     private static IEnumerable<SExprBase> Items(SExprBase collection)
     {

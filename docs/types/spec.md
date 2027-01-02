@@ -82,7 +82,13 @@ M1-e allows it. What's given to .NET is converted, as .NET does it: an argument 
   value of an atom or tref gets a size when its type is claimed. A type pattern such as `(Int32 i)` binds a sized `i`,
   and `matches?` sizes nothing. A .NET parameter that is a number or a type parameter is given the size's .NET type, so
   a generic .NET object made from one, such as a `Tuple<int>`, is not equal to one made from a plain integer.
-  `System.UInt64` has no size. The relation and the checker don't know of sizes.
+  `System.UInt64` has no size. The relation and the checker don't know of sizes, and `check` infers an `Integer` from
+  the arithmetic of sized integers. What `get`, or a key, reads from a mutable dictionary of sized integers has the
+  size, and what is read from it in another way, as by walking it, has none.
+- Exception to M1-f: a collection is walked, and copied where an item needs its size, at each sized parameter that it
+  arrives at, unless it's the same value as before. A loop that grows one with `conj` or `assoc` and passes it on each
+  time takes time that grows with the square of its length. The caller's collection is left as it is, so knowing what of
+  a new one was sized already would cost every `conj` and `assoc`, in programs with no sizes too.
 - Exception M1-g: a mutable .NET value, such as an array, `List<T>` or a mutable dictionary, is never copied. What is
   read from it is a plain integer, as all that .NET returns is. Items added to a collection with `conj` or `assoc` have
   no size until it is passed again.
@@ -467,7 +473,7 @@ exactly (R5), so they become an `(or ...)` too. A branch that isn't written give
   accepts the `nil` and no other member, as `count` does for `(or Integer nil)`, strict mode reports another type,
   whether or not a declaration gave the items.
 - **Arithmetic** keeps the type if every argument is an `Integer`, a `Decimal` or a `Double`, and all are the same. It's a
-  `Number` otherwise, as is every division.
+  `Number` otherwise, as is every division. A sized integer counts as an `Integer`.
 - **A call** gives what `:returns` says, or else what the body gives. A call of a protocol's function gives the
   `:returns` that the protocol declares. A static .NET method that returns `void` gives `nil`.
 - **A local of `let` that `set!` writes to** holds what it starts as or any value written to it. It is unknown if it
