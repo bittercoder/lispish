@@ -36,14 +36,14 @@ public sealed partial class Evaluator
         if (at >= items.Length || BindingList.Items(items[at])?.ToArray() is not { } parameters)
             throw BadConversion($"defconversion expects {DefconversionUsage}", Part(at),
                 "this is not a vector of one parameter", DefconversionExample);
-        if (parameters is not [var written] || written is not List annotated || !TypeSyntax.IsAnnotated(annotated))
-            throw BadConversion("defconversion takes one parameter with a type", items[at],
-                "this is not one typed parameter", "Write the type to convert from, as in [(c :type Celsius)].");
+        if (parameters is not [List annotated] || !TypeSyntax.IsAnnotated(annotated))
+            throw OneParameter(items[at]);
         RefuseAdmission(annotated, "the parameter of a conversion");
         var (name, from) = TypeSyntax.Split(annotated);
-        if (name is not Symbol parameter || annotated.Count != 3)
-            throw BadConversion("defconversion takes one parameter with a type", annotated,
-                "this is not a name and a type", "Write the parameter as (c :type Celsius).");
+        if (name is not Symbol parameter) throw OneParameter(annotated);
+
+        static EvalException OneParameter(SExprBase at) => BadConversion("defconversion takes one parameter with a type", at,
+            "this is not one typed parameter", "Write the type to convert from, as in [(c :type Celsius)].");
 
         if (at + 2 >= items.Length || items[at + 1] is not KeywordValue { Name: "returns" })
             throw BadConversion("defconversion needs :returns and the type to convert to", Part(at + 1),
@@ -108,6 +108,8 @@ public sealed partial class Evaluator
         var named = $"the conversion from {pair}";
         var closure = MakeClosure(named, BindingList.Of(source.Vector, "defconversion")!, source.Body, env,
             form.Position);
+        // A conversion is one step, so what it gives is not converted again.
+        closure = closure with { Returns = closure.Returns! with { Admission = new Admission(true, true, false) } };
         if (!source.Explicit)
             RequirePureAt(closure, source.To, $"The conversion from {pair}", _ => true, "a conversion cannot do this",
                 "Take the call out, or write (defconversion :explicit ...), which only cast and :accepts use.",
@@ -128,11 +130,13 @@ public sealed partial class Evaluator
         // Every whole number arrives as an Integer, so nothing arrives as a sized type.
         var sized = source && key is Type whole && whole != typeof(long) && whole != typeof(byte)
                     && whole != typeof(decimal) && DotNet.WholeTypes.Contains(whole);
-        if (key is null or Type { IsInterface: true } || key is Type found && found == typeof(object) || sized)
+        // A value is converted from its own type, which an abstract class never is.
+        var abstracted = source && key is Type { IsAbstract: true, IsInterface: false };
+        if (abstracted || key is null or Type { IsInterface: true } || key is Type found && found == typeof(object) || sized)
             throw BadConversion(
                 $"defconversion cannot convert {(source ? "from" : "to")} {written.Name}", written,
-                sized ? "no value arrives as this type" : "this is not a type of its own",
-                sized ? "Convert from Integer." : "Name a record, a union, a class or a built-in type.");
+                sized || abstracted ? "no value arrives as this type" : "this is not a type of its own",
+                sized ? "Convert from Integer." : abstracted ? "Name the class that the values have." : "Name a record, a union, a class or a built-in type.");
         return key;
     }
 

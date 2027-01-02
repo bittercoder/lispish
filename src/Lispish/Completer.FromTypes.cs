@@ -219,8 +219,9 @@ public sealed partial class Completer
         if (names.Count == 0) return [];
         var types = TypesWritten(text, list, names);
         var converts = Signatures.Converts(text, cursor);
+        var conversions = converts ? DeclaredConversions(text) : new();
         return [.. names.Where((_, i) => types[i] is { } held
-            && (Fits(held, wanted) || converts && Fits(ImplicitConversion.Arriving(held, wanted, DeclaredConversions(text)), wanted)))];
+            && (Fits(held, wanted) || converts && Fits(ImplicitConversion.Arriving(held, wanted, conversions), wanted)))];
     }
 
     private static bool Fits(TypeExpr held, TypeExpr wanted)

@@ -60,6 +60,14 @@ public class DefconversionTests
     public void What_may_not_be_converted_is_an_error(string source, string said) =>
         Assert.Contains(said, Assert.Throws<EvalException>(() => Eval(source)).Message);
 
+    [Theory]
+    [InlineData("(defconversion [(c :type C)] :returns F c)", "does not convert")]
+    [InlineData("(defconversion [(c :type C)] :returns F 1) (defconversion [(n :type Integer)] :returns F (F 1.0))", "does not convert")]
+    public void What_a_conversion_gives_is_not_converted_again(string conversion, string said) =>
+        Assert.Contains(said, Assert.Throws<EvalException>(() => Eval(
+            "(defrecord C [(d :type Double)]) (defrecord F [(d :type Double)]) " + conversion
+            + " (defn f [(x :type F)] x) (f (C 1.0))")).Message);
+
     [Fact]
     public void The_same_conversion_may_be_run_again()
     {
