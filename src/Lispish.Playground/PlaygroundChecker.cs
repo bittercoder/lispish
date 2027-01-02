@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Lispish.LanguageServer;
 
 namespace Lispish.Playground;
@@ -34,7 +35,16 @@ public sealed record PlaygroundProblem(
 
     /// <summary>What to do about it, or null.</summary>
     public string? Hint { get; init; }
+
+    /// <summary>Other places in the program that help to explain it, such as a parameter's declaration.</summary>
+    public IReadOnlyList<PlaygroundPlace> Related { get; init; } = [];
 }
+
+/// <summary>A place in a program that helps to explain a problem.</summary>
+/// <param name="Start">Where it starts in the source.</param>
+/// <param name="Length">How long it is.</param>
+/// <param name="Message">What is there.</param>
+public sealed record PlaygroundPlace(int Start, int Length, string Message);
 
 /// <summary>What is said of the name at a place in a program.</summary>
 /// <param name="Start">Where the name starts.</param>
@@ -89,9 +99,10 @@ public sealed class PlaygroundChecker
     private static PlaygroundProblem Problem(Finding finding, int start, int length, IReadOnlyList<PlaygroundFix> fixes)
     {
         var whole = finding.Whole;
-        // Beside what was wanted and given, a label such as "this is an Integer" does not say what is wrong.
-        var said = finding.Headline
-            ?? (whole is { Expected: not null, Actual: not null } && finding.Detail is { } detail ? detail : finding.Message);
+        // A label such as "this is an Integer" does not say what is wrong, as the card has no source beside it.
+        var labelled = whole is { Expected: not null, Actual: not null }
+            || finding.Message.StartsWith("this ", StringComparison.Ordinal);
+        var said = finding.Headline ?? (labelled && finding.Detail is { } detail ? detail : finding.Message);
         var lines = said.Split('\n', 2);
         string?[] more = [lines.Length > 1 ? lines[1].Trim() : null, whole?.Text];
         var text = string.Join("\n\n", more.Where(p => !string.IsNullOrEmpty(p)).Distinct());
@@ -105,8 +116,21 @@ public sealed class PlaygroundChecker
             ExpectedIntro = whole?.Expected is null ? null : whole.ExpectedIntro,
             Actual = whole?.Actual,
             ActualIntro = whole?.Actual is null ? null : whole.ActualIntro,
-            Hint = string.IsNullOrEmpty(finding.Hint) ? null : finding.Hint
+            Hint = finding.CardHint ?? (string.IsNullOrEmpty(finding.Hint) ? null : AsCode(finding.Hint, lines[0])),
+            Related = [.. finding.Related.Select(r => new PlaygroundPlace(r.Range.Start, r.Range.End - r.Range.Start, r.Message))]
         };
+    }
+
+    // The names that the headline shows as code are shown so in the advice too. A name that is also an article, and
+    // code that the advice quotes on an indented line, are left as they are.
+    private static string AsCode(string hint, string headline)
+    {
+        var names = headline.Split('`').Where((name, i) => i % 2 == 1 && name is not ("a" or "an")).Distinct().ToList();
+        return string.Join('\n', hint.Split('\n').Select(line => line.StartsWith("    ", StringComparison.Ordinal)
+            ? line
+            : names.Aggregate(line, (said, name) => Regex.Replace(said,
+                $@"(?<=\b(?:Give|Declare|declare|Make|let|start|for|type of) ){Regex.Escape(name)}(?![\w?!*/-])",
+                _ => $"`{name}`"))));
     }
 
     private static string TitleOf(string? code) => code switch

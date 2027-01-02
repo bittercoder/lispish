@@ -47,6 +47,7 @@ public sealed partial class Evaluator
                 if (given is KeywordValue && near.Count == 0) near = [.. Suggest.SimilarMembers(shown, values)];
                 return new Diagnostic("Unknown value")
                 {
+                    Headline = $"`{parameter}` cannot be `{shown}`",
                     Primary = new Label(default, atArgument ? $"{parameter} cannot be {shown}" : $"{function} is given {shown}"),
                     Secondary = declaredAt.IsKnown ? [new Label(declaredAt, $"{parameter} is declared here")] : [],
                     ExpectedIntro = $"{function}: {parameter} is one of",
@@ -69,7 +70,7 @@ public sealed partial class Evaluator
         return EvalException.About($"{function}: {parameter} must be one of {set.Spelled()}, but was given {shown}",
             new CallFault(at, title, $"{parameter} cannot be {shown}")
             {
-                Whole = new Diagnostic(title) { ExpectedIntro = $"{function}: {parameter} is one of", Expected = Listed(set.Values) },
+                Whole = new Diagnostic(title) { Headline = $"`{parameter}` cannot be `{shown}`", ExpectedIntro = $"{function}: {parameter} is one of", Expected = Listed(set.Values) },
                 Hint = Suggest.DidYouMean(near) ?? "Use one of those.",
                 Rename = (shown, near)
             });
