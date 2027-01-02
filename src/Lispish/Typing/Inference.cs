@@ -376,7 +376,8 @@ internal sealed partial class Inference(ITypeSource source)
                 {
                     // One worked out of the body is in terms of the type variables, as a declared one is.
                     var worked = closure.Returns is null ? source.ResultOf(head) : null;
-                    return Generically(head.Name, ParametersOf(closure), closure.Returns?.Type ?? worked?.Type, arguments, call) is { } solved
+                    return Generically(head.Name, ParametersOf(closure), closure.Returns?.Type ?? worked?.Type, arguments, call,
+                        arityJudged: true) is { } solved
                         ? solved with
                             {
                                 OwnChoices = solved.OwnChoices || closure.Returns?.Type is UnionType,
@@ -748,7 +749,9 @@ internal sealed partial class Inference(ITypeSource source)
         _ => null
     };
 
-    private Inferred? Generically(string name, List<Wanted> parameters, TypeExpr? result, SExprBase[] arguments, List call)
+    // arityJudged says that a function given for a fn type has its number of parameters judged against that type.
+    private Inferred? Generically(string name, List<Wanted> parameters, TypeExpr? result, SExprBase[] arguments, List call,
+        bool arityJudged = false)
     {
         var bindings = new Bindings();
         var wanted = arguments.Select((_, i) => i < parameters.Count && !parameters[i].IsRest
@@ -778,7 +781,7 @@ internal sealed partial class Inference(ITypeSource source)
             if (wanted[i]?.Type is not { } type || FunctionOf(type) is not { } function) continue;
             var (given, origin) = GivenTo(name, function, bindings, arguments, i);
             if (ResultOf(name, arguments[i], given, origin, call, items,
-                    counted: function.Rest is null && function.Keys is null) is not { } gave)
+                    counted: function.Rest is null && function.Keys is null, arityJudged) is not { } gave)
             {
                 // What it gives may be anything, so what else is bound to the variable says too little.
                 bindings.Forget(function.Result);
@@ -907,7 +910,7 @@ internal sealed partial class Inference(ITypeSource source)
 
     // counted says whether given holds every argument of the call, and not only those before "&" or "&key".
     private Inferred? ResultOf(string caller, SExprBase written, List<TypeExpr> given, Inferred? origin, List call,
-        bool items, bool counted)
+        bool items, bool counted, bool arityJudged)
     {
         switch (written)
         {
@@ -915,15 +918,22 @@ internal sealed partial class Inference(ITypeSource source)
                 return Field(key, new(target, origin?.Why, origin?.At ?? default), call.Rest.Last(), PositionOf(written, call));
             case List { Count: >= 3, First: Symbol { Name: "fn" or "lambda" } } lambda:
                 // Where it takes the wrong type, what its body gives is not judged as well.
-                return TakesWhatIsGiven(caller, lambda, given, origin, items) ? TypeOf(lambda.Last()) : null;
+                return (!counted || arityJudged || TakesHowMany(caller, lambda, given.Count, call))
+                    && TakesWhatIsGiven(caller, lambda, given, origin, items) ? TypeOf(lambda.Last()) : null;
             case Symbol symbol when source.CalleeOf(symbol) is { } callee:
+                // The parameters of one that takes another number say nothing of what it would be given.
+                if (counted && !arityJudged && callee is Callable.Program { Closure: var own } && Calls(caller, given, call)
+                    && !TakesHowMany(caller, symbol, own, given.Count, call))
+                    return null;
+
                 return ResultOfNamed(caller, symbol, callee, given, origin, call, items);
             case Symbol symbol when HeldAs(symbol) is { } held:
                 if (Calls(caller, given, call))
                 {
                     var (least, most) = Evaluator.HeldCounts(held);
                     if (counted && (given.Count < least || given.Count > most))
-                        ReportCount(caller, symbol, held, given.Count, PositionOf(symbol, call));
+                        ReportCount(caller, symbol.Name, (least, most), given.Count, PositionOf(symbol, call),
+                            source.DeclaredAs(symbol)?.At ?? default, $"change the type of {symbol.Name}");
                     else
                         for (var i = 0; i < given.Count; i++)
                             if ((i < held.Parameters.Count ? held.Parameters[i] : held.Rest) is { } type)
@@ -948,16 +958,37 @@ internal sealed partial class Inference(ITypeSource source)
             ? new(result, $"{name.Name} is declared to give {Unify.Show(result)}") { OwnChoices = true }
             : null;
 
-    // A function that is given to a call, which calls it with another number of arguments than its type takes.
-    private void ReportCount(string caller, Symbol called, FunctionType held, int given, SourcePosition at)
+    // A function that is given to a call, which calls it with another number of arguments than it takes.
+    private void ReportCount(string caller, string called, (int Least, int Most) takes, int given, SourcePosition at,
+        SourcePosition declared, string otherwise)
     {
-        var (least, most) = Evaluator.HeldCounts(held);
-        var wanted = Evaluator.CountOfArguments(Evaluator.ArgumentRange(least, most));
+        var wanted = Evaluator.CountOfArguments(Evaluator.ArgumentRange(takes.Least, takes.Most));
         var passed = Evaluator.Arguments(given);
-        Report($"{caller}: {called.Name} takes {wanted}, but is called with {passed}", at,
-            $"this is called with {passed}", new Inferred(held, null, source.DeclaredAs(called)?.At ?? default),
-            $"Give {caller} a function that takes {passed}, or change the type of {called.Name}.",
-            headline: $"`{called.Name}` takes {wanted}, not {given}");
+        Report($"{caller}: {called} takes {wanted}, but is called with {passed}", at,
+            $"this is called with {passed}", new Inferred(TypeExpr.Any, null, declared),
+            $"Give {caller} a function that takes {passed}, or {otherwise}.",
+            headline: $"`{called}` takes {wanted}, not {given}");
+    }
+
+    private static bool Takes((int Least, int Most) takes, int given) => given >= takes.Least && given <= takes.Most;
+
+    // False where a function of the program's takes another number of arguments than it is called with.
+    private bool TakesHowMany(string caller, Symbol name, ClosureValue closure, int given, List call)
+    {
+        var takes = (closure.Required, closure.TakesMore ? int.MaxValue : closure.Required + closure.OptionalCount);
+        if (Takes(takes, given)) return true;
+        ReportCount(caller, name.Name, takes, given, PositionOf(name, call), default, $"change the parameters of {name.Name}");
+        return false;
+    }
+
+    // False where a written fn takes another number of arguments than it is called with.
+    private bool TakesHowMany(string caller, List lambda, int given, List call)
+    {
+        if (BindingList.Items(lambda[1]) is not { } written) return true;
+        var takes = CallSignature.Of("the fn", written.Select(p => p.ToSyntax())).Arity;
+        if (Takes(takes, given)) return true;
+        ReportCount(caller, "the fn", takes, given, PositionOf(lambda, call), default, "change its parameters");
+        return false;
     }
 
     // A function written in place is judged as a named one is.
@@ -1000,9 +1031,13 @@ internal sealed partial class Inference(ITypeSource source)
     {
         if (TypeOf(collection) is not { } whole || ItemsOf(whole.Type, "Seq") is not { } item) return;
         if (key is List { Count: >= 3, First: Symbol { Name: "fn" or "lambda" } } lambda)
-            TakesWhatIsGiven("sort-by", lambda, [item], whole, true);
-        else if (key is Symbol name && source.CalleeOf(name) is Callable.Program
-            && ParameterAt(TakenBy(name), 0) is { } taken)
+        {
+            if (TakesHowMany("sort-by", lambda, 1, call))
+                TakesWhatIsGiven("sort-by", lambda, [item], whole, true);
+        }
+        else if (key is Symbol name && source.CalleeOf(name) is Callable.Program { Closure: var own }
+                 && TakesHowMany("sort-by", name, own, 1, call)
+                 && ParameterAt(TakenBy(name), 0) is { } taken)
             ReportGiven("sort-by", name.Name, name, taken.Type, item, whole, PositionOf(name, call), true);
     }
 
