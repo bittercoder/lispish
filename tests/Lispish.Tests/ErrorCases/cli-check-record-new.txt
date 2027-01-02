@@ -1,0 +1,10 @@
+error: Record made with new
+  ┌─ cli-check-record-new.lsp:2:15
+  │
+2 │ (println (new Cup 1))
+  │               ^^^ Cup is a record
+
+new: Cup is a record, not a .NET type
+
+Leave out new, as in (Cup ...).
+Checked 1 file: 1 error.

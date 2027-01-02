@@ -1,0 +1,6 @@
+warning: 'Nope' is not a .NET type
+  ┌─ cli-check-new-missing-type.lsp:1:15
+  │
+1 │ (println (new Nope))
+  │               ^^^^
+Checked 1 file: 1 warning.

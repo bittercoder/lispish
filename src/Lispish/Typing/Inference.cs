@@ -376,7 +376,8 @@ internal sealed partial class Inference(ITypeSource source)
                 {
                     // One worked out of the body is in terms of the type variables, as a declared one is.
                     var worked = closure.Returns is null ? source.ResultOf(head) : null;
-                    return Generically(head.Name, ParametersOf(closure), closure.Returns?.Type ?? worked?.Type, arguments, call) is { } solved
+                    return Generically(head.Name, ParametersOf(closure), closure.Returns?.Type ?? worked?.Type, arguments, call,
+                        arityJudged: true) is { } solved
                         ? solved with
                             {
                                 OwnChoices = solved.OwnChoices || closure.Returns?.Type is UnionType,
@@ -394,6 +395,8 @@ internal sealed partial class Inference(ITypeSource source)
                 if (!signature.Accepts(arguments.Length)) return null;
                 if (head.Name == "sort-by" && arguments.Length > 1 && source.IsLanguage(head))
                     JudgeKey(arguments[0], arguments[^1], call);
+                if (head.Name is "send" or "send-off" && arguments.Length > 1 && source.IsLanguage(head))
+                    JudgeCellFunction(head.Name, call);
                 if (Special(head.Name, arguments) is { } special) return special;
                 if (head is { Package: "ch", Name: "split" } or { Package: null, Name: "ch/split" }
                     && SplitPorts(arguments) is { } ports) return ports;
@@ -748,7 +751,9 @@ internal sealed partial class Inference(ITypeSource source)
         _ => null
     };
 
-    private Inferred? Generically(string name, List<Wanted> parameters, TypeExpr? result, SExprBase[] arguments, List call)
+    // arityJudged says that a function given for a fn type has its number of parameters judged against that type.
+    private Inferred? Generically(string name, List<Wanted> parameters, TypeExpr? result, SExprBase[] arguments, List call,
+        bool arityJudged = false)
     {
         var bindings = new Bindings();
         var wanted = arguments.Select((_, i) => i < parameters.Count && !parameters[i].IsRest
@@ -777,7 +782,8 @@ internal sealed partial class Inference(ITypeSource source)
         {
             if (wanted[i]?.Type is not { } type || FunctionOf(type) is not { } function) continue;
             var (given, origin) = GivenTo(name, function, bindings, arguments, i);
-            if (ResultOf(name, arguments[i], given, origin, call, items) is not { } gave)
+            if (ResultOf(name, arguments[i], given, origin, call, items,
+                    counted: function.Rest is null && function.Keys is null, arityJudged) is not { } gave)
             {
                 // What it gives may be anything, so what else is bound to the variable says too little.
                 bindings.Forget(function.Result);
@@ -785,7 +791,9 @@ internal sealed partial class Inference(ITypeSource source)
             }
 
             var asked = bindings.Apply(function.Result);
-            if (!Unify.HasVariables(function.Result) && Raises(arguments[i], gave.Type, function.Result, gave.Lookup) is { } raised)
+            if (!Unify.HasVariables(function.Result)
+                && Raises(arguments[i], ImplicitConversion.Arriving(gave.Type, function.Result), function.Result,
+                    gave.Lookup) is { } raised)
                 Report(
                     $"{name}: {parameters[i].Name} must give {Unify.Show(asked)}, but {Said(arguments[i])} gives {Unify.Show(gave.Type)}",
                     PositionOf(arguments[i], call), $"this gives {Unify.Show(gave.Type)}", gave,
@@ -902,26 +910,43 @@ internal sealed partial class Inference(ITypeSource source)
         return target is Symbol name ? CellOf(name) : null;
     }
 
+    // counted says whether given holds every argument of the call, and not only those before "&" or "&key".
     private Inferred? ResultOf(string caller, SExprBase written, List<TypeExpr> given, Inferred? origin, List call,
-        bool items)
+        bool items, bool counted, bool arityJudged)
     {
+        // Whether the number of arguments that the function takes is to be judged here.
+        var judged = counted && !arityJudged && Calls(caller, given, call);
         switch (written)
         {
             case KeywordValue key when given is [var target] && !target.Equals(TypeExpr.Any):
                 return Field(key, new(target, origin?.Why, origin?.At ?? default), call.Rest.Last(), PositionOf(written, call));
             case List { Count: >= 3, First: Symbol { Name: "fn" or "lambda" } } lambda:
                 // Where it takes the wrong type, what its body gives is not judged as well.
-                return TakesWhatIsGiven(caller, lambda, given, origin, items) ? TypeOf(lambda.Last()) : null;
+                return (!judged || TakesHowMany(caller, lambda, given.Count, call))
+                    && TakesWhatIsGiven(caller, lambda, given, origin, items) ? TypeOf(lambda.Last()) : null;
             case Symbol symbol when source.CalleeOf(symbol) is { } callee:
+                // The parameters of one that takes another number say nothing of what it would be given.
+                if (judged && callee is Callable.Program { Closure: var own }
+                    && !TakesHowMany(caller, symbol, own, given.Count, call))
+                    return null;
+
                 return ResultOfNamed(caller, symbol, callee, given, origin, call, items);
             case Symbol symbol when HeldAs(symbol) is { } held:
-                for (var i = 0; Calls(caller, given, call) && i < given.Count; i++)
-                    if ((i < held.Parameters.Count ? held.Parameters[i] : held.Rest) is { } type)
-                        ReportGiven(caller, symbol.Name, symbol, type, given[i], origin, PositionOf(symbol, call), items,
-                            converts: false);
+                if (Calls(caller, given, call))
+                {
+                    if (!counted || CountFits(caller, symbol.Name, Evaluator.HeldCounts(held), given.Count,
+                            PositionOf(symbol, call), $"change the type of {symbol.Name}",
+                            source.DeclaredAs(symbol)?.At ?? default))
+                        for (var i = 0; i < given.Count; i++)
+                            if ((i < held.Parameters.Count ? held.Parameters[i] : held.Rest) is { } type)
+                                ReportGiven(caller, symbol.Name, symbol, type, given[i], origin, PositionOf(symbol, call), items);
+                }
+
                 return HeldResult(symbol, held);
             case Symbol symbol:
-                return source.ResultOf(symbol);
+                return judged && !TakesAsWritten(caller, symbol, given.Count, call)
+                        ? null
+                        : source.ResultOf(symbol);
             default:
                 return null;
         }
@@ -936,6 +961,58 @@ internal sealed partial class Inference(ITypeSource source)
         held is { Result: var result } && KeptType.Asks(result)
             ? new(result, $"{name.Name} is declared to give {Unify.Show(result)}") { OwnChoices = true }
             : null;
+
+    // False, and reported, where a function given to a call takes another number of arguments than it is called with.
+    private bool CountFits(string caller, string called, (int Least, int Most) takes, int given, SourcePosition at,
+        string otherwise, SourcePosition declared = default)
+    {
+        if (given >= takes.Least && given <= takes.Most) return true;
+        var wanted = Evaluator.CountOfArguments(Evaluator.ArgumentRange(takes.Least, takes.Most));
+        var passed = Evaluator.Arguments(given);
+        Report($"{caller}: {called} takes {wanted}, but is called with {passed}", at,
+            $"this is called with {passed}", new Inferred(TypeExpr.Any, null, declared),
+            $"Give {caller} a function that takes {passed}, or {otherwise}.",
+            headline: $"`{called}` takes {wanted}, not {given}");
+        return false;
+    }
+
+    // swap! and the like call their function with what the cell holds and then the rest of what they are given. send to
+    // a process takes a message and no function, so a send is judged only where its target is known to be an agent.
+    private void JudgeCellFunction(string caller, List call)
+    {
+        if (caller == "send" && !(TypeOf(call[1]) is { } target
+                && TypeSubstitution.WithoutNil(target.Type) is NamedType { Name: "Agent" }))
+            return;
+        var given = call.Count - 2;
+        switch (call[2])
+        {
+            case List { Count: >= 3, First: Symbol { Name: "fn" or "lambda" } } lambda:
+                TakesHowMany(caller, lambda, given, call);
+                break;
+            case Symbol name when source.CalleeOf(name) is Callable.Program { Closure: var own }:
+                TakesHowMany(caller, name, own, given, call);
+                break;
+            case Symbol name when source.CalleeOf(name) is null && HeldAs(name) is null:
+                TakesAsWritten(caller, name, given, call);
+                break;
+        }
+    }
+
+    private bool TakesHowMany(string caller, Symbol name, ClosureValue closure, int given, List call) =>
+        CountFits(caller, name.Name, closure.Arity, given, PositionOf(name, call), $"change the parameters of {name.Name}");
+
+    // The same of one that declares no types, which is read from how it is written.
+    private bool TakesAsWritten(string caller, Symbol name, int given, List call) =>
+        IsAssigned(name) || source.DefinitionOf(name) is not { First: Symbol head } form
+        || form.Count <= DefnLayout.ParametersAt(form)
+        || TextDefinition.Parameters(form, Evaluator.Unprefixed(head.Name)) is not List written
+        || CountFits(caller, name.Name, CallSignature.Of(name.Name, written.Select(p => p.ToSyntax())).Arity, given,
+            PositionOf(name, call), $"change the parameters of {name.Name}");
+
+    private bool TakesHowMany(string caller, List lambda, int given, List call) =>
+        BindingList.Items(lambda[1]) is not { } written
+        || CountFits(caller, "the fn", CallSignature.Of("the fn", written.Select(p => p.ToSyntax())).Arity, given,
+            PositionOf(lambda, call), "change its parameters");
 
     // A function written in place is judged as a named one is.
     private bool TakesWhatIsGiven(string caller, List lambda, List<TypeExpr> given, Inferred? origin, bool items)
@@ -956,10 +1033,10 @@ internal sealed partial class Inference(ITypeSource source)
 
     // False where what is given does not fit.
     private bool ReportGiven(string caller, string called, SExprBase site, TypeExpr type, TypeExpr given, Inferred? origin, SourcePosition at,
-        bool items, bool converts = true)
+        bool items)
     {
         if (Unify.HasVariables(type)
-            || Raises(site, converts ? ImplicitConversion.Arriving(given, type) : given, type, declared: origin?.Stated == true) is not { } raised)
+            || Raises(site, ImplicitConversion.Arriving(given, type), type, declared: origin?.Stated == true) is not { } raised)
             return true;
         Report(
             $"{caller}: {called} takes {Article(Unify.Show(type))}, but is given {Article(Unify.Show(given))}",
@@ -977,10 +1054,16 @@ internal sealed partial class Inference(ITypeSource source)
     {
         if (TypeOf(collection) is not { } whole || ItemsOf(whole.Type, "Seq") is not { } item) return;
         if (key is List { Count: >= 3, First: Symbol { Name: "fn" or "lambda" } } lambda)
-            TakesWhatIsGiven("sort-by", lambda, [item], whole, true);
-        else if (key is Symbol name && source.CalleeOf(name) is Callable.Program
-            && ParameterAt(TakenBy(name), 0) is { } taken)
+        {
+            if (TakesHowMany("sort-by", lambda, 1, call))
+                TakesWhatIsGiven("sort-by", lambda, [item], whole, true);
+        }
+        else if (key is Symbol name && source.CalleeOf(name) is Callable.Program { Closure: var own }
+                 && TakesHowMany("sort-by", name, own, 1, call)
+                 && ParameterAt(TakenBy(name), 0) is { } taken)
             ReportGiven("sort-by", name.Name, name, taken.Type, item, whole, PositionOf(name, call), true);
+        else if (key is Symbol untyped && source.CalleeOf(untyped) is null)
+            TakesAsWritten("sort-by", untyped, 1, call);
     }
 
     private Inferred? ResultOfNamed(string caller, Symbol name, Callable callee, List<TypeExpr> given, Inferred? origin, List call,
@@ -1017,10 +1100,10 @@ internal sealed partial class Inference(ITypeSource source)
         return gives.Equals(TypeExpr.Any) ? null : new(gives, $"{name.Name} returns {Unify.Show(gives)}");
     }
 
-    // With no start, reduce gives back the only item of a collection without calling the function.
+    // With no start, reduce does not call the function for a collection of one item or none.
     private static bool Calls(string caller, List<TypeExpr> given, List call) =>
         caller != "reduce" || given.Count != 2 || call.Count != 3
-        || call[2] is not (VectorValue { Items.Length: 1 } or List { Count: 2, First: Symbol { Name: "list" } });
+        || call[2] is not (VectorValue { Items.Length: <= 1 } or List { Count: 1 or 2, First: Symbol { Name: "list" } });
 
     private Inferred? Field(KeywordValue key, Inferred target, SExprBase written, SourcePosition at)
     {
