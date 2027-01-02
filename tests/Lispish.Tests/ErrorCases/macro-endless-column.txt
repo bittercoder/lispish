@@ -1,0 +1,7 @@
+error: Macro expansion does not end
+  ┌─ macro-endless-column.lsp:3:30
+  │
+3 │ (f/with (f/from [{:a 1}]) :b (forever :a))
+  │                              ^^^^^^^^^^^^ expanding forever gives more to expand
+
+Give forever a case in which what it makes does not use forever again.

@@ -242,7 +242,7 @@ public sealed partial class Evaluator
                 if (evaluated is MacroValue macro)
                 {
                     if (++expansions > MaxExpansions)
-                        throw new EvalException($"Macro expansion of {macro.Name} does not end", list.Position);
+                        throw EndlessExpansion(macro.Name, list.Position);
                     expr = ExpandForAsync(macro, list, env);
                     if (macro.Returns is { } returns)
                     {

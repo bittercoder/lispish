@@ -179,6 +179,8 @@ both 1:1-1:2 error parse: Unterminated list, missing ')'
 both 1:10-1:22 warning module: require: broken.lsp does not parse: Unterminated list, missing ')' on line 1
 == tests/Lispish.Tests/ErrorCases/cli-check-case-without-test/main.lsp
 both 5:6-5:8 warning bad-form: (sq s) binds the whole value to s, as sq? is not in scope | Export sq? from shapes, and name it in :refer if the require has one.
+== tests/Lispish.Tests/ErrorCases/cli-check-cast-to-union/main.lsp
+both 3:32-3:37 error unknown-type: Shape is a union | To fail for a value that is not one, write (expect Shape value).
 == tests/Lispish.Tests/ErrorCases/cli-check-defunion-name/main.lsp
 both 1:1-1:32 warning bad-form: the macro defunion refused this
 == tests/Lispish.Tests/ErrorCases/cli-check-extend-type-capital.lsp
@@ -304,6 +306,8 @@ both 5:6-5:9 warning bad-form: (Box v) binds the whole value to v, as Box? is no
 strict 3:7-3:8 hint strict: g returns String, as worked out | Write it, so that it is checked and stays so.
 strict 4:7-4:8 hint strict: f returns String, as worked out | Write it, so that it is checked and stays so.
 both 4:32-4:52 error wrong-type: this is (or a/Order b/Order) | Give s a value that fits, or change the declared type.
+== tests/Lispish.Tests/ErrorCases/cli-check-refer-vector/main.lsp
+both 1:30-1:41 warning bad-form: write these in parentheses after :refer | Write :refer (area side).
 == tests/Lispish.Tests/ErrorCases/cli-check-server-message-no-clause.lsp
 both 7:11-7:16 error wrong-type: counter has no tell clause for this | Did you mean :reset? The tell clauses take :reset. Send one of those, or add a clause to counter for this one.
 == tests/Lispish.Tests/ErrorCases/cli-check-server-reply-untyped.lsp
@@ -369,6 +373,8 @@ both 4:6-4:19 error strict: the type of (:size order) is unknown until it runs |
 both 1:6-1:50 error unknown-type: wrong number of types in < > | Map takes a key type and a value type, as in Map<String,Integer>.
 == tests/Lispish.Tests/ErrorCases/cli-check-type-as-value.lsp
 both 3:10-3:15 warning undefined-symbol: 'Shape' is a type, and has no value | Write a value of the type. The type's own name goes after :type, or where a form such as expect takes a type.
+== tests/Lispish.Tests/ErrorCases/cli-check-typeof-record-of-module/main.lsp
+both 3:18-3:28 error unknown-type: shapes/Box is a record | To ask whether a value is one, write (matches? shapes/Box value).
 == tests/Lispish.Tests/ErrorCases/cli-check-types-generic-result-call.lsp
 both 4:12-4:18 error wrong-type: this is a String, not A | Return a value of type A, or declare :returns String.
 == tests/Lispish.Tests/ErrorCases/cli-check-types-method-body.lsp
@@ -1817,6 +1823,8 @@ strict 1:13-1:14 error strict: what f returns is unknown | Write :returns and a 
 both 2:22-2:27 warning bad-form: require has no such option here | For example: (require "shapes.lsp" :as shapes)
 == tests/Lispish.Tests/ErrorCases/require-error.lsp
 both 1:10-1:19 warning module: require: there is no file mod.lsp
+== tests/Lispish.Tests/ErrorCases/require-refer-vector/main.lsp
+both 1:30-1:41 warning bad-form: write these in parentheses after :refer | Write :refer (area side).
 == tests/Lispish.Tests/ErrorCases/reserved-name-lisp-prefix.lsp
 both 1:7-1:15 warning bad-form: names that start lisp/ are the language's own | Call it something else, such as my-map.
 == tests/Lispish.Tests/ErrorCases/reserved-name-parameter.lsp
@@ -1884,7 +1892,7 @@ strict 2:7-2:12 error strict: what total returns is unknown | Write :returns and
 == tests/Lispish.Tests/ErrorCases/set-dotnet-dictionary-key.lsp
 both 2:19-2:23 error wrong-type: this is a Keyword | Pass a value of type String in its place.
 == tests/Lispish.Tests/ErrorCases/set-parameter-wrong-type.lsp
-strict 1:7-1:12 error strict: what clear returns is unknown | Write :returns and a type after its parameters.
+strict 1:7-1:12 hint strict: clear returns Integer, as worked out | Write it, so that it is checked and stays so.
 both 2:15-2:18 error wrong-type: this is nil | To let count be nil, declare it as (or Integer nil).
 == tests/Lispish.Tests/ErrorCases/set-undefined.lsp
 both 1:7-1:13 warning undefined-symbol: 'countr' is not defined | Did you mean count?
@@ -2328,8 +2336,12 @@ both 2:2-2:9 warning undefined-symbol: 'deftest' is not defined | The module lis
 both 2:18-2:20 warning undefined-symbol: 'is' is not defined | The module lispish.testing exports is: (require lispish.testing :refer (is))
 == tests/Lispish.Tests/ErrorCases/unbound-println-str.lsp
 both 1:2-1:8 warning undefined-symbol: 'printn' is not defined | Did you mean print, printf or println?
+== tests/Lispish.Tests/ErrorCases/unbound-referred-union/main.lsp
+both 3:10-3:15 warning undefined-symbol: 'Shape' is a type, and has no value | Write a value of the type. The type's own name goes after :type, or where a form such as expect takes a type.
 == tests/Lispish.Tests/ErrorCases/unbound-typo.lsp
 both 2:4-2:8 warning undefined-symbol: 'totl' is not defined | Did you mean total?
+== tests/Lispish.Tests/ErrorCases/unbound-union.lsp
+both 3:10-3:15 warning undefined-symbol: 'Shape' is a type, and has no value | Write a value of the type. The type's own name goes after :type, or where a form such as expect takes a type.
 == tests/Lispish.Tests/ErrorCases/union-members-failed.lsp
 both 5:27-5:28 hint unused: 'e' is never used
 == tests/Lispish.Tests/ErrorCases/unknown-field-of-order.lsp

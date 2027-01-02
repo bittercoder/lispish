@@ -99,7 +99,6 @@ public sealed class EarlyTypeCheckTests
     [InlineData("(import System.Text.StringBuilder)\n(defn f [x] (as StringBuilder x))")]
     [InlineData("(defn f [x] (cast System.Collections.Generic.List<int> x))")]
     [InlineData("(defclass Box (method Get<T> [this (v Object)] T (cast T v)))")]
-    [InlineData("(defrecord P [x])\n(defn f [v] (as P v))")]
     public void Check_takes_what_running_does(string source) => Assert.Empty(Found(source));
 
     [Theory]

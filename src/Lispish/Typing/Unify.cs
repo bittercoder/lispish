@@ -36,7 +36,9 @@ internal static class Unify
             return new NamedType(WholeNames.Contains(x.Name) && WholeNames.Contains(y.Name) ? "Integer" : "Number");
         // A server is no type, so pids of two servers are only pids.
         if (a is NamedType { Name: "Pid" } && b is NamedType { Name: "Pid" }) return new NamedType("Pid");
-        if (a is NamedType { Arguments: [var one] } list && b is NamedType { Arguments: [var other] } more && list.Name == more.Name)
+        if (a is NamedType { Arguments: [var one] } list && b is NamedType { Arguments: [var other] } more && list.Name == more.Name
+            // A queue has to match exactly, so no one queue stands for two of different items.
+            && list.Name != QueueValue.TypeName)
             return new NamedType(list.Name, Join(one, other));
         if (a is NamedType { Name: "Seq" or "LazySeq", Arguments: [var lazy] }
             && b is NamedType { Name: "Seq" or "LazySeq", Arguments: [var walked] })

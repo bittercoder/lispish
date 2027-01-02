@@ -43,6 +43,9 @@ public class DotNetSpanTests
     [InlineData("No Lispish.Tests.SpanFixture:Reverse method takes (\"ab\")", // a string can't be written to
         "(Lispish.Tests.SpanFixture:Reverse \"ab\")")]
     [InlineData("Lispish.Tests.SpanFixture:Fail failed: it broke", "(Lispish.Tests.SpanFixture:Fail \"a\")")]
+    [InlineData("Lispish.Tests.SpanFixture:Refuse failed: too short", "(Lispish.Tests.SpanFixture:Refuse \"a\")")]
+    [InlineData("Lispish.Tests.SpanFixture:Missing failed: the dictionary has no key \"a\"",
+        "(Lispish.Tests.SpanFixture:Missing \"a\")")]
     public void Errors(string message, string source) => Fails(message, source);
 }
 
@@ -63,4 +66,6 @@ public class SpanFixture
     public static string Which(ReadOnlySpan<char> text) => "span";
     public static T First<T>(ReadOnlySpan<T> items) => items[0];
     public static void Fail(ReadOnlySpan<char> text) => throw new InvalidOperationException("it broke");
+    public static void Refuse(ReadOnlySpan<char> text) => throw new ArgumentException("too short", nameof(text));
+    public static int Missing(ReadOnlySpan<char> text) => new Dictionary<string, int>()[text.ToString()];
 }

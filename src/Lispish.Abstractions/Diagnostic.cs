@@ -31,6 +31,9 @@ public sealed record Diagnostic
     // What an editor's problem card opens with, where the exception's message would not say it as plainly.
     internal string? Headline { get; init; }
 
+    // The card's advice, where it can say more than the terminal's does.
+    internal string? CardHint { get; init; }
+
 
     /// <summary>Whether it is something that may be wrong, as <c>lispish check</c> reports, rather than an error.</summary>
     public bool IsWarning { get; init; }
