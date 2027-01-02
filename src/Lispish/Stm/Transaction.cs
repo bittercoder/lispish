@@ -286,9 +286,14 @@ internal sealed class Transaction
     public bool Claim(TRefCell cell, KeptType kept, Func<SExprBase, bool> admits)
     {
         if (KeptOf(cell) is { } already) return already.Is(kept.Type);
-        if (!admits(Read(cell))) return false;
-        if (Running == Phase.Body) (_claims ??= new(ReferenceEqualityComparer.Instance)).TryAdd(cell, kept);
-        return KeptOf(cell)?.Is(kept.Type) ?? true;
+        var value = Read(cell);
+        if (!admits(value)) return false;
+        if (Running != Phase.Body) return true;
+        (_claims ??= new(ReferenceEqualityComparer.Instance)).TryAdd(cell, kept);
+        // A keyword held for an enum is written as its value.
+        var held = Evaluator.AsHeld(value, kept);
+        if (!ReferenceEquals(held, value)) Write(cell, held);
+        return KeptOf(cell)!.Is(kept.Type);
     }
 
     // The same outside any transaction. The new state is a commit of its own, so that a transaction that has written
@@ -305,7 +310,7 @@ internal sealed class Transaction
                 if (cell.State != seen) continue;
                 var keep = Volatile.Read(ref _snapshots) > 0;
                 if (keep && seen.Older is null) _keeping.Enqueue(cell);
-                cell.State = new(seen.Value, Interlocked.Increment(ref _commits))
+                cell.State = new(Evaluator.AsHeld(seen.Value, kept), Interlocked.Increment(ref _commits))
                 {
                     Older = keep ? Trimmed(seen) : null,
                     Kept = kept

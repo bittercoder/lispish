@@ -932,7 +932,7 @@ public sealed partial class Evaluator
         declared.BuiltIn
         ? BuiltInAdvice(declared)
         : KeptFor(given, declared.Type) is var (container, kept)
-        ? $"{(container == "Atom" ? "An atom" : "A tref")} keeps the type it was first declared with, here as {kept.Name}. Declare {declared.Name} as ({container} {kept.Type}), or pass another {(container == "Atom" ? "atom" : "tref")}."
+        ? $"{(container == "Atom" ? "An atom" : "A tref")} keeps the type it was first declared with. Declare {declared.Name} as ({container} {kept.Type}), or pass another {(container == "Atom" ? "atom" : "tref")}."
         : given is LazySeq or VectorTail or ConsSequence
         && TypeSubstitution.WithoutNil(declared.Type) is NamedType { Name: "List" } list
         ? $"Declare {declared.Name} as {SeqInPlaceOf(declared.Type, list)}, which takes any sequence."

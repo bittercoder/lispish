@@ -12,7 +12,7 @@ But it was given:
 
     "none"
 
-The tref has held Integer since it was passed as a, which is declared (TRef Integer). Write a value of that type, or use another tref.
+The tref was first declared (TRef Integer), and keeps that type. Write a value of that type, or use another tref.
 
 Called from:
 

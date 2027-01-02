@@ -39,7 +39,9 @@ public sealed record AtomCell : AtomBase
             var state = State;
             if (state is Claimed already) return already.Kept.Is(kept.Type);
             if (!admits((SExprBase)state)) return false;
-            if (ReferenceEquals(Interlocked.CompareExchange(ref _state, new Claimed((SExprBase)state, kept), state), state))
+            // A keyword held for an enum becomes its value, as it would on a write.
+            var held = Evaluator.AsHeld((SExprBase)state, kept);
+            if (ReferenceEquals(Interlocked.CompareExchange(ref _state, new Claimed(held, kept), state), state))
                 return true;
         }
     }
@@ -156,7 +158,8 @@ public sealed partial class Evaluator
             if (args.Count != 3) throw EvalException.Misused("compare-and-set! takes an atom or a tref, the value it should hold, and a new one");
             if (args[0] is TRefCell tref)
             {
-                if (!CurrentTransaction("compare-and-set!", at).Read(tref).Equals(args[1])) return Boolean(false);
+                var transaction = CurrentTransaction("compare-and-set!", at);
+                if (!transaction.Read(tref).Equals(AsHeld(args[1], transaction.KeptOf(tref)))) return Boolean(false);
                 ChangeInTransaction("compare-and-set!", tref, args[2], 2, at);
                 return Boolean(true);
             }
@@ -164,7 +167,7 @@ public sealed partial class Evaluator
             var cell = Cell("compare-and-set!", args[0], 0);
             RefuseInTransaction("compare-and-set! of an atom", at);
             var current = cell.Value;
-            if (!current.Equals(args[1])) return Boolean(false);
+            if (!current.Equals(AsHeld(args[1], cell.Kept))) return Boolean(false);
             while (true)
             {
                 var state = cell.State;

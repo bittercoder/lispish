@@ -12,7 +12,7 @@ But it was given:
 
     "none"
 
-The atom has held Integer since it was passed as a, which is declared (Atom Integer). Write a value of that type, or use another atom.
+The atom was first declared (Atom Integer), and keeps that type. Write a value of that type, or use another atom.
 
 Called from:
 

@@ -53,6 +53,14 @@ public sealed class KeptAtomTests
     public void What_an_atom_holds_can_be_written(string source, string result) => Assert.Equal(result, Run(source));
 
     [Fact]
+    public void Compare_and_set_takes_a_keyword_for_the_enum_value_that_is_held() => Assert.Equal("true", Run(
+        "(defenum Color :red :green)\n(defn f [(a :type (Atom Color))] :returns nil (reset! a :red) nil)\n(def a (atom Color:Green))\n(f a)\n(compare-and-set! a :red :green)"));
+
+    [Fact]
+    public void A_keyword_that_an_atom_holds_becomes_the_enum_value_when_the_type_is_claimed() => Assert.Equal("Color", Run(
+        "(defenum Color :red :green)\n(defn f [(a :type (Atom Color))] :returns nil nil)\n(def a (atom :red))\n(f a)\n(type-of @a)"));
+
+    [Fact]
     public void A_host_cannot_write_what_the_atom_does_not_hold()
     {
         using var evaluator = new Evaluator();

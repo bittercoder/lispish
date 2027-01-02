@@ -57,7 +57,8 @@ public sealed partial class Evaluator
         switch (value, type)
         {
             case (AtomCell atom, NamedType { Name: "Atom", Arguments: [var item] }):
-                return (!KeptType.Asks(item)
+                // Asked first, so that an atom that has its type costs nothing more.
+                return (!KeptType.Asks(item) || (atom.Kept?.Is(item) ?? false)
                         || atom.Claim(new(item, scope, declared.Name, declared.At), held => Fits(held, item, scope, at)))
                        && Of(atom.Value, item);
             case (TRefCell tref, NamedType { Name: "TRef", Arguments: [var item] }):
@@ -128,6 +129,10 @@ public sealed partial class Evaluator
         throw WrongWrite(name, container, kept, value, argument);
     }
 
+    // A value as a container of the type would hold it, such as the enum value that a keyword stands for.
+    internal static SExprBase AsHeld(SExprBase value, KeptType? kept) =>
+        kept is null ? value : Converted(value, kept.Type);
+
     private static EvalException WrongWrite(string name, string container, KeptType kept, SExprBase given, int argument)
     {
         var it = container == "Atom" ? "atom" : "tref";
@@ -136,9 +141,9 @@ public sealed partial class Evaluator
         return EvalException.Blaming($"{name}: this {it} holds {kept.Type}, but was given {shown}, {kind}",
             new Blame(argument, name, expected, given)
             {
-                Fault = ("Wrong type", $"this gives {kind}"),
+                Fault = (TitleFor(kept.Type, given), $"this gives {kind}"),
                 Wanted = ($"{name} expects the {it}'s new value to be:", WithDefinition(kept.Type, expected), shown),
-                Hint = $"The {it} has held {kept.Type} since it was passed as {kept.Name}, which is declared ({container} {kept.Type}). "
+                Hint = $"The {it} was first declared ({container} {kept.Type}), and keeps that type. "
                     + $"Write a value of that type, or use another {it}."
             });
     }
