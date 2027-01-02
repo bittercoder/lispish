@@ -164,9 +164,9 @@ public sealed partial class Evaluator
 
     // The scope is kept only for a test, as it holds on to all that is bound where the type is declared.
     private KeptType Keeping(TypeExpr type, DeclaredParameter declared, Environment scope) =>
-        new(type, RunsNoTest(NilValue.Instance, type) && !HoldsFunction(type) ? _global : scope, declared.Name, declared.At)
+        new(type, RunsNoTest(NilValue.Instance, type) && !Walks(type) ? _global : scope, declared.Name, declared.At)
         {
-            Hold = HoldsFunction(type)
+            Hold = Walks(type)
                 ? value => HoldItem(declared.Name, declared, "the value", value, type, scope)
                 : null
         };

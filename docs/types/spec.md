@@ -308,8 +308,8 @@ empty collection fits, which is reported as a No is (M4, P2-a).
   `set!` with a type, and of containers inside a type's arguments, such as a `(Vector (Atom Integer))`. It doesn't ask them
   inside a map, a shape or a tuple, or of a keyword argument. Status: gap.
 - A container is claimed once a call is known to fit, so a refused call claims none. An atom that is given twice in one
-  call, as two types, can still keep the first. So can one in a call refused for a keyword argument or a parameter rule. A lazy sequence of containers claims them as it makes them, as a
-  parameter or as a record's field, but not inside another type, such as a `(Vector (LazySeq (Atom Integer)))`.
+  call, as two types, can still keep the first. So can one in a call refused for a keyword argument or a parameter rule. A call of a held function claims none if it is refused. A lazy sequence of containers claims them as
+  it makes them, wherever it is in the declared type.
   Status: gap.
 
 **R6. Tuples.** No if the lengths differ or any place is No. Yes if every place is Yes.

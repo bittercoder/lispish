@@ -4,8 +4,8 @@ using System.Runtime.InteropServices;
 
 namespace Lispish;
 
-// Functions inside a value are held too (ADR 0014), by making the immutable parts around them again. The copies are equal
-// to what they are copies of, so the value is too.
+// Functions inside a value are held too (ADR 0014), and lazy sequences inside it are checked as they are used, by making
+// the immutable parts around them again. The copies are equal to what they are copies of, so the value is too.
 public sealed partial class Evaluator
 {
     // The types that what a collection holds has been held to, so that one passed on in recursion is walked once. Keyed by
@@ -27,6 +27,10 @@ public sealed partial class Evaluator
         _ => false
     };
 
+    // Whether there may be something inside a value to hold or to check later. A lazy sequence of containers claims them as
+    // it makes them, so it has to be found wherever it is.
+    private static bool Walks(TypeExpr type) => HoldsFunction(type) || HoldsCell(type);
+
     private static bool AnyHoldsFunction(IReadOnlyList<TypeExpr> types)
     {
         for (var i = 0; i < types.Count; i++)
@@ -47,14 +51,14 @@ public sealed partial class Evaluator
     private SExprBase HoldAll(string holder, DeclaredParameter declared, SExprBase value, Environment scope)
     {
         value = Hold(holder, declared, value, scope);
-        return HoldsFunction(declared.Type) ? HoldInside(holder, declared, value, declared.Type, scope) : value;
+        return Walks(declared.Type) ? HoldInside(holder, declared, value, declared.Type, scope) : value;
     }
 
     // One of the values inside, which is said to be at a place in what was declared.
     private SExprBase HoldItem(string holder, DeclaredParameter declared, string place, SExprBase value, TypeExpr type,
         Environment scope)
     {
-        if (!HoldsFunction(type)) return value;
+        if (!Walks(type)) return value;
         // A lookup is left as it is, as the function made from it would not be equal to it.
         if (value is ClosureValue or BuiltinFunction or GenericFunction)
             value = Hold(holder,
@@ -73,6 +77,8 @@ public sealed partial class Evaluator
 
         switch (value, type)
         {
+            case (ISequence sequence, NamedType { Name: "Seq" or "LazySeq" }) when Remembered.LazyEnd(sequence) is not null:
+                return Checking(holder, declared with { Type = type, Written = type.ToString() }, value, scope, default);
             case (_, BoundedType bounded):
                 return HoldInside(holder, declared, value, bounded.Type, scope);
             case (_, WhereType where):
@@ -182,7 +188,7 @@ public sealed partial class Evaluator
         foreach (var choice in union.Choices)
         {
             if (!Fits(value, choice, scope, default)) continue;
-            if (!HoldsFunction(choice)) return null;
+            if (!Walks(choice)) return null;
             several = found is not null;
             found ??= choice;
         }

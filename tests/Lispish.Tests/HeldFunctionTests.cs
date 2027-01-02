@@ -112,6 +112,26 @@ public sealed class HeldFunctionTests
     [Fact]
     public void A_held_function_keeps_what_is_said_of_it() => Assert.Equal("\"1\"", Run(
         "(defn old (:meta (since \"1\")) [x] x)\n(def (f :type (fn [Integer] Integer)) old)\n(:version (meta-of f since))"));
+    [Theory]
+    [InlineData("(defn f [(x :type (Vector (LazySeq (Atom Integer))))] :returns Any (first (nth x 0)))\n(f [(map identity [(atom \"s\")])])")]
+    [InlineData("(defn f [(x :type {:all (Seq (Atom Integer))})] :returns Any (first (rest (:all x))))\n(f {:all (cons (atom 1) (map identity [(atom \"s\")]))})")]
+    [InlineData("(defn f [(x :type (Atom (Vector (LazySeq (Atom Integer)))))] :returns Any (first (nth @x 0)))\n(f (atom [(map identity [(atom \"s\")])]))")]
+    [InlineData("(defn f [(x :type (Vector (LazySeq (fn [Integer] Integer))))] :returns Any ((first (nth x 0)) 1))\n(f [(map identity [name-of])])")]
+    public void A_lazy_sequence_inside_a_value_is_checked_as_it_is_used(string source) =>
+        Assert.Contains("Integer", Fails(source));
+
+    [Theory]
+    [InlineData("(two (fn [a b] 1) d)")]
+    // Nor does a call with the wrong number of arguments for the function.
+    [InlineData("(two (fn [a] 1) d)")]
+    public void A_refused_call_of_a_held_function_claims_no_atom(string call) => Assert.Equal("\"now\"", Run($"""
+        (defn two [(g :type (fn [(Atom Integer) Integer] Any)) (a :type Any)] :returns Any (g a "x"))
+        (def d (atom 1))
+        (try {call} (catch System.Exception e nil))
+        (reset! d "now")
+        @d
+        """));
+
     private const string Inside = """
         (defunion Box<T> (Box (item :type T)))
         (defn in-vector [(gs :type (Vector (fn [Integer] Integer)))] :returns Any ((nth gs 0) 1))
