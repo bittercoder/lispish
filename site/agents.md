@@ -44,6 +44,20 @@ Strict mode is on by default. `check` reports every value whose type it can't wo
 Write `(name :type T)` for a parameter and `:returns T` after the parameters. A result needs `:returns` only when
 Lispish can't work it out. [Types](types.md) lists what `T` can be, and [strict mode](strict-mode.md) what is reported.
 
+### Values of unknown type
+
+Expect most reports to be about these. A value from a channel, a .NET call, an untyped dictionary or parsed text often
+has no known type. `(expect T value)` checks it when the program runs, and returns it as a `T`.
+
+```lisp
+(def counts {"tea" 2})
+
+(+ 1 (expect Integer (get counts "tea")))
+;=> 3
+```
+
+A function that ends in `go` returns a task, so write `:returns Task`.
+
 ## Write the code
 
 The syntax is Clojure's: `def`, `defn`, `fn`, `let`, `#(...)`, `[...]` vectors, `{...}` maps, `#{...}` sets, keywords
@@ -86,6 +100,20 @@ reads a field.
 ;=> 4.0
 ```
 
+To throw, use `raise-error`. To catch, name a .NET exception type in full. `.Detail` is the message without the
+location.
+
+```lisp
+(defn withdraw [(balance :type Integer) (amount :type Integer)] :returns Integer
+  (when (> amount balance)
+    (raise-error "Not enough money"))
+  (- balance amount))
+
+(try (withdraw 10 30)
+  (catch System.Exception e (.Detail e)))
+;=> "Not enough money"
+```
+
 ## Call .NET
 
 A static member is `Type:Member`, and an instance member is `.Member` with the object first. `new` makes an object.
@@ -101,6 +129,7 @@ A static member is `Type:Member`, and an instance member is `.Member` with the o
 ;=> "tea"
 ```
 
+Use .NET for most work on text and files, such as `.Split`, `.ToLower` and `System.IO.File:ReadAllLines`.
 [Calling .NET](dotnet.md) has imports, generics and NuGet packages.
 
 ## What else there is
