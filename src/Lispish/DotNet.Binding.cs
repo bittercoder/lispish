@@ -690,7 +690,8 @@ internal static partial class DotNet
     // Whether JSON that is read as a type can hold a union of the program's. The cases of one are read in its place.
     private static bool ReachesUnion(Type type, HashSet<Type> seen)
     {
-        if (!seen.Add(type)) return false;
+        // The limit is for a generic class that holds itself at another type, each of which is new.
+        if (seen.Count > 500 || !seen.Add(type)) return false;
         if (UnionOf(type) is not null) return true;
         if (type.IsArray) return ReachesUnion(type.GetElementType()!, seen);
         return type.GetGenericArguments().Any(argument => ReachesUnion(argument, seen))

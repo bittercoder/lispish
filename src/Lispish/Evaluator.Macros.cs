@@ -107,7 +107,9 @@ public sealed partial class Evaluator
     internal SExprBase ExpandAll(SExprBase code, Environment env, ImmutableHashSet<string> bound, int depth)
     {
         if (depth > MaxExpansions || !RuntimeHelpers.TryEnsureSufficientExecutionStack())
-            throw _lastMacro is { } endless ? EndlessExpansion(endless, _lastMacroAt) : Endless(code);
+            throw _lastMacro is { } endless
+                ? EndlessExpansion(endless, _lastMacroAt)
+                : TooDeep(code.Position);
 
         if (depth == 0) _lastMacro = null;
         for (var count = 0; !IsHidden(code, bound); )

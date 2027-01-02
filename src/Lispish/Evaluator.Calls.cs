@@ -198,15 +198,18 @@ public sealed partial class Evaluator
     {
         if (RuntimeHelpers.TryEnsureSufficientExecutionStack()) return;
         if (Runaway(expanded) is { } endless) throw endless;
-        throw new EvalException("The code is nested too deeply", at)
-            {
-                Explain = _ => new Diagnostic("The code is nested too deeply")
-                {
-                    Primary = new Label(default, "there is no stack left for this"),
-                    Hint = "Give the inner parts names with let or define, so that less is nested in one expression."
-                }
-            };
+        throw TooDeep(at);
     }
+
+    private static EvalException TooDeep(SourcePosition at) =>
+        new("The code is nested too deeply", at)
+        {
+            Explain = _ => new Diagnostic("The code is nested too deeply")
+            {
+                Primary = new Label(default, "there is no stack left for this"),
+                Hint = "Give the inner parts names with let or define, so that less is nested in one expression."
+            }
+        };
 
     // A macro of the core library or of a built-in module is written by the program as any form is, so an error at its
     // call does not say that it was in an expansion.

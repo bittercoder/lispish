@@ -94,7 +94,7 @@ src/Lispish/DotNet.Members.cs | throw new EvalException( $"{what} can only be us
 src/Lispish/DotNet.Members.cs | throw new EvalException($"{NameOf(type)} has no base member named {name} to call", default)
 src/Lispish/DotNet.Members.cs | throw new EvalException($"{NameOf(type)} has no event named {name} that can be raised", default)
 src/Lispish/DotNet.Records.cs | throw new EvalException("A record is nested too deeply to pass to .NET", default)
-src/Lispish/DotNet.Spans.cs | throw new EvalException($"{name} failed: {e.Message}", default, e)
+src/Lispish/DotNet.Spans.cs | throw new TargetInvocationException(e)
 src/Lispish/DotNet.Unions.cs | throw new EvalException( $"defunion: a union holds no fields, so it cannot declare {spec.Fields[0].Name}", spec.Fields[0].At)
 src/Lispish/DotNet.Unions.cs | throw new EvalException("defunion: a union has no base class", default)
 src/Lispish/DotNet.Unions.cs | throw new EvalException("defunion: a union's constructors are its cases", spec.Constructors[0].At)
@@ -123,8 +123,8 @@ src/Lispish/Evaluator.Calls.cs | throw Unexpected(e, builtin.Name, at)
 src/Lispish/Evaluator.Calls.cs | throw endless
 src/Lispish/Evaluator.Calls.cs | throw new EvalException("Numeric overflow", at, e)
 src/Lispish/Evaluator.Calls.cs | throw new EvalException("Numeric overflow", at, e) #2
-src/Lispish/Evaluator.Calls.cs | throw new EvalException("The code is nested too deeply", at)
 src/Lispish/Evaluator.Calls.cs | throw new EvalException($"Call depth exceeded {MaxCallDepth}", at)
+src/Lispish/Evaluator.Calls.cs | throw TooDeep(at)
 src/Lispish/Evaluator.ChannelBlocking.cs | throw EvalException.Blaming($"{name}: cannot block here, and {whyItWaits}", new Blame(0, name, "", NilValue.Instance) { Fault = ("Cannot block here", whyItWaits
 src/Lispish/Evaluator.ChannelBlocking.cs | throw new ProcessExit(ended)
 src/Lispish/Evaluator.ChannelInterop.cs | throw EvalException.Blaming( $"{name}: expected {expected}, got {(index < args.Count ? args[index].ToSyntax() : "nothing")}", new Blame(index, name, expected, i

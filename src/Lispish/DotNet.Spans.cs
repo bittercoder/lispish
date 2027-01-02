@@ -1,4 +1,3 @@
-using System.Runtime.ExceptionServices;
 using System.Collections.Concurrent;
 using System.Linq.Expressions;
 using System.Reflection;
@@ -105,18 +104,16 @@ internal static partial class DotNet
                 arguments[i] = parameters[i].DefaultValue;
 
         var stub = Guard(name, () => MayUnload(method) ? Compile(method) : Stubs.GetOrAdd(method, Compile));
-        try
+        return Guard((stub, receiver, arguments, name, asked), static call => call.name, static call =>
         {
-            return stub(receiver, arguments);
-        }
-        catch (Exception e) when (FromLispish(e) is { } error)
-        {
-            ExceptionDispatchInfo.Throw(error);
-            throw; // not reached
-        }
-        catch (Exception e) // thrown by the method itself, with no TargetInvocationException around it
-        {
-            throw Failed(name, e, asked);
-        }
+            try
+            {
+                return call.stub(call.receiver, call.arguments);
+            }
+            catch (Exception e) // wrapped as reflection wraps it, so that it is worded the same
+            {
+                throw new TargetInvocationException(e);
+            }
+        }, static call => call.asked);
     }
 }
