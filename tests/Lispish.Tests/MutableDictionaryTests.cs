@@ -22,6 +22,10 @@ public class MutableDictionaryTests
     public void ItBehavesAsADictionary(string source, string expected) => Assert.Equal(expected, Run(source));
 
     [Fact]
+    public void ADebuggerCanReadWhatItHolds() =>
+        Assert.True(DotNetCollections.ReadRunsNoCode(new MutableDictionary<string, int>()));
+
+    [Fact]
     public void EveryWriteIsAdmitted()
     {
         var held = new MutableDictionary<string, int> { Admits = (key, value) => (key.ToUpperInvariant(), value + 1) };
