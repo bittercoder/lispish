@@ -344,6 +344,8 @@ public sealed partial class Evaluator
         DeclaredParameter from) =>
         raised is Question.MayBeNil or Question.NilFromLookup
             ? MayBeNil(raised, function, declared, given, from)
+            : raised == Question.BroaderType
+                ? Broader(function, declared, given, from.CopyOf ?? from)
             : raised == Question.OtherChoice
                 ? OtherChoice(function, declared, given, from.CopyOf ?? from)
                 : raised == Question.UnknownServer
@@ -393,11 +395,34 @@ public sealed partial class Evaluator
         };
     }
 
+    private static EvalException Broader(string function, DeclaredParameter declared, SExprBase given,
+        DeclaredParameter from)
+    {
+        var expected = Description(declared.Type) ?? declared.Written;
+        var shown = Blame.ShownWithin(given, 60);
+        var subject = declared.Name == TheResult ? "the result" : declared.Name;
+        var message = $"{function}: {subject} must be {expected}, but {shown} may be another type"
+                      + Differs(from.Type, declared.Type);
+        var converting = ConvertingNumber(declared.Type, from.Type, given.Position);
+        return new EvalException(message, given.Position)
+        {
+            Explain = _ => new Diagnostic(TitleOf(Question.BroaderType))
+            {
+                Primary = new Label(default, $"this may be another type, as it is {from.Type}"),
+                Secondary = from.At.IsKnown ? [new Label(from.At, from.Why ?? $"{from.Name} is declared {from.Written}")] : [],
+                Text = message,
+                Hint = converting?.Hint
+                       ?? $"Check it first, with matches? or expect, or declare it as {declared.Type} where it comes from.",
+                Fixes = converting?.Fixes ?? []
+            }
+        };
+    }
+
     internal static string TitleOf(Question raised) => raised switch
     {
         Question.MayBeNil => "May be nil",
         Question.NilFromLookup => "Lookup may give nil",
-        Question.OtherChoice => "May be another type",
+        Question.OtherChoice or Question.BroaderType => "May be another type",
         _ => "Wrong type"
     };
 

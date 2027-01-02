@@ -23,6 +23,9 @@ internal enum Question
     /// <summary>A value of a declared (or ...) of which only some members are taken.</summary>
     OtherChoice,
 
+    /// <summary>A value whose declared type takes more than the one wanted, as a Number does for an Integer.</summary>
+    BroaderType,
+
     /// <summary>A key read from a union of which some cases have none.</summary>
     SomeCasesLackKey,
 
@@ -74,10 +77,41 @@ internal sealed class Policy
         : why.Because is { } below && IsNil(below);
 
     /// <param name="fromLookup">Whether the value judged is what a lookup gave.</param>
+    // Whether the value may not be of the type wanted only because its own type takes more. The leaf says what differs.
+    private static bool IsBroader(Reason why)
+    {
+        while (true)
+        {
+            // A union is asked about as one, and any function is taken where one is wanted.
+            if (why.Given is UnionType || why.Wanted is FunctionType or NamedType { Name: "Function" }) return false;
+            if (why.Because is not { } below) break;
+            why = below;
+        }
+
+        if (why.Kind is not (ReasonKind.NarrowerNumber or ReasonKind.MissingKey or ReasonKind.NotAll)
+            || Unify.HasVariables(why.Given) || Unify.HasVariables(why.Wanted)) return false;
+        return (why.Given, why.Wanted) switch
+        {
+            // Sized integers take an Integer, and fail where it is too large.
+            (NamedType { Name: "Integer" }, NamedType sized) when Sized.Contains(sized.Name) => false,
+            // A plain Map says nothing of its keys.
+            (NamedType { Name: "Map", Arguments.Count: 0 }, _) when why.Kind == ReasonKind.MissingKey => false,
+            // Nor does a plain collection of its items.
+            (NamedType { Arguments.Count: 0 } held, NamedType { Arguments.Count: > 0 } asked) =>
+                held.Name != asked.Name && !(held.Name == "Seq" && asked.Arguments.All(a => a.Equals(TypeExpr.Any))),
+            _ => true
+        };
+    }
+
+    private static readonly HashSet<string> Sized = new(StringComparer.Ordinal)
+        { "Byte", "SByte", "Int16", "UInt16", "Int32", "UInt32", "Int64", "UInt64" };
+
+    /// <param name="fromLookup">Whether the value judged is what a lookup gave.</param>
     /// <param name="declared">Whether the type judged is one that was written for the value.</param>
     public Question? Raised(Verdict verdict, bool fromLookup = false, bool declared = false)
     {
         var question = RaisedBy(verdict);
+        if (question is null && declared && verdict.Why is { } broad && IsBroader(broad)) question = Question.BroaderType;
         if (question == Question.MayBeNil && fromLookup
             // A lookup does not account for nil among what the value holds.
             && verdict.Why!.Given is UnionType union && union.Choices.Contains(TypeExpr.Nil)) question = Question.NilFromLookup;

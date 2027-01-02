@@ -167,7 +167,10 @@ internal sealed partial class Server
         private static bool Asks(TypeExpr type) => !type.Equals(TypeExpr.Any) && !Unify.HasVariables(type) && type switch
         {
             FunctionType => false,
-            NamedType { Name: "Function" or "Object" } => false,
+            NamedType { Name: "Function" } => false,
+            // (or Object nil) is every value there is.
+            UnionType union when union.Choices.Contains(TypeExpr.Nil)
+                                 && union.Choices.Any(c => c is NamedType { Name: "Object" }) => false,
             UnionType union => union.Choices.All(Asks) || union.Choices.All(c => c.Equals(TypeExpr.Nil) || Asks(c)),
             _ => true
         };

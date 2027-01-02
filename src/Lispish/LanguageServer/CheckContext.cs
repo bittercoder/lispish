@@ -177,7 +177,7 @@ internal sealed partial class Server
         {
             Question.MayBeNil => "may-be-nil",
             Question.NilFromLookup => "nil-lookup",
-            Question.OtherChoice => "other-case",
+            Question.OtherChoice or Question.BroaderType => "other-case",
             _ => "wrong-type"
         };
 
