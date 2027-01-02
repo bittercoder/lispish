@@ -113,7 +113,6 @@ src/Lispish/Evaluator.Async.cs | throw PlaceIn(error, written, call.Position)
 src/Lispish/Evaluator.Async.cs | throw Unexpected(e, null, expr.Position)
 src/Lispish/Evaluator.Async.cs | throw WithTargetType(e, call, count, args[0], env)
 src/Lispish/Evaluator.Async.cs | throw new EvalException("The code is nested too deeply", code.Position)
-src/Lispish/Evaluator.Async.cs | throw new EvalException($"Macro expansion of {macro.Name} does not end", list.Position)
 src/Lispish/Evaluator.Async.cs | throw new EvalException($"await: {e.Message}", at, e)
 src/Lispish/Evaluator.Calls.cs | throw DividedByZero(e, [left, right], call, at)
 src/Lispish/Evaluator.Calls.cs | throw DividedByZero(e, args, call, at)
@@ -211,9 +210,6 @@ src/Lispish/Evaluator.Lists.cs | throw new EvalException($"{name}: expected a li
 src/Lispish/Evaluator.LoadContext.cs | throw new EvalException( $"{what}: expected (:assembly-load-context kind), with a kind of :collectible or :default", option.Position)
 src/Lispish/Evaluator.Macros.cs | throw WithNamesHint(error, macro, call, env)
 src/Lispish/Evaluator.Macros.cs | throw endless
-src/Lispish/Evaluator.Macros.cs | throw new EvalException("Macro expansion does not end", code.Position)
-src/Lispish/Evaluator.Macros.cs | throw new EvalException("Macro expansion does not end", code.Position) #2
-src/Lispish/Evaluator.Macros.cs | throw new EvalException("Macro expansion does not end", code.Position) #3
 src/Lispish/Evaluator.Macros.cs | throw new EvalException($"The code made by the macro {macro.Name} is nested too deeply", at)
 src/Lispish/Evaluator.Modules.cs | throw new EvalException( $"module {name.Name}: names that start lispish. are reserved for the modules that ship with Lispish", name.Position)
 src/Lispish/Evaluator.Modules.cs | throw new EvalException($"in-module: no module named {name} has been loaded", default)

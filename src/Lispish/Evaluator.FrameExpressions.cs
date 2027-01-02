@@ -110,7 +110,9 @@ public sealed partial class Evaluator
 
         var list = (List)code;
         if (TryExpandOnce(list, env, out var expansion) && !IsColumnSyntax(list, env, locals))
-            return Compile(expansion, env, locals, summary);
+        {
+            using (NestColumnExpansion(list)) return Compile(expansion, env, locals, summary);
+        }
 
         if (SummaryOf(list, env, locals, summary) is { } kind) return CompileSummary(kind, list, env, locals);
 
@@ -180,10 +182,28 @@ public sealed partial class Evaluator
         return Make(CallMaker, [list.First, AsQuoted(list), .. list.Rest.Select(Inner)]);
     }
 
+    // A column is read into by recursion, once for each expansion, and each level reads what is below it again. Far
+    // enough down, a macro is taken not to end, long before the stack is full, as that would take minutes.
+    private const int MaxColumnExpansions = 1_000;
+
+    // Counted with the evaluator's nested expansions, so that a stack check in a macro's own body names the macro too.
+    private static ColumnExpansion NestColumnExpansion(List call)
+    {
+        var name = call.First is Symbol head ? head.Name : call.First.ToSyntax();
+        if (_nestedExpansions >= MaxColumnExpansions) throw EndlessExpansion(name, call.Position);
+        if (++_nestedExpansions > RunawayExpansions) (_lastMacro, _lastMacroAt) = (name, call.Position);
+        return default;
+    }
+
+    private readonly struct ColumnExpansion : IDisposable
+    {
+        public void Dispose() => _nestedExpansions--;
+    }
+
     private static void EnsureStack(SourcePosition at)
     {
         if (!System.Runtime.CompilerServices.RuntimeHelpers.TryEnsureSufficientExecutionStack())
-            throw Wrong("The expression is nested too deeply", at, "Expression too deep", "too many levels here",
+            throw Runaway() ?? Wrong("The expression is nested too deeply", at, "Expression too deep", "too many levels here",
                 "Make it in steps, with more f/with columns.");
     }
 
@@ -385,7 +405,11 @@ public sealed partial class Evaluator
                     .Any(item => ReadsRow(item, env, locals));
         }
 
-        if (!IsColumnSyntax(list, env, locals) && TryExpandOnce(list, env, out var expansion)) return ReadsRow(expansion, env, locals);
+        if (!IsColumnSyntax(list, env, locals) && TryExpandOnce(list, env, out var expansion))
+        {
+            using (NestColumnExpansion(list)) return ReadsRow(expansion, env, locals);
+        }
+
         return Any(list);
     }
 
