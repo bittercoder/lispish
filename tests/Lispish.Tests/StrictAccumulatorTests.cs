@@ -24,6 +24,24 @@ public sealed class StrictAccumulatorTests
         Assert.Empty(Found($"{Shows}(defn show [(x :type IShow)] :returns String (.Show x))\n(show {Made})"));
 
     [Theory]
+    [InlineData("(defprotocol P (peek-at [x]))\n(extend IShow P (peek-at [x] 1))", "P")]
+    [InlineData("", "System.IDisposable")]
+    public void A_reify_is_not_reported_where_it_may_be_taken(string declared, string type) =>
+        Assert.DoesNotContain(Found($"{Shows}{declared}\n(defn n [(x :type {type})] :returns Integer 1)\n(n {Made})"),
+            said => said.Contains("IShow"));
+
+    [Fact]
+    public void A_reify_is_not_your_record() =>
+        Assert.Contains("which is an IShow", Assert.Single(Found(
+            $"{Shows}(defrecord R [(a :type Integer)])\n(defn n [(x :type R)] :returns Any x)\n(n {Made})")));
+
+    [Fact]
+    public void Nothing_is_not_named_where_an_accumulator_changes_its_kind() =>
+        Assert.DoesNotContain(Found("(defn want [(s :type String)] :returns String s)\n"
+            + "(defn f [] :returns String (loop [n 0 acc []] (if (> n 3) (want acc) (recur (inc n) (concat acc [n])))))"),
+            said => said.Contains("Nothing"));
+
+    [Theory]
     [InlineData("Integer")]
     [InlineData("String")]
     [InlineData("(List Integer)")]

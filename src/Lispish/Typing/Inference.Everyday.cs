@@ -88,9 +88,13 @@ internal sealed partial class Inference
     };
 
     // Nothing was ever put in it, so nothing is known of its items.
-    private static TypeExpr Filled(TypeExpr type) => type is NamedType { Arguments.Count: > 0 } named
-        ? new NamedType(named.Name, [.. named.Arguments.Select(a => a.Equals(Never) ? TypeExpr.Any : Filled(a))])
-        : type;
+    private static TypeExpr Filled(TypeExpr type) => type switch
+    {
+        NamedType { Arguments.Count: > 0 } named =>
+            new NamedType(named.Name, [.. named.Arguments.Select(a => a.Equals(Never) ? TypeExpr.Any : Filled(a))]),
+        UnionType union => union.Choices.Select(Filled).Aggregate((a, b) => TypeSubstitution.Union(a, b)),
+        _ => type
+    };
 
     // Binds the names of a loop to what they start as and what every recur gives them. A name that is a pattern is null.
     public void BindLoop(List loop, IReadOnlyList<(int At, Symbol Name, SExprBase Start)?> names)

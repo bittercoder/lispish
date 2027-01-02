@@ -42,9 +42,8 @@ internal static class Relations
         if ((have & ~Every(wanted)) == ValueClasses.None) return Verdict.Yes;
         if (IsUnknown(given) || given.Equals(TypeExpr.Any)) return Maybe(ReasonKind.Unknown, given, wanted);
         if (RecordIn(given) is { } record && RecordIn(wanted) is { } other) return Records(record, other, given, wanted);
-        // An object of the program's own class is no value of the language's, though .NET's types may take it.
-        if (given is ReifiedType && (Some(wanted) & (ValueClasses.Held | ValueClasses.Composite)) == ValueClasses.None)
-            return No(given, wanted);
+        // What an object satisfies or inherits is not followed, so only a record, which it cannot be, is refused.
+        if (given is ReifiedType) return RecordIn(wanted) is { Unsure: false } ? No(given, wanted) : Verdict.Yes;
 
         return (given, wanted) switch
         {
