@@ -118,7 +118,7 @@ These are about every program, not only the ones in the tests.
 - Assumes that the types stated for built-in functions are right, as nothing checks them. A `LispishType` attribute on a
   C# method is checked when the method returns, but not for a method that returns a task, or for `out` and `ref`
   parameters.
-- Status: gap. See F2, F3, F4, F6, N2, N4, N6, N7 and N9, and the two below.
+- Status: gap. See F2, F3 and F4, and the two below.
 - The run never checks a result declared as a type variable. The checker reports one that plainly isn't of the variable's
   type, such as a literal, but misses others, such as an `Any`. This is strict-clean and fails:
 
@@ -177,7 +177,7 @@ Exceptions, which strict mode doesn't report on purpose:
 | P3-b | An argument of a .NET call, even one that can never fit, apart from the members of a typed dictionary | .NET picks the overload and converts as the program runs |
 | P3-c | What `(expect Any x)` gives | The program has said that it takes anything |
 
-Status: gap. The gaps in P1, N8 and C4 get past strict mode, and so do these:
+Status: gap. The gaps in P1 and C4 get past strict mode, and so do these:
 
 - Strict mode has to report a value of unknown type that is returned where `:returns` declares a type, as it does for an
   argument. It doesn't:
@@ -367,7 +367,8 @@ Status of R1 to R10: holds, apart from what R5 leaves undecided. Tests: `RelateT
 What the table shows:
 
 - **Branches join.** Equal types stay as they are, different numbers become `Integer` or `Number`, collections of one kind
-  join their items, and anything else becomes an `(or ...)`. A branch that isn't written gives `nil`, and one that only throws adds nothing. If a branch is
+  join their items, and anything else becomes an `(or ...)`. Queues of different items don't join, as a queue has to match its item type
+exactly (R5), so they become an `(or ...)` too. A branch that isn't written gives `nil`, and one that only throws adds nothing. If a branch is
   unknown, so is the whole. More than three members become unknown.
 - **A name widens.** `(let [c (circle 1)] ...)` shows `c` as a `Shape`.
 - **A lookup adds `nil`** unless the key is known to be there, or a default is given.
@@ -375,7 +376,7 @@ What the table shows:
   `Number` otherwise, as is every division.
 - **A call** gives what `:returns` says, or else what the body gives.
 
-Status: holds, apart from F2 to F4 and F6. Tests: `TypeSpecTests`, `TypeInferenceTests`, `EverydayInferenceTests`.
+Status: holds, apart from F2 to F4. Tests: `TypeSpecTests`, `TypeInferenceTests`, `EverydayInferenceTests`.
 
 **F2. `reduce` with no start can give `nil`.** With an empty collection it gives `nil`, so its type has to include it.
 Status: gap.
@@ -416,17 +417,6 @@ it's a `List`. It may be another sequence, or `nil` if nothing is left. Status: 
 Also, calling a parameter declared as `(fn [A] B)` is unknown. M1 says that what it gives isn't checked, so giving it the
 type `B` would break P1 unless the run checked it too. Undecided.
 
-**F6. Queues of different items don't join.** A queue has to match its item type exactly (R5), so `(if t a b)` with a
-`(stm/Queue Integer)` and a `(stm/Queue String)` has to be an `(or ...)` of the two. It's a queue of both items, which
-neither value fits. Status: gap.
-
-```lisp false-alarm
-(require lispish.stm :as stm)
-(defn taken [(q :type (stm/Queue Integer))] :returns Integer 1)
-(defn f [(a :type (stm/Queue Integer)) (b :type (stm/Queue String))] :returns Integer (taken (if true a b)))
-(f (stm/queue-of Integer) (stm/queue-of String))
-```
-
 ## Narrowing
 
 Narrowing gives a name a more exact type in code that runs only if a test passed or failed. The code is in
@@ -451,18 +441,16 @@ passed    drop M only if Relate(M, Q) is No
 failed    drop M only if Relate(M, Q) is Yes
 ```
 
-**N2. The passed branch drops too much.** The code drops every member whose answer isn't Yes, so it also drops those
-with Maybe. Status: gap. The failed branch follows N1.
+**N2. The passed branch keeps what may pass.** It drops a member only if the answer is No. A member that only may pass
+is read as the type that was tested for, or kept as it is after `list?` or `symbol?`, which name no more exact type.
+The failed branch follows N1 in the same way. Status: holds.
 
-```lisp false-alarm
-(defn text [(s :type String)] :returns Integer 1)
-(defn f [(x :type (or (List Integer) (Seq String)))] :returns Integer
-  (if (list? x) (text (first x)) 0))
-(f (list "a"))   ; runs, but both modes report that (first x) is (or Integer nil)
+```lisp clean
+(defn number [(n :type Integer)] :returns Integer 1)
+(defn f [(x :type (or Int32 Ratio))] :returns Integer
+  (if (matches? Integer x) (number x) 0))
+(f 3)
 ```
-
-The list `("a")` fits `(Seq String)`, and it's a list, but `(Seq String)` was dropped. `(or Int32 Ratio)` tested with
-`(matches? Integer x)` goes wrong in the same way: `3000000000` fits `Ratio` and not `Int32`.
 
 ### What each test says
 
@@ -472,10 +460,10 @@ The list `("a")` fits `(Seq String)`, and it's a list, but `(Seq String)` was dr
 |---|---|---|---|---|
 | N3 | `(some? x)`, `(some? k)` | not `nil` | `nil` | holds |
 | | `(nil? x)`, `(nil? k)`, and `(= x nil)`, `(= k nil)` | `nil` | not `nil` | holds |
-| N4 | `(matches? Q x)`, `(matches? Q k)` | fits `Q` | doesn't fit `Q` | gap: N2, N7 |
-| | a built-in predicate, such as `(string? x)` or `(string? k)` | fits its type | doesn't | gap: N2 |
-| | `(Order? x)`, `(Order? k)`, for a record or a case | is an `Order` | isn't | gap: N6 |
-| | `(= x literal)`, `(= k literal)` | can equal the literal | isn't that literal | gap: see below |
+| N4 | `(matches? Q x)`, `(matches? Q k)` | fits `Q` | doesn't fit `Q` | holds |
+| | a built-in predicate, such as `(string? x)` or `(string? k)` | fits its type | doesn't | holds |
+| | `(Order? x)`, `(Order? k)`, for a record or a case | is an `Order` | isn't | holds |
+| | `(= x literal)`, `(= k literal)` | can equal the literal | isn't that literal | holds |
 | | `(has? x :key)` | `(:key x)` is there | nothing | holds |
 | N5 | `(not t)` | what `t` says if it failed | what `t` says if it passed | holds |
 | | `(and t u)` | both | what `t` and `u` both say on failing, as an `or` | holds |
@@ -484,51 +472,39 @@ The list `("a")` fits `(Seq String)`, and it's a list, but `(Seq String)` was dr
 | | anything else | nothing | nothing | |
 
 `/=`, `!=` and `not=` are `=` with the columns swapped. Numbers of different types can be equal, so `(= x 1)` has to keep a
-`Double`, and does. It goes wrong for a `one-of`: with `x` an `(or (one-of 1 2) Symbol)`, `(= x 1.0)` drops the `one-of`,
-so both modes report that `x` is a `Symbol` in code that runs. For a value of unknown type, `symbol?` says nothing, and `list?` says only that it's a sequence.
+`Double`, and does. A `(one-of 1 2)` is kept by `(= x 1.0)`, as `1` equals `1.0`. For a value of unknown type, `symbol?` says nothing, and `list?` says only that it's a sequence.
 
 Tests: `A_test_narrows_what_it_tests`, `A_test_says_something_in_both_branches`, `What_is_left_is_judged`.
 
-**N6. The test must be the one it looks like.** A name like `Order?` narrows only if it is the predicate that
-`defrecord` or `defunion` made. Status: gap. The code goes by the name, so a program's own `Order?` narrows too:
-
-```lisp false-alarm
-(defrecord Order [(id :type Integer)])
-(defn Order? [x] :returns Boolean true)
-(defn text [(s :type String)] :returns Integer 1)
-(defn f [(x :type (or Order String))] :returns Integer
-  (if (Order? x) (text x) 0))
-(f "a")   ; runs, but both modes report that x is an Order
-```
+**N6. The test must be the one it looks like.** A name like `Order?` narrows as the record's predicate only if it is the
+predicate that `defrecord` or `defunion` made. A program's own `Order?` goes by its body, as any other function does.
+Status: holds.
 
 **N7. A narrowing ends when the value can change.** It lasts only while nothing can have changed what was tested.
-Status: gap. Known ways it goes wrong:
 
-- What a mutable dictionary holds is still narrowed after a write to it:
+- What a key holds is narrowed until a call that could write to it, unless it's a key of a map, shape or record, which
+  can't change.
+- What `matches?` found inside an atom, tref or mutable dictionary is narrowed until such a call.
+- A call could write if it's a built-in that changes something, a .NET member, or a function that makes such a call.
+  A function whose body the checker can't read could write.
+- Inside a `fn`, which may be run later, and inside a loop that writes, such a narrowing doesn't apply.
 
-  ```lisp false-alarm
-  (defn text [(s :type String)] :returns Integer 1)
-  (defn f [(d :type (MutableDictionary Keyword String))] :returns Integer
-    (if (nil? (get d :k)) (do (put! d :k "a") (text (get d :k))) 0))
-  (f (mutable-dict))   ; runs, but both modes report that (get d :k) is nil
-  ```
+Status: holds.
 
-- `(matches? (Atom Integer) a)` still narrows `a` after a `reset!` puts a `String` in it, if the `reset!` is in a function
-  that takes any `Atom`. The same is likely for anything mutable that `matches?` looks inside.
-- `(matches? (LazySeq Integer) s)` passes without looking at the items (M1), and nothing checks them later. The checker
-  still takes the items to be `Integer`. Undecided: `matches?` could say only `LazySeq`, or could return a sequence that
-  checks its items.
-
-**N8. A name that `set!` changes isn't narrowed.** Status: gap, as the code does more than this. It goes by spelling
-across the whole file, and it stops judging the name as well as narrowing it. One `set!` of any `x` hides mistakes with
-every other `x`:
-
-```lisp missed
+```lisp clean
 (defn text [(s :type String)] :returns Integer 1)
-(defn g [] :returns Integer (let [x 1] (set! x 2) 3))
-(defn f [(x :type (or String nil))] :returns Integer (text x))
-(f nil)   ; fails, and strict mode reports nothing. Without g, it reports that x may be nil
+(defn f [(d :type (MutableDictionary Keyword String))] :returns Integer
+  (if (nil? (get d :k)) (do (put! d :k "a") (text (?? (get d :k) ""))) 0))
+(f (mutable-dict))
 ```
+
+- Undecided: `(matches? (LazySeq Integer) s)` passes without looking at the items (M1), and nothing checks them later.
+  The checker still takes the items to be `Integer`. `matches?` could say only `LazySeq`, or could return a sequence
+  that checks its items.
+
+**N8. A name that `set!` changes isn't narrowed.** This goes by the binding, so a `set!` of one `x` says nothing of
+another. The name is still judged by its declared type. With no declared type, nothing is known of it, and strict mode
+doesn't report it as unknown. Status: holds.
 
 ### Where a narrowing applies
 
@@ -545,11 +521,10 @@ every other `x`:
 | `(when t ... (throw e))`, and `unless` and `if` that end in `throw` or `raise-error` | everything after it in the same body, or after it in the file at the top level |
 | A `:when` in `for` | the later bindings and the body, if passed |
 
-A narrowing follows the binding and not the spelling, so an inner `x` isn't narrowed by a test of an outer one. Status:
-holds, apart from the top level, which is a gap: defining a name again doesn't end its narrowing. Both modes report the
-last line here, which runs:
+A narrowing follows the binding and not the spelling, so an inner `x` isn't narrowed by a test of an outer one. A later
+`def` or `defn` of the name ends it. Status: holds.
 
-```lisp false-alarm
+```lisp clean
 (defn text [(s :type String)] :returns Integer 1)
 (defn env [] :returns (or String nil) nil)
 (def y (env))
@@ -558,7 +533,8 @@ last line here, which runs:
 (text y)
 ```
 
-Tests: `The_name_has_no_type_elsewhere`, `A_guard_at_the_top_level_that_throws_narrows_what_follows`.
+Tests: `The_name_has_no_type_elsewhere`, `A_guard_at_the_top_level_that_throws_narrows_what_follows`,
+`NarrowingSoundnessTests`.
 
 **N10. `match` on a name.** In the result of a clause, `x` is narrowed by that clause's pattern and guard, and by every
 earlier clause that didn't match:
