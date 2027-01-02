@@ -22,6 +22,20 @@ internal sealed partial class Server
         return found is null ? null : found with { At = default };
     }
 
+    // How what a function of a text gives is shown, where it declares nothing. The text may be half written.
+    public string? ResultWorked(string uri, string text, string name)
+    {
+        using var lent = _workspace.Lend(uri, HalfWritten.Of(text).Readable);
+        return _workspace.Find(uri) is { } file ? Shown(ResultElsewhere(file, name)) : null;
+    }
+
+    public string? ResultShown(string name, ClosureValue closure) => Shown(ResultOfClosure(name, closure));
+
+    private static string? Shown(Inferred? found) =>
+        found is null || found.Type.IsUnknown || found.Type.Equals(TypeExpr.Any) || found.Type is NamedType { Name: "Nothing" }
+            ? null
+            : Unify.Show(SumTypes.Widened(found.Type));
+
     private Inferred? ResultInSession(string name) =>
         // What a closure has of its own cannot be read from its text.
         Session is not null && Evaluator.ValueWithoutRunning(name, Session) is ClosureValue closure

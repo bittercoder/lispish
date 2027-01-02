@@ -15,6 +15,7 @@ internal sealed partial class Server
             Forms = FormsFor(uri),
             Imported = ImportedAliases(uri),
             Elsewhere = (name, at) => ImportedFunction(uri, name, at),
+            Worked = (written, name) => ResultWorked(uri, written, name),
             RequiredConstraints = () => RequiredConstraints(uri)
         };
         if (helper.WaysAt(text, offset) is not var (lines, chosen)) return null;
@@ -44,13 +45,18 @@ internal sealed partial class Server
         if (ProtocolText.Find(origin.File.Text, Syntax.Of(origin.File.Text), origin.Name) is { } declared)
             return declared.Signature;
         if (origin.File.Named(origin.Name).FirstOrDefault(d => d.SymbolKind is Definitions.Function or Definitions.Struct) is not { } imported
-            || SignatureOfDefinition(origin.File.Text, imported) is not { } its)
+            || ImportedSignature(origin, imported) is not { } its)
             return null;
         // A built-in module's function is named as it is written here.
         return origin.File.IsBuiltIn
             ? RequiredLibraries.Typed(origin.File.ModuleName!, imported, its) with { Name = name }
             : its;
     }
+
+    private CallSignature? ImportedSignature(Origin origin, Definition imported) =>
+        SignatureOfDefinition(origin.File.Text, imported) is not { } its ? null
+        : origin.File.IsBuiltIn ? its
+        : its.WorkedBy(() => Shown(ResultElsewhere(origin.File, origin.Name)));
 
     private static CallSignature? SignatureOfDefinition(string text, Definition definition)
     {

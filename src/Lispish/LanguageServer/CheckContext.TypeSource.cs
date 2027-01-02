@@ -40,13 +40,24 @@ internal sealed partial class Server
             _typeSource.IsLanguage = head =>
                 !(head.Position.IsKnown && byStart.TryGetValue(_index.Offset(head.Position), out var use) && use.IsLocal)
                 && languages(head.Name);
-            var results = new Dictionary<string, Inferred?>(StringComparer.Ordinal);
             var byName = file.Definitions.Where(d => d.SymbolKind != 6).ToLookup(d => d.Name, StringComparer.Ordinal);
+            var results = new Dictionary<string, Inferred?>(StringComparer.Ordinal);
+            var ending = new Dictionary<string, SExprBase?>(StringComparer.Ordinal);
             _typeSource.ResultOf = head =>
             {
                 if (!head.Position.IsKnown || !byStart.TryGetValue(_index.Offset(head.Position), out var use)
                     || use.IsLocal || _reassigned.Contains(use.Name))
                     return null;
+                // A call that a function only ends in, of itself, gives nothing of its own, so that what the function
+                // gives is what its other ends do.
+                if (!ending.TryGetValue(use.Name, out var itself))
+                    ending[use.Name] = itself = byName[use.Name].Any() && Body(byName[use.Name], lists) is { } last
+                                                && Mentions(last, use.Name) && OnlyEndsIn(last, use.Name)
+                                                && !CalledBack(use.Name, last, file, lists)
+                        ? last
+                        : null;
+                if (itself is not null && Holds(itself, head))
+                    return new(new NamedType("Nothing"));
                 if (results.TryGetValue(use.Name, out var known)) return known;
                 // A function in terms of itself gives nothing that is known from that call.
                 results[use.Name] = null;
@@ -95,6 +106,53 @@ internal sealed partial class Server
                 Fixes = FixEdits.Renames(at, name, near)
             }, at, message, "unknown-column");
         }
+
+        private static bool Holds(SExprBase code, Symbol symbol) =>
+            code is List list ? list.Any(item => Holds(item, symbol)) : ReferenceEquals(code, symbol);
+
+        // Whether a function that the body mentions leads back to the name. What it gives would be worked out without the
+        // name's other ends, so nothing is assumed of the name.
+        private static bool CalledBack(string name, SExprBase body, FileInfo within, SourceLists source)
+        {
+            var seen = new HashSet<string>(StringComparer.Ordinal) { name };
+            var bodies = new System.Collections.Generic.Stack<SExprBase>([body]);
+            while (bodies.TryPop(out var next))
+                foreach (var other in within.Definitions.Select(d => d.Name).Where(n => Mentions(next, n) && seen.Add(n)))
+                {
+                    if (Body(within, source, other) is not { } its) continue;
+                    if (Mentions(its, name)) return true;
+                    bodies.Push(its);
+                }
+
+            return false;
+        }
+
+        // Whether every mention of a name in some code is a call that gives the code's own value.
+        private static bool OnlyEndsIn(SExprBase code, string name)
+        {
+            if (code is not List { IsEmpty: false, First: Symbol head } list) return !Mentions(code, name);
+            var items = list.ToArray();
+            if (head.Name == name) return items.Skip(1).All(a => !Mentions(a, name));
+            var ends = Evaluator.Unprefixed(head.Name) switch
+            {
+                "if" or "if-let" => (Func<int, bool>)(i => i >= 2),
+                "when" or "unless" or "when-let" => i => i >= 2 && i == items.Length - 1,
+                "do" or "let" => i => i == items.Length - 1,
+                "cond" => i => i % 2 == 0,
+                _ => static _ => false
+            };
+            return Enumerable.Range(1, items.Length - 1).All(i => ends(i) ? OnlyEndsIn(items[i], name) : !Mentions(items[i], name));
+        }
+
+        private static bool Mentions(SExprBase code, string name) => code switch
+        {
+            Symbol symbol => symbol.Name == name,
+            List list => list.Any(item => Mentions(item, name)),
+            VectorValue vector => vector.Items.Any(item => Mentions(item, name)),
+            SetValue set => set.Items.Any(item => Mentions(item, name)),
+            MapValue map => map.Items.Any(e => Mentions(e.Key, name) || Mentions(e.Value, name)),
+            _ => false
+        };
 
         private void SetUpCalls()
         {
