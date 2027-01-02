@@ -121,6 +121,18 @@ These are about every program, not only the ones in the tests.
 
 **P1. Truth.** If the checker infers `T` for `e`, and running `e` gives `v`, then `v` fits `T` at that moment.
 
+- Exception P1-a: what is read from a .NET array or collection declared as `(Array T)` or `(Seq T)`. The items are
+  checked when it's given, and .NET can change them later, including to `nil` in a `String[]` or to a number outside a
+  bound. From [ADR 0013](../adr/0013-a-container-keeps-its-type.md). Strict mode reports a `.SetValue` or a `set!` of an
+  `.Item` that it can see on a declared `(Array T)`, but not one made elsewhere:
+
+  ```lisp missed
+  (defn spoil [(a :type Array)] :returns Any (.SetValue a "a" 0))
+  (defn number [(n :type Integer)] :returns Integer n)
+  (defn f [(xs :type (Array Integer))] :returns Integer (spoil xs) (number (?? (first xs) 1)))
+  (f (expect (Array Integer) (System.Linq.Enumerable:ToArray<Object> [1])))
+  ```
+
 - Assumes that the types stated for built-in functions are right, as nothing checks them. A `LispishType` attribute on a
   C# method is checked when the method returns, but not for a method that returns a task, or for `out` and `ref`
   parameters.
@@ -171,6 +183,7 @@ Exceptions, which strict mode doesn't report on purpose:
 | P3-g | A plain collection given for a typed one of its kind, such as a `List` for a `(List Integer)`, or a `Seq` for a `(Seq Any)` | Nothing is known of its items. A plain `Seq` can be a map, which `(Seq Any)` refuses |
 | P3-h | An argument or result of unknown type where a `fn` or `Function` is declared | Any function is accepted (M1) |
 | P3-i | The arguments of a call through a `Function` parameter | What it takes isn't declared |
+| P3-j | A change that .NET makes later to an array or collection declared as `(Array T)` or `(Seq T)` (P1-a) | .NET writes can't be intercepted |
 
 Status: gap. The gaps in P1 get past strict mode, and so do these:
 
@@ -250,8 +263,15 @@ empty collection fits, which is reported as a No is (M4, P2-a).
   [ADR 0013](../adr/0013-a-container-keeps-its-type.md).
 - `lispish check` says No for an atom or a tref of another type, and for a declared dictionary of another type. Strict mode
   also reports a plain one given where the type of its contents is declared, and one name passed as two types.
-- `lispish check` asks the last two only of the arguments of the program's own functions. It doesn't ask them of a record's
-  field, of a `def` with a type, or of a container inside a collection. Status: gap.
+- Where `Integer` is declared on one side and `Int32` or `Int64` on the other, the run may accept the dictionary, so
+  only strict mode reports it.
+- `lispish check` asks the last two of the arguments of the program's own functions, of a record's fields, of `def` and
+  `set!` with a type, and of containers inside a type's arguments, such as a `(Vector (Atom Integer))`. It doesn't ask them
+  inside a map, a shape or a tuple, or of a keyword argument. Status: gap.
+- A container is claimed once a call is known to fit, so a refused call claims none. An atom that is given twice in one
+  call, as two types, can still keep the first. So can one in a call refused for a keyword argument or a parameter rule. A lazy sequence of containers claims them as it makes them, as a
+  parameter or as a record's field, but not inside another type, such as a `(Vector (LazySeq (Atom Integer)))`.
+  Status: gap.
 
 **R6. Tuples.** No if the lengths differ or any place is No. Yes if every place is Yes.
 

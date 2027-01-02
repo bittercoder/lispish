@@ -2,11 +2,17 @@ namespace Lispish.LanguageServer;
 
 internal sealed partial class Server
 {
+    // A place where a name is given for a type that says what it holds.
+    private sealed record PassedUse(string Function, string Subject, NamedType Type, Symbol Given);
+
     // One check of one text: what has been read of it, which the reading fills in and the rules are run against.
     private sealed partial class CheckContext(Server server, FileInfo file, string text, SourceLists lists, Syntax syntax,
         Dictionary<int, SymbolResolver.Use> byStart, SymbolResolver resolver, Spans opaque, ProgramNames names,
         List<Finding> findings, HashSet<(TextRange, string, string)> seen, Judgements judgements)
     {
+        // The first type that each name which has none of its own was passed as, by where the name is declared.
+        public Dictionary<int, PassedUse> PassedAs { get; } = [];
+
         // The names whose types say more than the value written beside them.
         private readonly HashSet<int> _obvious = [];
         private readonly TextIndex _index = new(text);

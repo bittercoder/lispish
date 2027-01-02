@@ -1,0 +1,17 @@
+error: Wrong type
+  ┌─ dictionary-dotnet-declared.lsp:3:4
+  │
+2 │ (defn f [(x :type (MutableDictionary String Integer))] x)
+  │                   ---------------------------------- x is declared here
+3 │ (f d)
+  │    ^ this is a .NET Dictionary<String, Object>
+
+f expects x to be:
+
+    (MutableDictionary String Integer)
+
+But it was given:
+
+    #<Dictionary<String, Object>>
+
+A dictionary that new or .NET made has the types that .NET gave it. Declare x with those, or make the dictionary with mutable-dict.

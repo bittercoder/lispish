@@ -453,6 +453,18 @@ public sealed partial class Evaluator
         return number == typeof(float) || number == typeof(double) || number == typeof(decimal) ? number : null;
     }
 
+    private bool? FieldsFit(RecordType type, SExprBase[] values)
+    {
+        var holds = false;
+        for (var i = 0; i < type.Types.Length && !holds; i++)
+            holds = type.Types[i] is { } holder && HoldsCell(holder.Type);
+        if (!holds) return null;
+        for (var i = 0; i < type.Types.Length; i++)
+            if (type.Types[i] is { } asked && !Fits(values[i], asked.Type, type.Scope!, default))
+                return false;
+        return true;
+    }
+
     // The arguments as the fields of a new record, once each has been checked against its declared type.
     private ImmutableArray<SExprBase> CheckFields(RecordType type, IReadOnlyList<SExprBase> args, Func<int, int>? argumentOf = null)
     {
@@ -467,11 +479,14 @@ public sealed partial class Evaluator
                 }
             };
         var values = args.ToArray();
+        // As for the arguments of a call, no field's container is claimed until every field is known to fit.
+        // Null where no field holds a container. Otherwise whether every field fits, as only then is any claimed.
+        var fits = FieldsFit(type, values);
         for (var i = 0; i < type.Types.Length; i++)
         {
             if (type.Types[i] is not { } declared) continue;
-            if (!Fits(values[i], declared.Type, type.Scope!, default)
-                || !Claim(values[i], declared.Type, declared, type.Scope!, default))
+            if (!(fits == true || Fits(values[i], declared.Type, type.Scope!, default))
+                || fits != false && !Claim(values[i], declared.Type, declared, type.Scope!, default))
             {
                 var found = Admit.FirstRefusal(values[i], declared.Type, written: false);
                 if (found is { Trouble: Trouble.MissingKey or Trouble.Count })
@@ -504,6 +519,9 @@ public sealed partial class Evaluator
             // A number is held as the kind the field declares, which is what C# is given.
             if (type.Numbers[i] is { } number && DotNet.TryConvert(values[i], number, out var converted))
                 values[i] = DotNet.ToLispish(converted.Value);
+            // What is yet to be made of a lazy sequence of containers is claimed as it is used.
+            if (LazyItemsOf(declared.Type) is { } item && HoldsCell(item))
+                values[i] = Checking(type.Name, declared, values[i], type.Scope!, default);
         }
 
         return ImmutableCollectionsMarshal.AsImmutableArray(values);

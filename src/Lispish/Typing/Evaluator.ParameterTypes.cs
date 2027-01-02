@@ -669,11 +669,11 @@ public sealed partial class Evaluator
 
     // Whether a value fits, and what is bound for it.
     private bool TryAdmit(string name, DeclaredParameter declared, SExprBase value, Environment scope, SourcePosition at,
-        out SExprBase bound)
+        out SExprBase bound, bool fitted = false)
     {
         _justRefused = null;
         // A type that a matches? found only asked, so it claims nothing.
-        var fits = Fits(value, declared.Type, scope, at)
+        var fits = (fitted || Fits(value, declared.Type, scope, at))
                    && (declared.Matched || Claim(value, declared.Type, declared, scope, at));
         bound = fits ? Checking(name, declared, Converted(value, declared.Type), scope, at) : value;
         return fits;
@@ -690,11 +690,13 @@ public sealed partial class Evaluator
     {
         var bound = args;
         var positional = closure.Required + closure.OptionalCount;
+        var rest = closure.IsVariadic ? positional : -1;
+        var fitted = FitFirst(closure, null, types.Each, positional, rest, args, types.Scope, call, at);
+
         for (var i = 0; i < args.Length; i++)
         {
-            var index = i < positional ? i : closure.IsVariadic ? positional : -1;
-            if (index < 0 || types.Each[index] is not { } declared) continue;
-            var converted = AdmitArgument(CalledName(closure, call), declared, args, i, types.Scope, call, at);
+            if (TypeAt(types.Each, i, positional, rest) is not { } declared) continue;
+            var converted = AdmitArgument(CalledName(closure, call), declared, args, i, types.Scope, call, at, fitted);
             if (ReferenceEquals(converted, args[i])) continue;
             if (ReferenceEquals(bound, args)) bound = [.. args];
             bound[i] = converted;
@@ -703,11 +705,35 @@ public sealed partial class Evaluator
         return bound;
     }
 
+    // The type of the argument in a place, where those past positional have the type of the one at rest, if there is one.
+    private static DeclaredParameter? TypeAt(ImmutableArray<DeclaredParameter?> each, int i, int positional, int rest) =>
+        i < positional ? each[i] : rest >= 0 ? each[rest] : null;
+
+    // Where a container would be given its type, every argument is looked at first, so that a refused call claims none of
+    // them. False where none would be, and then nothing has been looked at. The function is closure's, or else name.
+    private bool FitFirst(ClosureValue? closure, string? name, ImmutableArray<DeclaredParameter?> each, int positional,
+        int rest, SExprBase[] args, Environment scope, List? call, SourcePosition at)
+    {
+        var holds = false;
+        for (var i = 0; i < args.Length && !holds; i++)
+            holds = TypeAt(each, i, positional, rest) is { } first && HoldsCell(first.Type);
+        if (!holds) return false;
+        for (var i = 0; i < args.Length; i++)
+        {
+            _justRefused = null;
+            if (TypeAt(each, i, positional, rest) is { } asked && !Fits(args[i], asked.Type, scope, at))
+                throw WrongArgument(name ?? CalledName(closure!, call), asked, args[i], scope,
+                    ExpressionAt(call, args.Length, i), at);
+        }
+
+        return true;
+    }
+
     // The argument as it is to be bound, once it has been found to be what is declared.
     private SExprBase AdmitArgument(string name, DeclaredParameter declared, SExprBase[] args, int index, Environment scope,
-        List? call, SourcePosition at)
+        List? call, SourcePosition at, bool fitted = false)
     {
-        if (!TryAdmit(name, declared, args[index], scope, at, out var converted))
+        if (!TryAdmit(name, declared, args[index], scope, at, out var converted, fitted))
             throw WrongArgument(name, declared, args[index], scope, ExpressionAt(call, args.Length, index), at);
         if (Mismatch.HasShape(declared.Type) && UnknownKey(name, declared, ExpressionAt(call, args.Length, index), at) is { } unknown)
             throw unknown;
@@ -809,6 +835,10 @@ public sealed partial class Evaluator
                 ? ($"{Inference.Article(actual)} of an earlier defrecord", expected)
                 : (Inference.Article(Qualified(made.Type)), Qualified(own));
         }
+        else if (DotNetDictionary(given, declared.Type) is { } dotNet)
+        {
+            (shown, kind) = ($"#<{dotNet}>", $"a .NET {dotNet}");
+        }
         else if (KeptFor(given, declared.Type) is var (container, kept))
         {
             kind = $"{(container == "Atom" ? "an" : "a")} ({container} {kept.Type})";
@@ -864,6 +894,19 @@ public sealed partial class Evaluator
         : named.Name == "Atom" && given is AtomCell { Kept: { } atom } ? ("Atom", atom)
         : named.Name == "TRef" && given is TRefCell cell && KeptOf(cell) is { } tref ? ("TRef", tref)
         : null;
+
+    // The short name of a dictionary that new or .NET made, where a mutable dictionary is asked for.
+    private static string? DotNetDictionary(SExprBase given, TypeExpr asked)
+    {
+        if (TypeSubstitution.WithoutNil(asked) is not NamedType { Name: DictionaryTypes.Name }
+            || given is not DotNetObject { Value: System.Collections.IDictionary and not IKeptDictionary } held)
+            return null;
+        var type = held.Value!.GetType();
+        static string Short(Type named) => TypeAliases.ShortName(DotNet.NameOf(named));
+        return type.IsGenericType
+            ? $"{Short(type)}<{string.Join(", ", type.GetGenericArguments().Select(Short))}>"
+            : Short(type);
+    }
 
     private static string? DictionaryAdvice(DeclaredParameter declared, SExprBase given)
     {

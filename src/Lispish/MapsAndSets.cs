@@ -98,12 +98,12 @@ public sealed partial class Evaluator
                 return NilValue.Instance;
             var part = key ? "key" : "value";
             return new VectorValue([
-                new StringValue(kept.Type.ToString()),
+                new StringValue($"a {part} of type {kept.Type}{ItemRefused(kept, args[2])}"),
                 new StringValue($"The dictionary was first declared with {part}s of type {kept.Type}, and keeps that type. "
                     + $"Write a {part} of that type, or use another dictionary.")
             ]);
         },
-            signature: ["dictionary", "part", "x"], doc: "What a dictionary's declared keys or values have to be, and a hint, where x is not one; else nil. A part is 0 for the keys.");
+            signature: ["dictionary", "part", "x"], doc: "What was expected of a dictionary's declared key or value, and a hint, where x is not one; else nil. A part is 0 for the keys.");
         DefineBuiltin("%dictionary-wants", args => new StringValue(
             HeldBy(args[0], args[1]) is { } held
                 ? DictionaryTypes.Wanted(((IntValue)args[1]).Value == 0, held)
