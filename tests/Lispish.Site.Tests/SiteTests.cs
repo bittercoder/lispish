@@ -164,6 +164,18 @@ public sealed class SiteTests : IDisposable
     }
 
     [Fact]
+    public void OnlyAPageWithACarousel_LoadsItsScript()
+    {
+        TwoPages();
+        Put("pages/guide/a.md", "# A\n\n<div class=\"carousel\"></div>\n");
+        SiteBuilder.Build(Source, Output);
+
+        Assert.Contains("from '../carousel.js'", Read("guide/a.html"));
+        Assert.DoesNotContain("carousel.js", Read("index.html"));
+        Assert.True(File.Exists(Path.Combine(Output, "carousel.js")));
+    }
+
+    [Fact]
     public void APageWithThePlayground_LoadsItsScriptAndStyles()
     {
         TwoPages();

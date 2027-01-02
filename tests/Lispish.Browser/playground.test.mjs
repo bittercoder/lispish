@@ -1,22 +1,9 @@
 // The Playground, used as a person uses it, in the Chrome that is installed. It needs the built site:
 //   pnpm site:build && npm ci --prefix tests/Lispish.Browser && node --test "tests/Lispish.Browser/*.test.mjs"
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import { once } from 'node:events';
-import { createServer } from 'node:net';
-import { resolve } from 'node:path';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import { chromium } from 'playwright-core';
-
-const root = resolve(import.meta.dirname, '../..');
-
-async function freePort() {
-    const server = createServer().listen(0, '127.0.0.1');
-    await once(server, 'listening');
-    const { port } = server.address();
-    server.close();
-    return port;
-}
+import { serveSite } from './server.mjs';
 
 describe('the Playground', { timeout: 300_000 }, () => {
     let server;
@@ -26,10 +13,9 @@ describe('the Playground', { timeout: 300_000 }, () => {
     const errors = [];
 
     before(async () => {
-        const port = await freePort();
-        server = spawn(process.execPath, [`${root}/scripts/serve.mjs`, '--port', String(port)], { stdio: ['ignore', 'pipe', 'inherit'] });
-        await once(server.stdout, 'data');
-        address = `http://localhost:${port}/lispish/repl.html`;
+        const served = await serveSite();
+        server = served.server;
+        address = `${served.site}repl.html`;
         browser = await chromium.launch({ channel: 'chrome' });
         page = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
         page.setDefaultTimeout(60_000); // the runtime takes a while to load

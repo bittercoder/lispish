@@ -3,20 +3,26 @@
 <div class="hero">
 <i data-logo="hero"></i>
 <p class="headline">Be sensible at work.<br>Be <em>Lispish</em> at home.</p>
-<p class="lede">An indulgent, Lisp-derived language on the .NET runtime, for the project that is yours alone. Macros, concurrency, error messages that teach, and every .NET library a call away.</p>
+<p class="lede">Lispish is a Lisp-derived language on the .NET runtime, designed to make working with existing .NET libraries productive and enjoyable. It isn't meant for production. It's a fun alternative for your personal projects, on a reliable runtime and ecosystem you may already know from C#.</p>
 <p class="cta"><a class="button" href="docs.html">Get started</a> <a class="button outline" href="repl.html">Try it in your browser</a></p>
 </div>
-<pre class="repl"><span class="p">λ</span> <span class="lispish-bracket1">(</span><span class="lispish-head">should-i-use-lispish?</span> <span class="lispish-keyword">:project</span> <span class="lispish-string">"work, with a team"</span><span class="lispish-bracket1">)</span>
-<span class="o">;=> false. Use C#, it's lovely. (really)</span>
-<span class="p">λ</span> <span class="lispish-bracket1">(</span><span class="lispish-head">should-i-use-lispish?</span> <span class="lispish-keyword">:project</span> <span class="lispish-string">"mine, all mine"</span><span class="lispish-bracket1">)</span>
-<span class="o">;=> true. Go on. You've earned it.</span>
-<span class="p">λ</span> <span class="lispish-bracket1">(</span><span class="lispish-head">sugar-level</span><span class="lispish-bracket1">)</span>
-<span class="o">;=> 11 ; consult your dentist</span></pre>
-<div class="courses">
-<div><small>Course one</small><h3>Expressive macros</h3><p>Bend the language to the shape of your problem, not the other way round.</p></div>
-<div><small>Course two</small><h3>Concurrency to spare</h3><p>Async, Erlang-like processes and supervisors, channels, flows, atoms, agents and transactions.</p></div>
-<div><small>Course three</small><h3>Errors that teach</h3><p>Messages that say what went wrong, where, and often what to try.</p></div>
-<div><small>Course four</small><h3>Syntactic sugar</h3><p>So much of it. Your dentist has been warned.</p></div>
+<div class="carousel" role="region" aria-roledescription="carousel" aria-label="What's in Lispish">
+<div class="carousel-controls">
+<button type="button" class="iconbtn carousel-play" aria-label="Pause the cards"><svg class="pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12M15 6v12"/></svg><svg class="play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg></button>
+<button type="button" class="iconbtn carousel-prev" aria-label="Previous card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
+<button type="button" class="iconbtn carousel-next" aria-label="Next card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+</div>
+<ul class="courses">
+<li><h3><a href="macros.html">Expressive macros</a></h3><p>Bend the language to the shape of your problem, not the other way round.</p></li>
+<li><h3><a href="types.html">Types, out of the box</a></h3><p>Strict mode is on from the start. Your editor points out wrong types, and places where it can't tell, before you run a thing.</p></li>
+<li><h3><a href="dotnet-overview.html">.NET, no wrappers</a></h3><p>Call .NET types without declaring anything. Define classes C# can use, add NuGet packages, or embed Lispish in a C# program.</p></li>
+<li><h3><a href="concurrency.html">Concurrency to spare</a></h3><p>Async, Erlang-like processes and supervisors, channels, flows, atoms, agents and transactions.</p></li>
+<li><h3><a href="data-frames.html">Tables that behave</a></h3><p>Data frames have typed columns, and <code>map</code>, <code>filter</code> and <code>count</code> work on their rows. Read CSV, group, join and chart.</p></li>
+<li><h3><a href="error-messages.html">Errors that teach</a></h3><p>Messages that say what went wrong, where, and often what to try.</p></li>
+<li><h3><a href="editor-setup.html">At home in your editor</a></h3><p>A VS Code extension with completion, rename and quick fixes, and a debugger with breakpoints and stepping.</p></li>
+<li><h3><a href="repl.html">Nothing to install</a></h3><p>Try it in your browser, then step through a run, forwards or backwards.</p></li>
+<li><h3><a href="language.html">Syntactic sugar</a></h3><p>So much of it. Your dentist has been warned.</p></li>
+</ul>
 </div>
 <div class="honest">
 <div><h3>Use C# for work.</h3><p>If other people will maintain or extend it, write C#. It is a wonderful language and your colleagues will thank you.</p></div>
