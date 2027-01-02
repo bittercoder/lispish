@@ -233,14 +233,18 @@ internal sealed partial class Inference
     private Inferred? RefineLookup(List call, Inferred? found)
     {
         if (!_facts.TryGetValue(call, out var facts)) return found;
-        if (facts.Any(f => f.Kind == Holds.Has) && LookupOf(call) is var (name, key)
-            && TypeOf(name) is { } held && Intersection.ShapeIn(TypeSubstitution.WithoutNil(held.Type)) is { } shape
-            && shape.Entries.FirstOrDefault(e => e.Key == key) is { } entry && found is not null
-            && NotNil(entry.Type) == entry.Type)
-            found = Some(found);
-        // A put! may change what a dictionary holds after the test, so only nil is followed there.
-        if (LookupOf(call) is var (target, _) && TypeOf(target) is { } whole && DictionaryTypes.Of(whole.Type) is not null)
-            return Given(facts.Where(f => f.Kind is Holds.Has or Holds.Found or Holds.Some or Holds.Nil), found);
+        if (LookupOf(call) is var (target, key) && TypeOf(target) is { } held)
+        {
+            if (facts.Any(f => f.Kind == Holds.Has)
+                && Intersection.ShapeIn(TypeSubstitution.WithoutNil(held.Type)) is { } shape
+                && shape.Entries.FirstOrDefault(e => e.Key == key) is { } entry && found is not null
+                && NotNil(entry.Type) == entry.Type)
+                found = Some(found);
+            // A put! may change what a dictionary holds after the test, so only nil is followed there.
+            if (DictionaryTypes.Of(held.Type) is not null)
+                return Given(facts.Where(f => f.Kind is Holds.Has or Holds.Found or Holds.Some or Holds.Nil), found);
+        }
+
         return Given(facts, found);
     }
 
