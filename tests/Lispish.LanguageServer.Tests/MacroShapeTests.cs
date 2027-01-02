@@ -156,7 +156,7 @@ public sealed class MacroShapeTests : IDisposable
 
     [Theory]
     [InlineData("(require \"own.lsp\" :refer (when unless))")]
-    [InlineData("(require \"own.lsp\" :rename ((w when) (u unless)))")]
+    [InlineData("(require \"own.lsp\" :refer (w u) :rename ((w when) (u unless)))")]
     [InlineData("(require \"plain.lsp\")")]
     public void WhatARequireBringsUnderALibraryMacrosNameIsNotTheLibrarys(string require)
     {

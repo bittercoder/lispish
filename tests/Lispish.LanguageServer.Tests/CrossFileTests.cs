@@ -282,12 +282,12 @@ public class CrossFileHoverAndCompletionTests
 
 public class BareRequireTests
 {
-    private const string Module = "(module acme.strings (export shout))\n(defn shout [s] s)\n";
-    private const string User = "(require acme.strings)\n(shout 1)\n";
+    private const string Required = "(defn shout [s] s)\n";
+    private const string User = "(require \"mod.lsp\")\n(shout 1)\n";
 
     private static (TempWorkspace Ws, TestClient Client) Start()
     {
-        var ws = new TempWorkspace(("mod.lsp", Module), ("user.lsp", User));
+        var ws = new TempWorkspace(("mod.lsp", Required), ("user.lsp", User));
         var client = new TestClient();
         client.Initialize(ws.RootUri);
         client.Open(ws.UriOf("user.lsp"), User);

@@ -181,8 +181,8 @@ public class TypeAliasTests
     {
         using var ws = new TempWorkspace(
             ("lib.lsp", "(module lib (export M))\n(import System.Math :as M)\n"),
-            ("main.lsp", "(require \"lib.lsp\")\nM:Ab\n"),
-            ("use.lsp", "(require \"lib.lsp\")\n(M:Abs -1)\nM.PI\n"));
+            ("main.lsp", "(require \"lib.lsp\" :refer (M))\nM:Ab\n"),
+            ("use.lsp", "(require \"lib.lsp\" :refer (M))\n(M:Abs -1)\nM.PI\n"));
         using var client = new TestClient();
         client.Initialize(ws.RootUri);
         client.Open(ws.UriOf("main.lsp"), File.ReadAllText(Path.Combine(ws.Path, "main.lsp")));
@@ -204,7 +204,7 @@ public class TypeAliasTests
 
         Assert.EndsWith("lib.lsp", (string)definition["uri"]!);
         Assert.Contains(completions, i => (string)i!["label"]! == "Abs");
-        Assert.Equal(2, changes[ws.UriOf("use.lsp")]!.AsArray().Count);
+        Assert.Equal(3, changes[ws.UriOf("use.lsp")]!.AsArray().Count);
     }
 
     [Fact]
@@ -235,7 +235,6 @@ public class TypeAliasTests
     }
 
     [Theory]
-    [InlineData("(require \"b.lsp\")\nM:Ab", 4)]
     [InlineData("(require \"b.lsp\" :as b)\nb/M:Ab", 6)]
     [InlineData("(require \"b.lsp\" :refer (M))\nM:Ab", 4)]
     public void AnAliasIsFollowedThroughAModuleThatExportsItAgain(string main, int character) =>
