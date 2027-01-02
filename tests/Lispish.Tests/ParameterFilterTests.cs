@@ -42,6 +42,39 @@ public class ParameterFilterTests
     public void A_derived_argument_is_refused() => Assert.Contains("takes no derived type", Assert.ThrowsAny<EvalException>(
         () => Eval("(defn f [(s :type System.IO.Stream :filter [:exact :converted])] s) (f (new System.IO.MemoryStream))")).Message);
 
+    private const string Picky = "(defn not-whole [given way] (not= given 'Integer)) (defn f [(w :type Double :filter not-whole)] w) "
+        + "(defn g [(w :type Number :rejects [Integer Decimal])] w) (defrecord Crate [(size :type Number :rejects Integer)]) ";
+
+    [Theory]
+    [InlineData("(f 1.5)", "1.5")]
+    [InlineData("(f (cast Single 1.5))", "1.5")]
+    [InlineData("(g 1.5)", "1.5")]
+    [InlineData("(:size (Crate 1.5))", "1.5")]
+    [InlineData("(defn h [(w :type Double :filter (fn [given way] (= way :converted)))] w) (h 1)", "1.0")]
+    public void What_a_function_or_rejects_allows_is_taken(string source, string expected) =>
+        Assert.Equal(expected, Eval(Picky + source));
+
+    [Theory]
+    [InlineData("(f 1)")]
+    [InlineData("(g 1)")]
+    [InlineData("(g 1M)")]
+    [InlineData("(Crate 1)")]
+    public void What_a_function_or_rejects_refuses_is_not(string source) =>
+        Assert.Contains("does not take", Assert.ThrowsAny<EvalException>(() => Eval(Picky + source)).Message);
+
+    [Theory]
+    [InlineData("(def seen (atom 0)) (defn h [(w :type Double :filter (fn [g w] (> @seen 0)))] w)", "has to be pure")]
+    [InlineData("(defn h [(w :type Double :filter (fn [g] true))] w)", "a function of a type and a way")]
+    [InlineData("(defn h [(w :type Double :filter (fn [g w] (> (/ 1 0) 0)))] w) (h 1.0)", "The filter of w failed")]
+    [InlineData("(defn h [(w :type Integer :rejects Int16)] w)", "refuses nothing")]
+    public void A_filter_that_cannot_be_used_says_why(string source, string said) =>
+        Assert.Contains(said, Assert.ThrowsAny<EvalException>(() => Eval(source)).Message);
+
+    [Theory]
+    [InlineData("(g 1)")]
+    [InlineData("(def (n :type Integer) 3) (g n)")]
+    public void Strict_mode_reports_a_rejected_type(string code) => Assert.Contains("does not take", Assert.Single(Errors(Picky + code)));
+
     [Theory]
     [InlineData("(def (d :type Double) 2.0) (println (area d))")]
     [InlineData("(println (area 1.5) (Box 2.0))")]

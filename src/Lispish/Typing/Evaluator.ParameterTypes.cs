@@ -552,10 +552,21 @@ public sealed partial class Evaluator
     }
 
     // With the ways in that are written after its type.
-    private static DeclaredParameter Admitting(DeclaredParameter declared, SExprBase? annotated)
+    // env is null where the program is only read, which leaves a filter function and a type's other names alone.
+    private DeclaredParameter Admitting(DeclaredParameter declared, SExprBase? annotated, Environment? env)
     {
         if (annotated is null || Admission.Of(annotated) is not { } admission) return declared;
         admission.RequirePassable(declared.Type, annotated);
+        if (env is not null)
+        {
+            var rejected = admission.Rejects.Select(name => ReadType(name, env)).ToList();
+            foreach (var (type, name) in rejected.Zip(admission.Rejects)) Admission.RequireArgumentType(type, name);
+            admission = admission with
+            {
+                Rejected = rejected,
+                Function = admission.Written is { } written ? FilterFunction(declared.Name, written, env) : null
+            };
+        }
         return declared with { Admission = admission };
     }
 
@@ -572,7 +583,7 @@ public sealed partial class Evaluator
     {
         var originals = annotated.ToArray();
         var each = parameters.Select((parameter, i) => written[i] is { } type
-            ? Admitting(ReadDeclared(parameter.ToSyntax(), type, parameter, env, running), originals[i])
+            ? Admitting(ReadDeclared(parameter.ToSyntax(), type, parameter, env, running), originals[i], running ? env : null)
             : null);
         return new ParameterTypes([.. each], env);
     }
@@ -698,7 +709,7 @@ public sealed partial class Evaluator
         tried = null;
         _justRefused = null;
         var fits = Fits(value, declared.Type, scope, at);
-        if (converts && declared.Admission is { } admission && Refusal(admission, value, declared.Type, fits) is { } refused)
+        if (converts && declared.Admission is { } admission && Refusal(admission, declared.Name, value, declared.Type, fits, at) is { } refused)
         {
             (tried, fits) = (refused, false);
         }

@@ -41,9 +41,13 @@ public sealed partial class Evaluator
         if (parameter is not List { Count: >= 4 } list) return null;
         var items = list.ToArray();
         var at = Array.FindIndex(items, TypeSyntax.IsTypeKeyword);
-        if (at < 1 || items.Skip(at + 2).OfType<KeywordValue>().FirstOrDefault(k => !Admission.IsOption(k)) is not { } wrong)
-            return null;
+        if (at < 1) return null;
+        var after = items.Skip(at + 2).ToList();
+        if (after is [KeywordValue { Name: "rejects" }, Symbol, Symbol, ..])
+            return Admission.Bad(":rejects takes several types in a vector", after[2], "this is outside the vector",
+                $"Write it as :rejects [{string.Join(' ', after.Skip(1).Select(a => a.ToSyntax()))}].");
+        if (after.OfType<KeywordValue>().FirstOrDefault(k => !Admission.IsOption(k)) is not { } wrong) return null;
         return Admission.Bad($"{wrong.ToSyntax()} is not an option of a parameter", wrong, "this is not an option",
-            Suggest.DidYouMeanKeyword(wrong.Name, Admission.Options) ?? "The options are :strict and :filter.");
+            Suggest.DidYouMeanKeyword(wrong.Name, Admission.Options) ?? "The options are :strict, :filter and :rejects.");
     }
 }

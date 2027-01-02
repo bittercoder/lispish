@@ -196,7 +196,37 @@ A parameter takes all three unless you say otherwise. Write one way, or a vector
 ;error> takes only what derives from it
 ```
 
-Both work on a record's field too. `lispish check` reports an argument that they refuse, where it can tell before the
+`:rejects` names types that a parameter doesn't take. Write one type, or a vector of them:
+
+```lisp
+(defn scale [(factor :type Number :rejects [Integer Decimal])]
+  (* factor 2.0))
+
+(scale 1.5)
+;=> 3.0
+
+(scale 3)
+;error> 3 is an Integer, which factor does not take
+```
+
+For any other rule, give `:filter` a function. It gets the name of the argument's type and the way it arrived, and
+returns a truthy value to let the argument in:
+
+```lisp
+(defn no-whole-numbers [given way]
+  (not= given 'Integer))
+
+(defn volume [(litres :type Double :filter no-whole-numbers)]
+  litres)
+
+(volume 2)
+;error> 2 is an Integer, which litres does not take
+```
+
+A filter function has to be [pure](effects.md). `lispish check` doesn't run it, so it reports what the function refuses
+only as the program runs.
+
+Write only one of `:strict`, `:filter` and `:rejects` on a parameter. All three work on a record's field too. `lispish check` reports an argument that they refuse, where it can tell before the
 program runs. A keyword that names an enum member counts as converted.
 
 A .NET type in a signature works the same way. It accepts a value of that type, or of a type that derives from it or

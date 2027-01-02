@@ -19,7 +19,11 @@ internal static class ImplicitConversion
     internal sealed record Failed(Type To, Exception Thrown) : Outcome;
 
     // The filter of the parameter does not let in an argument that arrives this way.
-    internal sealed record Refused(Way Way) : Outcome;
+    internal sealed record Refused(Way Way) : Outcome
+    {
+        // By what it is the type of, and not by the way alone.
+        public bool ByType { get; init; }
+    }
 
     internal static bool Exists(SExprBase value, TypeExpr wanted) =>
         value is not NilValue && DotNet.Natural(value) is { } held

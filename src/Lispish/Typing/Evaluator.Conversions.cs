@@ -6,15 +6,67 @@ public sealed partial class Evaluator
     private static SExprBase AsChecked(SExprBase value, ImplicitConversion.Outcome? tried) =>
         tried is ImplicitConversion.Made made ? made.Value : value;
 
+    private SExprBase FilterFunction(string parameter, SExprBase written, Environment env)
+    {
+        var made = Eval(written, env);
+        if (made is not ClosureValue closure || closure.Required > 2 || !closure.IsVariadic && closure.Required + closure.OptionalCount < 2)
+            throw Admission.Bad($"The filter of {parameter} has to be a function of a type and a way, got {Blame.ShownWithin(made, 60)}",
+                written, "this is not a function of two arguments", "Write it as (fn [given way] ...).");
+        var walk = new EffectWalk(this, Declarations()) { SkipsUndefined = true };
+        walk.Asked(closure, closure.Name ?? "the filter");
+        if (walk.Found.Causes.FirstOrDefault() is { } cause)
+            throw Admission.Bad($"The filter of {parameter} has to be pure, but calls {cause.Called}",
+                cause.At.IsKnown ? new Symbol(cause.Called) { Position = cause.At } : written,
+                "a filter cannot do this", "Take the call out. A filter decides from the type and the way alone.");
+        return made;
+    }
+
+    private static EvalException FilterFailed(string parameter, EvalException thrown, SourcePosition at)
+    {
+        var message = $"The filter of {parameter} failed: {thrown.Message}";
+        return new EvalException(message, at.IsKnown ? at : thrown.Position, thrown)
+        {
+            Explain = _ => new Diagnostic("Filter failed")
+            {
+                Primary = new Label(default, "this argument was being filtered"),
+                Text = message,
+                Hint = $"Make the filter of {parameter} answer for every type and way."
+            }
+        };
+    }
+
+    // Why the filter of a parameter does not let a value in that arrives this way, or null where it does.
+    private ImplicitConversion.Refused? Filtered(Admission admission, string parameter, SExprBase value, Way way, SourcePosition at)
+    {
+        if (!admission.Allows(way)) return new ImplicitConversion.Refused(way);
+        if (admission.IsRejected(value)) return new ImplicitConversion.Refused(way) { ByType = true };
+        if (admission.Function is not { } function) return null;
+        SExprBase answer = NilValue.Instance;
+        EvalException? failed = null;
+        try
+        {
+            answer = Invoke(function, [TypeOf(value), new KeywordValue(way.ToString().ToLowerInvariant())], at);
+        }
+        catch (EvalException e)
+        {
+            failed = e;
+        }
+
+        if (failed is not null) throw FilterFailed(parameter, failed, at);
+
+        return IsTruthy(answer) ? null : new ImplicitConversion.Refused(way) { ByType = true };
+    }
+
     // The way that a value would arrive, where the parameter does not let that way in. Nothing is converted.
-    private static ImplicitConversion.Refused? Refusal(Admission admission, SExprBase value, TypeExpr type, bool fits)
+    private ImplicitConversion.Refused? Refusal(Admission admission, string parameter, SExprBase value, TypeExpr type,
+        bool fits, SourcePosition at)
     {
         Way way;
         // A keyword for an enum is converted, though the type takes it.
         if (fits) way = Converted(value, type) != value ? Way.Converted : Admission.WayOf(value, type);
         else if (ImplicitConversion.Exists(value, type) || Converted(value, type) != value) way = Way.Converted;
         else return null;
-        return admission.Allows(way) ? null : new ImplicitConversion.Refused(way);
+        return Filtered(admission, parameter, value, way, at);
     }
 
     // Why a value that has a conversion could not be converted, or null where it has none.
@@ -25,6 +77,9 @@ public sealed partial class Evaluator
         var expected = Description(declared.Type) ?? declared.Written;
         var (title, what, hint) = tried switch
         {
+            ImplicitConversion.Refused { ByType: true } =>
+                ("Type refused", $"{shown} is {Blame.Describe(given)}, which {subject} does not take",
+                    $"Give a value of another type, or change what {subject} lets in."),
             ImplicitConversion.Refused { Way: Way.Converted } =>
                 ("Conversion refused", $"{shown} is {Blame.Describe(given)}, which {subject} does not convert",
                     given is IntValue or BigIntValue or ByteValue && declared.Type.ToString() == "Double"

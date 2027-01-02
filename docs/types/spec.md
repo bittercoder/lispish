@@ -89,6 +89,11 @@ M1-e allows it. What's given to .NET is converted, as .NET does it: an argument 
   type itself, as `:derived` if it fits otherwise, and as `:converted` if M1-e would convert it, or it's a keyword for an
   enum. An argument that arrives a way that isn't listed is refused, before anything is converted. A filter that nothing
   could pass is an error where it's written. A filter belongs to the parameter and isn't part of its type.
+- M1-g: **other filters.** `:rejects` names types that a parameter refuses, by the type of the argument itself. `:filter`
+  may be a pure function of that type's name and the way, and a falsy answer refuses the argument. One parameter takes
+  one of `:strict`, `:filter` and `:rejects`.
+- Exception to M1-g: strict mode runs no filter function. It reports what `:rejects` names for a written value, and for a
+  name declared as `Integer`, `String`, `Double` or `Decimal`.
 - Exception to M1-f: strict mode reports a derived value that isn't let in only where its class is known to derive from
   the declared one. A record that belongs to a union, and a value that satisfies a protocol, are reported as the program
   runs.

@@ -100,7 +100,7 @@ public sealed partial class Evaluator
             {
                 type = ReadDeclared(symbol.Name.TrimEnd(), typed, symbol, env, running, named, variables, constraints);
                 if (section is Section.Optional or Section.Key && fallback is null or NilValue) type = Nullable(type);
-                type = Admitting(type, originals![index]);
+                type = Admitting(type, originals![index], running ? env : null);
                 if (running && fallback is not null && TypeSyntax.IsLiteral(fallback) && !Fits(fallback, type.Type, env, fallback.Position))
                     throw WrongDefault(name ?? "the function", type, fallback, fallback.Position);
             }

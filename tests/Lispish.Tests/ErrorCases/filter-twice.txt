@@ -4,4 +4,4 @@ error: Bad filter
 1 │ (defn area [(w :type Double :strict true :filter :exact)] w)
   │                                          ^^^^^^^ this is a second option
 
-Write :strict or :filter, and only once.
+Write one of :strict, :filter and :rejects, and only once.

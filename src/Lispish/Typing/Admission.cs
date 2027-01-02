@@ -3,12 +3,26 @@ namespace Lispish;
 // How an argument reaches a parameter.
 internal enum Way { Exact, Derived, Converted }
 
-// Which ways a parameter or record field lets an argument arrive, as :filter or :strict says.
+// Which arguments a parameter or record field lets in, as :filter, :strict or :rejects says.
 internal sealed record Admission(bool Exact, bool Derived, bool Converted)
 {
-    internal static readonly string[] Options = ["strict", "filter"];
+    internal static readonly string[] Options = ["strict", "filter", "rejects"];
 
     private static readonly string[] Ways = [":exact", ":derived", ":converted"];
+
+    // The types of :rejects, as they are written.
+    public IReadOnlyList<Symbol> Rejects { get; init; } = [];
+
+    // The :filter that is a function, as written, and what it is once the program runs.
+    public SExprBase? Written { get; init; }
+
+    public SExprBase? Function { get; init; }
+
+    // Those types as they are read, which an import may have given other names than the ones written.
+    public IReadOnlyList<TypeExpr> Rejected { get; init; } = [];
+
+    // Whether an argument of this type is one that :rejects names.
+    public bool IsRejected(SExprBase value) => value is not NilValue && Rejected.Any(type => IsExactly(value, type));
 
     public bool Allows(Way way) => way switch
     {
@@ -32,15 +46,25 @@ internal sealed record Admission(bool Exact, bool Derived, bool Converted)
             var option = (KeywordValue)items[i];
             if (first is not null)
                 throw Bad($":{option.Name} cannot be written with another option", option, "this is a second option",
-                    "Write :strict or :filter, and only once.");
+                    "Write one of :strict, :filter and :rejects, and only once.");
             first = option;
             if (i + 1 == items.Length)
                 throw Bad($":{option.Name} takes a value", option, "no value follows this",
-                    option.Name == "strict" ? "Write :strict true." : "Write the ways to let in, as in :filter [:exact :derived].");
-            said = option.Name == "strict" ? Strict(items[i + 1], option) : Filter(items[i + 1], option);
+                    option.Name switch
+                    {
+                        "strict" => "Write :strict true.",
+                        "rejects" => "Write the types to refuse, as in :rejects Integer.",
+                        _ => "Write the ways to let in, as in :filter [:exact :derived]."
+                    });
+            said = option.Name switch
+            {
+                "strict" => Strict(items[i + 1], option),
+                "rejects" => Rejecting(items[i + 1], option),
+                _ => Filter(items[i + 1], option)
+            };
         }
 
-        return said is { Exact: true, Derived: true, Converted: true } ? null : said;
+        return said is { Exact: true, Derived: true, Converted: true, Written: null, Rejects.Count: 0 } ? null : said;
     }
 
     private static Admission? Strict(SExprBase value, KeywordValue option) => value switch
@@ -50,15 +74,39 @@ internal sealed record Admission(bool Exact, bool Derived, bool Converted)
             "Write :strict true to take no converted arguments.")
     };
 
+    private static Admission Rejecting(SExprBase value, KeywordValue option)
+    {
+        var written = value is Symbol one ? [one] : BindingList.Items(value)?.ToArray();
+        if (written is not { Length: > 0 } || !written.All(w => w is Symbol))
+            throw Bad($":rejects takes a type, or a vector of types, got {value.ToSyntax()}", At(value, option),
+                "this is not a type or a vector of types", "Write the types to refuse, as in :rejects Integer.");
+        var names = written.Cast<Symbol>().ToArray();
+        return new Admission(true, true, true) { Rejects = names, Rejected = [.. names.Select(n => TypeSyntax.Read(n))] };
+    }
+
+    // A rejected type that no argument has would refuse nothing.
+    internal static void RequireArgumentType(TypeExpr type, Symbol written)
+    {
+        var name = type is NamedType named ? named.Name : written.Name;
+        var sized = name != "Integer" && TypeRules.Find(name) is { } found && found != typeof(byte) && found != typeof(decimal)
+            && found != typeof(System.Numerics.BigInteger) && DotNet.WholeTypes.Contains(found);
+        if (sized || name is "Number" or "Any" or "Seq")
+            throw Bad($":rejects {written.Name} refuses nothing, as no argument has the type {written.Name}", written,
+                "no argument has this type",
+                sized ? "Write :rejects Integer to refuse every whole number, or limit the value with :min and :max."
+                    : "Name the types that values have, such as Integer and Double.");
+    }
+
     private static Admission Filter(SExprBase value, KeywordValue option)
     {
+        if (value is Symbol or List) return new Admission(true, true, true) { Written = value };
         var written = value switch
         {
             KeywordValue one => [one],
             _ => BindingList.Items(value)?.ToArray()
         };
         if (written is not { Length: > 0 })
-            throw Bad($":filter takes {Suggest.Join(Ways)}, or a vector of them, got {value.ToSyntax()}", At(value, option),
+            throw Bad($":filter takes {Suggest.Join(Ways)}, a vector of them or a function, got {value.ToSyntax()}", At(value, option),
                 "this is not a list of ways", "Write the ways to let in, as in :filter [:exact :derived].");
         foreach (var way in written)
             if (way is not KeywordValue keyword || !Ways.Contains(":" + keyword.Name))

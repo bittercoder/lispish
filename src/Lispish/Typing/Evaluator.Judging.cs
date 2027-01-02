@@ -225,6 +225,7 @@ public sealed partial class Evaluator
 
         var arrives = converts && Arrival(code, declared.Type) is not null;
         if (arrives && declared.Admission is { Converted: false }) return whole();
+        if (converts && declared.Admission?.IsRejected(code) == true && (arrives || found is null)) return whole();
         if (converts && found is null && declared.Admission is { } admission && !admission.Allows(Admission.WayOf(code, declared.Type)))
             return whole();
         if (found is null || arrives) return null;
@@ -370,7 +371,8 @@ public sealed partial class Evaluator
             {
                 var tried = !converts ? null
                     : declared.Admission is { } admission && TypeSyntax.IsLiteral(given)
-                      && Refusal(admission, given, declared.Type, Admit.Accepts(given, declared.Type)) is { } refused ? refused
+                      && Refusal(admission with { Function = null }, declared.Name, given, declared.Type,
+                          Admit.Accepts(given, declared.Type), default) is { } refused ? refused
                     : TriedReading(given, declared.Type);
                 return Unconverted(function, declared.Name, declared, given, tried, given, call.Position)
                     ?? WrongType(function, declared, AsChecked(given, tried), given.Position, call.Position);
@@ -381,20 +383,41 @@ public sealed partial class Evaluator
             ? Said(raised, function, declared, given, from)
             : converts && declared.Admission is { Derived: false } && declaredAs(given) is { } held && Derives(held.Type, declared.Type)
                 ? RefusedDerived(function, declared, given, held.Type)
-                : null;
+                : converts && declared.Admission is { Rejected: var rejected } && declaredAs(given) is { } typed
+                  && typed.Type is NamedType { Name: "Integer" or "String" or "Double" or "Decimal" } known && rejected.Contains(known)
+                    ? RefusedType(function, declared, given, known)
+                    : null;
     }
 
     // What is said of code whose type is derived from the declared one, where no derived type is let in.
     private static EvalException RefusedDerived(string function, DeclaredParameter declared, SExprBase code, TypeExpr held)
     {
         var what = $"{code.ToSyntax()} is {Inference.Article(held.ToString())}, and {declared.Name} takes no derived type";
-        return new($"{function}: {declared.Name} must be exactly {Inference.Article(declared.Written)}, but {what}", code.Position)
+        var message = $"{function}: {declared.Name} must be exactly {Inference.Article(declared.Written)}, but {what}";
+        return new(message, code.Position)
         {
             Explain = _ => new Diagnostic("Type refused")
             {
                 Primary = new Label(default, what),
                 Secondary = declared.At.IsKnown ? [new Label(declared.At, $"{declared.Name} is declared here")] : [],
+                Text = message,
                 Hint = $"Give a value that is exactly {Inference.Article(declared.Written)}, or let :derived in."
+            }
+        };
+    }
+
+    private static EvalException RefusedType(string function, DeclaredParameter declared, SExprBase code, TypeExpr held)
+    {
+        var what = $"{code.ToSyntax()} is {Inference.Article(held.ToString())}, which {declared.Name} does not take";
+        var message = $"{function}: {declared.Name} refuses {held}, but {what}";
+        return new(message, code.Position)
+        {
+            Explain = _ => new Diagnostic("Type refused")
+            {
+                Primary = new Label(default, what),
+                Secondary = declared.At.IsKnown ? [new Label(declared.At, $"{declared.Name} is declared here")] : [],
+                Text = message,
+                Hint = $"Give a value of another type, or change what {declared.Name} lets in."
             }
         };
     }
