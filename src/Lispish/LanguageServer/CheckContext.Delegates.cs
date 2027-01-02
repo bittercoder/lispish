@@ -8,10 +8,15 @@ internal sealed partial class Server
         private IReadOnlyList<DelegateArgument> Delegates(List call)
         {
             if (call.First is not Symbol head || _reassigned.Contains(head.Name)) return [];
+            // Asked of every call, so what cannot be of .NET is turned away before its arguments are looked at.
+            var converts = head is { Package: null, Name: "cast" or "as" } && _typeSource.IsLanguage(head);
+            if (!converts && head.Package is null && head.Name != "new" && !DotNet.IsMemberName(head.Name)
+                && !Evaluator.MayBeChain(head))
+                return [];
             var functions = Enumerable.Range(0, call.Count - 1).Where(i => IsFunction(call[i + 1])).ToList();
             if (functions.Count == 0) return [];
 
-            if (head is { Package: null, Name: "cast" or "as" } && _typeSource.IsLanguage(head))
+            if (converts)
                 return call.Count == 3 && functions.Contains(1) && DotNetNamed(call[1]) is { } cast
                     && DotNet.DelegateShape(cast) is { } shape
                         ? [new(1, "value", shape)]
@@ -38,9 +43,8 @@ internal sealed partial class Server
             if (code is not List { Count: >= 3, First: Symbol { Name: "fn" or "lambda" } } lambda
                 || BindingList.Items(lambda[1]) is not { } parameters)
                 return null;
-            var marker = parameters.ToList().FindIndex(p => p is Symbol { Name: ['&', ..] });
-            if (marker < 0) return (parameters.Count, parameters.Count);
-            return (marker, parameters[marker] is Symbol { Name: "&optional" } ? parameters.Count - 1 : int.MaxValue);
+            var required = parameters.TakeWhile(p => !Evaluator.IsMarker(p)).Count();
+            return (required, parameters.Any(Evaluator.IsRestMarker) ? int.MaxValue : Evaluator.ByPlace(parameters).Count());
         }
 
         private Type? DotNetNamed(SExprBase written) =>

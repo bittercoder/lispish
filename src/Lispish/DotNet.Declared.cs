@@ -130,21 +130,24 @@ internal static partial class DotNet
         return results is [var one] ? one : null;
     }
 
+    // The name that Lispish has for the values of a number, a string, a character or a Boolean of .NET's.
+    private static string? ScalarName(Type type) => Type.GetTypeCode(type) switch
+    {
+        _ when type.IsEnum => null,
+        TypeCode.Boolean => "Boolean",
+        TypeCode.Int16 or TypeCode.Int32 or TypeCode.Int64 => "Integer",
+        TypeCode.Double => "Double",
+        TypeCode.Decimal => "Decimal",
+        TypeCode.Char => "Char",
+        TypeCode.String => "String",
+        _ => type == typeof(System.Numerics.BigInteger) ? "Integer" : null
+    };
+
     private static TypeExpr? ResultType(MethodInfo method)
     {
         var returned = method.ReturnType;
         var valued = Nullable.GetUnderlyingType(returned);
-        var name = Type.GetTypeCode(valued ?? returned) switch
-        {
-            _ when (valued ?? returned).IsEnum => null,
-            TypeCode.Boolean => "Boolean",
-            TypeCode.Int16 or TypeCode.Int32 or TypeCode.Int64 => "Integer",
-            TypeCode.Double => "Double",
-            TypeCode.Decimal => "Decimal",
-            TypeCode.Char => "Char",
-            TypeCode.String => "String",
-            _ => returned == typeof(System.Numerics.BigInteger) ? "Integer" : null
-        };
+        var name = ScalarName(valued ?? returned);
         if (name is null) return null;
         TypeExpr result = new NamedType(name);
         var nullable = valued is not null || returned == typeof(string) && !GivesValue(method);

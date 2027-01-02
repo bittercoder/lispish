@@ -701,9 +701,10 @@ internal sealed partial class Inference(ITypeSource source)
     // A function written in place is judged as a named one is.
     private bool TakesWhatIsGiven(string caller, List lambda, List<TypeExpr> given, Inferred? origin, bool items)
     {
-        if (BindingList.Items(lambda[1]) is not { } parameters) return true;
+        if (BindingList.Items(lambda[1]) is not { } written) return true;
+        var parameters = Evaluator.ByPlace(written).ToList();
         var takes = true;
-        for (var i = 0; i < given.Count && i < parameters.Count && !Evaluator.IsRestMarker(parameters[i]); i++)
+        for (var i = 0; i < given.Count && i < parameters.Count; i++)
         {
             if (parameters[i] is not List annotated || !TypeSyntax.IsAnnotated(annotated)
                 || source.ReadType(TypeSyntax.Split(annotated).Type, []) is not { } type)

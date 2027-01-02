@@ -1,4 +1,3 @@
-using System.Numerics;
 using System.Reflection;
 
 namespace Lispish;
@@ -69,10 +68,9 @@ internal static partial class DotNet
     // The function that a delegate type takes, or null where it is not one that a function can be given to.
     internal static FunctionType? DelegateShape(Type type, Dictionary<Type, Type>? bound = null, TypeExpr? item = null)
     {
-        if (!typeof(Delegate).IsAssignableFrom(type) || type.IsAbstract) return null;
         // An open delegate of a generic method is read from its definition, and then closed by what is bound.
         var open = type.ContainsGenericParameters && type.IsGenericType;
-        var signature = (open ? type.GetGenericTypeDefinition() : type).GetMethod("Invoke");
+        var signature = Signature(open ? type.GetGenericTypeDefinition() : type);
         if (signature is null || signature.GetParameters().Any(p => p.ParameterType.IsByRef || p.ParameterType.IsByRefLike))
             return null;
 
@@ -101,26 +99,16 @@ internal static partial class DotNet
     }
 
     private static bool ConvertsImplicitly(Type type) =>
-        type != typeof(decimal) && type.GetMethods(BindingFlags.Public | BindingFlags.Static)
-            .Any(m => m.Name == "op_Implicit" && m.ReturnType == type);
+        type != typeof(decimal) && ConversionsOf(type).Any(m => m.Name == "op_Implicit" && m.ReturnType == type);
 
     // The type in Lispish of a value that .NET passes as a type, or Any where that says too little of it.
     private static TypeExpr PassedType(Type type)
     {
         if (Nullable.GetUnderlyingType(type) is { } valued)
             return PassedType(valued) is var held && held == TypeExpr.Any ? held : TypeSubstitution.Union(held, TypeExpr.Nil);
-        if (type == typeof(BigInteger)) return new NamedType("Integer");
-        var name = type.IsEnum ? null : Type.GetTypeCode(type) switch
-        {
-            TypeCode.Boolean => "Boolean",
-            TypeCode.Int16 or TypeCode.Int32 or TypeCode.Int64 => "Integer",
-            TypeCode.Double => "Double",
-            TypeCode.Decimal => "Decimal",
-            TypeCode.Char => "Char",
-            TypeCode.String => "String",
-            TypeCode.DateTime => "DateTime",
-            _ => type == typeof(Guid) ? "Guid" : null
-        };
+        var name = type == typeof(DateTime) ? "DateTime"
+            : type == typeof(Guid) ? "Guid"
+            : ScalarName(type);
         if (name is not null) return new NamedType(name);
         // A collection or an interface may reach the function as a value of Lispish's, and a program's own class is not
         // known by .NET's name for it.
@@ -151,14 +139,8 @@ internal static partial class DotNet
             if (pattern.IsArray) return type.IsArray && Matches(pattern.GetElementType()!, type.GetElementType()!);
             if (!pattern.IsGenericType) return false;
             var definition = pattern.GetGenericTypeDefinition();
-            var match = type.GetInterfaces().Prepend(type).Concat(BaseTypes(type))
-                .FirstOrDefault(t => t.IsGenericType && t.GetGenericTypeDefinition() == definition);
+            var match = Ancestors(type).FirstOrDefault(t => t.IsGenericType && t.GetGenericTypeDefinition() == definition);
             return match is not null && pattern.GetGenericArguments().Zip(match.GetGenericArguments()).All(p => Matches(p.First, p.Second));
-        }
-
-        static IEnumerable<Type> BaseTypes(Type type)
-        {
-            for (var of = type.BaseType; of is not null; of = of.BaseType) yield return of;
         }
     }
 }
