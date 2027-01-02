@@ -1,0 +1,7 @@
+error: Bad filter
+  ┌─ filter-accepts-empty.lsp:1:27
+  │
+1 │ (defn f [(n :type Integer :accepts)] n)
+  │                           ^^^^^^^^ this is not a conversion
+
+Write :accepts (:type String :converter f), with your own type and function.

@@ -1,0 +1,11 @@
+error: Type refused
+  ┌─ filter-derived-refused.lsp:2:7
+  │
+1 │ (defn only [(s :type System.IO.Stream :filter [:exact :converted])] s)
+  │                      ---------------- s is declared here
+2 │ (only (new System.IO.MemoryStream))
+  │       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ #<System.IO.MemoryStream> is a System.IO.MemoryStream, and s takes no derived type
+
+only: s must be System.IO.Stream, but #<System.IO.MemoryStream> is a System.IO.MemoryStream, and s takes no derived type
+
+Give a value that is exactly a System.IO.Stream, or let :derived in.

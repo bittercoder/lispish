@@ -1,0 +1,7 @@
+error: Bad filter
+  ┌─ filter-twice.lsp:1:42
+  │
+1 │ (defn area [(w :type Double :strict true :filter :exact)] w)
+  │                                          ^^^^^^^ this is a second option
+
+Write one of :strict, :filter and :rejects, and only once.

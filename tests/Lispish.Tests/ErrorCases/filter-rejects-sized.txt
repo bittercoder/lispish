@@ -1,0 +1,7 @@
+error: Bad filter
+  ┌─ filter-rejects-sized.lsp:1:39
+  │
+1 │ (defn area [(w :type Integer :rejects Int16)] w)
+  │                                       ^^^^^ no argument has this type
+
+Write :rejects Integer to refuse every whole number, or limit the value with :min and :max.

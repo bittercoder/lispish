@@ -1,0 +1,11 @@
+error: Type refused
+  ┌─ filter-refused-type.lsp:2:7
+  │
+1 │ (defn area [(w :type Double :rejects Integer)] w)
+  │                      ------ w is declared here
+2 │ (area 1)
+  │       ^ 1 is an Integer, which w does not take
+
+area: w must be Double, but 1 is an Integer, which w does not take
+
+Give a value of another type, or change what w lets in.

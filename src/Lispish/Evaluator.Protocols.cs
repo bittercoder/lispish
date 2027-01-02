@@ -83,6 +83,7 @@ public sealed partial class Evaluator
                 signature, "this is not a function of the protocol",
                 "Write each function as its name and its parameters, as in (show [x]).");
         if (MisplacedReturns(written) is { } misplaced) throw misplaced;
+        foreach (var parameter in written) RefuseAdmission(parameter, "a protocol's signature");
         var (parameters, types) = SplitTypes(written);
         if (types is [{ } receiver, ..])
             throw Misshapen($"defprotocol: the first parameter of {function.Name} takes no type", receiver,

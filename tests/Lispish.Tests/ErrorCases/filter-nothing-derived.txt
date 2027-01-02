@@ -1,0 +1,7 @@
+error: Bad filter
+  ┌─ filter-nothing-derived.lsp:1:13
+  │
+1 │ (defn area [(w :type Integer :filter :derived)] w)
+  │             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ nothing can pass this filter
+
+Let the type itself in too, as in :filter [:exact :derived].

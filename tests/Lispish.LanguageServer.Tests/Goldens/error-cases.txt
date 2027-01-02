@@ -844,6 +844,63 @@ both 1:2-1:13 warning undefined-symbol: 'greeting-of' is not defined
 both 1:15-1:27 warning undefined-symbol: 'greet-loudly' is not defined
 == tests/Lispish.Tests/ErrorCases/extension-value-refused.lsp
 both 1:2-1:14 warning undefined-symbol: 'greet-loudly' is not defined
+== tests/Lispish.Tests/ErrorCases/filter-accepts-again.lsp
+both 1:68-1:76 warning bad-form: this is a second :accepts | Give every conversion in one vector.
+== tests/Lispish.Tests/ErrorCases/filter-accepts-empty.lsp
+both 1:27-1:35 warning bad-form: this is not a conversion | Write :accepts (:type String :converter f), with your own type and function.
+== tests/Lispish.Tests/ErrorCases/filter-accepts-keys.lsp
+both 1:36-1:63 warning bad-form: this is not a conversion | Write :accepts (:type String :converter f), with your own type and function.
+== tests/Lispish.Tests/ErrorCases/filter-accepts-shape.lsp
+both 1:36-1:42 warning bad-form: this is not a conversion | Write :accepts (:type String :converter f), with your own type and function.
+== tests/Lispish.Tests/ErrorCases/filter-accepts-twice.lsp
+both 1:76-1:82 warning bad-form: this type is listed already | Keep one converter for each type.
+== tests/Lispish.Tests/ErrorCases/filter-conversion-refused.lsp
+strict 1:7-1:11 hint strict: area returns Double, as worked out | Write it, so that it is checked and stays so.
+both 2:7-2:8 error wrong-type: 1 is an Integer, which w does not convert | Convert it yourself, as in (double 1).
+== tests/Lispish.Tests/ErrorCases/filter-converter-failed.lsp
+strict 1:7-1:8 hint strict: f returns Integer, as worked out | Write it, so that it is checked and stays so.
+== tests/Lispish.Tests/ErrorCases/filter-converter-impure.lsp
+strict 1:7-1:8 hint strict: f returns Integer, as worked out | Write it, so that it is checked and stays so.
+== tests/Lispish.Tests/ErrorCases/filter-converter-not-function.lsp
+strict 1:7-1:8 hint strict: f returns Integer, as worked out | Write it, so that it is checked and stays so.
+== tests/Lispish.Tests/ErrorCases/filter-derived-refused.lsp
+strict 1:7-1:11 hint strict: only returns System.IO.Stream, as worked out | Write it, so that it is checked and stays so.
+both 2:7-2:35 error wrong-type: (new System.IO.MemoryStream) is a System.IO.MemoryStream, and s takes no derived type | Give a value that is exactly a System.IO.Stream, or let :derived in.
+== tests/Lispish.Tests/ErrorCases/filter-empty.lsp
+both 1:37-1:39 warning bad-form: this is not a list of ways | Write the ways to let in, as in :filter [:exact :derived].
+== tests/Lispish.Tests/ErrorCases/filter-exact-refused.lsp
+strict 1:7-1:12 hint strict: whole returns System.IO.MemoryStream, as worked out | Write it, so that it is checked and stays so.
+== tests/Lispish.Tests/ErrorCases/filter-failed.lsp
+strict 1:7-1:11 hint strict: area returns Double, as worked out | Write it, so that it is checked and stays so.
+== tests/Lispish.Tests/ErrorCases/filter-impure.lsp
+strict 1:7-1:11 hint strict: area returns Double, as worked out | Write it, so that it is checked and stays so.
+== tests/Lispish.Tests/ErrorCases/filter-no-value.lsp
+both 1:29-1:36 warning bad-form: no value follows this | Write the ways to let in, as in :filter [:exact :derived].
+== tests/Lispish.Tests/ErrorCases/filter-not-a-function.lsp
+strict 1:7-1:11 hint strict: area returns Double, as worked out | Write it, so that it is checked and stays so.
+== tests/Lispish.Tests/ErrorCases/filter-nothing-derived.lsp
+both 1:13-1:47 warning bad-form: nothing can pass this filter | Let the type itself in too, as in :filter [:exact :derived].
+== tests/Lispish.Tests/ErrorCases/filter-nothing-exact.lsp
+both 1:13-1:44 warning bad-form: nothing can pass this filter | Let derived types in too, as in :filter [:exact :derived].
+== tests/Lispish.Tests/ErrorCases/filter-refused-type.lsp
+strict 1:7-1:11 hint strict: area returns Double, as worked out | Write it, so that it is checked and stays so.
+both 2:7-2:8 error wrong-type: 1 is an Integer, which w does not take | Give a value of another type, or change what w lets in.
+== tests/Lispish.Tests/ErrorCases/filter-rejects-bare.lsp
+both 1:46-1:53 warning bad-form: this is outside the vector | Write it as :rejects [Integer Decimal].
+== tests/Lispish.Tests/ErrorCases/filter-rejects-many.lsp
+strict 2:7-2:8 error strict: what f returns is unknown | Write :returns and a type after its parameters.
+== tests/Lispish.Tests/ErrorCases/filter-rejects-not-type.lsp
+both 1:38-1:41 warning bad-form: this is not a type or a vector of types | Write the types to refuse, as in :rejects Integer.
+== tests/Lispish.Tests/ErrorCases/filter-rejects-sized.lsp
+strict 1:7-1:11 hint strict: area returns Integer, as worked out | Write it, so that it is checked and stays so.
+== tests/Lispish.Tests/ErrorCases/filter-strict-value.lsp
+both 1:37-1:38 warning bad-form: this is not true or false | Write :strict true to take no converted arguments.
+== tests/Lispish.Tests/ErrorCases/filter-twice.lsp
+both 1:42-1:49 warning bad-form: this is a second option | Write one of :strict, :filter and :rejects, and only once.
+== tests/Lispish.Tests/ErrorCases/filter-unknown-option.lsp
+both 1:29-1:35 warning bad-form: this is not an option | Did you mean :strict?
+== tests/Lispish.Tests/ErrorCases/filter-unknown-way.lsp
+both 1:37-1:42 warning bad-form: this is not a way an argument can arrive | Did you mean :exact?
 == tests/Lispish.Tests/ErrorCases/fits-one-type.lsp
 both 1:1-1:16 warning bad-form: fits? needs more than this | For example: (fits? Integer Number)
 == tests/Lispish.Tests/ErrorCases/flow-bad-input.lsp

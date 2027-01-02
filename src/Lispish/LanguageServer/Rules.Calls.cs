@@ -116,7 +116,7 @@ internal sealed partial class Server
             {
                 foreach (var (field, argument) in record.Fields.Zip(written.Rest))
                 {
-                    var declared = new DeclaredParameter(field.Name, field.Type, field.Type.ToString(), Here(record.Name, field.At));
+                    var declared = new DeclaredParameter(field.Name, field.Type, field.Type.ToString(), Here(record.Name, field.At)) { Admission = field.Admission };
                     Judge(name, declared, argument, written, converts: true);
                 }
             }
@@ -396,7 +396,7 @@ internal sealed partial class Server
                 {
                     var field = record.Fields[at];
                     if (i + 1 >= call.Count) continue;
-                    var declared = new DeclaredParameter(field.Name, field.Type, field.Type.ToString(), Here(record.Name, field.At));
+                    var declared = new DeclaredParameter(field.Name, field.Type, field.Type.ToString(), Here(record.Name, field.At)) { Admission = field.Admission };
                     Judge(record.Name, declared, call[i + 1], call, converts: true);
                     continue;
                 }

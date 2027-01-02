@@ -70,6 +70,7 @@ public sealed partial class Evaluator
     {
         var parameters = source.Parameters.Select(written =>
         {
+            RefuseAdmission(written, "a constraint's parameter");
             var (bare, type) = TypeSyntax.IsAnnotated(written) ? TypeSyntax.Split((List)written) : (written, null);
             return bare is Symbol parameter
                 ? new ConstraintParameter(parameter.Name, type is null ? TypeExpr.Any : read(type))
