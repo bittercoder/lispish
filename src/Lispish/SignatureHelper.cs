@@ -110,7 +110,10 @@ public sealed partial class SignatureHelper(Evaluator evaluator)
 
     private CallSignature? Own(string text, Syntax syntax, string name) =>
         DefinedIn(text, syntax, name)?.WorkedBy(() =>
-            Worked is null ? new Checker(() => evaluator, session: evaluator.SessionScope).ResultWorked(text, name) : Worked(text, name));
+            (Worked ?? WorkedAlone(evaluator))(text, name));
+
+    internal static Func<string, string, string?> WorkedAlone(Evaluator evaluator) => (text, name) =>
+        new Checker(() => evaluator, session: evaluator.SessionScope).ResultWorked(text, name);
 
     private (CallSignature Way, Node List)? CallAt(string text, int cursor)
     {

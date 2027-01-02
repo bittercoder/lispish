@@ -42,12 +42,21 @@ internal sealed partial class Server
                 && languages(head.Name);
             var byName = file.Definitions.Where(d => d.SymbolKind != 6).ToLookup(d => d.Name, StringComparer.Ordinal);
             var results = new Dictionary<string, Inferred?>(StringComparer.Ordinal);
+            var ending = new Dictionary<string, SExprBase?>(StringComparer.Ordinal);
             _typeSource.ResultOf = head =>
             {
                 if (!head.Position.IsKnown || !byStart.TryGetValue(_index.Offset(head.Position), out var use)
                     || use.IsLocal || _reassigned.Contains(use.Name))
                     return null;
-                if (byName[use.Name].Any() && Body(byName[use.Name], lists) is { } itself && EndsIn(head, use.Name, itself))
+                // A call that a function only ends in, of itself, gives nothing of its own, so that what the function
+                // gives is what its other ends do.
+                if (!ending.TryGetValue(use.Name, out var itself))
+                    ending[use.Name] = itself = byName[use.Name].Any() && Body(byName[use.Name], lists) is { } last
+                                                && Mentions(last, use.Name) && OnlyEndsIn(last, use.Name)
+                                                && !CalledBack(use.Name, last, file, lists)
+                        ? last
+                        : null;
+                if (itself is not null && Holds(itself, head))
                     return new(new NamedType("Nothing"));
                 if (results.TryGetValue(use.Name, out var known)) return known;
                 // A function in terms of itself gives nothing that is known from that call.
@@ -97,11 +106,6 @@ internal sealed partial class Server
                 Fixes = FixEdits.Renames(at, name, near)
             }, at, message, "unknown-column");
         }
-
-        // Whether a call is one that a function only ends in, of itself. It gives nothing of its own, so that what the
-        // function gives is what its other ends do.
-        private bool EndsIn(Symbol head, string name, SExprBase body) =>
-            Holds(body, head) && OnlyEndsIn(body, name) && !CalledBack(name, body, file, lists);
 
         private static bool Holds(SExprBase code, Symbol symbol) =>
             code is List list ? list.Any(item => Holds(item, symbol)) : ReferenceEquals(code, symbol);
