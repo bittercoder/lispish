@@ -78,6 +78,10 @@ internal sealed partial class Server
 
         Inferred? ITypeSource.ResultOf(Symbol head) => ResultOf(head);
 
+        public Func<Symbol, Inferred?> AwaitedOf { get; set; } = static _ => null;
+
+        Inferred? ITypeSource.AwaitedOf(Symbol head) => AwaitedOf(head);
+
         Inferred? ITypeSource.Property(Symbol target, string name) => Property(target, name);
 
         TypeExpr? ITypeSource.ReadType(SExprBase type, IReadOnlyList<string> variables) => ReadType(type, variables);

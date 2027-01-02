@@ -214,7 +214,7 @@ public sealed partial class Evaluator
     private static bool IsLiteral(SExprBase code) => code is VectorValue or MapValue or SetValue;
 
     // What a literal holds, a map's keys each followed by its value. Anything else holds nothing.
-    private static IEnumerable<SExprBase> ItemsIn(SExprBase code) => code switch
+    internal static IEnumerable<SExprBase> ItemsIn(SExprBase code) => code switch
     {
         VectorValue vector => vector.Items,
         SetValue set => set.Items,

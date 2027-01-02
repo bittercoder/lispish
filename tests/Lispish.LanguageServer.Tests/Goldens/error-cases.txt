@@ -53,7 +53,7 @@ both 1:15-1:17 warning bad-form: this function has no body | Write what it does 
 strict 1:13-1:14 hint strict: g returns Number, as worked out | Write it, so that it is checked and stays so.
 strict 1:22-1:23 error strict: the type of x is unknown until it runs | Declare what x takes, or check it with expect or matches? before the call.
 both 1:24-1:27 error wrong-type: this is a String | Pass a value of type Number in its place.
-strict 2:13-2:14 error strict: what f returns is unknown | Write :returns and a type after its parameters.
+strict 2:13-2:14 hint strict: f returns Number, as worked out | Write it, so that it is checked and stays so.
 == tests/Lispish.Tests/ErrorCases/async-failed-go.lsp
 strict 1:7-1:12 error strict: what total returns is unknown | Write :returns and a type after its parameters.
 strict 2:10-2:15 error strict: the type of order is unknown until it runs | Declare what order takes, or check it with expect or matches? before the call.
@@ -1108,7 +1108,7 @@ both 3:12-3:13 error wrong-type: this is an Integer | Pass a value of type Strin
 == tests/Lispish.Tests/ErrorCases/generic-type-arity.lsp
 strict 3:7-3:11 error strict: what swap returns is unknown | Write :returns and a type after its parameters.
 == tests/Lispish.Tests/ErrorCases/generic-type-items.lsp
-strict 1:7-1:15 error strict: what total returns is unknown | Write :returns and a type after its parameters.
+strict 1:7-1:15 hint strict: total returns (List A), as worked out | Write it, so that it is checked and stays so.
 both 3:8-3:9 error wrong-type: this is an Integer | Give amounts a value that fits, or change its declared type.
 == tests/Lispish.Tests/ErrorCases/get-dotnet-list.lsp
 both 1:6-1:11 warning shadowed-form: 'names' hides the built-in form 'names' here; lisp/names is still the built-in one
@@ -1120,7 +1120,7 @@ both 1:15-1:35 error wrong-type: this is (List String) | To read an item by its 
 == tests/Lispish.Tests/ErrorCases/good-hint.lsp
 strict 1:7-1:17 error strict: what set-volume returns is unknown | Write :returns and a type after its parameters.
 == tests/Lispish.Tests/ErrorCases/good-shape.lsp
-strict 1:7-1:11 error strict: what area returns is unknown | Write :returns and a type after its parameters.
+strict 1:7-1:11 hint strict: area returns Integer, as worked out | Write it, so that it is checked and stays so.
 == tests/Lispish.Tests/ErrorCases/if-part-names.lsp
 both 3:5-3:9 warning bad-form: then is not a word to write | Did you mean:\n    (if (> x 0)\n        "yes"\n        "no")
 == tests/Lispish.Tests/ErrorCases/if-toomany.lsp
@@ -1806,9 +1806,9 @@ strict 1:39-1:40 error strict: the type of n is unknown until it runs | Declare 
 == tests/Lispish.Tests/ErrorCases/recur-depth.lsp
 strict 1:7-1:8 hint strict: f returns Number, as worked out | Write it, so that it is checked and stays so.
 == tests/Lispish.Tests/ErrorCases/recursion-mutual.lsp
-strict 1:7-1:9 error strict: what ev returns is unknown | Write :returns and a type after its parameters.
+strict 1:7-1:9 hint strict: ev returns Boolean, as worked out | Write it, so that it is checked and stays so.
 strict 1:38-1:39 error strict: the type of n is unknown until it runs | Declare what n takes, or check it with expect or matches? before the call.
-strict 2:7-2:9 error strict: what od returns is unknown | Write :returns and a type after its parameters.
+strict 2:7-2:9 hint strict: od returns Boolean, as worked out | Write it, so that it is checked and stays so.
 strict 2:39-2:40 error strict: the type of n is unknown until it runs | Declare what n takes, or check it with expect or matches? before the call.
 == tests/Lispish.Tests/ErrorCases/reify-bare-interface.lsp
 both 2:15-2:21 warning bad-form: an interface is named in an :implements clause | Put its members inside the clause, as in (reify (:implements IShape (Member [this] ...))).
@@ -2362,7 +2362,7 @@ strict 1:7-1:17 hint strict: make-clock returns Integer, as worked out | Write i
 == tests/Lispish.Tests/ErrorCases/when-empty.lsp
 both 1:1-1:7 warning bad-form: test is missing from when | For example: (when (> n 0) (println n))
 == tests/Lispish.Tests/ErrorCases/where-type-argument.lsp
-strict 1:7-1:16 error strict: what larger returns is unknown | Write :returns and a type after its parameters.
+strict 1:7-1:16 hint strict: larger returns A, as worked out | Write it, so that it is checked and stays so.
 == tests/Lispish.Tests/ErrorCases/where-type-shape.lsp
 both 2:12-2:26 warning bad-form: this does not have that shape | Write it as (where-type variable type).
 == tests/Lispish.Tests/ErrorCases/where-type-unknown.lsp

@@ -63,6 +63,9 @@ internal interface ITypeSource
     // What a function of the program's that declares no result gives, or null.
     Inferred? ResultOf(Symbol head);
 
+    // What await gives of a call of an async function that declares no result, or null.
+    Inferred? AwaitedOf(Symbol head);
+
     // The type that a written type means, or null. The names listed are type variables.
     TypeExpr? ReadType(SExprBase type, IReadOnlyList<string> variables);
 
@@ -308,9 +311,13 @@ internal sealed partial class Inference(ITypeSource source)
             case Callable.Program { Closure: var closure }:
                 if (closure.IsAsync) return null;
                 if (closure.TypeVariables.Count > 0 || closure.Types?.Each.Any(t => t?.Type is FunctionType) == true)
-                    return Generically(head.Name, ParametersOf(closure), closure.Returns?.Type, arguments, call) is { } solved
-                        ? solved with { OwnChoices = closure.Returns?.Type is UnionType }
-                        : closure.Returns is null ? source.ResultOf(head) : null;
+                {
+                    // One worked out of the body is in terms of the type variables, as a declared one is.
+                    var worked = closure.Returns is null ? source.ResultOf(head) : null;
+                    return Generically(head.Name, ParametersOf(closure), closure.Returns?.Type ?? worked?.Type, arguments, call) is { } solved
+                        ? solved with { OwnChoices = solved.OwnChoices || closure.Returns?.Type is UnionType }
+                        : worked is not null && !Unify.HasVariables(worked.Type) ? worked : null;
+                }
                 if (closure.Returns is { Type.Spelling.Match: { } match } all && match.ResultOf(closure, all.Type, call) is { } chosen)
                     return new(chosen, $"{head.Name} returns {Unify.Show(chosen)}, as {chosen.Spelling.Because}", all.At)
                         { OwnChoices = true };
@@ -597,9 +604,11 @@ internal sealed partial class Inference(ITypeSource source)
             {
                 case TypeVariable variable:
                     if (given.Equals(TypeExpr.Any) || _fixed.Contains(variable.Name)) return;
+                    var found = origin with { Type = given };
+                    // A union that only comes of joining what is given is not one that the program declared.
                     _found[variable.Name] = _found.TryGetValue(variable.Name, out var held)
-                        ? held with { Type = Unify.Join(held.Type, given) }
-                        : origin with { Type = given };
+                        ? held with { Type = Unify.Join(held.Type, given), OwnChoices = HasOwnUnion(held) || HasOwnUnion(found) }
+                        : found;
                     break;
                 case UnionType union:
                     // A nil that the union allows for says nothing of the variables.
@@ -696,7 +705,10 @@ internal sealed partial class Inference(ITypeSource source)
         var type_ = bindings.Apply(result);
         if (type_.Equals(TypeExpr.Any)) return null;
         var from = OriginIn(result, bindings);
-        return new(type_, from?.Why ?? $"{name} gives {Unify.Show(type_)}", from?.At ?? default);
+        // What is taken from a union that the program declared is still the program's, unless a predicate chose it,
+        // which may have left only one of the choices.
+        return new(type_, from?.Why ?? $"{name} gives {Unify.Show(type_)}", from?.At ?? default)
+            { OwnChoices = from is { OwnChoices: true, Type: UnionType } && !parameters.Any(TakesPredicate) };
     }
 
     private static Inferred? OriginIn(TypeExpr type, Bindings bindings) => type switch
@@ -706,6 +718,10 @@ internal sealed partial class Inference(ITypeSource source)
         UnionType u => u.Choices.Select(c => OriginIn(c, bindings)).FirstOrDefault(o => o is not null),
         _ => null
     };
+
+    // A function whose result says nothing of any type, as filter takes.
+    private static bool TakesPredicate(Wanted wanted) =>
+        wanted.Type is { } type && FunctionOf(type) is { } function && !Unify.HasVariables(function.Result);
 
     private static FunctionType? FunctionOf(TypeExpr type) => type switch
     {
@@ -836,7 +852,7 @@ internal sealed partial class Inference(ITypeSource source)
         };
         var result = callee switch
         {
-            Callable.Program { Closure: var closure } => closure.Returns?.Type,
+            Callable.Program { Closure: var closure } => closure.Returns?.Type ?? (closure.IsAsync ? null : source.ResultOf(name)?.Type),
             Callable.Library { Signature: var signature } => signature.Result,
             Callable.Constructor made => made.Record,
             _ => null
@@ -852,7 +868,8 @@ internal sealed partial class Inference(ITypeSource source)
             bindings.Match(type, given[i], from);
         }
 
-        if (result is null) return callee is Callable.Program ? source.ResultOf(name) : null;
+        // What an async function gives to a call is a task, which is not said here.
+        if (result is null || callee is Callable.Program { Closure.IsAsync: true }) return null;
         var gives = bindings.Apply(result);
         return gives.Equals(TypeExpr.Any) ? null : new(gives, $"{name.Name} returns {Unify.Show(gives)}");
     }
