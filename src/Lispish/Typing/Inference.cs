@@ -15,6 +15,12 @@ internal sealed record Inferred(TypeExpr Type, string? Why = null, SourcePositio
     public (MapValue Map, TypeExpr Type)? Literal { get; init; }
 
     public MapValue? Written => Literal is var (map, type) && ReferenceEquals(type, Type) ? map : null;
+
+    // The declaration that the type was read from, which a copy of the declared name keeps.
+    public DeclaredParameter? Declaration { get; init; }
+
+    // Only for as long as the type is the declared one: a test or a call that changes it leaves the declaration behind.
+    public DeclaredParameter? StillDeclared => ReferenceEquals(Declaration?.Type, Type) ? Declaration : null;
 }
 
 // What a name calls, as far as the types of a call are worked out from it.
