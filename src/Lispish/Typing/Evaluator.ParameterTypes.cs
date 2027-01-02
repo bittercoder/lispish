@@ -724,8 +724,7 @@ public sealed partial class Evaluator
                 Fixes = ConvertingNumber(declared.Type, given, written)?.Fixes ?? [],
                 Primary = new Label(default, written.IsKnown ? $"this is {kind}" : $"{name} is given {shown}, {kind}"),
                 Headline = bound is not null ? $"{Headlines.Named(declared.Name)} {bound}"
-                    : ToldApart(kind, given, declared.Type) ? null
-                    : Headlines.MustBe(declared.Name, declared.Type, Description(declared.Type), given),
+                    : MustBe(declared.Name, declared.Type, given, kind),
                 CardHint = Fitting(declared, given),
                 Text = declared.Type.Spelling.Because is { } reason ? $"{reason}." : null,
                 Secondary = declared.At.IsKnown ? [new Label(declared.At, $"{declared.Name} is declared here")] : [],
@@ -746,8 +745,7 @@ public sealed partial class Evaluator
         {
             Explain = _ => new Diagnostic("Wrong result")
             {
-                Headline = ToldApart(said.Kind, given, returns.Type)
-                    ? null : Headlines.MustReturn(name, returns.Type, Description(returns.Type), given),
+                Headline = MustReturn(name, returns.Type, given, said.Kind),
                 Primary = new Label(default, $"this is {said.Kind}"),
                 Text = returns.Type.Spelling.Because is { } reason ? $"{reason}, so the result is {returns.Type}." : null,
                 Secondary = returns.At.IsKnown ? [new Label(returns.At, "the result is declared here")] : [],
@@ -817,6 +815,13 @@ public sealed partial class Evaluator
         var seq = list.Arguments is [var item] ? $"(Seq {item})" : "Seq";
         return Admit.Accepts(NilValue.Instance, declared) ? $"(or {seq} nil)" : seq;
     }
+
+    // Null where Said has more to say of what was given than a headline would hold.
+    private static string? MustBe(string subject, TypeExpr type, SExprBase given, string kind) =>
+        ToldApart(kind, given, type) ? null : Headlines.MustBe(subject, type, Description(type), given);
+
+    private static string? MustReturn(string function, TypeExpr type, SExprBase given, string kind) =>
+        ToldApart(kind, given, type) ? null : Headlines.MustReturn(function, type, Description(type), given);
 
     // Whether Said has more to say of what was given than its type, which a short headline would leave out.
     private static bool ToldApart(string kind, SExprBase given, TypeExpr type) =>
@@ -921,7 +926,7 @@ public sealed partial class Evaluator
             Explain = _ => new Diagnostic("Wrong default")
             {
                 Headline = $"The default of `{declared.Name}` must be "
-                    + Headlines.MustBe(declared.Name, declared.Type, Description(declared.Type)).Split(" must be ", 2)[1],
+                    + (Description(declared.Type) ?? Headlines.Wanted(declared.Type)),
                 Primary = new Label(default, $"this default is {kind}"),
                 Secondary = declared.At.IsKnown ? [new Label(declared.At, $"{declared.Name} is declared here")] : [],
                 Hint = $"Write a default that is {expected}, or change the type."
@@ -995,8 +1000,7 @@ public sealed partial class Evaluator
         {
             Explain = _ => new Diagnostic("Wrong result")
             {
-                Headline = ToldApart(kind, given, returns.Type)
-                    ? null : Headlines.MustReturn(name, returns.Type, Description(returns.Type), given),
+                Headline = MustReturn(name, returns.Type, given, kind),
                 Primary = new Label(default, $"this call of {name} gives {kind}"),
                 Text = returns.Type.Spelling.Because is { } reason ? $"{reason}, so the result is {returns.Type}." : null,
                 Secondary = returns.At.IsKnown
@@ -1064,8 +1068,7 @@ public sealed partial class Evaluator
         {
             Explain = _ => new Diagnostic(TitleFor(declared.Type, value))
             {
-                Headline = ToldApart(kind, value, declared.Type)
-                    ? null : Headlines.MustBe(name.Name, declared.Type, Description(declared.Type), value),
+                Headline = MustBe(name.Name, declared.Type, value, kind),
                 Primary = new Label(default, $"this is {kind}"),
                 Secondary = declared.At.IsKnown ? [new Label(declared.At, $"{name.Name} is declared here")] : [],
                 Hint = Advice(declared, value)

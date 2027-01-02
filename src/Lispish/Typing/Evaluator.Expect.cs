@@ -30,8 +30,7 @@ public sealed partial class Evaluator
         {
             Explain = _ => new Diagnostic(TitleFor(declared.Type, given))
             {
-                Headline = ToldApart(kind, given, declared.Type)
-                    ? null : Headlines.MustBe(TheValue, declared.Type, Description(declared.Type), given),
+                Headline = MustBe(TheValue, declared.Type, given, kind),
                 Primary = new Label(default, $"this is {kind}"),
                 ExpectedIntro = "expect was told to expect:",
                 Expected = expected,

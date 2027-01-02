@@ -25,7 +25,7 @@ internal static class Headlines
                 ? $"`{function}` needs {Inference.Article(expected)}"
                 : null;
 
-    private static string Wanted(TypeExpr type)
+    public static string Wanted(TypeExpr type)
     {
         var choices = type is UnionType union ? union.Choices.ToList() : [type];
         var phrases = choices.Where(c => !c.Equals(TypeExpr.Nil)).Select(Plain).ToList();
