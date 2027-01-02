@@ -1,0 +1,48 @@
+using System.Text.Json.Nodes;
+
+namespace Lispish.LanguageServer.Tests;
+
+public class LoadedAndProtocolDefinitionTests
+{
+    private const string Module = "(module pr (export Named label))\n(defprotocol Named\n  (label [t] :returns Any))\n";
+
+    private static TestClient Start(TempWorkspace ws, string open)
+    {
+        var client = new TestClient();
+        client.Initialize(ws.RootUri);
+        client.Open(ws.UriOf(open), File.ReadAllText(Path.Combine(ws.Path, open)));
+        return client;
+    }
+
+    private static JsonObject At(TempWorkspace ws, string file, int line, int character) => new()
+    {
+        ["textDocument"] = TestClient.Uri(ws.UriOf(file)),
+        ["position"] = TestClient.Position(line, character)
+    };
+
+    [Theory]
+    [InlineData("(require pr :refer (Named label))\n(label 1)\n", 1, 2)]
+    [InlineData("(require pr :as p)\n(p/label 1)\n", 1, 4)]
+    [InlineData("(require pr :as p)\n(defrecord R [x])\n(extend R p/Named (label [t] 1))\n", 2, 20)]
+    public void Definition_goes_to_a_protocol_function_of_another_file(string user, int line, int character)
+    {
+        using var ws = new TempWorkspace(("pr.lsp", Module), ("user.lsp", user));
+        using var client = Start(ws, "user.lsp");
+        var found = client.Request("textDocument/definition", At(ws, "user.lsp", line, character))["result"];
+        Assert.NotNull(found);
+        Assert.EndsWith("pr.lsp", (string)found["uri"]!);
+        Assert.Equal(2, (int)found["range"]!["start"]!["line"]!);
+    }
+
+    [Theory]
+    [InlineData("(require \"p.lsp\")\n(label 1)\n")]
+    [InlineData("(load \"p.lsp\")\n(label 1)\n")]
+    public void Definition_goes_to_a_protocol_function_of_a_file_with_no_module(string user)
+    {
+        using var ws = new TempWorkspace(("p.lsp", "(defprotocol Named\n  (label [t]))\n"), ("user.lsp", user));
+        using var client = Start(ws, "user.lsp");
+        var found = client.Request("textDocument/definition", At(ws, "user.lsp", 1, 2))["result"];
+        Assert.NotNull(found);
+        Assert.EndsWith("p.lsp", (string)found["uri"]!);
+    }
+}
