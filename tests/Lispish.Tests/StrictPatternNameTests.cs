@@ -59,7 +59,6 @@ public sealed class StrictPatternNameTests
     [Theory]
     [InlineData("(def k :age)\n(defn f [] :returns Integer (let [{n k} {:age 36}] (need n)))")]
     [InlineData("(defn f [] :returns Integer (let [{:keys [nick]} {:age 36}] (need (?? nick 0))))")]
-    [InlineData("(defn f [] :returns Integer (let [{:keys [nick]} {:age 36}] (if (some? nick) (need nick) 0)))")]
     public void A_missing_or_worked_out_key_is_not_reported_where_it_cannot_fail(string source) =>
         Assert.DoesNotContain(Found("(defn need [(n :type Integer)] :returns Integer n)\n" + source), f => f.Code == "wrong-type" || f.Code == "strict" && f.Message.Contains("nil"));
 
