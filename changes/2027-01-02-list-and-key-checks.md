@@ -9,4 +9,4 @@ type: fixed
 - the key of a `get` on a typed dictionary
 - the key of `.TryRemove` on a `ConcurrentDictionary`
 
-When it runs, a wrong key given to `get` now fails with a message that names `get`, not `.ContainsKey`.
+When it runs, a wrong key given to `get` or `has?` now fails with a message that names that function, not `.ContainsKey`.

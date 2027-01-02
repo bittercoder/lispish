@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ dictionary-has-key.lsp:2:14
+  │
+2 │ (has? scores 1)
+  │              ^ this is an Integer
+
+The has? function expects this argument to be:
+
+    a key of type String
+
+But this argument has this value:
+
+    1

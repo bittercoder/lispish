@@ -262,12 +262,14 @@ public sealed partial class Evaluator
         {
             if (GetByPosition(call, target.Type) is { } unkeyed) yield return unkeyed;
             else if (DictionaryTypes.Of(target.Type) is { Key: var sought } && !sought.Equals(TypeExpr.Any)
-                     && !Unify.HasVariables(sought)
-                     // get gives the default for a nil key.
-                     && call[2] is not NilValue
-                     && Unfit(signature.Name, new DeclaredParameter("key", sought, sought.ToString(), target.At), call[2],
-                         call, declaredAs, isLanguage, judgements) is { } unsought)
-                yield return unsought;
+                     && !Unify.HasVariables(sought))
+            {
+                // get gives the default for a nil key.
+                var taken = TypeSubstitution.Union(sought, TypeExpr.Nil);
+                if (Unfit(signature.Name, new DeclaredParameter("key", taken, taken.ToString(), target.At), call[2],
+                        call, declaredAs, isLanguage, judgements) is { } unsought)
+                    yield return unsought;
+            }
         }
 
         foreach (var (name, written, argument) in Placed(signature, call))

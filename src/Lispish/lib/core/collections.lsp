@@ -21,7 +21,9 @@
         (%sequence-or-string? coll) (raise-error nil :blame coll :expected "a dictionary or set")
         (some? (as System.Collections.Generic.IDictionary<string,object> coll))
         (and (not (equals x nil)) (.ContainsKey (as System.Collections.Generic.IDictionary<string,object> coll) x))
-        (some? (.GetMethod (.GetType coll) "ContainsKey")) (and (not (equals x nil)) (.ContainsKey coll x))
+        (some? (.GetMethod (.GetType coll) "ContainsKey"))
+        (and (not (equals x nil))
+             (check-on-error x (%dictionary-takes? coll 0 x) (%dictionary-wants coll 0) (.ContainsKey coll x)))
         ; A set, or a dictionary such as OrderedDictionary.
         :else (check-on-error coll (some? (as System.Collections.IEnumerable coll)) "a dictionary or set"
                               (.Contains coll x))))

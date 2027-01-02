@@ -92,6 +92,20 @@ public sealed class CheckGapTests
     [InlineData("(def labels (new System.Collections.Generic.List<string>))\n(.Add labels nil)")]
     public void A_right_item_or_key_is_not_reported(string source) => Assert.Empty(Found(source));
 
+    [Theory]
+    [InlineData(Ages + "(defn f [(k :type String?)] :returns Any (get ages k 0))")]
+    [InlineData(Shared + "(.TryRemove shared (new System.Collections.Generic.KeyValuePair<string,int> \"a\" 1))")]
+    public void A_nil_key_of_get_and_a_pair_to_remove_are_not_reported(string source) => Assert.Empty(Found(source));
+
+    [Theory]
+    [InlineData("(has? ages 1)")]
+    public void The_error_of_a_wrong_key_names_has_when_run(string call)
+    {
+        using var evaluator = new Evaluator();
+        var error = Assert.Throws<EvalException>(() => evaluator.EvalAll(Ages + call));
+        Assert.DoesNotContain("ContainsKey", DiagnosticRenderer.Render(error));
+    }
+
     [Fact]
     public void The_error_of_a_wrong_key_names_get_when_run()
     {

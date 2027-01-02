@@ -103,20 +103,23 @@ internal sealed partial class Server
                 return null;
             var name = of.Name == "new" && !of.Instance ? $"new {DotNet.NameOf(of.Type)}" : head.ToSyntax();
             var given = call.Count - 1 - of.Taken;
-            var signature = EntrySignature(of, given, name)
-                // A pair is taken out as a whole, so one argument of TryRemove need not be a key.
+            var only = given == 1 ? call[1 + of.Taken] : null;
+            var signature = EntrySignature(of, given, name, only)
                 ?? ItemSignature(of, given, name)
                 ?? (of.Item is null ? DotNet.DeclaredSignature(of.Type, of.Name, of.Instance, given, name) : null);
             return signature is null ? null : (signature, BindingList.Build([head, .. call.Skip(1 + of.Taken)], call.Position));
         }
 
         // The members of a typed dictionary that are given a key or a value.
-        private static CallSignature? EntrySignature(DotNetMember of, int given, string name)
+        private CallSignature? EntrySignature(DotNetMember of, int given, string name, SExprBase? only)
         {
             if (!of.Instance || of.Receiver is not { } receiver || DictionaryTypes.Of(receiver) is not var (key, value))
                 return null;
-            if (of.Name == "TryRemove" && given == 1)
-                return new CallSignature(name, [(Parameter)"key" with { Type = key }]);
+            // TryRemove also takes a pair, and then its one argument is not a key.
+            if (of.Name == "TryRemove" && only is not null)
+                return Inference.TypeOf(only)?.Type.ToString().Contains("KeyValuePair") == true
+                    ? null
+                    : new CallSignature(name, [(Parameter)"key" with { Type = key }]);
             var arguments = DictionaryTypes.Arguments(DictionaryMethods(of, given), given);
             if (arguments.All(a => a is null)) return null;
             return new CallSignature(name, arguments.Select((argument, i) => argument is var (parameter, isKey, _)
