@@ -12,6 +12,12 @@ public sealed partial class Evaluator
     // what holds the items, which the rest of a vector shares with the whole.
     private readonly ConditionalWeakTable<object, System.Collections.Generic.List<(int Start, TypeExpr Type, Environment Scope)>> _heldInside = new();
 
+    // The last copy made of what holds some items, so that a value passed again, as a def'd one is, is not copied again.
+    // One for each, as a scope is new at every call and a list of them would grow with the calls.
+    private sealed record HeldCopy(int Start, TypeExpr Type, Environment Scope, string Holder, string Name, SExprBase Made);
+
+    private readonly ConditionalWeakTable<object, HeldCopy> _heldCopies = new();
+
     // Whether a value of the type may hold a function that the type says something of.
     private static bool HoldsFunction(TypeExpr type) => type is FunctionType || AnyPart(type, HoldsFunction);
 
@@ -64,7 +70,7 @@ public sealed partial class Evaluator
                     ? HoldInside(holder, declared, value, chosen, scope)
                     : value;
             case (MapValue map, ShapeType shape):
-                return Once(map, type, scope, () =>
+                return Once(holder, declared, map, type, scope, () =>
                 {
                     var items = map.Items;
                     foreach (var entry in shape.Entries)
@@ -79,7 +85,7 @@ public sealed partial class Evaluator
                     return ReferenceEquals(items, map.Items) ? map : new MapValue(items) { Position = map.Position };
                 });
             case (MapValue map, NamedType { Arguments: [_, var of] }):
-                return Once(map, type, scope, () =>
+                return Once(holder, declared, map, type, scope, () =>
                 {
                     var items = map.Items;
                     foreach (var (key, held) in map.Items)
@@ -89,7 +95,7 @@ public sealed partial class Evaluator
                     return ReferenceEquals(items, map.Items) ? map : new MapValue(items) { Position = map.Position };
                 });
             case (SetValue set, NamedType { Arguments: [var item] }):
-                return Once(set, type, scope, () =>
+                return Once(holder, declared, set, type, scope, () =>
                 {
                     var made = set.Items.Select(held => Of(held, item, "an item")).ToArray();
                     return made.Zip(set.Items).All(p => ReferenceEquals(p.First, p.Second))
@@ -97,23 +103,23 @@ public sealed partial class Evaluator
                         : new SetValue(set.Items.Clear().Union(made)) { Position = set.Position };
                 });
             case (VectorValue vector, TupleType tuple):
-                return Once(vector, type, scope, () =>
+                return Once(holder, declared, vector, type, scope, () =>
                     Rebuilt(vector.Items, i => i < tuple.Items.Count
                         ? Of(vector.Items[i], tuple.Items[i], $"item {i + 1}")
                         : vector.Items[i]) is { } items ? new VectorValue(items) { Position = vector.Position } : vector);
             case (VectorValue vector, NamedType { Arguments: [var item] }):
-                return Once(vector, type, scope, () =>
+                return Once(holder, declared, vector, type, scope, () =>
                     Rebuilt(vector.Items, i => Of(vector.Items[i], item, "an item")) is { } items
                         ? new VectorValue(items) { Position = vector.Position }
                         : vector);
             case (VectorTail tail, NamedType { Arguments: [var item] }):
-                return Once(tail, type, scope, () =>
+                return Once(holder, declared, tail, type, scope, () =>
                     Rebuilt(tail.Items, i => i < tail.Start ? tail.Items[i] : Of(tail.Items[i], item, "an item")) is { } items
                         ? new VectorTail(items, tail.Start)
                         : tail);
             case (RecordValue { Type.Sum: not null } record, _)
                 when TypeArguments.Applied(type) is (_, { Count: > 0 } arguments):
-                return Once(record, type, scope, () =>
+                return Once(holder, declared, record, type, scope, () =>
                 {
                     var values = record.Values;
                     foreach (var field in TypeArguments.Plan(record.Type, arguments))
@@ -134,7 +140,7 @@ public sealed partial class Evaluator
 
     // The items that are made so far, up to any that are lazy, which are held as they are made.
     private SExprBase HoldSequence(string holder, DeclaredParameter declared, SExprBase value, TypeExpr type, TypeExpr item,
-        Environment scope) => Once(value, type, scope, () =>
+        Environment scope) => Once(holder, declared, value, type, scope, () =>
     {
         var heads = new System.Collections.Generic.List<SExprBase>();
         var changed = false;
@@ -187,11 +193,19 @@ public sealed partial class Evaluator
     }
 
     // What make gives for the type, which is the value itself if what it holds has been through here before.
-    private SExprBase Once(SExprBase value, TypeExpr type, Environment scope, Func<SExprBase> make)
+    private SExprBase Once(string holder, DeclaredParameter declared, SExprBase value, TypeExpr type, Environment scope,
+        Func<SExprBase> make)
     {
         if (Walked(value, type, scope)) return value;
+        var (given, start) = HeldBy(value);
+        // The names are asked as the held functions in a copy say them when they refuse a call.
+        if (_heldCopies.TryGetValue(given, out var copy) && copy.Start == start && ReferenceEquals(copy.Type, type)
+            && ReferenceEquals(copy.Scope, scope) && copy.Holder == holder && copy.Name == declared.Name)
+            return copy.Made;
 
         var made = make();
+        if (!ReferenceEquals(made, value))
+            _heldCopies.AddOrUpdate(given, new(start, type, scope, holder, declared.Name, made));
         var (first, from) = HeldBy(made);
         Remember(first, from, type);
         // The rest of a list or a cons is a value of its own, which recursion passes on.
