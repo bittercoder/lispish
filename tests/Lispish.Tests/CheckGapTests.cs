@@ -32,4 +32,25 @@ public sealed class CheckGapTests
     [Fact]
     public void A_use_of_nil_that_does_run_is_still_reported() =>
         Assert.Single(Found("(defn f [(x :type Integer?)] :returns Integer (if (nil? x) (+ x 1) x))"));
+
+    private const string Shapes =
+        "(module shapes (export Shape Circle Square))\n(defunion Shape (Circle r) (Square s))\n";
+
+    private static string Checked(params (string Name, string Source)[] files)
+    {
+        using var folder = new ScriptFolder();
+        foreach (var (name, source) in files) folder.Write(name, source);
+        var output = new StringWriter();
+        var errors = new StringWriter();
+        Check.Run(Path.Combine(folder.Path, files[0].Name), output, errors);
+        return folder.Said(errors);
+    }
+
+    [Fact]
+    public void A_pattern_of_a_whole_union_needs_no_test_in_scope() => Assert.DoesNotContain("Case read as a type",
+        Checked(("main.lsp", "(require \"shapes.lsp\" :refer (Shape))\n(match 5 (Shape s) s _ 0)"), ("shapes.lsp", Shapes)));
+
+    [Fact]
+    public void A_pattern_of_a_case_without_its_test_is_still_reported() => Assert.Contains("Case read as a type",
+        Checked(("main.lsp", "(require \"shapes.lsp\" :refer (Circle))\n(match 5 (Circle s) s _ 0)"), ("shapes.lsp", Shapes)));
 }
