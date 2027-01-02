@@ -49,4 +49,44 @@ public class KeptContainerClaimTests
     [InlineData("(def d (mutable-dict)) (defn f [(x :type (MutableDictionary String (Vector Integer)))] x) (f d) (put! d \"k\" [1 \"x\"])")]
     public void ARefusedWriteNamesTheItemThatIsWrong(string source) =>
         Assert.Contains("item 2", Refused(source).Message);
+
+    private const string Takers = "(defn named [(x :type (Atom Integer)) &key (b :type String)] x) "
+        + "(defn ruled [(x :type (Atom Integer)) &key b c] (declare (exactly-one b c)) x) "
+        + "(defn keyed [&key (x :type (Atom Integer)) (b :type String)] x) ";
+
+    [Theory]
+    [InlineData("(named a :b 1)")]
+    [InlineData("(named a :z 1)")]
+    [InlineData("(ruled a)")]
+    [InlineData("(keyed :x a :b 1)")]
+    public void ACallRefusedForANamedArgumentOrARuleClaimsNothing(string call) =>
+        Assert.Equal("1", Run($"{Numbers}{Takers}(def a (atom 1)) (try {call} (catch System.Exception e nil)) @(numbers a)"));
+
+    [Theory]
+    [InlineData("(named a :b \"s\")")]
+    [InlineData("(ruled a :b 1)")]
+    [InlineData("(keyed :x a)")]
+    public void AnAcceptedCallWithNamedArgumentsClaims(string call) =>
+        Assert.Contains("(Atom Number)", Refused($"{Numbers}{Takers}(def a (atom 1)) {call} (numbers a)").Message);
+
+    private const string Pairs = "(defn two [(x :type (Atom Integer)) (y :type (Atom (or Integer String)))] x) "
+        + "(defn late [(x :type (Atom Integer)) &key (y :type (Atom (or Integer String)))] x) "
+        + "(defrecord Pair [(x :type (Atom Integer)) (y :type (Atom (or Integer String)))]) "
+        + "(defn both [(v :type (Tuple (Atom Integer) (Atom (or Integer String))))] v) ";
+
+    [Theory]
+    [InlineData("(two a a)", "x and y are given one atom")]
+    [InlineData("(late a :y a)", "x and y are given one atom")]
+    [InlineData("(Pair a a)", "x and y are given one atom")]
+    [InlineData("(both [a a])", "v is given one atom")]
+    public void OneAtomGivenTwoTypesIsRefusedAndKeepsNeither(string call, string said)
+    {
+        Assert.Contains(said, Refused($"{Pairs}(def a (atom 1)) {call}").Message);
+        Assert.Equal("1", Run($"{Numbers}{Pairs}(def a (atom 1)) (try {call} (catch System.Exception e nil)) @(numbers a)"));
+    }
+
+    [Fact]
+    public void AUnionTakesTheChoiceThatTheCallHasNotRuledOut() =>
+        Assert.Equal("1", Run("(defn f [(x :type (Atom Number)) (y :type (or (Atom Integer) (Atom Number)))] @y) "
+            + "(def a (atom 1)) (f a a)"));
 }

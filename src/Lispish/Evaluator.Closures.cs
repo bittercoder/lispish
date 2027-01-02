@@ -376,9 +376,13 @@ public sealed partial class Evaluator
         if (args.Length < required || (!closure.TakesMore && args.Length > positional))
             throw WrongArity(closure, args.Length, at, call);
 
+        // A named argument or a rule may refuse the call after the arguments have been checked, so claims wait.
+        var plan = (closure.KeyCount > 0 || closure.Rules is not null) && closure.Types is { } asked && HoldsCell(asked)
+            ? new ClaimPlan()
+            : null;
         if (closure.Types is { } types)
         {
-            var bound = CheckArguments(closure, types, args, call, at);
+            var bound = CheckArguments(closure, types, args, call, at, plan);
             // The caller's array is kept by the scope only where nothing was converted.
             (args, givesArguments) = (bound, givesArguments || !ReferenceEquals(bound, args));
         }
@@ -394,12 +398,13 @@ public sealed partial class Evaluator
 
         for (var i = 0; i < required; i++) scope.Bind(closure.Parameters[i], args[i]);
         for (var i = required; i < positional; i++)
-            scope.Bind(closure.Parameters[i], i < args.Length ? args[i] : DefaultOf(closure, i, scope));
+            scope.Bind(closure.Parameters[i], i < args.Length ? args[i] : DefaultOf(closure, i, scope, plan));
         if (closure.IsVariadic)
             scope.Bind(closure.Parameters[positional], new List(args.Length > positional ? args[positional..] : []));
         if (closure.KeyCount > 0)
-            BindKeys(closure, args.Length > positional ? args[positional..] : [], scope, at, call);
+            BindKeys(closure, args.Length > positional ? args[positional..] : [], scope, at, call, plan);
         if (closure.Rules is not null) CheckRules(closure, args, scope, at, call);
+        if (plan is not null) Commit(plan, CalledName(closure, call), at);
         return scope;
     }
 
@@ -444,12 +449,21 @@ public sealed partial class Evaluator
         throw RuleCheck.Error(CalledName(closure, call), broken, IsKey, IsGiven, ValueOf, written, at);
     }
 
-    private SExprBase DefaultOf(ClosureValue closure, int index, Environment scope)
+    private static bool HoldsCell(ParameterTypes types)
+    {
+        foreach (var declared in types.Each)
+            if (declared is not null && HoldsCell(declared.Type))
+                return true;
+        return false;
+    }
+
+    private SExprBase DefaultOf(ClosureValue closure, int index, Environment scope, ClaimPlan? plan)
     {
         if (closure.Defaults[index] is not { } expression) return NilValue.Instance;
         var value = Eval(expression, scope);
         if (closure.Types?.Each[index] is not { } declared) return value;
-        return TryAdmit(closure.Name ?? "the function", declared, value, closure.Types.Scope, expression.Position, out var bound)
+        return TryAdmit(closure.Name ?? "the function", declared, value, closure.Types.Scope, expression.Position, out var bound,
+            converts: false, out _, plan: plan)
             ? bound
             : throw WrongDefault(closure.Name ?? "the function", declared, value, expression.Position);
     }
@@ -553,7 +567,7 @@ public sealed partial class Evaluator
 
     // The arguments after the positional ones are :name value pairs.
     private void BindKeys(
-        ClosureValue closure, SExprBase[] pairs, Environment scope, SourcePosition at, List? call)
+        ClosureValue closure, SExprBase[] pairs, Environment scope, SourcePosition at, List? call, ClaimPlan? plan)
     {
         var name = CalledName(closure, call);
         var first = closure.FirstKeyIndex;
@@ -574,13 +588,13 @@ public sealed partial class Evaluator
         for (var i = first; i < closure.Parameters.Length; i++)
         {
             var parameter = closure.Parameters[i];
-            if (!given.TryGetValue(parameter, out var value)) value = DefaultOf(closure, i, scope);
+            if (!given.TryGetValue(parameter, out var value)) value = DefaultOf(closure, i, scope, plan);
             else if (closure.Types is { } types && types.Each[i] is { } declared)
             {
                 // Finding what was written walks the call, so it is only done where it is needed.
                 var written = Mismatch.HasShape(declared.Type) ? WrittenValue(call, parameter) : null;
                 var passing = value;
-                value = TryAdmit(name, declared, value, types.Scope, at, out var bound, converts: true, out var tried)
+                value = TryAdmit(name, declared, value, types.Scope, at, out var bound, converts: true, out var tried, plan: plan)
                     ? bound
                     : throw Unconverted(name, declared.Name, declared, value, tried, WrittenValue(call, parameter), at)
                         ?? WrongArgument(name, declared, AsChecked(value, tried), types.Scope,

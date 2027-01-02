@@ -1,0 +1,17 @@
+error: Wrong type
+  ┌─ atom-changed-by-default.lsp:2:1
+  │
+1 │ (defn add-up [(total :type (Atom Integer)) &key (label (reset! total "none"))] total)
+  │                            -------------- total is declared here
+2 │ (add-up (atom 1))
+  │ ^^^^^^^^^^^^^^^^^ add-up is given #<atom "none">, an Atom
+
+add-up expects total to be:
+
+    (Atom Integer)
+
+But it was given:
+
+    #<atom "none">
+
+Give total a value that fits, or change its declared type.

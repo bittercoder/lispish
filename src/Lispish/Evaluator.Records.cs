@@ -459,9 +459,14 @@ public sealed partial class Evaluator
         for (var i = 0; i < type.Types.Length && !holds; i++)
             holds = type.Types[i] is { } holder && HoldsCell(holder.Type);
         if (!holds) return null;
+        var plan = new ClaimPlan();
         for (var i = 0; i < type.Types.Length; i++)
-            if (type.Types[i] is { } asked && !FitsConverted(ref values[i], asked.Type, type.Scope!, default, out _))
-                return false;
+        {
+            if (type.Types[i] is not { } asked) continue;
+            if (!FitsConverted(ref values[i], asked.Type, type.Scope!, default, out _)) return false;
+            Rehearse(plan, type.Name, values[i], asked, type.Scope!, default, default);
+        }
+
         return true;
     }
 
