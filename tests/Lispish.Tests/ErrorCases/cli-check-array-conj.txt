@@ -1,0 +1,12 @@
+error: Type mismatch
+  ┌─ main.lsp:2:7
+  │
+2 │ (conj words "blue")
+  │       ^^^^^ an array can't be added to
+
+conj can't add to words, which is an array. Its type is (Array String).
+
+Make a vector of its items, with (vec words).
+
+    (conj (vec words) "blue")
+Checked 1 file: 1 error.

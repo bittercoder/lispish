@@ -46,7 +46,7 @@ internal sealed partial class Server
                 : null;
 
         // The type of a name that def gives a value in another file, or more than once in this one, where every
-        // definition writes the same type: as :type, or as a value written out.
+        // definition writes the same type: as :type, as a value written out, or as a call that says what it gives.
         private Inferred? OfDefinitions(Symbol symbol)
         {
             if (symbol.Package is not null || !symbol.Position.IsKnown || IsLocal(symbol) || IsAssigned(symbol)) return null;
@@ -83,20 +83,47 @@ internal sealed partial class Server
             if (MetaClause.TakeDef(form).Left is not { Count: 3, First: Symbol { Name: "def" } } definition) return null;
             if (definition[1] is List annotated && TypeSyntax.IsAnnotated(annotated)
                 && annotated[annotated.Count - 2] is KeywordValue && TypeSyntax.Split(annotated) is (_, var written))
-            {
-                try
-                {
-                    var read = TypeSyntax.Read(written, Named(defining, source, quiet: true));
-                    return read.Equals(TypeExpr.Any) ? null : read;
-                }
-                catch (EvalException)
-                {
-                    // Said when the defining file is checked.
-                    return null;
-                }
-            }
+                return ReadWritten(defining, source, written);
 
-            return Inference.LiteralName(definition[2]) is { } name ? new NamedType(name) : null;
+            if (Inference.LiteralName(definition[2]) is { } name) return new NamedType(name);
+            return definition[2] is List { First: Symbol head } call
+                && MadeBy(defining, source, head, call) is { } made
+                ? ReadWritten(defining, source, made)
+                : null;
+        }
+
+        // The type that a call says it gives: the class of new, a record of the defining file, or what one of its
+        // functions declares that it returns.
+        private SExprBase? MadeBy(FileInfo defining, SourceLists source, Symbol head, List call)
+        {
+            if (head.Name == "new") return call.Count > 1 && call[1] is Symbol made && !made.Name.Contains('<') ? made : null;
+            if (defining.Named(head.Name).Where(d => d.SymbolKind != 6).Take(2).ToList() is not [var definition]
+                || FormAt(source, definition.Start) is not { } form
+                || MetaClause.TakeDef(form).Left is not { First: Symbol defines } left)
+                return null;
+            var word = Evaluator.Unprefixed(defines.Name);
+            if (word == "defrecord") return left[1] is Symbol record && record.Name == head.Name ? head : null;
+            // A generic function's result depends on its arguments, and a defn-async gives a task.
+            if (word != "defn" || left.Count <= DefnLayout.ParametersAt(left) || left[1] is not Symbol plain
+                || plain.Name.Contains('<'))
+                return null;
+            var header = left.Take(DefnLayout.BodyAt(left)).ToList();
+            var returns = header.FindIndex(part => part is KeywordValue { Name: "returns" });
+            return returns >= 0 && returns + 1 < header.Count ? header[returns + 1] : null;
+        }
+
+        private TypeExpr? ReadWritten(FileInfo defining, SourceLists source, SExprBase written)
+        {
+            try
+            {
+                var read = TypeSyntax.Read(written, Named(defining, source, quiet: true));
+                return read.Equals(TypeExpr.Any) ? null : read;
+            }
+            catch (EvalException)
+            {
+                // Said when the defining file is checked.
+                return null;
+            }
         }
 
         // Whether the test of a case is in scope wherever its constructor is. Without it a pattern of the case is a type's.

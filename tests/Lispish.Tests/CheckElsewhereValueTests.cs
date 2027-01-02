@@ -34,6 +34,36 @@ public sealed class CheckElsewhereValueTests
         ("main.lsp", "(load \"part.lsp\")\n(defn f [] :returns Integer (.Length n))\n(f)\n"),
         ("part.lsp", "(def n 0)\n(set!\n n \"a\")\n")));
 
+    private const string Made =
+        "(module m (export text builder point untyped later))\n"
+        + "(defrecord Point [(x :type Integer)])\n"
+        + "(defn mk [] :returns String \"a\")\n"
+        + "(defn-async mka [] :returns String \"a\")\n"
+        + "(defn raw [] \"a\")\n"
+        + "(def text (mk))\n"
+        + "(def builder (new System.Text.StringBuilder \"a\"))\n"
+        + "(def point (Point 1))\n"
+        + "(def untyped (raw))\n"
+        + "(def later (mka))\n";
+
+    private static string UsedMade(string body) => Checked(
+        ("main.lsp", "(require \"m.lsp\" :refer (text builder point untyped later))\n" + body), ("m.lsp", Made));
+
+    [Theory]
+    [InlineData("(inc text)")]
+    [InlineData("(inc builder)")]
+    [InlineData("(inc point)")]
+    public void A_value_of_another_file_made_by_a_call_or_constructor_has_a_type(string body) =>
+        Assert.Contains("Wrong type", UsedMade(body));
+
+    [Theory]
+    [InlineData("(defn f [] :returns Integer (.Length text))\n(f)")]
+    [InlineData("(.Append builder \"b\")")]
+    [InlineData("(defn f [] :returns Integer (:x point))\n(f)")]
+    [InlineData("(inc untyped)")]
+    public void Such_a_value_used_as_what_it_is_is_not_reported(string body) =>
+        Assert.DoesNotContain("error", UsedMade(body));
+
     private static List<Finding> Found(string source) =>
     [
         .. Server.ForCheck(() => new Evaluator()).CheckText("file:///check.lsp", source).Where(f => f.Severity <= 2)
