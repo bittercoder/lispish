@@ -42,7 +42,29 @@ internal sealed partial class Server
             var definition = origin.File.Named(origin.Name).FirstOrDefault(d => d.SymbolKind == Definitions.Function);
             if (definition is null || SignatureOfDefinition(origin.File.Text, definition) is not { } written) return null;
             var typed = RequiredLibraries.Typed(origin.File.ModuleName!, definition, written) with { Name = name };
+            if (ResultOfModule(origin.File, definition) is { } result) typed = typed.Returning(result);
             return typed.Parameters.Any(p => p.Type is not null) || typed.Result is not null ? typed : null;
+        }
+
+        // The type after :returns as the module means it, where it is one of its own: a record or an alias of the module's
+        // is not what its bare name says to another file.
+        private TypeExpr? ResultOfModule(FileInfo module, Definition definition)
+        {
+            var source = new SourceLists(module.Text);
+            if (source.At(definition.Start) is not { } form
+                || form.SkipWhile(part => part is not KeywordValue { Name: "returns" }).Skip(1).FirstOrDefault()
+                    is not { } returns)
+                return null;
+            var types = TypesIn(module, source);
+            var own = false;
+            var named = Named(module, source, quiet: true);
+            var read = TypeSyntax.Read(TypeSyntax.Undescribed(returns), symbol =>
+            {
+                own |= types.ContainsKey(symbol.Name)
+                       || module.Named(symbol.Name).Any(d => d.Aliased is not null);
+                return named(symbol);
+            });
+            return own && !read.Equals(TypeExpr.Any) ? read : null;
         }
 
         // The signature of the function that a macro makes by a name, where its shape says what that is.
