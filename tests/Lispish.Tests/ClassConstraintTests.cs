@@ -69,6 +69,7 @@ public sealed class ClassConstraintTests
 
     [Theory]
     [InlineData("(defn a-dog [(d :type Dog)] d) (a-dog (new Puppy))")]
+    [InlineData("(defclass Leaf (:extends Elsewhere))\n(defn a-dog [(d :type Dog)] d)\n(a-dog (new Leaf))")]
     [InlineData("(defn f [(a :type Animal)] a) (f (new Dog))")]
     [InlineData("(defn groom [(a :type (Animal :derived))] a) (groom (new Puppy))")]
     [InlineData("(defn f [(d :type System.ArgumentException)] d)\n(def xs (atom (new System.Exception)))\n(f @xs)")]

@@ -203,7 +203,11 @@ internal sealed partial class Server
             var seen = new HashSet<string>(StringComparer.Ordinal);
             var derives = false;
             for (var at = _extends[made.Name]; at is not null && seen.Add(at); at = _extends.GetValueOrDefault(at))
+            {
                 derives |= at == wanted;
+                // A base from another file may derive from the class wanted. One of .NET's cannot.
+                if (!_extends.ContainsKey(at) && DotNet.FindTypeOrNull(at) is null) return false;
+            }
             return mode switch
             {
                 ClassConstraints.Exact => made.Name != wanted,
