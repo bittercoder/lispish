@@ -59,12 +59,15 @@ internal sealed record Constraint(string name, string? doc, IReadOnlyList<TypeEx
     public bool Suits(TypeExpr type, string written) =>
         Narrows(type, IsBuiltIn && type is NamedType named ? named.Name : written);
 
+    // How a built-in bound is put on an editor's problem card, before its value.
+    public string? Must { get; init; }
+
     public static readonly IReadOnlyList<Constraint> BuiltIns =
     [
-        Number("min", "The smallest number allowed.", (value, least) => value >= least),
-        Number("max", "The largest number allowed.", (value, most) => value <= most),
-        Length("min-length", "The fewest items or characters allowed.", (length, least) => length >= least),
-        Length("max-length", "The most items or characters allowed.", (length, most) => length <= most),
+        Number("min", "must be at least", "The smallest number allowed.", (value, least) => value >= least),
+        Number("max", "must be at most", "The largest number allowed.", (value, most) => value <= most),
+        Length("min-length", "must have a length of at least", "The fewest items or characters allowed.", (length, least) => length >= least),
+        Length("max-length", "must have a length of at most", "The most items or characters allowed.", (length, most) => length <= most),
         new("matches", "A regular expression that the text has to match.", [new NamedType("String")],
             [new ConstraintParameter("pattern", new NamedType("String"))])
         {
@@ -75,17 +78,19 @@ internal sealed record Constraint(string name, string? doc, IReadOnlyList<TypeEx
 
     public static Constraint? BuiltIn(string name) => BuiltIns.FirstOrDefault(c => c.Name == name);
 
-    private static Constraint Number(string name, string doc, Func<double, double, bool> holds) =>
+    private static Constraint Number(string name, string must, string doc, Func<double, double, bool> holds) =>
         new(name, doc, [new NamedType("Integer"), new NamedType("Number")],
             [new ConstraintParameter("n", new NamedType("Number"))])
         {
+            Must = must,
             Native = (value, args) => holds(Evaluator.ToDouble(value).CompareTo(Evaluator.ToDouble(args[0])), 0)
         };
 
-    private static Constraint Length(string name, string doc, Func<double, double, bool> holds) =>
+    private static Constraint Length(string name, string must, string doc, Func<double, double, bool> holds) =>
         new(name, doc, [.. new[] { "String", "List", "Vector", "Set", "Seq", "Array", "Map" }.Select(n => new NamedType(n))],
             [new ConstraintParameter("n", new NamedType("Integer"))])
         {
+            Must = must,
             // The length of a sequence that is made as it is walked is not known without walking it.
             Native = (value, args) => TypeRules.LengthOf(value) is not { } length || holds(length, Evaluator.ToDouble(args[0]))
         };

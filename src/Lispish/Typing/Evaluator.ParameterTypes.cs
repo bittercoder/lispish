@@ -718,6 +718,7 @@ public sealed partial class Evaluator
             Explain = _ => new Diagnostic(TitleFor(declared.Type, given))
             {
                 Primary = new Label(default, written.IsKnown ? $"this is {kind}" : $"{name} is given {shown}, {kind}"),
+                Headline = BoundHeadline(declared, given),
                 Text = declared.Type.Spelling.Because is { } reason ? $"{reason}." : null,
                 Secondary = declared.At.IsKnown ? [new Label(declared.At, $"{declared.Name} is declared here")] : [],
                 ExpectedIntro = $"{name} expects {declared.Name} to be:",
@@ -819,13 +820,8 @@ public sealed partial class Evaluator
     private static string? Complaint(TypeExpr type, SExprBase given)
     {
         if (TypeSubstitution.WithoutNil(type) is not BoundedType bounded || !Admit.Accepts(given, bounded.Type)) return null;
-        // The first that refuses, as a later check may rely on an earlier one.
-        // What an editor says of a value runs only what has been proven pure.
         var reading = EditorLimits.IsReading;
-        var broken = bounded.Bounds.FirstOrDefault(b => !(b.Constraint is { } held
-            && (held.Native ?? (reading ? held.Proven : held.Run)) is { } holds
-                ? !(b.Test is { } test && Refused(test, given)) && holds(given, b.Values)
-                : true));
+        var broken = BrokenBound(bounded, given);
         if (broken?.Constraint is not { } refused) return null;
         var said = reading && !refused.IsBuiltIn
             ? refused.ProvenSays?.Invoke(given, broken.Values)
@@ -833,6 +829,23 @@ public sealed partial class Evaluator
         if (said is null) return null;
         return ReferenceEquals(bounded, type) ? said : said + ", or be nil";
     }
+
+    // The first that refuses, as a later check may rely on an earlier one.
+    private static Bound? BrokenBound(BoundedType bounded, SExprBase given)
+    {
+        // What an editor says of a value runs only what has been proven pure.
+        var reading = EditorLimits.IsReading;
+        return bounded.Bounds.FirstOrDefault(b => !(b.Constraint is { } held
+            && (held.Native ?? (reading ? held.Proven : held.Run)) is { } holds
+                ? !(b.Test is { } test && Refused(test, given)) && holds(given, b.Values)
+                : true));
+    }
+
+    private static string? BoundHeadline(DeclaredParameter declared, SExprBase given) =>
+        TypeSubstitution.WithoutNil(declared.Type) is BoundedType bounded && Admit.Accepts(given, bounded.Type)
+        && BrokenBound(bounded, given) is { Constraint.Must: { } must, Values: [var limit] }
+            ? $"{declared.Name} {must} {limit.ToSyntax()}"
+            : null;
 
     // What a where test says it is, in place of how it is written.
     private static string? Description(TypeExpr type) => type switch
