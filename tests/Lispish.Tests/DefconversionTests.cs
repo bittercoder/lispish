@@ -195,6 +195,31 @@ public class DefconversionTests
         Assert.Contains("does not convert", Assert.Throws<EvalException>(() => Eval(Source)).Message);
     }
 
+    [Theory]
+    [InlineData("(defmacro m [] `(defconversion :explicit)) (m)")]
+    [InlineData("(defmacro m [] `(defconversion)) (m)")]
+    public void Check_survives_a_conversion_with_parts_missing(string source) => Assert.NotNull(Check(source).ToList());
+
+    private const string Wrapper =
+        "(defrecord M [(a :type Integer)]) (defconversion [(n :type Integer)] :returns M (M n)) ";
+
+    [Theory]
+    [InlineData("(defn f [(x :type (or M Integer) :strict true)] x) (f 5)")]
+    [InlineData("(defn f [(x :type (or M Integer) :filter [:exact])] x) (f 5)")]
+    public void A_literal_that_fits_is_not_taken_to_be_converted(string source)
+    {
+        Assert.Equal("5", Eval(Wrapper + source));
+        Assert.DoesNotContain(Check(Wrapper + source), f => f.Severity == 1);
+    }
+
+    [Fact]
+    public void A_literal_that_only_converts_is_still_reported_where_nothing_is_converted()
+    {
+        const string Source = Wrapper + "(defn f [(x :type (or M String) :strict true)] x) (f 5)";
+        Assert.Contains(Check(Source), f => f.Severity == 1);
+        Assert.Contains("does not convert", Assert.Throws<EvalException>(() => Eval(Source)).Message);
+    }
+
     private static IEnumerable<Finding> Check(string source) =>
         new Checker(() => new Evaluator()).CheckText("(language :types :strict)\n" + source);
 }

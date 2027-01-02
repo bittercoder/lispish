@@ -297,7 +297,7 @@ public sealed partial class Evaluator
             {
                 ImplicitConversion.Made made when Admit.Accepts(made.Value, wanted) => made.Value,
                 // A conversion is not run, so the value is taken to arrive well.
-                ImplicitConversion.Own => code,
+                ImplicitConversion.Own when !Admit.Accepts(code, wanted) => code,
                 _ => null
             };
         }
