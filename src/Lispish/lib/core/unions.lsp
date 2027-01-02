@@ -69,9 +69,9 @@
                    (str "defunion: unknown clause " (pr-str (first clause)))
                    (str "defunion has no " (pr-str (first clause)) " clause") '(":members" ":meta") "clauses")))
 
-; (name :type T)
+; (name :type T), and any options after the type.
 (defn %union-typed-field? [f]
-  (and (list? f) (= (count f) 3) (symbol? (first f)) (equals (second f) :type)))
+  (and (list? f) (>= (count f) 3) (odd? (count f)) (symbol? (first f)) (equals (second f) :type)))
 
 (defn %union-field-name [f] (str (if (symbol? f) f (first (%assume (or Seq nil) f)))))
 

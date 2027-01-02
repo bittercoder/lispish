@@ -12,7 +12,21 @@ internal static class TypeSyntax
 
     /// <summary>Whether this is written as (... :type T), or stops at the :type.</summary>
     public static bool IsAnnotated(SExprBase parameter) => parameter is List { Count: >= 2 } list
-        && (list.Count >= 3 && IsTypeKeyword(list[list.Count - 2]) || IsTypeKeyword(list[list.Count - 1]));
+        && (IsTypeKeyword(list[list.Count - 1]) || OptionsEnd(list) is var end && end >= 3 && IsTypeKeyword(list[end - 2]));
+
+    // Where (name :type T option value...) stops being the name and its type.
+    private static int OptionsEnd(List list)
+    {
+        var end = list.Count;
+        while (end > 3)
+            if (Admission.IsOption(list[end - 1])) end--;
+            else if (Admission.IsOption(list[end - 2])) end -= 2;
+            else break;
+        return end;
+    }
+
+    /// <summary>Where the :type of an annotated parameter is.</summary>
+    internal static int TypeAt(SExprBase[] annotated) => OptionsEnd(new List(annotated)) - 2;
 
     /// <summary>Whether this is the typed name of (def (name :type T) value), which only looks like a signature.</summary>
     public static bool IsTypedDef(string head, SExprBase target) =>
@@ -26,6 +40,7 @@ internal static class TypeSyntax
     public static (SExprBase Parameter, SExprBase Type) Split(List annotated)
     {
         var items = annotated.ToArray();
+        if (!IsTypeKeyword(items[^1])) items = items[..OptionsEnd(annotated)];
         if (IsTypeKeyword(items[^1]))
             throw Bad($"expected a type after :type, in {annotated.ToSyntax()}", items[^1].Position,
                 "no type follows this", "Write the type after it, as in (name :type String).");

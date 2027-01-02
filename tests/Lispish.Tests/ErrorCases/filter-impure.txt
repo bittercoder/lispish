@@ -1,0 +1,7 @@
+error: Bad filter
+  ┌─ filter-impure.lsp:1:54
+  │
+1 │ (defn area [(w :type Double :filter (fn [given way] (println given)))] w)
+  │                                                      ^^^^^^^ a filter cannot do this
+
+Take the call out. A filter decides from the type and the way alone.

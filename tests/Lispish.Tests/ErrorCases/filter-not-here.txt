@@ -1,0 +1,7 @@
+error: Bad filter
+  ┌─ filter-not-here.lsp:1:26
+  │
+1 │ (def (width :type Double :strict true) 1.0)
+  │                          ^^^^^^^ this cannot be used here
+
+Remove it.

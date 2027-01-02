@@ -1,0 +1,7 @@
+error: Bad filter
+  ┌─ filter-converter-not-function.lsp:1:61
+  │
+1 │ (defn f [(n :type Integer :accepts (:type String :converter 5))] n)
+  │                                                             ^ this is not a function of one argument
+
+Write it as (fn [given] ...).

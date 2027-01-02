@@ -241,7 +241,15 @@ public sealed partial class Evaluator
             return null;
         }
 
-        if (found is null || converts && Arrival(code, declared.Type) is not null) return null;
+        // A converter is not run, so a value that :accepts lists is taken to arrive well.
+        if (converts && TypeSyntax.IsLiteral(code) && declared.Admission?.Accepting(code) is not null) return null;
+        var arrives = converts && Arrival(code, declared.Type) is not null;
+        if (arrives && declared.Admission is { Converted: false }) return whole();
+        if (converts && declared.Admission?.IsRejected(code) == true && (arrives || found is null)) return whole();
+        if (converts && found is null && declared.Admission is { } admission
+            && !admission.Allows(Converted(code, declared.Type) != code ? Way.Converted : Admission.WayOf(code, declared.Type)))
+            return whole();
+        if (found is null || arrives) return null;
         if (found is { Trouble: Trouble.Wrong, Path.Count: 0 }) return whole();
         var position = found.PositionIn(code, out var reached);
         return Inside(name, subject, declared, found, position.IsKnown ? position : at, reached && position.IsKnown);
@@ -253,6 +261,19 @@ public sealed partial class Evaluator
         if (!TypeSyntax.IsLiteral(code)) return null;
         using var reading = EditorLimits.Reading();
         return ImplicitConversion.Of(code, wanted);
+    }
+
+    // The type that a literal arrives as, where it is converted and the parameter lets it; null otherwise.
+    internal static string? ConvertedTo(SExprBase code, TypeExpr type, Admission admission)
+    {
+        // What a filter function decides is only known as the program runs.
+        var accepting = admission.Accepting(code) is not null;
+        if (!accepting && (admission.Written is not null || admission.IsRejected(code))) return null;
+        if (accepting)
+            return Admit.Accepts(code, type) ? null : type.ToString();
+        return admission.Converted && !Admit.Accepts(code, type) && Arrival(code, type) is { } arrived
+            ? TypeOf(arrived).ToSyntax()
+            : null;
     }
 
     // What a literal is converted to, where the type takes the result; null where it does not.
@@ -382,15 +403,61 @@ public sealed partial class Evaluator
         return Judged(function, declared.Name, declared, given, call.Position,
             () =>
             {
-                var tried = converts ? TriedReading(given, declared.Type) : null;
+                var tried = !converts || declared.Admission?.Accepting(given) is not null && TypeSyntax.IsLiteral(given) ? null
+                    : declared.Admission is { } admission && TypeSyntax.IsLiteral(given)
+                      && Refusal(admission with { Function = null }, declared.Name, given, declared.Type,
+                          Admit.Accepts(given, declared.Type), default) is { } refused ? refused
+                    : TriedReading(given, declared.Type);
                 return Unconverted(function, declared.Name, declared, given, tried, given, call.Position)
                     ?? WrongType(function, declared, AsChecked(given, tried), given.Position, call.Position);
             }, converts) is { } wrong ? wrong
+        : converts && declared.Admission is { Accepts.Count: > 0 } admitted && declaredAs(given) is { } listed
+          && admitted.Accepts.Any(a => Relations.Fits(listed.Type, a.Type)) ? null
         : JudgedItems(function, declared, given, declaredAs, isLanguage, judgements) is { } item ? item
-        : declaredAs(given) is { } from && RaisedBy(given, from, declared.Type, judgements, converts) is { } raised
+        : declaredAs(given) is { } from && RaisedBy(given, from, declared.Type, judgements,
+            converts && declared.Admission is not { Converted: false }) is { } raised
             ? Said(raised, function, declared, given, from)
-            : null;
+            : converts && declared.Admission is { Derived: false } && declaredAs(given) is { } held && Derives(held.Type, declared.Type)
+                ? RefusedDerived(function, declared, given, held.Type)
+                : converts && declared.Admission is { Rejected: var rejected } && declaredAs(given) is { } typed
+                  && typed.Type is NamedType { Name: "Integer" or "String" or "Double" or "Decimal" } known && rejected.Contains(known)
+                    ? RefusedType(function, declared, given, known)
+                    : null;
     }
+
+    private static EvalException RefusedDerived(string function, DeclaredParameter declared, SExprBase code, TypeExpr held)
+    {
+        var what = $"{code.ToSyntax()} is {Inference.Article(held.ToString())}, and {declared.Name} takes no derived type";
+        return RefusedCode(declared, code, what,
+            $"{function}: {declared.Name} must be exactly {Inference.Article(declared.Written)}, but {what}",
+            $"Give a value that is exactly {Inference.Article(declared.Written)}, or let :derived in.");
+    }
+
+    private static EvalException RefusedType(string function, DeclaredParameter declared, SExprBase code, TypeExpr held)
+    {
+        var what = $"{code.ToSyntax()} is {Inference.Article(held.ToString())}, which {declared.Name} does not take";
+        return RefusedCode(declared, code, what, $"{function}: {declared.Name} refuses {held}, but {what}",
+            $"Give a value of another type, or change what {declared.Name} lets in.");
+    }
+
+    // The error of code that is not written out, whose type the parameter does not let in.
+    private static EvalException RefusedCode(DeclaredParameter declared, SExprBase code, string what, string message, string hint) =>
+        new(message, code.Position)
+        {
+            Explain = _ => new Diagnostic("Type refused")
+            {
+                Primary = new Label(default, what),
+                Secondary = declared.At.IsKnown ? [new Label(declared.At, $"{declared.Name} is declared here")] : [],
+                Text = message,
+                Hint = hint
+            }
+        };
+
+    // Whether every value of the one type is of a type derived from the other.
+    private static bool Derives(TypeExpr given, TypeExpr wanted) =>
+        given is NamedType { Arguments.Count: 0 } from && wanted is NamedType { Arguments.Count: 0 } to
+        && TypeRules.Find(from.Name) is { } source && TypeRules.Find(to.Name) is { IsClass: true } target
+        && source != target && target.IsAssignableFrom(source);
 
     private static Question? RaisedBy(SExprBase given, DeclaredParameter from, TypeExpr wanted, Judgements judgements,
         bool converts) =>

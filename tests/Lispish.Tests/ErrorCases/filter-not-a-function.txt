@@ -1,0 +1,7 @@
+error: Bad filter
+  ┌─ filter-not-a-function.lsp:1:37
+  │
+1 │ (defn area [(w :type Double :filter (fn [given] true))] w)
+  │                                     ^^^^^^^^^^^^^^^^^ this is not a function of two arguments
+
+Write it as (fn [given way] ...).

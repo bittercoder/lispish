@@ -32,6 +32,7 @@ public sealed partial class Evaluator
         if (isHelper) doc = null;
         var declaration = TakeDeclaration(ref body, env);
         var variables = TypeVariablesOf(typeVariables, declaration);
+        var annotated = parameters;
         (parameters, var written) = SplitTypes(parameters);
         var shownParameters = parameters;
         (parameters, body) = DestructureParameters(parameters, body, at);
@@ -42,6 +43,7 @@ public sealed partial class Evaluator
         var (optional, keys, rest) = (0, 0, false);
         var section = Section.Required;
         var index = -1;
+        var originals = written is null ? null : annotated.ToArray();
         foreach (var parameter in parameters)
         {
             index++;
@@ -99,6 +101,7 @@ public sealed partial class Evaluator
             {
                 type = ReadDeclared(symbol.Name.TrimEnd(), typed, symbol, env, running, named, variables, constraints);
                 if (section is Section.Optional or Section.Key && fallback is null or NilValue) type = Nullable(type);
+                type = Admitting(type, originals![index], running ? env : null);
                 if (running && fallback is not null && TypeSyntax.IsLiteral(fallback) && !Fits(fallback, type.Type, env, fallback.Position))
                     throw WrongDefault(name ?? "the function", type, fallback, fallback.Position);
             }
@@ -126,7 +129,7 @@ public sealed partial class Evaluator
         {
             DeclaredPure = declaration?.Rest.Any(DeclaredRules.IsPure) == true,
             Rules = rules,
-            IsHelper = isHelper, IsVariadic = rest, OptionalCount = optional, KeyCount = keys, Defaults = defaults.DrainToImmutable(), Doc = OptionNotes.AddTo(doc, (shownParameters, written)),
+            IsHelper = isHelper, IsVariadic = rest, OptionalCount = optional, KeyCount = keys, Defaults = defaults.DrainToImmutable(), Doc = OptionNotes.AddTo(doc, (shownParameters, written), annotated),
             Types = declared is null ? null : new ParameterTypes(declared.DrainToImmutable(), env),
             Returns = returns,
             TypeVariables = typeVariables ?? []

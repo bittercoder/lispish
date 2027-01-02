@@ -1,0 +1,7 @@
+error: Bad filter
+  ┌─ filter-nothing-exact.lsp:1:13
+  │
+1 │ (defn area [(w :type Number :filter :exact)] w)
+  │             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ nothing can pass this filter
+
+Let derived types in too, as in :filter [:exact :derived].
