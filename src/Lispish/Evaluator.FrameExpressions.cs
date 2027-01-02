@@ -192,6 +192,7 @@ public sealed partial class Evaluator
         var name = call.First is Symbol head ? head.Name : call.First.ToSyntax();
         if (_nestedExpansions >= MaxColumnExpansions) throw EndlessExpansion(name, call.Position);
         if (++_nestedExpansions > RunawayExpansions) (_lastMacro, _lastMacroAt) = (name, call.Position);
+        Keep(null, default); // or a stack check would find what an earlier run of expansions left here
         return default;
     }
 
