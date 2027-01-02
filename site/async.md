@@ -133,6 +133,8 @@ async function uses no stack and builds no chain of tasks. Such recursion can go
 ;=> :done
 ```
 
+Keep the `await`. Without it, `(count-down (- n 1))` returns a task, not a `Keyword`. `lispish check` reports that.
+
 In an async function, or in top-level code that awaits, [`using`](resources.md) disposes of an `IAsyncDisposable`
 asynchronously.
 

@@ -211,6 +211,26 @@ internal sealed partial class Server
             CheckWritten();
             CheckBranches();
             CheckMembers();
+            CheckTasks();
+        }
+
+        // A bare call of an async function gives its task, also where it is the result of an async function.
+        private void CheckTasks()
+        {
+            foreach (var (closure, last) in Context.AsyncResults)
+                foreach (var (call, head) in AsyncCalls(last))
+                    if (call.Position.IsKnown && !Thrown.Holds(new TextRange(Index.Offset(call.Position), Index.Offset(call.Position)))
+                        && Context.Judgements.Raised(call, new NamedType(TypeNames.Task, TypeExpr.Any), closure.Returns!.Type)
+                            == Question.NeverFits)
+                        Report(Evaluator.TaskResult(closure.Name ?? "the function", closure.Returns, call, head));
+        }
+
+        private IEnumerable<(List Call, Symbol Head)> AsyncCalls(SExprBase code)
+        {
+            if (code is not List { IsEmpty: false, First: Symbol head } call) return [];
+            if (TypeSource.IsLanguage(head) && Inference.Results(head.Name, call) is { } results)
+                return (head.Name == "and" ? results.TakeLast(1) : results).SelectMany(AsyncCalls);
+            return TypeSource.CalleeOf(head) is Callable.Program { Closure.IsAsync: true } ? [(call, head)] : [];
         }
 
         private void CheckVariables()

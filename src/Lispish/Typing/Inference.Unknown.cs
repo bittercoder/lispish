@@ -65,7 +65,7 @@ internal sealed partial class Inference
     }
 
     // The parts of a form that it can give as its own value.
-    private static IEnumerable<SExprBase>? Results(string head, List call)
+    internal static IEnumerable<SExprBase>? Results(string head, List call)
     {
         var parts = call.ToArray();
         return head switch

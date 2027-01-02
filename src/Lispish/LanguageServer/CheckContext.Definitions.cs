@@ -7,6 +7,8 @@ internal sealed partial class Server
     {
         // Judged once every name is bound.
         public System.Collections.Generic.List<(ClosureValue Closure, List Form, SExprBase Last)> WrittenResults { get; } = [];
+
+        public System.Collections.Generic.List<(ClosureValue Closure, SExprBase Last)> AsyncResults { get; } = [];
         // Those that give a type variable, of which a case of a match may say what it is.
         public System.Collections.Generic.List<(ClosureValue Closure, List Form, List Last)> VariableResults { get; } = [];
         // Those that return a type variable, which only a value of it can be.
@@ -122,6 +124,10 @@ internal sealed partial class Server
                 foreach (var wrong in Evaluator.UnfitDefaults(closure)) Report(wrong);
                 var body = form is { Count: 3 } && form[2] is List lambda && form.First is Symbol { Name: var def }
                     && DefinitionHeads.IsDefine(Evaluator.Unprefixed(def)) && form[1] is Symbol ? lambda : form;
+                if (closure is { IsAsync: true, Returns.Type: var promised } && promised is not MatchType
+                    && !Unify.HasVariables(promised)
+                    && !(body.First is Symbol { Name: var expander } && Evaluator.Unprefixed(expander) == "defmacro"))
+                    AsyncResults.Add((closure, body.Last()));
                 if (closure is { Returns: { Type: not MatchType } returns }
                     && !Unify.HasVariables(returns.Type)
                     && body.Last() is (Symbol or List or VectorValue or SetValue or MapValue) and var last

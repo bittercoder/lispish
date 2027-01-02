@@ -219,6 +219,9 @@ internal sealed partial class Server
             Add(range, $"'{name}' is never used", Hint, "unused", unnecessary: true);
         UnusedDefinitions(file, resolver, Add);
         UnawaitedTasks(text, syntax, unjudged, Add);
+        // An error at the same call says more than that its task is not awaited.
+        var wrongAt = result.Where(f => f.Severity == Error).Select(f => f.Range.Start).ToHashSet();
+        result.RemoveAll(f => f.Code == "unawaited-task" && wrongAt.Contains(f.Range.Start));
         if (expansion is not null) AnalyseExpansion(expansion, text, result, Add);
         // An old form is to be written anew first: what strict mode asks of it is asked of what that makes.
         result.RemoveAll(f => f.IsOfStrictMode && f.Severity <= Warning && oldForms.Holds(f.Range));
