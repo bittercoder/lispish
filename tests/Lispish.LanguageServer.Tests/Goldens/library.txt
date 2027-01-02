@@ -179,11 +179,11 @@ strict 17:7-17:12 hint strict: some? returns Boolean, as worked out | Write it, 
 strict 23:7-23:10 hint strict: xor returns Boolean, as worked out | Write it, so that it is checked and stays so.
 == src/Lispish/lib/core/match.lsp
 both 12:15-12:19 hint unused: 'info' is never used
-strict 75:7-75:18 hint strict: %match-seq? returns Boolean, as worked out | Write it, so that it is checked and stays so.
-strict 79:7-79:19 hint strict: %match-dict? returns Boolean, as worked out | Write it, so that it is checked and stays so.
-both 100:9-100:15 hint unused: 'params' is never used
-strict 139:7-139:22 hint strict: %match-shallow? returns Boolean, as worked out | Write it, so that it is checked and stays so.
-strict 147:7-147:22 hint strict: %match-covering returns (or (LazySeq Any) (List Any)), as worked out | Write it, so that it is checked and stays so.
+strict 76:7-76:18 hint strict: %match-seq? returns Boolean, as worked out | Write it, so that it is checked and stays so.
+strict 80:7-80:19 hint strict: %match-dict? returns Boolean, as worked out | Write it, so that it is checked and stays so.
+both 101:9-101:15 hint unused: 'params' is never used
+strict 140:7-140:22 hint strict: %match-shallow? returns Boolean, as worked out | Write it, so that it is checked and stays so.
+strict 148:7-148:22 hint strict: %match-covering returns (or (LazySeq Any) (List Any)), as worked out | Write it, so that it is checked and stays so.
 == src/Lispish/lib/core/numbers.lsp
 strict 3:7-3:10 hint strict: inc returns Number, as worked out | Write it, so that it is checked and stays so.
 strict 8:7-8:10 hint strict: dec returns Number, as worked out | Write it, so that it is checked and stays so.
@@ -237,9 +237,9 @@ both 230:9-230:13 hint unused: 'args' is never used
 both 234:9-234:13 hint unused: 'arms' is never used
 both 236:9-236:18 hint unused: 'otherwise' is never used
 == src/Lispish/lib/core/strings.lsp
-strict 26:7-26:10 hint strict: str returns String, as worked out | Write it, so that it is checked and stays so.
-strict 32:7-32:11 hint strict: join returns String, as worked out | Write it, so that it is checked and stays so.
-strict 44:7-44:14 hint strict: %spaced returns String, as worked out | Write it, so that it is checked and stays so.
+strict 27:7-27:10 hint strict: str returns String, as worked out | Write it, so that it is checked and stays so.
+strict 33:7-33:11 hint strict: join returns String, as worked out | Write it, so that it is checked and stays so.
+strict 45:7-45:14 hint strict: %spaced returns String, as worked out | Write it, so that it is checked and stays so.
 == src/Lispish/lib/core/supervisors.lsp
 strict 15:7-15:26 hint strict: %child-with-restart returns (List Keyword), as worked out | Write it, so that it is checked and stays so.
 strict 17:7-17:16 hint strict: permanent returns (List Keyword), as worked out | Write it, so that it is checked and stays so.
