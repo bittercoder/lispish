@@ -8,6 +8,65 @@ internal sealed partial class Server
         string Text, TextIndex Index, List Form, IReadOnlyDictionary<string, TypeExpr> Types, TypeExpr? Subject,
         TypeExpr? Declared, Func<string, HashSet<string>?> Extended, Func<string, bool> SeesTest, Policy Policy);
 
+    // The type of a subject whose values cannot be listed, if something is known of it. Of a literal more is known than
+    // its type, which is not what to judge it by.
+    private static TypeExpr? Listless(SExprBase matched, TypeExpr? subject) =>
+        subject is null || TypeSyntax.IsLiteral(matched) || subject.Equals(TypeExpr.Any) && subject.Declared is null || subject is NamedType { Name: "Nothing" }
+        || Unify.HasVariables(subject)
+            ? null
+            : SumTypes.Widened(subject);
+
+    // A case with no default throws for a value that is none of those it lists.
+    private void CaseRules(CaseForm match, List<Finding> findings, HashSet<(TextRange, string, string)> seen)
+    {
+        var (text, index, form, subject, policy) = match;
+        if (!policy.Asks(Question.CaseOfInferredType) || !form.Position.IsKnown || form.Count < 3 || form.Count % 2 == 1
+            || Listless(form[1], subject) is not { } whole)
+            return;
+
+        var parts = form.ToArray();
+        var clauses = new System.Collections.Generic.List<CoverClause>();
+        for (var i = 2; i + 1 < parts.Length; i += 2)
+            clauses.Add(new(CaseValue(parts[i]), false, false));
+        var known = CoverType.Of(whole);
+        var missing = MatchCoverage.Missing(clauses, known.Ctors is null ? CoverType.Whole(whole) : known);
+        if (missing.Count == 0 || SeverityOf("strict", Error) is not (> 0 and var shown)) return;
+
+        var names = Suggest.Join([.. missing.Select(m => m.Said).Distinct()], "and");
+        Fix[] fixes = [];
+        if (Parser.EndOfExpression(text, index.Offset(form.Position)) is { } end)
+        {
+            var (line, character) = index.PositionOf(end - 1);
+            fixes =
+            [
+                new("Add a default",
+                    [new Edit(new SourcePosition(line + 1, character + 1), 0, " nil")], Confidence.Suggestion)
+            ];
+        }
+
+        var keyword = form.First.Position;
+        var diagnostic = new Diagnostic("Case does not cover every value")
+        {
+            Primary = new Label(keyword, $"nothing here matches {names}"),
+            Text = $"case: not exhaustive, missing {names}",
+            Hint = "Add a last form with no value before it, which is the result for any other value.",
+            Fixes = fixes
+        };
+        var found = Diagnostics.From(text, diagnostic, keyword, diagnostic.Text, shown, "strict");
+        if (seen.Add((found.Range, found.Message, "strict"))) findings.Add(found);
+
+        static CoverPattern CaseValue(SExprBase value) => value switch
+        {
+            List list => new CoverPattern.Or([.. list.Select(CaseValue)]),
+            // A .NET member stands for its value, which only a member of an enum says here.
+            Symbol symbol when symbol.Name.LastIndexOf(':') is >= 0 and var colon =>
+                new CoverPattern.Con(CoverCtor.Constant(new KeywordValue(symbol.Name[(colon + 1)..])), []),
+            _ => new CoverPattern.Con(CoverCtor.Constant(value), [])
+        };
+    }
+
+    private sealed record CaseForm(string Text, TextIndex Index, List Form, TypeExpr? Subject, Policy Policy);
+
     private void MatchRules(MatchForm match, List<Finding> findings, HashSet<(TextRange, string, string)> seen)
     {
         var (text, index, form, types, subject, parameter, extended, seesTest, policy) = match;
@@ -56,6 +115,18 @@ internal sealed partial class Server
         var missing = MatchCoverage.Missing(clauses, declared ?? CoverType.Unknown);
         var code = "incomplete-match";
         var known = byInferred ? CoverType.Of(subject) : CoverType.Unknown;
+        // A dict pattern fits a shape that has its keys, which the patterns here do not say.
+        if (byInferred && known.Ctors is null && Listless(form[1], subject) is { } whole
+            && !(Intersection.ShapeIn(whole) is not null && written.Any(c => c.Pattern is List { IsEmpty: false, First: Symbol { Name: "dict" } })))
+        {
+            // A sequence has no list of its own, but the patterns that take one apart say which there are.
+            known = whole is NamedType { Name: "Seq" or "LazySeq" } sequence
+                && written.Any(c => c.Pattern is VectorValue or List { IsEmpty: false, First: Symbol { Name: "list" or "cons" } })
+                    ? CoverType.Of(new NamedType("List", sequence.Arguments.ToArray()))
+                    : CoverType.Whole(whole);
+            if (reachable.Ctors is null) reachable = known;
+        }
+
         if (known.Ctors is not null && MatchCoverage.Missing(clauses, known) is { Count: > 0 } more)
         {
             if (missing.Count == 0) code = "strict";

@@ -21,6 +21,17 @@ internal sealed class CoverFamily(string id, CoverKind kind, Func<CoverFamily, I
 
     public static readonly CoverFamily List = ListOf(CoverType.Unknown);
 
+    // A tuple is a list of one length, so it is made in one way only.
+    public static CoverFamily TupleOf(IReadOnlyList<TypeExpr> items) => new("list", CoverKind.List, family => items.Count == 0
+        ? [new("list:empty", 0, family, "empty")]
+        :
+        [
+            new("list:cons", 2, family, "cons")
+            {
+                Field = at => at == 0 ? CoverType.Of(items[0]) : CoverType.Of(() => TupleOf([.. items.Skip(1)]).Ctors)
+            }
+        ]);
+
     public static CoverFamily ListOf(CoverType item) => new("list", CoverKind.List, family =>
     [
         new("list:empty", 0, family, "empty"),
@@ -118,6 +129,12 @@ internal sealed class CoverType
 
     public static CoverType Of(TypeExpr? type) => type is null ? Unknown : new(() => CtorsOf(type));
 
+    /// <summary>A type whose values cannot be listed, as one way of making a value that only a pattern for all of it fits.</summary>
+    public static CoverType Whole(TypeExpr type) => new(() => [OfType(type)]);
+
+    private static CoverCtor OfType(TypeExpr type) =>
+        new($"type:{type}", 1, null, type.ToString()) { Sort = CoverKind.Type, Type = type };
+
     private static IReadOnlyList<CoverCtor>? CtorsOf(TypeExpr type)
     {
         if (type.Equals(TypeExpr.Nil)) return [CoverCtor.Nil];
@@ -135,6 +152,7 @@ internal sealed class CoverType
             NamedType { Name: "Boolean" } => CoverFamily.Bool.Ctors,
             NamedType { Name: "List" or "Vector" } list =>
                 CoverFamily.ListOf(Of(list.Arguments is [var item] ? item : TypeExpr.Any)).Ctors,
+            TupleType tuple => CoverFamily.TupleOf(tuple.Items).Ctors,
             NamedType named when !BuiltInType.All.ContainsKey(named.Name) && DotNet.TryFindType(named.Name, out var found)
                 && found.IsEnum => Members(found),
             _ => null
@@ -158,7 +176,7 @@ internal sealed class CoverType
         {
             // A union that a program declares is equal to Any, and has cases to list.
             if (member.Equals(TypeExpr.Any) && member.Declared is null) return null;
-            foreach (var ctor in CtorsOf(member) ?? [new CoverCtor($"type:{member}", 1, null, member.ToString()) { Sort = CoverKind.Type, Type = member }])
+            foreach (var ctor in CtorsOf(member) ?? [OfType(member)])
             {
                 // Two instances of one sum have the same cases, whose fields may hold different things.
                 if (!found.TryAdd(ctor.Key, ctor) && ctor.Arity > 0 && ctor.Family is { Kind: CoverKind.Sum or CoverKind.Record })

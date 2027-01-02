@@ -246,13 +246,21 @@ internal static class MatchCoverage
         {
             case CoverPattern.Con con:
                 return ctors.FirstOrDefault(c => Is(con.Ctor, c)) is not { } ctor
-                    ? ctors.All(c => c.Kind != CoverKind.Type || con.Ctor.Type is { } given && Relations.Never(given, c.Type!))
+                    ? ctors.All(c => c.Kind != CoverKind.Type
+                        || con.Ctor.Type is { } given && Relations.Never(given, c.Type!) && !EqualAsNumbers(given, c.Type!))
                     : con.Args.Select((a, at) => Impossible(a, ctor.Field(at))).Any(impossible => impossible);
             case CoverPattern.OfType of:
                 return ctors.All(c => c.Type is { } given && Relations.Never(given, of.Type));
             default:
                 return false;
         }
+    }
+
+    // Numbers of different types may be equal, so 1 fits a Double.
+    private static bool EqualAsNumbers(TypeExpr written, TypeExpr matched)
+    {
+        var number = new NamedType("Number");
+        return !Relations.Never(written, number) && !Relations.Never(matched, number);
     }
 
     // Whether some value fits the row and none of the rows before. No column is taken to have only the values that its
