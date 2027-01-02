@@ -63,4 +63,10 @@ public sealed class CheckNotDotNetTests : IDisposable
     [Fact]
     public void A_misspelt_type_beside_long_is_still_reported() =>
         Assert.Contains("'shpe' is not defined", Check("(mutable-dict (long shpe))"));
+
+    [Theory]
+    [InlineData("(require geo :refer (Box))\n(println (dot))", "(require geo :refer (Box dot))")]
+    [InlineData("(require \"geo.lsp\" :refer (Box dot))\n(println (sq 1))", "(require \"geo.lsp\" :refer (Box dot sq))")]
+    public void A_second_bare_name_is_added_to_the_refer_list(string source, string advised) =>
+        Assert.Contains(advised, Check(source));
 }
