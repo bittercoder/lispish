@@ -29,15 +29,15 @@ strict 23:7-23:19 hint strict: show-mermaid returns displayed, as worked out | W
 strict 29:7-29:16 hint strict: show-html returns displayed, as worked out | Write it, so that it is checked and stays so.
 strict 35:7-35:15 hint strict: show-svg returns displayed, as worked out | Write it, so that it is checked and stays so.
 strict 42:7-42:19 hint strict: %json-string returns String, as worked out | Write it, so that it is checked and stays so.
-strict 67:7-67:16 hint strict: show-json returns displayed, as worked out | Write it, so that it is checked and stays so.
-strict 72:7-72:17 hint strict: show-frame returns displayed, as worked out | Write it, so that it is checked and stays so.
-strict 80:7-80:17 hint strict: image-type returns (or String nil), as worked out | Write it, so that it is checked and stays so.
-strict 91:7-91:14 hint strict: %bytes? returns Boolean, as worked out | Write it, so that it is checked and stays so.
-both 95:35-95:36 hint unused: 'e' is never used
-strict 97:7-97:13 hint strict: %image returns displayed, as worked out | Write it, so that it is checked and stays so.
-strict 100:7-100:17 hint strict: show-image returns displayed, as worked out | Write it, so that it is checked and stays so.
-strict 136:7-136:21 hint strict: update-display returns displayed, as worked out | Write it, so that it is checked and stays so.
-strict 151:7-151:21 hint strict: %display-parts returns (or (List Any) nil), as worked out | Write it, so that it is checked and stays so.
+strict 69:7-69:16 hint strict: show-json returns displayed, as worked out | Write it, so that it is checked and stays so.
+strict 74:7-74:17 hint strict: show-frame returns displayed, as worked out | Write it, so that it is checked and stays so.
+strict 82:7-82:17 hint strict: image-type returns (or String nil), as worked out | Write it, so that it is checked and stays so.
+strict 93:7-93:14 hint strict: %bytes? returns Boolean, as worked out | Write it, so that it is checked and stays so.
+both 97:35-97:36 hint unused: 'e' is never used
+strict 99:7-99:13 hint strict: %image returns displayed, as worked out | Write it, so that it is checked and stays so.
+strict 102:7-102:17 hint strict: show-image returns displayed, as worked out | Write it, so that it is checked and stays so.
+strict 138:7-138:21 hint strict: update-display returns displayed, as worked out | Write it, so that it is checked and stays so.
+strict 153:7-153:21 hint strict: %display-parts returns (or (List Any) nil), as worked out | Write it, so that it is checked and stays so.
 == src/Lispish/lib/core/flow-macros.lsp
 strict 24:7-24:22 hint strict: %flow-symbol-id returns Symbol, as worked out | Write it, so that it is checked and stays so.
 strict 30:7-30:22 hint strict: %flowm-numbered returns Symbol, as worked out | Write it, so that it is checked and stays so.
