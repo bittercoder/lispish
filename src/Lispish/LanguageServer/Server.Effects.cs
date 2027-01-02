@@ -39,18 +39,8 @@ internal sealed partial class Server
         CompleterFor(file.Uri).DeclaredConversions(file.Text);
 
     // Every file that the file requires, directly or through another.
-    private IEnumerable<FileInfo> RequiredFiles(FileInfo file)
-    {
-        var seen = new HashSet<string> { file.Uri };
-        var pending = new Stack<FileInfo>([file]);
-        while (pending.TryPop(out var from))
-            foreach (var require in from.Requires)
-            {
-                if (_workspace.Resolve(from, require) is not { IsBuiltIn: false } module || !seen.Add(module.Uri)) continue;
-                yield return module;
-                pending.Push(module);
-            }
-    }
+    private IEnumerable<FileInfo> RequiredFiles(FileInfo file) =>
+        Reached(file, from => from.Requires.Select(r => _workspace.Resolve(from, r)).OfType<FileInfo>().Where(m => !m.IsBuiltIn));
 
     // What a check of a file may use: its definitions, and the .NET declarations that reach it.
     private Evaluator.TextScope ScopeOf(FileInfo file, IReadOnlyList<SExprBase> forms)

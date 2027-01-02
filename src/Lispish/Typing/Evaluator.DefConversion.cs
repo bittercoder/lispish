@@ -9,8 +9,6 @@ public sealed partial class Evaluator
 
     private readonly Conversions _conversions = new();
 
-    internal bool HasConversions => !_conversions.IsEmpty;
-
     // A copy, for what adds to it the conversions of text that has not run.
     internal Conversions ConversionsInSession() => _conversions.Copy();
 
@@ -157,38 +155,28 @@ public sealed partial class Evaluator
         || from is Type source && to is Type target
         && (source.IsAssignableFrom(target) || target.IsAssignableFrom(source));
 
-    private SExprBase Convert(UserConversion conversion, SExprBase value, SourcePosition at)
-    {
-        SExprBase result = NilValue.Instance;
-        EvalException? failed = null;
-        try
+    private SExprBase Convert(UserConversion conversion, SExprBase value, SourcePosition at) =>
+        Called(conversion.Function!, [value], at, (_, thrown, called) =>
         {
-            result = Invoke(conversion.Function!, [value], at);
-        }
-        catch (EvalException e)
-        {
-            failed = e;
-        }
-
-        if (failed is null) return result;
-        var message = $"The conversion from {conversion.From} to {conversion.To} failed: {failed.Message}";
-        throw new EvalException(message, at.IsKnown ? at : failed.Position, failed)
-        {
-            Explain = _ => new Diagnostic("Conversion failed")
+            var message = $"The conversion from {conversion.From} to {conversion.To} failed: {thrown.Message}";
+            return new EvalException(message, called.IsKnown ? called : thrown.Position, thrown)
             {
-                Primary = new Label(default, "this value was being converted"),
-                Secondary = conversion.At.IsKnown ? [new Label(conversion.At, "by this conversion")] : [],
-                Text = message,
-                Hint = "Give a value that the conversion accepts."
-            }
-        };
-    }
+                Explain = _ => new Diagnostic("Conversion failed")
+                {
+                    Primary = new Label(default, "this value was being converted"),
+                    Secondary = conversion.At.IsKnown ? [new Label(conversion.At, "by this conversion")] : [],
+                    Text = message,
+                    Hint = "Give a value that the conversion accepts."
+                }
+            };
+        }, "");
 
     // What cast makes of a value with the program's own conversion, implicit or not; false where there is none.
     internal bool TryOwnConversion(Symbol type, SExprBase value, Environment env, SourcePosition at, out SExprBase made)
     {
         made = value;
-        if (_conversions.IsEmpty) return false;
+        // Resolving the type costs more than this, and most casts are to a type that no conversion leads to.
+        if (!_conversions.LeadsTo(type.Name)) return false;
         TypeExpr read;
         try
         {

@@ -57,16 +57,19 @@ public sealed partial class Evaluator
     }
 
     /// <summary>The error of a function whose last form is a literal that its :returns refuses, or null.</summary>
-    internal EvalException? UnfitResult(ClosureValue closure, SExprBase last, Conversions? declaredHere = null) =>
-        closure.Returns is { } returns
+    internal EvalException? UnfitResult(ClosureValue closure, SExprBase last, Conversions? declaredHere = null)
+    {
+        var conversions = declaredHere ?? _conversions;
+        return closure.Returns is { } returns
             ? Judged(closure.Name ?? "the function", TheResult, returns, last, last.Position,
                 () =>
                 {
-                    var tried = TriedReading(last, returns.Type, declaredHere ?? _conversions);
+                    var tried = TriedReading(last, returns.Type, conversions);
                     return Unconverted(closure.Name ?? "the function", TheResult, returns, last, tried, last, last.Position)
                         ?? WrongResult(closure.Name ?? "the function", returns, AsChecked(last, tried), last.Position);
-                }, converts: true, declaredHere ?? _conversions)
+                }, converts: true, conversions)
             : null;
+    }
 
     /// <summary>The error of an async function whose result is a call that is not awaited.</summary>
     internal static EvalException TaskResult(string function, DeclaredParameter returns, List call, Symbol called)

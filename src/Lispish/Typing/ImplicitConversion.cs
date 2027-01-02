@@ -163,7 +163,7 @@ internal static class ImplicitConversion
     internal static string NameOf(TypeExpr type) => type switch
     {
         BoundedType bounded => NameOf(bounded.Type),
-        DeclaredType declared => declared.Name[(declared.Name.LastIndexOf('/') + 1)..],
+        DeclaredType declared => Conversions.Bare(declared.Name),
         NamedType named => named.Name,
         _ => type.ToString()!
     };

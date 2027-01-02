@@ -536,10 +536,14 @@ both 1:26-1:40 warning bad-form: this is not the name of a type | Name a record,
 both 2:39-2:45 warning bad-form: nothing follows the type | Write how to make the new value after the type.
 == tests/Lispish.Tests/ErrorCases/conversion-no-vector.lsp
 both 1:16-1:22 warning bad-form: this is not a vector of one parameter | Write it as (defconversion [(c :type Celsius)] :returns Fahrenheit (Fahrenheit (+ 32.0 (* 1.8 (:degrees c))))).
+== tests/Lispish.Tests/ErrorCases/conversion-parameter-extra.lsp
+both 2:17-2:32 warning bad-form: this is not one typed parameter | Write the type to convert from, as in [(c :type Celsius)].
 == tests/Lispish.Tests/ErrorCases/conversion-parameter-options.lsp
 both 2:28-2:35 warning bad-form: this cannot be used here | Remove it.
 == tests/Lispish.Tests/ErrorCases/conversion-parameter.lsp
 both 2:16-2:19 warning bad-form: this is not one typed parameter | Write the type to convert from, as in [(c :type Celsius)].
+== tests/Lispish.Tests/ErrorCases/conversion-returns-itself.lsp
+strict 4:7-4:8 hint strict: f returns F, as worked out | Write it, so that it is checked and stays so.
 == tests/Lispish.Tests/ErrorCases/conversion-returns.lsp
 both 2:30-2:36 warning bad-form: :returns was expected here | Write :returns after the parameter, as in :returns Fahrenheit.
 == tests/Lispish.Tests/ErrorCases/conversion-to-compound.lsp

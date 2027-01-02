@@ -42,28 +42,37 @@ internal sealed class Conversions
                     return found;
 
         // What is only read has the names alone.
-        var name = value switch
+        if (!_all.Exists(c => c.FromKey is null)) return null;
+        var named = value switch
         {
             RecordValue record => record.Type.Name,
             IntValue or BigIntValue => "Integer",
             _ => Blame.TypeName(value)
         };
-        return _all.Find(c => c.FromKey is null && c.From == name && c.To == ImplicitConversion.NameOf(to)
-                              && (explicitToo || !c.Explicit));
+        var wanted = ImplicitConversion.NameOf(to);
+        return _all.Find(c => c.FromKey is null && c.From == named && c.To == wanted && (explicitToo || !c.Explicit));
     }
 
     // By name, as before running.
     public bool Declares(string from, string to, bool explicitToo = false) =>
         _all.Exists(c => c.From == from && c.To == to && (explicitToo || !c.Explicit));
 
-    public bool LeadsTo(string to) => _all.Exists(c => c.To == to[(to.LastIndexOf('/') + 1)..]);
+    public bool LeadsTo(string to)
+    {
+        if (IsEmpty) return false;
+        var name = Bare(to);
+        return _all.Exists(c => c.To == name);
+    }
+
+    // A type's name without the alias that it was written with.
+    public static string Bare(string name) => name[(name.LastIndexOf('/') + 1)..];
 
     private static bool Same(UserConversion one, UserConversion other) =>
         one.FromKey is { } from && one.ToKey is { } to
             ? from.Equals(other.FromKey) && to.Equals(other.ToKey)
             : one.From == other.From && one.To == other.To;
 
-    public static string UnionKey(string? module, string name) => $"{module}/{name[(name.LastIndexOf('/') + 1)..]}";
+    public static string UnionKey(string? module, string name) => $"{module}/{Bare(name)}";
 
     // Null for a type that no conversion can be to or from.
     public static object? KeyOf(TypeExpr type) => type switch
