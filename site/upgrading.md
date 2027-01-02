@@ -30,7 +30,7 @@ See https://lispish.bittercoder.net/upgrading.html#from-05
 Next: lispish check, then lispish test.
 ```
 
-An upgrade from an earlier version to 0.6, 0.8 or {{next}} prints a note on what that version changed. One that
+An upgrade from an earlier version to 0.6, 0.8 or 0.9.0 prints a note on what that version changed. One that
 passes several of them prints each note.
 
 Version 0.1 had no `lispish test`. If no file in `tests/` has a `deftest`, upgrade says so. Put each check in a
@@ -57,7 +57,7 @@ while your program still runs.
 
 ## From 0.8
 
-[Strict mode](strict-mode.md) is on by default in {{next}}. `lispish check` and your editor now report what they can't
+[Strict mode](strict-mode.md) is on by default in 0.9.0. `lispish check` and your editor now report what they can't
 tell, such as a value whose type is unknown. Your program runs the same way.
 
 For a project from an earlier version, `lispish upgrade` adds a setting to `project.lsp` that turns strict mode off:
@@ -77,7 +77,7 @@ In a [library](making-libraries.md), `lispish upgrade` adds a line to the `.cspr
 
 A script on its own has neither file. To keep it as it was, write `(language :types :loose)` at its top.
 
-Some other changes in {{next}} can stop a program that works today. `lispish check` reports most of them:
+Some other changes in 0.9.0 can stop a program that works today. `lispish check` reports most of them:
 
 - `(strict)` is now written `(language :types :strict)`, and `(:strict)` in `project.lsp` is `(:language :types :strict)`.
 - `set!` holds the new value to the type that was declared.
