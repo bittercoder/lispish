@@ -68,6 +68,12 @@ both 2:15-2:22 warning bad-form: this waits, and the function around it cannot |
 both 1:14-1:19 error wrong-type: this is a String | Pass a value of type Number in its place.
 == tests/Lispish.Tests/ErrorCases/async-unawaited-go.lsp
 both 1:22-1:23 error wrong-type: this is an Integer | Pass a value of type (or Seq nil) in its place.
+== tests/Lispish.Tests/ErrorCases/atom-changed-by-test.lsp
+strict 2:7-2:13 hint strict: clears returns Boolean, as worked out | Write it, so that it is checked and stays so.
+strict 3:7-3:13 hint strict: add-up returns (Atom Integer), as worked out | Write it, so that it is checked and stays so.
+== tests/Lispish.Tests/ErrorCases/atom-given-two-types.lsp
+strict 1:7-1:13 hint strict: add-up returns (Atom Integer), as worked out | Write it, so that it is checked and stays so.
+strict 3:14-3:18 error wrong-type: this is also passed as (Atom Integer) | hits keeps the first type that it is declared with. Declare the same type in both places, or pass another one here.
 == tests/Lispish.Tests/ErrorCases/atom-kept-item.lsp
 strict 2:7-2:8 hint strict: f returns (Atom (Vector Integer)), as worked out | Write it, so that it is checked and stays so.
 == tests/Lispish.Tests/ErrorCases/atom-kept-type.lsp
@@ -753,6 +759,9 @@ both 2:14-2:18 error wrong-type: this is a Keyword | Pass a value of type String
 strict 2:7-2:8 hint strict: f returns (MutableDictionary String Integer), as worked out | Write it, so that it is checked and stays so.
 == tests/Lispish.Tests/ErrorCases/dictionary-get-key.lsp
 both 2:13-2:14 error wrong-type: this is an Integer | Give key a value that fits, or change its declared type.
+== tests/Lispish.Tests/ErrorCases/dictionary-given-two-types.lsp
+strict 1:7-1:15 hint strict: merge-in returns (MutableDictionary String Integer), as worked out | Write it, so that it is checked and stays so.
+strict 3:18-3:24 error wrong-type: this is also passed as (MutableDictionary String Integer) | scores keeps the first type that it is declared with. Declare the same type in both places, or pass another one here.
 == tests/Lispish.Tests/ErrorCases/dictionary-kept-item.lsp
 strict 2:7-2:8 hint strict: f returns (MutableDictionary String (Vector Integer)), as worked out | Write it, so that it is checked and stays so.
 == tests/Lispish.Tests/ErrorCases/dictionary-kept-type.lsp
@@ -2199,6 +2208,8 @@ both 1:12-1:13 error wrong-type: this is an Integer | Pass a value of type Strin
 both 1:15-1:16 error wrong-type: this is an Integer | Pass a value of type String in its place.
 == tests/Lispish.Tests/ErrorCases/show-svg-not-string.lsp
 both 1:11-1:12 error wrong-type: this is an Integer | Pass a value of type String in its place.
+== tests/Lispish.Tests/ErrorCases/sized-integer-overflow.lsp
+strict 1:7-1:10 hint strict: add returns Number, as worked out | Write it, so that it is checked and stays so.
 == tests/Lispish.Tests/ErrorCases/stm-alter.lsp
 both 2:10-2:15 warning undefined-symbol: 'alter' is not defined | (swap! r f) changes a tref inside dosync, as in (dosync (swap! total + 10)).
 == tests/Lispish.Tests/ErrorCases/stm-async-inside.lsp
