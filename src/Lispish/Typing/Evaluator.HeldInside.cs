@@ -58,12 +58,13 @@ public sealed partial class Evaluator
     private SExprBase HoldItem(string holder, DeclaredParameter declared, string place, SExprBase value, TypeExpr type,
         Environment scope)
     {
-        if (!Walks(type)) return value;
+        // Looked at first, as naming the place of a number would be for nothing.
+        var callable = value is ClosureValue or BuiltinFunction or GenericFunction;
+        if (!Walks(type) || !callable && value is not (ISequence or MapValue or SetValue)) return value;
+        var inner = new DeclaredParameter($"{place} of {declared.Name}", type, type.ToString(), declared.At);
         // A lookup is left as it is, as the function made from it would not be equal to it.
-        if (value is ClosureValue or BuiltinFunction or GenericFunction)
-            value = Hold(holder,
-                new DeclaredParameter($"{place} of {declared.Name}", type, type.ToString(), declared.At), value, scope);
-        return HoldInside(holder, declared, value, type, scope);
+        if (callable) value = Hold(holder, inner, value, scope);
+        return HoldInside(holder, inner, value, type, scope);
     }
 
     private SExprBase HoldInside(string holder, DeclaredParameter declared, SExprBase value, TypeExpr type,
@@ -77,7 +78,8 @@ public sealed partial class Evaluator
 
         switch (value, type)
         {
-            case (ISequence sequence, NamedType { Name: "Seq" or "LazySeq" }) when Remembered.LazyEnd(sequence) is not null:
+            case (ISequence sequence, _) when LazyItemsOf(type) is { } lazyItem
+                && Remembered.LazyEnd(sequence) is { } lazy && !IsCheckedFor(lazy, lazyItem):
                 return Checking(holder, declared with { Type = type, Written = type.ToString() }, value, scope, default);
             case (_, BoundedType bounded):
                 return HoldInside(holder, declared, value, bounded.Type, scope);
@@ -165,7 +167,9 @@ public sealed partial class Evaluator
         var heads = new System.Collections.Generic.List<SExprBase>();
         var changed = false;
         var rest = sequence;
-        while (rest is ConsSequence or List && rest.TryUncons(out var head, out var next))
+        // What is left may have been walked already, as where an item is consed onto what was passed before.
+        while (rest is ConsSequence or List && (ReferenceEquals(rest, sequence) || !Walked((SExprBase)rest, type, scope))
+               && rest.TryUncons(out var head, out var next))
         {
             var made = of(head, item, "an item");
             changed |= !ReferenceEquals(made, head);
@@ -183,7 +187,14 @@ public sealed partial class Evaluator
 
         if (!changed) return (SExprBase)sequence;
         var at = ((SExprBase)sequence).Position;
-        if (sequence is List) return new List([.. heads]) { Position = at };
+        if (sequence is List)
+        {
+            var list = (List)rest;
+            for (var i = heads.Count - 1; i >= 0; i--) list = List.Cons(heads[i], list, at);
+            return list;
+        }
+
+
         for (var i = heads.Count - 1; i >= 0; i--) rest = new ConsSequence(heads[i], rest) { Position = at };
         return (SExprBase)rest;
     });
@@ -208,14 +219,7 @@ public sealed partial class Evaluator
     // What make gives for the type, which is the value itself if what it holds has been through here before.
     private SExprBase Once(SExprBase value, TypeExpr type, Environment scope, Func<SExprBase> make)
     {
-        var (key, start) = HeldBy(value);
-        if (_heldInside.TryGetValue(key, out var done))
-        {
-            lock (done)
-                // The scope too, as a test is run where the type was declared.
-                if (done.Exists(d => d.Start <= start && ReferenceEquals(d.Type, type) && ReferenceEquals(d.Scope, scope)))
-                    return value;
-        }
+        if (Walked(value, type, scope)) return value;
 
         var made = make();
         var (first, from) = HeldBy(made);
@@ -225,12 +229,13 @@ public sealed partial class Evaluator
         while (chain is ConsSequence cons)
         {
             chain = (SExprBase)cons.Tail;
+            if (Walked(chain, type, scope)) return made;
             var (next, at) = HeldBy(chain);
             Remember(next, at, type);
         }
 
         if (chain is List list)
-            for (var rest = list; rest.Count > 1; rest = rest.Rest)
+            for (var rest = list; rest.Count > 1 && !Walked(rest.Rest, type, scope); rest = rest.Rest)
                 Remember(rest.Rest, 0, type);
         return made;
 
@@ -239,6 +244,15 @@ public sealed partial class Evaluator
             var seen = _heldInside.GetValue(held, _ => []);
             lock (seen) seen.Add((at, of, scope));
         }
+    }
+
+    // The scope is asked too, as a test is run where the type was declared.
+    private bool Walked(SExprBase value, TypeExpr type, Environment scope)
+    {
+        var (key, start) = HeldBy(value);
+        if (!_heldInside.TryGetValue(key, out var done)) return false;
+        lock (done)
+            return done.Exists(d => d.Start <= start && ReferenceEquals(d.Type, type) && ReferenceEquals(d.Scope, scope));
     }
 
     // What holds the items of a collection, and where in it they start.

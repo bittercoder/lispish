@@ -25,6 +25,10 @@ internal sealed class Contract(
     // What a call runs, which differs from the original where that is a lookup.
     public SExprBase Callee => callee;
 
+    // Whether an argument of a call may be given a type to keep.
+    public bool Claims { get; } = type.Parameters.Any(Evaluator.HoldsCell) || type.Rest is { } rest && Evaluator.HoldsCell(rest)
+        || type.Keys is { } keys && keys.Entries.Any(e => Evaluator.HoldsCell(e.Type));
+
     // What the function was held to before it arrived here.
     public Contract? Earlier => earlier;
 
@@ -180,8 +184,7 @@ public sealed partial class Evaluator
                 || type.Rest is null && type.Keys is null && args.Length > type.Parameters.Count)
                 throw WrongHeldCount(contract, args.Length, at);
 
-            foreach (var (_, asked, _) in HeldArguments(type, args))
-                claims |= HoldsCell(asked);
+            claims |= contract.Claims;
         }
 
         if (ArgumentsTaken(held.Original) is var (required, most) && (args.Length < required || args.Length > most))
@@ -215,7 +218,7 @@ public sealed partial class Evaluator
             var converted = bound[i];
             if (looking
                     ? !Fits(bound[i], declared.Type, contract.Scope, at)
-                    : !TryAdmit(contract.Holder, declared, bound[i], contract.Scope, at, out converted))
+                    : !TryAdmit(contract.Holder, declared, bound[i], contract.Scope, at, out converted, fitted: claims))
                 throw WrongHeldArgument(contract, declared, place, bound[i], ExpressionAt(call, args.Length, i), at);
             if (looking || ReferenceEquals(converted, bound[i])) return;
             if (ReferenceEquals(bound, args)) bound = [.. args];

@@ -309,7 +309,8 @@ empty collection fits, which is reported as a No is (M4, P2-a).
   inside a map, a shape or a tuple, or of a keyword argument. Status: gap.
 - A container is claimed once a call is known to fit, so a refused call claims none. An atom that is given twice in one
   call, as two types, can still keep the first. So can one in a call refused for a keyword argument or a parameter rule. A call of a held function claims none if it is refused. A lazy sequence of containers claims them as
-  it makes them, wherever it is in the declared type.
+  it makes them, wherever it is in the declared type. One inside a value that a choice of two sequence types takes is
+  neither checked nor claimed.
   Status: gap.
 
 **R6. Tuples.** No if the lengths differ or any place is No. Yes if every place is Yes.

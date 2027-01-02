@@ -21,7 +21,7 @@ internal sealed record KeptType(TypeExpr Type, Environment Scope, string Name, S
 public sealed partial class Evaluator
 {
     // Whether a value of the type may hold a container that the type says the contents of.
-    private static bool HoldsCell(TypeExpr type) => type switch
+    internal static bool HoldsCell(TypeExpr type) => type switch
     {
         NamedType { Name: "Atom" or "TRef", Arguments.Count: > 0 } => true,
         NamedType { Name: DictionaryTypes.Name, Arguments.Count: 2 } => true,
@@ -163,13 +163,14 @@ public sealed partial class Evaluator
                                                      && (value is null || Fits(e.Value, value, scope, at)));
 
     // The scope is kept only for a test, as it holds on to all that is bound where the type is declared.
-    private KeptType Keeping(TypeExpr type, DeclaredParameter declared, Environment scope) =>
-        new(type, RunsNoTest(NilValue.Instance, type) && !Walks(type) ? _global : scope, declared.Name, declared.At)
+    private KeptType Keeping(TypeExpr type, DeclaredParameter declared, Environment scope)
+    {
+        var kept = RunsNoTest(NilValue.Instance, type) && !HoldsFunction(type) ? _global : scope;
+        return new(type, kept, declared.Name, declared.At)
         {
-            Hold = Walks(type)
-                ? value => HoldItem(declared.Name, declared, "the value", value, type, scope)
-                : null
+            Hold = Walks(type) ? value => HoldItem(declared.Name, declared, "the value", value, type, kept) : null
         };
+    }
 
     // Apart, as what the test reads is allocated on entry to the method that declares it.
     private bool ClaimNew(SExprBase cell, TypeExpr item, DeclaredParameter declared, Environment scope, SourcePosition at)
