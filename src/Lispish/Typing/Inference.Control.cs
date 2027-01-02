@@ -413,10 +413,12 @@ internal sealed partial class Inference
                 result = held;
                 return true;
             case "swap!" when parts.Length > 2:
+                JudgeCellFunction(head, call);
                 result = Swap(call);
                 return result is not null;
             // Gives nil, which the signature says; what it writes is checked as a swap!'s is.
             case "commute!" when parts.Length > 2:
+                JudgeCellFunction(head, call);
                 Swap(call);
                 return false;
             case "apply" when parts.Length > 2:

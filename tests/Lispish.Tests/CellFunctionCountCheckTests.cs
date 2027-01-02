@@ -16,7 +16,7 @@ public sealed class CellFunctionCountCheckTests
     private static List<string> Found(string body) =>
     [
         .. Server.ForCheck(() => new Evaluator()).CheckText("file:///check.lsp", Definitions + body)
-            .Where(f => f.Severity <= 2).Select(f => f.Message)
+            .Where(f => f.Severity <= 2).Select(f => f.Whole?.Text ?? f.Message)
     ];
 
     [Theory]
