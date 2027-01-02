@@ -74,6 +74,10 @@ M1-e allows it. What's given to .NET is converted, as .NET does it: an argument 
   `(or ...)`. It stays a keyword if another choice takes it as it is.
 - Exception M1-b: an integer fits a sized integer type, such as `Int32`, if it's in the type's range. It also fits
   `System.Numerics.BigInteger`. A character fits `System.Text.Rune`.
+- M1-f: **size.** A `cast` to a sized integer type, or a value passed, returned or bound where one is declared, gets
+  that size. The size is no part of the value: it fits, equals and hashes as it did without one. `type-of` names it, and
+  `+`, `-`, `*` and `/` of two sized integers give a sized one, which is an error to overflow. `System.UInt64` has no
+  size, and neither does an item of a collection. The relation and the checker don't know of sizes.
 - Exception M1-c: a function fits a delegate type, such as `System.Func<Int32,Int32>`, if the delegate can call it. The
   body gets the function.
 - Exception M1-e: a keyword, map, set or vector given for a `fn` type that asks something of it becomes a function that
