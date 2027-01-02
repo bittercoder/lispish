@@ -39,7 +39,7 @@ depends on which of these features your editor supports.
 
 - **Hover** shows the first line of your definition. For a built-in it shows the signature and documentation,
   and for a [protocol](protocols.md)'s function its parameters and which protocol it's in.
-  Over a [marked problem](editor-warnings.md), such as a value of the wrong type, it also shows the value given and
+  Over a [marked problem](editor-warnings.md), such as a value of the wrong type, it also shows the value found and
   what was wanted.
 - **Go to definition**, **find references** and highlighting respect scope, so a local and a global with the same name
   are told apart. Quoted text isn't searched, and .NET members aren't followed.

@@ -26,7 +26,7 @@ public class ProblemHoverTests
         Assert.Equal("""
             **`coll` must be a sequence or nil**
 
-            Given
+            Found
             ```lispish
             5
             ```
@@ -45,6 +45,15 @@ public class ProblemHoverTests
 
         Assert.Contains("**`brew` takes 1 argument, not 0**", hover);
         Assert.Contains("(brew (cups :type Integer))\n```", hover);
+    }
+
+    [Fact]
+    public void TheNarrowestProblemIsFirst()
+    {
+        var hover = HoverAt("(defn one [a] a)\n(one (first 5) 2)", 1, 12)!;
+
+        Assert.True(hover.IndexOf("`coll` must be", StringComparison.Ordinal)
+            < hover.IndexOf("`one` takes 1 argument", StringComparison.Ordinal));
     }
 
     [Fact]

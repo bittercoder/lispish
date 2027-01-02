@@ -13,10 +13,20 @@ internal sealed partial class Server
         var text = TextOf(parameters);
         var index = new TextIndex(text);
         var cursor = CursorOffset(index, parameters);
-        var here = FindingsOf(uri, text)
-            .Where(f => f.Severity <= Warning && f.Whole?.Expected is not null
-                && f.Range.Start <= cursor && cursor < f.Range.End)
-            .ToList();
+        System.Collections.Generic.List<Finding> here;
+        try
+        {
+            here = [.. FindingsOf(uri, text)
+                .Where(f => f.Severity <= Warning && f.Whole?.Expected is not null
+                    && f.Range.Start <= cursor && cursor < f.Range.End)
+                .OrderBy(f => f.Range.End - f.Range.Start)];
+        }
+        catch (Exception e)
+        {
+            Log($"problems of {uri} failed: {e}");
+            return hover;
+        }
+
         if (here.Count == 0) return hover;
 
         var said = string.Join("\n\n---\n\n", here.Select(InParts));
@@ -37,7 +47,7 @@ internal sealed partial class Server
         if (whole.Text is { } more && more != headline) parts.Add(AsMarkdown(more));
         if (whole.Actual is { } actual)
         {
-            parts.Add("Given\n" + Fenced(actual));
+            parts.Add("Found\n" + Fenced(actual));
             parts.Add("Wanted\n" + Fenced(whole.Expected!));
         }
         else parts.Add(AsMarkdown(whole.ExpectedIntro) + "\n" + Fenced(whole.Expected!));
