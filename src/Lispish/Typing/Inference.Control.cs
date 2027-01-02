@@ -238,6 +238,11 @@ internal sealed partial class Inference
                 // Where no clause fits, it throws.
                 result = Joined(MatchClauses(call).Select(c => c.Result));
                 return true;
+            // Each value is data, and each result follows one. Where none is left over and none matches, it throws.
+            case "case" when parts.Length > 2:
+                var matched = parts[2..];
+                result = Joined(matched.Where((_, i) => i % 2 == 1 || i == matched.Length - 1));
+                return true;
             case "try":
                 var clauses = parts.Skip(1).Where(p => IsClause(p, "catch") || IsClause(p, "finally")).ToList();
                 var body = parts.Skip(1).Except(clauses).ToArray();
