@@ -44,7 +44,7 @@ internal static partial class Sizes
     {
         var (min, max) = Range(size);
         if (value < min || value > max) throw Overflow(value, size, name);
-        return asByte ? new ByteValue((byte)value) : new IntValue((long)value) { Size = size };
+        return asByte ? Numbers.Byte((byte)value) : new IntValue((long)value) { Size = size };
     }
 
     private static EvalException Overflow(Int128 value, IntSize size, string name)
