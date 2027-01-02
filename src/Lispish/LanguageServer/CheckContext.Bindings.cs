@@ -372,10 +372,11 @@ internal sealed partial class Server
                 if (form[argument + 1] is not List { Count: >= 3, First: Symbol { Name: "fn" or "lambda" } } lambda
                     || BindingList.Items(lambda[1]) is not { } parameters)
                     continue;
-                for (var parameter = 0; parameter < parameters.Count; parameter++)
-                    if (parameters[parameter] is Symbol bound && DeclarationOf(bound) is { } at)
+                // What & gathers is a list, which BindParameters says.
+                foreach (var (written, place) in Evaluator.ByPlace(parameters).Select((p, i) => (p, i)))
+                    if (written is Symbol bound && DeclarationOf(bound) is { } at)
                     {
-                        var (call, which, place) = (form, argument, parameter);
+                        var (call, which) = (form, argument);
                         Inference.Bind(at, () => Inference.ParameterOf(call, which, place));
                     }
             }

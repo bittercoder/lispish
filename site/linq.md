@@ -35,11 +35,11 @@ Pass a function where a LINQ method takes a delegate.
 ```lisp
 (def words (list "fig" "apple" "kiwi"))
 
-(.Sum words (fn [(w :type String)] (count w)))
+(.Sum words (fn [w] (count w)))
 ;=> 12
-(.Max words (fn [(w :type String)] (count w)))
+(.Max words (fn [w] (count w)))
 ;=> 5
-(.First words (fn [(w :type String)] (> (count w) 3)))
+(.First words (fn [w] (> (count w) 3)))
 ;=> "apple"
 ```
 
