@@ -185,8 +185,8 @@ public sealed partial class Evaluator
             }
         };
 
-    // The error for a stack that is found full after a long run of expansions, which is then what has used it, or null.
-    // Every check of the stack that an expansion can reach asks, as which of them comes first is chance.
+    // Returns the endless-expansion error if the stack filled during a long run of expansions, else null. Stack checks that
+    // an expansion reaches call it, because which of them fails first varies.
     private static EvalException? Runaway(in (string Name, SourcePosition At, bool BuiltIn)? expanded = null) =>
         _nestedExpansions > RunawayExpansions && (expanded?.Name ?? _lastMacro) is { } macro
             ? EndlessExpansion(macro, expanded?.At ?? _lastMacroAt)

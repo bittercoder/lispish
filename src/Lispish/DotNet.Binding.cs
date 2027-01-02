@@ -643,9 +643,10 @@ internal static partial class DotNet
         var at = path == "$" ? "" : $" at {path}";
         // .NET does not say which union it was reading, so its cases are known only where the call names it.
         var unions = RecordClasses.Select(r => r.Value.Union).OfType<RecordUnion>();
-        var union = path == "$" && asked is not null ? unions.FirstOrDefault(u => u.Base == asked) : null;
+        var named = path == "$" ? asked : null;
+        var union = named is null ? null : unions.FirstOrDefault(u => u.Base == named);
         // Nor whether it was a union at all, which another library's hierarchy is not.
-        if (path == "$" && asked is not null ? union is null : !unions.Any()) return null;
+        if (union is null && (named is not null || !unions.Any())) return null;
         return new($"{name} failed: \"$type\"{at} is \"{written}\", which is no case of the union", default, e)
         {
             Details = new Diagnostic("Unknown union case")

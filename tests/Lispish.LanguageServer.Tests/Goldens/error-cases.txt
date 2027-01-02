@@ -1819,7 +1819,7 @@ both 3:3-3:47 warning bad-form: a call clause with :when needs a test and a body
 both 1:38-1:51 warning bad-form: a tell clause has no caller to reply to | Give (noreply state), or (stop-server reason state).
 == tests/Lispish.Tests/ErrorCases/server-unknown-msg.lsp
 strict 3:13-3:16 hint strict: go- returns nil, as worked out | Write it, so that it is checked and stays so.
-both 3:44-3:49 error wrong-type: counter has no call clause for this | The call clauses take :get. Send one of those, or add a clause to counter for this one.
+both 3:44-3:49 error wrong-type: counter has no call clause for this | Did you mean :get? The call clauses take :get. Send one of those, or add a clause to counter for this one.
 == tests/Lispish.Tests/ErrorCases/server-used-as-type.lsp
 strict 2:7-2:12 error strict: what total returns is unknown | Write :returns and a type after its parameters.
 == tests/Lispish.Tests/ErrorCases/set-parameter-wrong-type.lsp

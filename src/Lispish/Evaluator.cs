@@ -25,8 +25,8 @@ public sealed partial class Evaluator
     // again at every call, so when it is large it is the expanding that does not end.
     [ThreadStatic] private static int _nestedExpansions;
     private const int RunawayExpansions = 100;
-    // The latest macro call expanded, for a check that has no call of its own to name. Not the macro, which a thread
-    // must not keep loaded.
+    // The latest macro call of a long run of expansions, for a stack check that has no call of its own to name. Only its
+    // name and position are kept, so the thread does not keep the macro loaded.
     [ThreadStatic] private static string? _lastMacro;
     [ThreadStatic] private static SourcePosition _lastMacroAt;
     private ProtocolValue _sequenceProtocol = null!;
@@ -364,7 +364,7 @@ public sealed partial class Evaluator
                         _nestedExpansions++;
                     }
 
-                    (_lastMacro, _lastMacroAt) = (macro.Name, list.Position);
+                    if (_nestedExpansions > RunawayExpansions) (_lastMacro, _lastMacroAt) = (macro.Name, list.Position);
 
                     // An expansion takes the place of the call, so it is in tail position if the call was. Counting them
                     // catches a macro that never stops expanding, whether it does so in tail position or by nesting.

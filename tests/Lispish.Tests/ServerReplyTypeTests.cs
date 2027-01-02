@@ -76,6 +76,11 @@ public sealed class ServerReplyTypeTests
     public void A_request_that_no_call_clause_takes_is_reported(string source) =>
         Assert.EndsWith(" has no call clause for this", Assert.Single(Errors(Counter + source)).Message);
 
+    [Fact]
+    public void A_request_near_a_clause_pattern_names_it() =>
+        Assert.Contains("Did you mean :get?", Assert.Single(Errors(
+            Counter + "(defn f [(c :type (Pid counter))] :returns Any (call c :gett))")).Whole!.Hint);
+
     [Theory]
     [InlineData("(defn f [(c :type (Pid counter)) r] :returns Any (call c (expect Any r)))")]
     [InlineData("(defn f [(c :type (Pid counter)) (n :type Integer)] :returns Any (call c (list :add n)))")]

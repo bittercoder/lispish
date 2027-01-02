@@ -117,8 +117,8 @@ public sealed class EditorServerTests : IDisposable
     }
 
     /// <summary>
-    /// Runs a program under lispish dap to its end. Gives what was sent as output, and what reached standard error,
-    /// once that has what is awaited in it.
+    /// Runs a program under lispish dap to its end. Gives what was sent as output, and what reached standard error.
+    /// Waits until standard error contains each of <paramref name="awaitedErrors"/>.
     /// </summary>
     private (string Said, string Errors) Debug(string source, params string[] awaitedErrors)
     {
@@ -150,8 +150,8 @@ public sealed class EditorServerTests : IDisposable
         private readonly JsonRpc _rpc;
         private readonly ConcurrentQueue<string> _errors = new();
 
-        // The lines arrive on another thread, which may not have had them when the server has exited. The end of them
-        // cannot be waited for, as a process that the server started may still hold standard error.
+        // Standard error is read on another thread, which can lag behind the server's exit. Waiting for the end of the
+        // stream would not work, because a process that the server started may still hold it.
         public string Errors(params string[] awaited)
         {
             var errors = "";
