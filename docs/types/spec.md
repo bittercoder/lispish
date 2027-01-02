@@ -52,7 +52,7 @@ surprise you:
 | `Any` | Every value, `nil` included |
 | `Object` | Every value except `nil` |
 | `Nothing` | None |
-| `Double`, `Single` | Only a value of that type. `1` doesn't fit `Double`, so the caller writes `1.0` or `(double n)` |
+| `Double`, `Single`, `Decimal` | Only a value of that type. `1` doesn't fit `Double`, so the caller writes `1.0` or `(double n)` |
 | `Ratio` | Integers too, as `(/ 4 2)` is `2`. `1.0` doesn't fit `Integer` |
 | A .NET type | Any value that converts to it, so `:Monday` fits `System.DayOfWeek` |
 | `(suggest ...)` | Every value |
@@ -70,10 +70,9 @@ integer arithmetic, so `(/ 1 3)` would give a ratio. What's given to .NET is con
 (area 1 3)
 ```
 
-- Exception M1-a: a keyword given for a .NET enum becomes the enum's value. A record's `Decimal` field turns an integer
-  into a `Decimal`.
-- Undecided: a `Decimal` parameter still takes an integer, and a .NET type takes what .NET would convert, such as a
-  `DateTime` for a `DateTimeOffset`. The body gets the value unconverted, so a member of the declared type may be missing.
+- Exception M1-a: a keyword given for a .NET enum becomes the enum's value.
+- Undecided: any other .NET type takes what .NET would convert, such as a `DateTime` for a `DateTimeOffset`. The body
+  gets the value unconverted, so a member of the declared type may be missing.
 
 Whether a value fits can change. An atom, a mutable dictionary or a `where` test can give another answer later.
 
@@ -252,8 +251,9 @@ a kind of value.
 **R3. Bounds and tests.** If `A` has a bound or a `where` test, it's judged as the type it narrows. If `B` has one, the
 answer is No when the type it narrows is No, and Maybe otherwise.
 
-**R4. Numbers.** A narrower number is Yes for a broader one, such as `Byte` for `Int32`, and `Decimal` for `Number`. The
-other way is Maybe. `Double` and `Single` are No for every number type but themselves and `Number`, and so is the other way.
+**R4. Numbers.** A narrower number is Yes for a broader one, such as `Byte` for `Int32`, and every number type for `Number`.
+The other way is Maybe. `Double`, `Single` and `Decimal` are No for every number type but themselves and `Number`, and so
+is the other way.
 
 **R5. Collections.** `(List A)` for `(List B)` is judged by its items, and so are the other collections, the keys and
 values of a `Map`, and any sequence for a `Seq`. If the items are No, the answer is Maybe with the reason that only an
@@ -353,6 +353,7 @@ Status of R1 to R10: holds, apart from what R5 leaves undecided. Tests: `RelateT
 (deref cell)                                       => Integer
 (swap! cell inc)                                   => Integer
 (expect String maybe)                              => String
+(case 1 0 0 1)                                     => Integer
 ```
 
 What the table shows:
@@ -398,7 +399,6 @@ it's a `List`. It may be another sequence, or `nil` if nothing is left. Status: 
 **F5. Forms with no rule.** These are unknown, although their parts are known. Status: gap.
 
 ```text types
-(case 1 0 0 1)                                     => unknown
 (:a names)                                         => unknown
 (using [z (new System.IO.MemoryStream)] 1)         => unknown
 (fstr "a")                                         => unknown
@@ -625,12 +625,12 @@ cover. A literal covers itself. `(or ...)` covers what any part does. These cove
 Status of C1 to C3: holds. Tests: `MatchCoveragePropertyTests`, `MatchCoverageTests`.
 
 **C4. A type pattern covers only what it takes.** `(Double q)` takes what fits `Double` (M1), so it covers a declared
-`Double`. Status: gap. A `Decimal` or other .NET type still fits values that its pattern refuses:
+`Double`. Status: gap. Some .NET types still fit values that their pattern refuses, as M1 says:
 
 ```lisp missed
-(defn f [(c :type (or Decimal String))] :returns Integer
-  (match c (Decimal q) 1 (String s) 2))
-(f 1)
+(defn f [(c :type (or System.DateTimeOffset String))] :returns Integer
+  (match c (System.DateTimeOffset q) 1 (String s) 2))
+(f System.DateTime.Now)
 ```
 
 **C5. Types with too many values to list.** `(match n 1 "one")` with an `Integer` isn't reported in strict mode, although
