@@ -310,7 +310,7 @@ public sealed partial class Evaluator
         if (value is RecordValue { Type: var type } record && type == _nameType && record.Values[0] is Symbol named)
             return NamedMeta(named.Name, env);
         if (value is ClosureValue or MacroValue or GenericFunction or BuiltinFunction
-            && _valueMeta.TryGetValue(value, out var found))
+            && _valueMeta.TryGetValue(Unheld(value), out var found))
             return found;
         return null;
     }

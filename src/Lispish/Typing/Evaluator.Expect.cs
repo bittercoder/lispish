@@ -14,10 +14,16 @@ public sealed partial class Evaluator
         var value = Eval(written, env);
         // What a lazy sequence holds is checked as it is used, which only TryAdmit sets up.
         if (LazyItemsOf(asked) is null && RunsNoTest(value, asked) && !HoldsCell(asked)
+            && value is not (ClosureValue or BuiltinFunction)
             && Admit.Accepts(value, asked))
             return Converted(value, asked);
         declared ??= Declare(TheValue, type, asked, type) with { At = default };
-        if (TryAdmit("expect", declared, value, env, written.Position, out var bound)) return bound;
+        if (TryAdmit("expect", declared, value, env, written.Position, out var bound))
+        {
+            if (!ReferenceEquals(bound, value) && HeldOf(bound) is { } held) held.Written = written.Position;
+            return bound;
+        }
+
         throw WrongInside("expect", TheValue, declared, value, env, written, written.Position)
               ?? WrongValue(declared, value, written.Position);
     }

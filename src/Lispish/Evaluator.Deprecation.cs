@@ -32,7 +32,7 @@ public sealed partial class Evaluator
     internal Retirement? RetirementOf(string name)
     {
         if (FormOf(name) is not null) return OldForms.RetirementOf(name);
-        return (_replScope ?? _global).TryLookup(name, out var value) && _deprecated.TryGetValue(value, out var deprecation)
+        return (_replScope ?? _global).TryLookup(name, out var value) && _deprecated.TryGetValue(Unheld(value), out var deprecation)
             ? deprecation.Retirement()
             : null;
     }

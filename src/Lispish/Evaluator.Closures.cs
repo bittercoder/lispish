@@ -335,6 +335,12 @@ public sealed partial class Evaluator
     private Environment Bind(
         ClosureValue closure, SExprBase[] args, SourcePosition at, List? call = null, bool givesArguments = false)
     {
+        if (closure.Held.Value is { } held)
+        {
+            var admitted = AdmitHeld(held, args, call, at);
+            (args, givesArguments) = (admitted, givesArguments || !ReferenceEquals(admitted, args));
+        }
+
         var required = closure.Required;
         var positional = required + closure.OptionalCount;
         if (args.Length < required || (!closure.TakesMore && args.Length > positional))
@@ -546,6 +552,7 @@ public sealed partial class Evaluator
                     ? bound
                     : throw WrongArgument(name, declared, value, types.Scope, WrittenValue(call, parameter), at);
                 if (UnknownKey(name, declared, written, at) is { } unknown) throw unknown;
+                if (HeldOf(bound) is { } passed && WrittenValue(call, parameter) is { } argument) passed.Written = argument.Position;
             }
             scope.Bind(parameter, value);
         }

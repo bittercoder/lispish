@@ -400,7 +400,7 @@ public sealed partial class Evaluator
                 if (_depth == 0) CheckNesting(expanded, list.Position);
 
                 // Two arguments to a built-in that has a route for them need no argument array.
-                if (list.Count == 3 && callee is BuiltinFunction { Binary: { } binary } direct)
+                if (list.Count == 3 && callee is BuiltinFunction { Binary: { } binary, Held.Value: null } direct)
                 {
                     direct.Deprecated.Value?.Invoke(list.Position);
                     var left = Eval(list[1], env);
@@ -474,6 +474,8 @@ public sealed partial class Evaluator
                 }
                 else debugged?.Replace(closure, args);
 
+                // Before the function's own, so that it is asked after it.
+                if (closure.Held.Value is { } contract) Expect(ref expected, contract, list.Position);
                 // Any refuses nothing, so there is nothing to keep for later.
                 if (closure.Returns is { Type: var promises } && !promises.Equals(TypeExpr.Any))
                     Expect(ref expected, closure, env, list.Position);
