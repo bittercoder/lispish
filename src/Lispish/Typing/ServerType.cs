@@ -69,9 +69,9 @@ internal sealed record ServerDefinition(string Name, string Module, Func<IReadOn
     bool Ran = false)
     : AtomBase
 {
-    private readonly Lazy<IReadOnlyList<ReplyClause>> _clauses = new(Read);
+    private readonly Lazy<ILookup<string, ReplyClause>> _clauses = new(() => Read().ToLookup(c => c.Kind));
 
-    public IReadOnlyList<ReplyClause> Clauses(string kind) => [.. _clauses.Value.Where(c => c.Kind == kind)];
+    public IEnumerable<ReplyClause> Clauses(string kind) => _clauses.Value[kind];
 
     public bool IsSame(ServerDefinition other) => ReferenceEquals(this, other)
         || !(Ran && other.Ran) && Name == other.Name && !TypeExpr.OfTwoModules(Module, other.Module);

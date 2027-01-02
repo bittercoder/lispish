@@ -528,9 +528,14 @@ internal static partial class DotNet
             var setters = indexers.Select(p => p.GetSetMethod()).OfType<MethodInfo>().ToArray<MethodBase>();
             if (setters.Length == 0) throw new EvalException($"{dotted} cannot be set", default);
             SExprBase[] given = [.. indices, value];
-            if (!TryResolve(setters, given, null, dotted, out _) && NotHeld(dotted, setters, given) is { } refused)
-                throw form is null ? refused : PlacedInSet(refused, form);
-            Invoke(setters, receiver, given, dotted);
+            if (!TryResolve(setters, given, null, dotted, out var chosen))
+            {
+                if (NotHeld(dotted, setters, given) is { } refused)
+                    throw form is null ? refused : PlacedInSet(refused, form);
+                chosen = Choose([], given, dotted, setters);
+            }
+
+            Call(chosen, receiver, dotted, given);
             return;
         }
 

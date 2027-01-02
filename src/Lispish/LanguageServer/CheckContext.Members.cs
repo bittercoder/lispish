@@ -111,7 +111,7 @@ internal sealed partial class Server
         // The members of a typed dictionary that are given a key or a value.
         private static CallSignature? EntrySignature(DotNetMember of, int given, string name)
         {
-            if (given == 0 || !of.Instance || of.Receiver is not { } receiver || DictionaryTypes.Of(receiver) is not var (key, value))
+            if (!of.Instance || of.Receiver is not { } receiver || DictionaryTypes.Of(receiver) is not var (key, value))
                 return null;
             var arguments = DictionaryTypes.Arguments(DictionaryMethods(of, given), given);
             if (arguments.All(a => a is null)) return null;
@@ -128,7 +128,7 @@ internal sealed partial class Server
 
         // Whether .NET's type of a dictionary's values takes a nil, which an int does not.
         private static bool MayHoldNil(Type dictionary) =>
-            dictionary.GetGenericArguments() is not [_, { IsValueType: true } held] || Nullable.GetUnderlyingType(held) is not null;
+            dictionary.GetGenericArguments() is not [_, var held] || DotNet.TryConvert(NilValue.Instance, held, out _);
 
         private static IEnumerable<MethodBase> DictionaryMethods(DotNetMember of, int given)
         {
@@ -136,10 +136,10 @@ internal sealed partial class Server
                 ? typeof(ConcurrentDictionary<,>)
                 : typeof(Dictionary<,>);
             var member = of.Name != "Item" ? of.Name : given == 1 ? "get_Item" : "set_Item";
-            var own = type.GetMethods(BindingFlags.Public | BindingFlags.Instance).Where(m => m.Name == member).ToList();
-            return own.Count > 0 || member != "GetValueOrDefault"
-                ? own
-                : typeof(System.Collections.Generic.CollectionExtensions).GetMethods().Where(m => m.Name == member);
+            if (member == "GetValueOrDefault")
+                return typeof(System.Collections.Generic.CollectionExtensions).GetMethods().Where(m => m.Name == member);
+            return type.GetMethods(BindingFlags.Public | BindingFlags.Instance)
+                .Where(m => m.Name == member && m.IsSpecialName == (of.Name == "Item"));
         }
     }
 }

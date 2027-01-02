@@ -56,7 +56,7 @@ internal static class DictionaryTypes
         ? method
         : method.DeclaringType is { IsGenericType: true } type && type.GetInterfaces().Any(i => i.IsGenericType
             && i.GetGenericTypeDefinition() == typeof(IReadOnlyDictionary<,>))
-            ? method.Module.ResolveMethod(method.MetadataToken)
+            ? (MethodBase)type.GetGenericTypeDefinition().GetMemberWithSameMetadataDefinitionAs(method)
             : null;
 
     private static bool? IsKey(Type parameter) => !parameter.IsGenericParameter ? null : parameter.Name switch

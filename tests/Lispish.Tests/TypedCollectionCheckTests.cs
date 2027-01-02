@@ -59,6 +59,12 @@ public sealed class TypedCollectionCheckTests
     [InlineData("(def d (mutable-dict))\n(.ContainsKey d 1)\n(.Remove d :a)")]
     public void A_right_key_asked_about_is_not_reported(string source) => Assert.Empty(Errors(source));
 
+    // .NET does not give an accessor as a member, so running the call says that there is none.
+    [Theory]
+    [InlineData(Made + "(.set_Item made 1 2)")]
+    [InlineData(Made + "(.get_Item made 1)")]
+    public void An_accessor_is_not_judged_as_a_member(string source) => Assert.Empty(Errors(source));
+
     [Theory]
     [InlineData("(.SetAt d 0 5 1)", "a key of type String")]
     [InlineData("(.SetAt d 0 \"a\" \"x\")", "a value of type Int32")]
