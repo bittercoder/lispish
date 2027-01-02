@@ -9,6 +9,8 @@ internal static class CompletionScope
     /// <summary>A name bound around the cursor: how it came to be bound and where it is written.</summary>
     public readonly record struct Local(string Name, string Detail, Node At);
 
+    public const string DefinedAround = "defined in the form around";
+
     /// <summary>The lists that the cursor is inside, outermost first.</summary>
     public static List<Node> Around(Syntax syntax, int cursor)
     {
@@ -152,7 +154,7 @@ internal static class CompletionScope
             foreach (var child in children.Skip(1))
                     if (child.Kind == NodeKind.List && child.Children is [{ Kind: NodeKind.Atom } definer, var named, ..]
                         && DefinitionHeads.IsDefinition(Evaluator.Unprefixed(Word(definer))))
-                        Add(named.Kind == NodeKind.List ? named.Children.FirstOrDefault() ?? named : named, "defined in the form around", hoisted: true);
+                        Add(named.Kind == NodeKind.List ? named.Children.FirstOrDefault() ?? named : named, DefinedAround, hoisted: true);
 
             // The members of a class, an interface or an object, and the methods that a protocol is extended with.
             var parent = depth > 0 ? chain[depth - 1] : null;

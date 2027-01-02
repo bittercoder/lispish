@@ -232,19 +232,11 @@ internal sealed partial class Server
                 ["range"] = index.Range(start, end)
             };
 
-        var markdown = Evaluator.IsRemovedName(name)
+        // A parameter or other local is described by the line that binds it, whatever else has its name.
+        var markdown = LocalMarkdown(uri, text, cursor) ?? (Evaluator.IsRemovedName(name)
             && Definitions.Find(text, KnownForms).All(d => d.Name != name)
                 ? null
-                : Describe(uri, text, origin, name, FormsFor(uri), local: starts is { IsLocal: true })?.Markdown;
-        // A parameter or other local is described by the line that binds it.
-        if (markdown is null && EditingResolverOf(uri, text)?.Resolve(cursor) is { IsLocal: true, Declaration: { } binding }
-            && CompleterFor(uri).BindingOf(text, binding.Range.Start) is { } bound)
-        {
-            var from = text.LastIndexOf('\n', binding.Range.Start) + 1;
-            var to = text.IndexOf('\n', binding.Range.Start);
-            markdown = $"```lispish\n{text[from..(to < 0 ? text.Length : to)].Trim()}\n```\nlocal\n\nA {bound}.";
-        }
-
+                : Describe(uri, text, origin, name, FormsFor(uri), local: starts is { IsLocal: true })?.Markdown);
         if (typed is not null) markdown = markdown is null ? typed : $"{markdown}\n\n{typed}";
         if (markdown is null) return null;
 
@@ -253,6 +245,17 @@ internal sealed partial class Server
             ["contents"] = new JsonObject { ["kind"] = "markdown", ["value"] = markdown },
             ["range"] = index.Range(start, end)
         };
+    }
+
+    private string? LocalMarkdown(string uri, string text, int cursor)
+    {
+        if (EditingResolverOf(uri, text)?.Resolve(cursor) is not { IsLocal: true, Declaration: { } declaration }) return null;
+        var start = declaration.Range.Start;
+        // A function defined inside a form is described as any definition is.
+        if (CompleterFor(uri).BindingOf(text, start) is not { } bound || bound == CompletionScope.DefinedAround) return null;
+        var from = text.LastIndexOf('\n', start) + 1;
+        var to = text.IndexOf('\n', start);
+        return $"```lispish\n{text[from..(to < 0 ? text.Length : to)].Trim()}\n```\nlocal\n\nA {bound}.";
     }
 
     // What a name means, as a one-line detail and markdown: a definition in the text, one imported from the workspace, or a built-in.

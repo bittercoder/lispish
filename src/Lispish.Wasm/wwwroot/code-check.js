@@ -31,7 +31,11 @@ export function createCodeCheck(runtime, editor) {
     // A name that is still being typed, with names offered for it, is not yet said to be unknown.
     function reported() {
         if (!editor.popups().listOpen) return problems;
-        return problems.filter(p => p.title !== 'Not defined' || endOf(p) !== input.selectionStart);
+        const cursor = input.selectionStart;
+        // The problem may be of what was there before more of the name was typed.
+        const typing = p => p.title === 'Not defined' && p.start < cursor
+            && /^[^\s()[\]{}]*$/.test(input.value.slice(p.start, cursor));
+        return problems.filter(p => !typing(p));
     }
 
     function paint() {
@@ -74,7 +78,11 @@ export function createCodeCheck(runtime, editor) {
                 // An open card takes them in, with the place links and fixes that only they have.
                 drawn = undefined;
                 if (card.hidden) answer = undefined;
-                else if (answer) render();
+                else if (answer) {
+                    const { scrollTop } = card;
+                    render();
+                    card.scrollTop = scrollTop;
+                }
             }
         } while (input.value !== source);
         checking = false;
@@ -236,7 +244,7 @@ export function createCodeCheck(runtime, editor) {
     // Puts in the card what of the answer is not already on screen, and places it.
     function render() {
         const { offset, x, full, hover } = answer;
-        const here = reported().filter(p => offset >= p.start && offset < endOf(p));
+        const here = (full ? problems : reported()).filter(p => offset >= p.start && offset < endOf(p));
         const popups = editor.popups();
         const described = !!hover && (full || !isSaid(hover, here, popups));
         if (!here.length && !described) {

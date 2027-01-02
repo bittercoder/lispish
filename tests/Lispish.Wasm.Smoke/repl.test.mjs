@@ -109,4 +109,5 @@ test('an elbow drops from a part, turns under its line and runs into the call be
 test('a detail is cut before its doc', () => {
     assert.equal(briefOf('(- x & more) - Subtracts.'), '(- x & more)');
     assert.equal(briefOf('key of Flow'), 'key of Flow');
+    assert.equal(briefOf('(def total (reduce - 0 xs))'), '(def total (reduce - 0 xs))');
 });
