@@ -45,7 +45,8 @@ internal sealed partial class Server
             var seenCycles = new HashSet<string>(StringComparer.Ordinal);
             var awaited = new Dictionary<string, Inferred?>(StringComparer.Ordinal);
             SExprBase? BodyHere(string name) => Body(byName[name], lists);
-            SExprBase? AsyncBodyHere(string name) => Body(byName[name], lists, async: true);
+            (SExprBase? Body, bool Async) EitherBody(string name) =>
+                BodyHere(name) is { } body ? (body, false) : (Body(byName[name], lists, async: true), true);
             Inferred? Given(string name, Inferred? gives)
             {
                 if (gives is null || gives.Type.Equals(TypeExpr.Any) || gives.Type is NamedType { Name: "Nothing" })
@@ -67,7 +68,7 @@ internal sealed partial class Server
             {
                 if (edges is { } read) return read;
                 var mentions = byName.Select(group => group.Key)
-                    .SelectMany(from => (BodyHere(from) ?? AsyncBodyHere(from)) is { } body
+                    .SelectMany(from => EitherBody(from).Body is { } body
                         ? SymbolsIn(body).Distinct().Where(byName.Contains).Select(to => (From: from, To: to))
                         : [])
                     .ToList();
@@ -107,22 +108,26 @@ internal sealed partial class Server
                 if (cycle.Count == 0) return;
                 seenCycles.UnionWith(cycle);
                 var members = cycle.Order(StringComparer.Ordinal)
-                    .Select(member => (Name: member, Async: BodyHere(member) is null,
-                        Body: BodyHere(member) ?? AsyncBodyHere(member)))
+                    .Select(member => (Name: member, Kind: EitherBody(member)))
+                    .Select(m => (m.Name, m.Kind.Async, m.Kind.Body))
                     .ToList();
                 if (members.Any(m => m.Body is null || _reassigned.Contains(m.Name))) return;
 
                 var assumed = members.Select(_ => (Inferred?)new Inferred(new NamedType("Nothing"))).ToList();
                 var held = false;
-                // A type passes one function further round the cycle in each round.
+                for (var i = 0; i < members.Count; i++) Assume(members[i], assumed[i]);
+                // A type passes at least one function further round the cycle in each round.
                 for (var round = 0; !held && round < members.Count + 3; round++)
                 {
-                    for (var i = 0; i < members.Count; i++) Assume(members[i], assumed[i]);
-                    // Typed apart, as what is assumed here is not what these calls give anywhere else.
-                    var given = Inference.Assuming(() => members.Select(m => TypeOf(m.Body!) is { } found
-                        ? new Inferred(SumTypes.Widened(found.Type)) : null).ToList());
-                    held = given.Zip(assumed).All(pair => Equals(pair.First?.Type, pair.Second?.Type));
-                    assumed = given;
+                    held = true;
+                    for (var i = 0; i < members.Count; i++)
+                    {
+                        // Typed apart, as what is assumed here is not what these calls give anywhere else.
+                        var given = Inference.Assuming(() => TypeOf(members[i].Body!) is { } found
+                            ? new Inferred(SumTypes.Widened(found.Type)) : null);
+                        held &= Equals(given?.Type, assumed[i]?.Type);
+                        Assume(members[i], assumed[i] = given);
+                    }
                 }
 
                 for (var i = 0; i < members.Count; i++)

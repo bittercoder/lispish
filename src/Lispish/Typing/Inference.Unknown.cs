@@ -77,8 +77,7 @@ internal sealed partial class Inference
             "case" => parts.Where((_, i) => IsCaseResult(i, parts.Length)),
             "match" => MatchClauses(call).Select(c => c.Result),
             "??" or "and" or "or" => parts.Skip(1),
-            "try" => parts.Skip(1).Where(p => IsClause(p, "catch")).Select(c => ((List)c).Last())
-                .Prepend(parts.Skip(1).LastOrDefault(p => !IsClause(p, "catch") && !IsClause(p, "finally")) ?? NilValue.Instance),
+            "try" => TryResults(parts).OfType<SExprBase>(),
             "->" or "->>" when parts.Length > 1 => [Threaded(parts, last: head == "->>")],
             _ => null
         };
