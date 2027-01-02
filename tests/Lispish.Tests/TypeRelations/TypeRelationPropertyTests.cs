@@ -11,7 +11,9 @@ public sealed class TypeRelationPropertyTests
     public void EveryKindOfTypeHasAGenerator()
     {
         using var samples = new TypeSamples();
-        var kinds = typeof(TypeExpr).Assembly.GetTypes().Where(t => t.IsSubclassOf(typeof(TypeExpr)) && !t.IsAbstract);
+        // A ReifiedType is only inferred, from a reify. Nothing declares one, so no value is admitted as it.
+        var kinds = typeof(TypeExpr).Assembly.GetTypes()
+            .Where(t => t.IsSubclassOf(typeof(TypeExpr)) && !t.IsAbstract && t != typeof(ReifiedType));
 
         Assert.Equal(kinds.Select(t => t.Name).Order(), samples.Kinds.Keys.Select(t => t.Name).Order());
         Assert.All(samples.Kinds, kind => Assert.All(kind.Value(), sample => Assert.IsType(kind.Key, sample.Type)));

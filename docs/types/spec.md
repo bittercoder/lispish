@@ -175,8 +175,8 @@ Exceptions. These are reported in both modes although the code runs, as each fin
 
 ```lisp false-alarm
 (defn name-of [(n :type Integer)] :returns String "a")
-(defn show [(g :type (fn [Integer] Integer))] :returns String (str (g 1)))
-(show name-of)
+(defn keep-it [(g :type (fn [Integer] Integer))] :returns String "kept")
+(keep-it name-of)
 ```
 
 ```lisp false-alarm
