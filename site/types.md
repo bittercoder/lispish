@@ -162,6 +162,43 @@ Some whole numbers are too large for a `Double` to hold exactly. Lispish doesn't
 A `def` with a type, `set!`, [`expect` and `matches?`](checking-values.md) don't convert. Neither do the items of a list
 or another collection.
 
+### Taking no conversions
+
+Write `:strict true` after a parameter's type to turn conversion off. The caller then has to pass a value of the type:
+
+```lisp
+(defn area [(width :type Double :strict true) (height :type Double :strict true)]
+  (* width height))
+
+(area 2.0 3.0)
+;=> 6.0
+
+(area 2 3.0)
+;error> 2 is an Integer, which width does not convert
+```
+
+`:filter` says which arguments a parameter takes. It names the ways that an argument can arrive:
+
+| Way | The argument is |
+|---|---|
+| `:exact` | of the declared type itself |
+| `:derived` | of a type that derives from it, or implements it |
+| `:converted` | of another type, and is converted |
+
+A parameter takes all three unless you say otherwise. Write one way, or a vector of them. `:strict true` is short for
+`:filter [:exact :derived]`. This function takes streams of any kind except a plain `MemoryStream`:
+
+```lisp
+(defn describe [(s :type System.IO.MemoryStream :filter :derived)]
+  "a stream of my own")
+
+(describe (new System.IO.MemoryStream))
+;error> takes only what derives from it
+```
+
+Both work on a record's field too. `lispish check` reports an argument that they refuse, where it can tell before the
+program runs. A keyword that names an enum member counts as converted.
+
 A .NET type in a signature works the same way. It accepts a value of that type, or of a type that derives from it or
 implements it. It also accepts a value that .NET converts to it implicitly, as a `DateTime` converts to a
 `DateTimeOffset`:

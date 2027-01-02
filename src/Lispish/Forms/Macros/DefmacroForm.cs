@@ -53,7 +53,7 @@ internal sealed class DefmacroForm() : KernelForm("defmacro")
 
         var (bare, written) = Evaluator.SplitTypes(list);
         var parameters = Lists(bare);
-        var types = written is null ? null : evaluator.DeclaredTypes(parameters, written, env, running);
+        var types = written is null ? null : evaluator.DeclaredTypes(parameters, written, list, env, running);
         Evaluator.RequireBindable(name, env);
         CheckPattern(parameters, new HashSet<string>(StringComparer.Ordinal), env);
         return (name, parameters, types);

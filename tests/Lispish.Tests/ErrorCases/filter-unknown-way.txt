@@ -1,0 +1,7 @@
+error: Bad filter
+  ┌─ filter-unknown-way.lsp:1:37
+  │
+1 │ (defn area [(w :type Double :filter :exat)] w)
+  │                                     ^^^^^ this is not a way an argument can arrive
+
+Did you mean :exact?

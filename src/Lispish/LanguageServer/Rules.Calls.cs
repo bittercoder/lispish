@@ -74,7 +74,7 @@ internal sealed partial class Server
             if (callee is null && Context.RecordCalled(name) is { } record && written.Count - 1 == record.Fields.Count)
             {
                 foreach (var (field, argument) in record.Fields.Zip(written.Rest))
-                    if (Unfit(name, new DeclaredParameter(field.Name, field.Type, field.Type.ToString(), Here(record.Name, field.At)),
+                    if (Unfit(name, new DeclaredParameter(field.Name, field.Type, field.Type.ToString(), Here(record.Name, field.At)) { Admission = field.Admission },
                             argument, written, converts: true) is { } wrong)
                         Report(wrong);
             }
@@ -156,7 +156,7 @@ internal sealed partial class Server
                 {
                     var field = record.Fields[at];
                     if (i + 1 < call.Count && Unfit(record.Name,
-                            new DeclaredParameter(field.Name, field.Type, field.Type.ToString(), Here(record.Name, field.At)),
+                            new DeclaredParameter(field.Name, field.Type, field.Type.ToString(), Here(record.Name, field.At)) { Admission = field.Admission },
                             call[i + 1], call, converts: true) is { } wrong)
                         Report(wrong);
                     continue;

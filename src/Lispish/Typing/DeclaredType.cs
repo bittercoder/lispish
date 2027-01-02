@@ -1,7 +1,11 @@
 namespace Lispish;
 
 /// <summary>A field of a record, with where its type is written, if that can be shown.</summary>
-internal sealed record RecordField(string Name, TypeExpr Type, SourcePosition At);
+internal sealed record RecordField(string Name, TypeExpr Type, SourcePosition At)
+{
+    // The ways that a value may arrive, where not every one of them is let in.
+    public Admission? Admission { get; init; }
+}
 
 // A record, union or protocol that the program declares.
 internal abstract class DeclaredType(string name) : TypeExpr
@@ -65,7 +69,8 @@ internal sealed class RunRecord(string name, RecordType record) : RunType(name)
     public override IReadOnlyList<RecordField> Fields => _fields ??=
     [
         .. record.Fields.Select((name, i) => new RecordField(name,
-            i < record.Types.Length && record.Types[i] is { } declared ? declared.Type : Any, default))
+            i < record.Types.Length && record.Types[i] is { } declared ? declared.Type : Any, default)
+            { Admission = i < record.Types.Length ? record.Types[i]?.Admission : null })
     ];
 
     private protected override RunType Bare() => new RunRecord(Name, record);

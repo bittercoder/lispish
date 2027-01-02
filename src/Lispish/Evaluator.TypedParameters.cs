@@ -5,6 +5,7 @@ public sealed partial class Evaluator
     // (name String), or C#'s (string name), where a function's parameter goes. Null if neither word names a type.
     private static EvalException? TypedParameter(SExprBase parameter, Environment env)
     {
+        if (UnknownOption(parameter) is { } unknown) return unknown;
         if (parameter is not List { Count: 2 } pair
             || pair[0] is not Symbol { Package: null } first || pair[1] is not Symbol { Package: null } second)
             return null;
@@ -32,5 +33,17 @@ public sealed partial class Evaluator
                     ? [fix] : []
             }
         };
+    }
+
+    // (name :type T :stict true), where what follows the type is no option that a parameter has.
+    private static EvalException? UnknownOption(SExprBase parameter)
+    {
+        if (parameter is not List { Count: >= 4 } list) return null;
+        var items = list.ToArray();
+        var at = Array.FindIndex(items, TypeSyntax.IsTypeKeyword);
+        if (at < 1 || items.Skip(at + 2).OfType<KeywordValue>().FirstOrDefault(k => !Admission.IsOption(k)) is not { } wrong)
+            return null;
+        return Admission.Bad($"{wrong.ToSyntax()} is not an option of a parameter", wrong, "this is not an option",
+            Suggest.DidYouMeanKeyword(wrong.Name, Admission.Options) ?? "The options are :strict and :filter.");
     }
 }

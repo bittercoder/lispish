@@ -84,6 +84,14 @@ M1-e allows it. What's given to .NET is converted, as .NET does it: an argument 
   of either type. The converted value then has to fit, constraints included. A number with no exact value in the target
   is an error. So is a value that two choices of an `(or ...)` could each convert. Nothing is converted inside a
   collection, by `def`, `set!`, `expect`, `matches?` or a pattern, or for a parameter's default.
+- M1-f: **filters.** A parameter or a record field says which arguments it takes, with `:filter` and a list of `:exact`,
+  `:derived` and `:converted`. `:strict true` is `[:exact :derived]`. A value arrives as `:exact` if it's of the declared
+  type itself, as `:derived` if it fits otherwise, and as `:converted` if M1-e would convert it, or it's a keyword for an
+  enum. An argument that arrives a way that isn't listed is refused, before anything is converted. A filter that nothing
+  could pass is an error where it's written. A filter belongs to the parameter and isn't part of its type.
+- Exception to M1-f: strict mode reports a derived value that isn't let in only where its class is known to derive from
+  the declared one. A record that belongs to a union, and a value that satisfies a protocol, are reported as the program
+  runs.
 - Exception to M1-e: strict mode reports such a number only where it's written out. One that is worked out while the
   program runs is found then.
 

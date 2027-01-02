@@ -1,0 +1,7 @@
+error: Bad filter
+  ┌─ filter-no-value.lsp:1:29
+  │
+1 │ (defn area [(w :type Double :filter)] w)
+  │                             ^^^^^^^ no value follows this
+
+Write the ways to let in, as in :filter [:exact :derived].

@@ -10,6 +10,9 @@ internal sealed record DeclaredParameter(string Name, TypeExpr Type, string Writ
     // Whether the type was not declared but is what a matches? found.
     public bool Matched { get; init; }
 
+    // The ways that an argument may arrive, where not every one of them is let in.
+    public Admission? Admission { get; init; }
+
     // The declaration of the name that this is a copy of, as a let or a match makes.
     public DeclaredParameter? CopyOf { get; init; }
 
@@ -255,7 +258,8 @@ public sealed partial class Evaluator
             _ => type
         };
         SExprBase Field(SExprBase field) => field is List annotated && TypeSyntax.IsAnnotated(annotated)
-            ? BindingList.Build([annotated.First, new KeywordValue("type"), Erased(TypeSyntax.Split(annotated).Type)], annotated.Position)
+            ? BindingList.Build([.. annotated.Select((item, i) => i == TypeSyntax.TypeAt([.. annotated]) + 1 ? Erased(item) : item)],
+                annotated.Position)
             : field;
         SExprBase Case(SExprBase each) => each is List { IsEmpty: false, First: Symbol } list
             ? BindingList.Build([list.First, .. list.Rest.Select(Field)], list.Position)
@@ -312,7 +316,7 @@ public sealed partial class Evaluator
                         : TypeNamedBy(symbol, env), name => ConstraintNamedBy(name, env));
     }
 
-    private static SExprBase TypeOf(SExprBase value) => value switch
+    internal static SExprBase TypeOf(SExprBase value) => value switch
     {
         NilValue => value,
         ByteValue => new Symbol("Byte"),
@@ -547,11 +551,28 @@ public sealed partial class Evaluator
             written.Position.IsKnown ? written.Position : whole.Position);
     }
 
-    // The declared types of a macro's parameters, in step with them.
-    internal ParameterTypes DeclaredTypes(List parameters, SExprBase?[] written, Environment env, bool running)
+    // With the ways in that are written after its type.
+    private static DeclaredParameter Admitting(DeclaredParameter declared, SExprBase? annotated)
     {
+        if (annotated is null || Admission.Of(annotated) is not { } admission) return declared;
+        admission.RequirePassable(declared.Type, annotated);
+        return declared with { Admission = admission };
+    }
+
+    // For what has no arguments to let in.
+    internal static void RefuseAdmission(SExprBase annotated, string where)
+    {
+        if (annotated is List list && list.FirstOrDefault(Admission.IsOption) is KeywordValue option)
+            throw Admission.Bad($":{option.Name} is written only on a parameter or a record field, not on {where}", option,
+                "this cannot be used here", "Remove it.");
+    }
+
+    // The declared types of a macro's parameters, in step with them.
+    internal ParameterTypes DeclaredTypes(List parameters, SExprBase?[] written, List annotated, Environment env, bool running)
+    {
+        var originals = annotated.ToArray();
         var each = parameters.Select((parameter, i) => written[i] is { } type
-            ? ReadDeclared(parameter.ToSyntax(), type, parameter, env, running)
+            ? Admitting(ReadDeclared(parameter.ToSyntax(), type, parameter, env, running), originals[i])
             : null);
         return new ParameterTypes([.. each], env);
     }
@@ -566,6 +587,7 @@ public sealed partial class Evaluator
         {
             Each = types.Each.SetItem(rest, declared with
             {
+                Admission = null,
                 Type = new UnionType(new NamedType("Seq", declared.Type), TypeExpr.Nil), Written = $"(Seq {declared.Written})"
             })
         };
@@ -676,8 +698,12 @@ public sealed partial class Evaluator
         tried = null;
         _justRefused = null;
         var fits = Fits(value, declared.Type, scope, at);
+        if (converts && declared.Admission is { } admission && Refusal(admission, value, declared.Type, fits) is { } refused)
+        {
+            (tried, fits) = (refused, false);
+        }
         // Only a value that does not fit is looked at for a conversion, so that one that does costs nothing more.
-        if (!fits && converts && (tried = ImplicitConversion.Of(value, declared.Type)) is ImplicitConversion.Made made)
+        else if (!fits && converts && (tried = ImplicitConversion.Of(value, declared.Type)) is ImplicitConversion.Made made)
         {
             value = made.Value;
             _justRefused = null;

@@ -71,9 +71,11 @@ internal static class TextTypes
             var (field, type) = TypeSyntax.IsAnnotated(bare) ? TypeSyntax.Split((List)bare) : (bare, null);
             if (field is not Symbol name) continue;
             var meant = TypeExpr.Any;
+            Admission? admission = null;
             try
             {
                 if (type is not null) meant = TypeSyntax.Read(type, named);
+                admission = Admission.Of(bare);
             }
             catch (EvalException)
             {
@@ -81,7 +83,7 @@ internal static class TextTypes
             }
 
             // A place in another file cannot be shown beside this one.
-            read.Add(new(name.Name, meant, placed ? type?.Position ?? default : default));
+            read.Add(new(name.Name, meant, placed ? type?.Position ?? default : default) { Admission = admission });
         }
 
         return read;
