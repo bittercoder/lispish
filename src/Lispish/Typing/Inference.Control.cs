@@ -375,7 +375,8 @@ internal sealed partial class Inference
     }
 
     // Binds the names that a pattern takes what it is given apart into.
-    public void BindPattern(SExprBase pattern, Func<Inferred?> given, Action<Symbol, Func<Inferred?>> bind)
+    public void BindPattern(SExprBase pattern, Func<Inferred?> given, Action<Symbol, Func<Inferred?>> bind,
+        bool matching = false)
     {
         switch (pattern)
         {
@@ -386,19 +387,20 @@ internal sealed partial class Inference
                 // What follows :as is the whole of what is taken apart.
                 for (var i = 0; i + 1 < vector.Items.Length; i++)
                     if (vector.Items[i] is KeywordValue { Name: "as" })
-                        BindPattern(vector.Items[i + 1], given, bind);
+                        BindPattern(vector.Items[i + 1], given, bind, matching);
                 for (var i = 0; i < vector.Items.Length && vector.Items[i] is not (Symbol { Name: "&" } or KeywordValue); i++)
                 {
                     var at = i;
-                    BindPattern(vector.Items[i], () => given() is not { } whole ? null : ItemOf(whole, at), bind);
+                    BindPattern(vector.Items[i], () => given() is not { } whole ? null : matching ? ItemOf(whole, at) : ItemOrNil(whole, at),
+                        bind, matching);
                 }
 
                 var rest = Array.FindIndex(vector.Items.ToArray(), item => item is Symbol { Name: "&" });
                 if (rest >= 0 && rest + 1 < vector.Items.Length && vector.Items[rest + 1] is not MapValue)
-                    BindPattern(vector.Items[rest + 1], Rest(given), bind);
+                    BindPattern(vector.Items[rest + 1], Rest(given, matching), bind, matching);
                 break;
             case MapValue map:
-                BindMapPattern(map, given, bind);
+                BindMapPattern(map, given, bind, matching);
                 break;
             case List { IsEmpty: false, First: Symbol { Name: "list" } } listed:
                 var taken = listed.Rest.ToArray();
@@ -406,11 +408,11 @@ internal sealed partial class Inference
                 for (var i = 0; i < (from < 0 ? taken.Length : from); i++)
                 {
                     var at = i;
-                    BindPattern(taken[i], () => given() is not { } whole ? null : ItemOf(whole, at), bind);
+                    BindPattern(taken[i], () => given() is not { } whole ? null : ItemOf(whole, at), bind, matching);
                 }
 
                 if (from >= 0 && from + 1 < taken.Length)
-                    BindPattern(taken[from + 1], Rest(given), bind);
+                    BindPattern(taken[from + 1], Rest(given, matching), bind, matching);
                 break;
             case List { IsEmpty: false, First: Symbol } record when RecordOf(record) is { } type:
                 var parts = record.Rest.ToArray();
@@ -423,23 +425,26 @@ internal sealed partial class Inference
                         return held.Equals(TypeExpr.Any)
                             ? null
                             : new(held, $"{type.Name}'s {field.Name} is declared {held}", field.At) { OwnChoices = true };
-                    }, bind);
+                    }, bind, matching);
                 }
 
                 break;
             // A type pattern binds a value of the type that it names, and each property that follows.
             case List { Count: >= 2, First: Symbol named } typed when typed.Count % 2 == 0 && PatternType(named) is var (of, dotNet):
-                BindPattern(typed[1], () => new(new NamedType(of), $"the pattern takes a {of}"), bind);
+                BindPattern(typed[1], () => new(new NamedType(of), $"the pattern takes a {of}"), bind, matching);
                 for (var i = 2; i + 1 < typed.Count; i += 2)
                     if (typed[i] is KeywordValue property && PropertyTypeName(dotNet, property.Name) is { } held)
-                        BindPattern(typed[i + 1], () => new(new NamedType(held), $"{of}'s {property.Name} is a {held}"), bind);
+                        BindPattern(typed[i + 1], () => new(new NamedType(held), $"{of}'s {property.Name} is a {held}"), bind, matching);
                 break;
         }
     }
 
     // What & takes is a sequence, whatever is not known of its items.
-    private static Func<Inferred?> Rest(Func<Inferred?> given) =>
-        () => (given() is { } whole ? RestOf(whole) : null) ?? new(new NamedType("List", TypeExpr.Any));
+    // A match gives it a list, which may be empty; a binding gives nil where nothing is left.
+    private static Func<Inferred?> Rest(Func<Inferred?> given, bool matching) =>
+        () => (given() is { } whole ? RestOf(whole) : null) ?? new(matching
+            ? new NamedType("List", TypeExpr.Any)
+            : TypeSubstitution.Union(new NamedType("Seq", TypeExpr.Any), TypeExpr.Nil));
 
     // The type that a type pattern names: what it is called here, and the name that .NET has its properties under.
     // A built-in name is not read as a written type, which would advise on how it is spelled.
@@ -468,6 +473,12 @@ internal sealed partial class Inference
     }
 
     // The type of each item that walking a value gives, or of the item at a place.
+    // A name at a place that a sequence may not reach is nil there.
+    private static Inferred? ItemOrNil(Inferred whole, int at) =>
+        ItemOf(whole, at) is not { } item || at < whole.AtLeast
+            ? ItemOf(whole, at)
+            : LookedUpNil(item with { Type = TypeSubstitution.Union(item.Type, TypeExpr.Nil) });
+
     public static Inferred? ItemOf(Inferred whole, int at = 0) =>
         NotNil(whole.Type) is TupleType tuple
             ? at < tuple.Items.Count ? whole with { Type = tuple.Items[at] } : null

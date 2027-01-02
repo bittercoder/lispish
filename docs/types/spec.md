@@ -118,7 +118,7 @@ These are about every program, not only the ones in the tests.
 - Assumes that the types stated for built-in functions are right, as nothing checks them. A `LispishType` attribute on a
   C# method is checked when the method returns, but not for a method that returns a task, or for `out` and `ref`
   parameters.
-- Status: gap. See F2, F3, F4, F6, N2, N4, N6, N7 and N9, and the two below.
+- Status: gap. See F6, N2, N4, N6, N7 and N9, and the two below.
 - The run never checks a result declared as a type variable. The checker reports one that plainly isn't of the variable's
   type, such as a literal, but misses others, such as an `Any`. This is strict-clean and fails:
 
@@ -185,6 +185,15 @@ Status: gap. The gaps in P1, N8 and C4 get past strict mode, and so do these:
   ```lisp missed
   (defn g [x] :returns Integer x)
   (g "a")
+  ```
+
+- An inferred `(or ...)` that may be `nil` isn't reported if another member only may fit, such as a `Number` where an
+  `Integer` is wanted:
+
+  ```lisp missed
+  (defn number [(n :type Integer)] :returns Integer 1)
+  (defn f [(xs :type (List Number))] :returns Integer (number (reduce + xs)))
+  (f (list))
   ```
 
 - A declared `(or ...)` is asked about when it's a parameter or a field, but not when it's an item that `first` gives:
@@ -367,34 +376,29 @@ What the table shows:
   `Number` otherwise, as is every division.
 - **A call** gives what `:returns` says, or else what the body gives.
 
-Status: holds, apart from F2 to F4 and F6. Tests: `TypeSpecTests`, `TypeInferenceTests`, `EverydayInferenceTests`.
+Status: holds, apart from F6. Tests: `TypeSpecTests`, `TypeInferenceTests`, `EverydayInferenceTests`.
 
-**F2. `reduce` with no start can give `nil`.** With an empty collection it gives `nil`, so its type has to include it.
-Status: gap.
+**F2. `reduce` with no start can give `nil`.** With an empty collection it gives `nil`, so its type includes it, unless
+the collection is written out with an item in it, or a tuple says that it has one.
 
-```lisp missed
+```lisp reported
 (defn number [(n :type Number)] :returns Integer 1)
 (defn f [(xs :type (List Integer))] :returns Integer (number (reduce + xs)))
 (f (list))
 ```
 
-**F3. A name with no item is `nil`.** In `[a b c]`, a name past the end of the sequence is `nil`. Its type has to include
-`nil`, unless a tuple says how many items there are. Status: gap.
+**F3. A name with no item is `nil`.** In `[a b c]` in a binding, a name past the end of the sequence is `nil`. Its type
+includes `nil`, unless a tuple or a written vector or list says that there is an item for it. A pattern of `match` fits
+only a sequence of its length, so its names are the items.
 
-```lisp missed
+```lisp reported
 (defn text [(s :type String)] :returns Integer 1)
 (defn f [(v :type (Vector String))] :returns Integer (let [[a b c] v] (text c)))
 (f ["a"])
 ```
 
-**F4. What `&` takes in a pattern is a sequence or `nil`.** If the type of what's taken apart is unknown, the checker says
-it's a `List`. It may be another sequence, or `nil` if nothing is left. Status: gap.
-
-```lisp missed
-(defn listed [(l :type List)] :returns Integer 1)
-(defn f [v] :returns Integer (let [[a & more] v] (listed more)))
-(f [1 2])
-```
+**F4. What `&` takes in a binding is a sequence or `nil`.** If the type of what's taken apart is unknown, that is
+`(or (Seq Any) nil)`.
 
 **F5. Forms with no rule.** These are unknown, although their parts are known. Status: gap.
 

@@ -43,4 +43,25 @@ public sealed class StrictMissedTests
     [InlineData("(defn f [(x :type Any)] :returns Any (doto x text))")]
     [InlineData("(defn f [x] :returns Any (try (text x) (finally nil)))")]
     public void An_unknown_value_given_there_is_reported(string source) => Assert.Single(Found(source));
+
+    [Theory]
+    [InlineData("(defn f [(xs :type (List String))] :returns Integer (text (reduce str xs)))")]
+    [InlineData("(defn f [(xs :type (List String))] :returns Integer (text (->> xs (reduce str))))")]
+    [InlineData("(defn f [(v :type (Vector String))] :returns Integer (let [[a b c] v] (text c)))")]
+    [InlineData("(defn f [(v :type (Vector String))] :returns Integer (let [[[a] b] [v \"b\"]] (text a)))")]
+    [InlineData("(defn f [] :returns Integer (let [[a b] [\"a\"]] (text b)))")]
+    [InlineData("(defn seen [(s :type (Seq Any))] :returns Integer 1)\n(defn f [v] :returns Integer (let [[a & more] v] (seen more)))")]
+    public void A_value_that_may_be_nil_is_reported(string source) => Assert.Single(Found(source));
+
+    [Theory]
+    [InlineData("(defn f [] :returns Integer (text (reduce str [\"a\" \"b\"])))")]
+    [InlineData("(defn f [] :returns Integer (text (reduce str (list \"a\"))))")]
+    [InlineData("(defn f [(t :type (Tuple String String))] :returns Integer (text (reduce str t)))")]
+    [InlineData("(defn f [(xs :type (List String))] :returns Integer (text (reduce str \"\" xs)))")]
+    [InlineData("(defn f [] :returns Integer (let [[a b] [\"a\" \"b\"]] (text b)))")]
+    [InlineData("(defn f [] :returns Integer (let [[a b] (list \"a\" \"b\")] (text b)))")]
+    [InlineData("(defn f [(t :type (Tuple String String))] :returns Integer (let [[a b] t] (text b)))")]
+    [InlineData("(defn f [(v :type (Vector String))] :returns Integer (match v [a b] (text b) _ 0))")]
+    [InlineData("(defn seen [(s :type (Seq Any))] :returns Integer 1)\n(defn f [v] :returns Integer (match v [a & more] (seen more) _ 0))")]
+    public void A_value_that_is_surely_there_is_not_reported(string source) => Assert.Empty(Found(source));
 }

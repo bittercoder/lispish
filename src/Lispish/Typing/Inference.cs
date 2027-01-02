@@ -15,6 +15,13 @@ internal sealed record Inferred(TypeExpr Type, string? Why = null, SourcePositio
     // from the program, and strict mode does not ask about it.
     public bool OwnChoices { get; init; }
 
+    // How many items a collection that is written out has, for as long as it is that collection.
+    public (int Count, TypeExpr Type)? Holding { get; init; }
+
+    public int AtLeast => Type is TupleType tuple ? tuple.Items.Count
+        : Holding is var (count, type) && ReferenceEquals(type, Type) ? count
+        : 0;
+
     // The map that was written, for as long as the value is that map: a copy with another type is another value.
     public (MapValue Map, TypeExpr Type)? Literal { get; init; }
 
@@ -190,11 +197,11 @@ internal sealed partial class Inference(ITypeSource source)
                 _ when LiteralName(code) is { } name => new(new NamedType(name)),
                 NilValue => new(TypeExpr.Nil),
                 Symbol symbol => Refine(symbol, source.Declared(symbol) ?? (source.BindingOf(symbol) is { } at ? OfBinding(at) : null)),
-                VectorValue vector => Items("Vector", vector.Items),
+                VectorValue vector => Counted(Items("Vector", vector.Items), vector.Items.Length),
                 // In an order of their own, which a set's items and a map's entries have none of from one run to the next.
                 SetValue set => Items("Set", set.Items.OrderBy(item => item.ToSyntax(), StringComparer.Ordinal)),
                 MapValue map => Map(map),
-                List { IsEmpty: false } call => Call(call),
+                List { IsEmpty: false } call => Called(call, "list") is { } listed ? Counted(Call(call), listed.Length - 1) : Call(call),
                 _ => null
             };
         }
@@ -203,6 +210,9 @@ internal sealed partial class Inference(ITypeSource source)
             _depth--;
         }
     }
+
+    private static Inferred? Counted(Inferred? found, int count) =>
+        found is null ? null : found with { Holding = (count, found.Type) };
 
     public Inferred? OfBinding(int declaration)
     {
@@ -704,6 +714,9 @@ internal sealed partial class Inference(ITypeSource source)
         if (result is TypeVariable variable && bindings[variable.Name] is null) return null;
         var type_ = bindings.Apply(result);
         if (type_.Equals(TypeExpr.Any)) return null;
+        // With no start, and nothing to reduce, reduce gives nil.
+        if (name == "reduce" && arguments.Length == 2 && !(TypeOf(arguments[1]) is { AtLeast: > 0 }))
+            type_ = TypeSubstitution.Union(type_, TypeExpr.Nil);
         var from = OriginIn(result, bindings);
         // What is taken from a union that the program declared is still the program's, unless a predicate chose it,
         // which may have left only one of the choices.

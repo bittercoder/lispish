@@ -413,14 +413,15 @@ internal sealed partial class Inference
             ? whole with { Type = TypeSubstitution.Union(new NamedType("Seq", item), TypeExpr.Nil) }
             : null;
 
-    private void BindMapPattern(MapValue map, Func<Inferred?> given, Action<Symbol, Func<Inferred?>> bind)
+    private void BindMapPattern(MapValue map, Func<Inferred?> given, Action<Symbol, Func<Inferred?>> bind,
+        bool matching)
     {
         var defaults = map.Items.TryGetValue(new KeywordValue("or"), out var or) && or is MapValue written ? written : MapValue.Empty;
         foreach (var (key, value) in map.Items)
             switch (key)
             {
                 case KeywordValue { Name: "as" }:
-                    BindPattern(value, given, bind);
+                    BindPattern(value, given, bind, matching);
                     break;
                 case KeywordValue { Name: "keys" or "strs" } kind when value is VectorValue names:
                     foreach (var name in names.Items.OfType<Symbol>())
@@ -448,7 +449,7 @@ internal sealed partial class Inference
             if (TypeOf(fallback) is not { } other) return null;
             var joined = Unify.Join(found.Type, other.Type);
             return joined.Equals(TypeExpr.Any) ? null : found with { Type = joined };
-        }, bind);
+        }, bind, matching);
     }
 
     // What a map, or a record, holds under a key, with nil where the key may be missing and nothing stands in for it.

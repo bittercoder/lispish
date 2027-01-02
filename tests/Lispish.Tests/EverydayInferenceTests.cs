@@ -13,7 +13,7 @@ public sealed class EverydayInferenceTests
 
     [Theory]
     [InlineData("(defn f [(n :type Integer)] :returns Integer (loop [i n acc 1] (if (zero? i) acc (recur (dec i) (* acc i)))))")]
-    [InlineData("(defn f [(xs :type (List Integer))] :returns Integer (let [[a & more] xs] (need a)))")]
+    [InlineData("(defn f [(xs :type (List Integer))] :returns Integer (let [[a & more] xs] (need (?? a 0))))")]
     [InlineData("(defn f [(m :type {:a Integer})] :returns Integer (let [{:keys [a]} m] (need a)))")]
     [InlineData("(defn f [(m :type {:a Integer})] :returns Integer (let [{n :a :as all} m] (need n)))")]
     [InlineData("(defn f [(m :type (Map Keyword Integer))] :returns Integer (let [{:keys [a] :or {a 0}} m] (need a)))")]

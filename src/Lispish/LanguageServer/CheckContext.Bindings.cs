@@ -321,7 +321,6 @@ internal sealed partial class Server
                         : form[1], form[2]);
                 else if (language && head.Name is "flow" or "pipeline" && form.Count > 2 && form[1] is Symbol graph)
                     BindValue(graph, form);
-                else if (!headIsLocal && Inference.BindShaped(form, BindPattern, BindValue)) continue;
                 else if (language && head.Name == "match" && form.Count > 3)
                 {
                     var matched = form[1];
@@ -329,13 +328,15 @@ internal sealed partial class Server
                     for (var i = 0; i < clauses.Count; i++)
                     {
                         var earlier = i;
-                        BindPattern(clauses[i].Pattern, () => Inference.LeftFor(Inference.TypeOf(matched), clauses.Take(earlier)));
+                        BindPattern(clauses[i].Pattern, () => Inference.LeftFor(Inference.TypeOf(matched), clauses.Take(earlier)),
+                            matching: true);
                     }
                 }
+                else if (!headIsLocal && Inference.BindShaped(form, (pattern, given) => BindPattern(pattern, given), BindValue)) continue;
                 else if (language && head.Name == "receive")
                     // A message's type is not known, but a pattern that names a case says what its fields hold.
                     foreach (var clause in Inference.MatchClauses(form, 1))
-                        BindPattern(clause.Pattern, () => null);
+                        BindPattern(clause.Pattern, () => null, matching: true);
                 else if (language && IsThread(head.Name) && form.Count > 2)
                     BindThreaded(form);
                 // A step is bound with the thread that it is in, which has the value that it is given first.
@@ -527,9 +528,9 @@ internal sealed partial class Server
         }
 
         // Where a pattern's names hold what is not nil, its type is that of what is there.
-        private void BindPattern(SExprBase pattern, Func<Inferred?> given) => Inference.BindPattern(pattern, given, (name, type) =>
+        private void BindPattern(SExprBase pattern, Func<Inferred?> given, bool matching = false) => Inference.BindPattern(pattern, given, (name, type) =>
         {
             if (DeclarationOf(name) is { } at) Inference.Bind(at, type);
-        });
+        }, matching);
     }
 }
