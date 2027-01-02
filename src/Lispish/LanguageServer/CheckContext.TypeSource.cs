@@ -35,7 +35,7 @@ internal sealed partial class Server
         }
 
         private List? DefinitionOf(Symbol name) =>
-            !IsLocal(name) && file.Named(name.Name).Take(2).ToList() is [{ Broken: false } definition]
+            !IsLocal(name) && AsOne(lists, [.. file.Named(name.Name)]) is [{ Broken: false } definition]
             && lists.At(definition.Start) is { First: Symbol head } form
             && DefinitionHeads.IsDefn(Evaluator.Unprefixed(head.Name))
                 ? form
@@ -51,7 +51,7 @@ internal sealed partial class Server
                     ? held
                     : WalkChain(symbol, 0) is { } read
                     ? new(read, $"{symbol.Name} gives {Unify.Show(read)}")
-                    : OfSession(symbol) ?? OfLanguage(symbol);
+                    : OfSession(symbol) ?? OfDefinitions(symbol) ?? OfLanguage(symbol);
             _typeSource.Property = Property;
             _typeSource.IsMacro = head =>
                 head.Position.IsKnown && byStart.TryGetValue(_index.Offset(head.Position), out var use) && !use.IsLocal
@@ -63,7 +63,8 @@ internal sealed partial class Server
             var languages = Remembered(name => !file.Named(name).Any() && server._crossFile.OriginOf(file, name) is null);
             _typeSource.IsLanguage = head =>
                 !IsLocal(head) && languages(head.Name);
-            var byName = file.Definitions.Where(d => d.SymbolKind != 6).ToLookup(d => d.Name, StringComparer.Ordinal);
+            var byName = file.Definitions.Where(d => d.SymbolKind != 6).GroupBy(d => d.Name)
+                .SelectMany(named => AsOne(lists, [.. named])).ToLookup(d => d.Name, StringComparer.Ordinal);
             var results = new Dictionary<string, Inferred?>(StringComparer.Ordinal);
             // The calls that end a function in a cycle of them give nothing of their own, so that what each function
             // of the cycle gives is what their other ends do.

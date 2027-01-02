@@ -43,6 +43,58 @@ internal sealed partial class Server
                 ? new(type)
                 : null;
 
+        // The type of a name that def gives a value in another file, or more than once in this one, where every
+        // definition writes the same type: as :type, or as a value written out.
+        private Inferred? OfDefinitions(Symbol symbol)
+        {
+            if (symbol.Package is not null || !symbol.Position.IsKnown || IsLocal(symbol) || IsAssigned(symbol)) return null;
+            var origin = OriginHere(symbol.Name);
+            var (defining, own) = origin is { } found ? (found.File, found.Name) : (file, symbol.Name);
+            if (defining.IsBuiltIn) return null;
+            var definitions = defining.Named(own).Where(d => d.SymbolKind != 6).ToList();
+            // The one definition of this file is followed from where the name is bound.
+            if (definitions.Count == 0 || definitions.Count == 1 && defining.Uri == file.Uri
+                || defining.Uri != file.Uri && defining.Text.Contains($"(set! {own} ", StringComparison.Ordinal))
+                return null;
+            var source = defining.Uri == file.Uri ? lists : new SourceLists(defining.Text);
+            var types = definitions
+                .Select(d => FormAt(source, d.Start) is { } form ? WrittenType(defining, source, form) : null)
+                .Distinct().Take(2).ToList();
+            return types is [{ } type]
+                ? new(type, $"{symbol.Name} is defined as {Unify.Show(type)}")
+                : null;
+        }
+
+        private TypeExpr? WrittenType(FileInfo defining, SourceLists source, List form)
+        {
+            if (MetaClause.TakeDef(form).Left is not { Count: 3, First: Symbol { Name: "def" } } definition) return null;
+            if (definition[1] is List annotated && TypeSyntax.IsAnnotated(annotated)
+                && annotated[annotated.Count - 2] is KeywordValue && TypeSyntax.Split(annotated) is (_, var written))
+            {
+                try
+                {
+                    var read = TypeSyntax.Read(written, Named(defining, source, quiet: true));
+                    return read.Equals(TypeExpr.Any) ? null : read;
+                }
+                catch (EvalException)
+                {
+                    // Said when the defining file is checked.
+                    return null;
+                }
+            }
+
+            var name = definition[2] switch
+            {
+                IntValue or BigIntValue => "Integer",
+                DoubleValue => "Double",
+                StringValue => "String",
+                BooleanValue => "Boolean",
+                CharacterValue => "Char",
+                _ => null
+            };
+            return name is null ? null : new NamedType(name);
+        }
+
         // Whether the test of a case is in scope wherever its constructor is. Without it a pattern of the case is a type's.
         public bool SeesTest(string name) =>
             file.Named(name).Any()
