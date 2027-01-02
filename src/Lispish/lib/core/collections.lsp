@@ -39,6 +39,9 @@
   (cond (%dictionary? x) "dictionary"
         (some? (.GetMethod (.GetType x) "IsSubsetOf")) "set"))
 
+; A .NET set or list has Contains, as some dictionaries do, so get turns them away.
+(defn %set-or-list? [x] :returns Boolean (some? (%keyless x)))
+
 ; The value for a key, or else the default, which is nil if none is given. A vector or string is read by index.
 (defn get
   "The value for a key in a dictionary, at an index of a vector or string, or in a set the item itself; else the default, which is nil if none is given."
@@ -46,9 +49,7 @@
   (cond (hash-map? dictionary) (%map-get dictionary key default)
         (or (vector? dictionary) (%string? dictionary)) (%at dictionary key default)
         (set? dictionary) (if (%map-has? dictionary key) key default)
-        (or (%sequence-or-string? dictionary)
-            ; A .NET set or list has Contains, as some dictionaries do.
-            (%set-or-list? dictionary))
+        (or (%sequence-or-string? dictionary) (%set-or-list? dictionary))
         (raise-error nil :blame dictionary :expected "a dictionary"
                      :hint (if (or (%sequence-or-string? dictionary) (some? (as System.Collections.IList dictionary)))
                                "To read an item by its position, use nth."
