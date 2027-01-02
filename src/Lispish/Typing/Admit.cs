@@ -146,7 +146,7 @@ internal static partial class Admit
             || Accepts(Transaction.Current?.Read(tref) ?? tref.Value, item, passes)),
         "Pid" => value is PidValue,
         QueueValue.TypeName => value is QueueValue queue
-            && (type.Arguments is not [var item] || item is TypeVariable || item.Equals(queue.Item)),
+            && (type.Arguments is not [var item] || QueueValue.Holds(queue.Item, item)),
         "Ref" => value is RefValue,
         "Chan" => value is ChanValue,
         "Agent" => value is AgentCell,

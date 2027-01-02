@@ -101,8 +101,11 @@ internal static class TypeSyntax
                 if (IsHolder(head.Name) && rest is not [] && IsBuiltInHolder(naming.Named, head))
                     return Applied(head, list, rest, naming);
                 // The type of lispish.stm's queue, by whatever name the module is required as.
-                if (rest is [var queued] && IsQueue(naming.Named, head))
-                    return new NamedType(QueueValue.TypeName, Read(queued, naming));
+                if (rest is not [] && IsQueue(naming.Named, head))
+                    return rest is [var queued]
+                        ? new NamedType(QueueValue.TypeName, Read(queued, naming))
+                        : throw Bad($"{head.Name} takes one type", head.Position, "this takes one type",
+                            $"Write the type that the queue holds, as in ({head.Name} String).");
                 // A constraint of the program's own may narrow any other type.
                 if (rest is [KeywordValue, ..] && (char.IsUpper(head.Name[0]) || head.Name.Contains('.')))
                     return Bounded(named(head), list, rest, naming);

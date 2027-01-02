@@ -490,9 +490,17 @@ internal sealed partial class Inference(ITypeSource source)
 
         public Inferred? this[string variable] => _found.GetValueOrDefault(variable);
 
-        // What a queue has said that a variable is, or null where it says nothing.
-        public TypeExpr? Fixed(string variable) =>
-            _fixed.Contains(variable) && _found[variable].Type is var type && !type.Equals(TypeExpr.Any) ? type : null;
+        // Whether a type has a variable that a queue has said what it is.
+        public bool MentionsFixed(TypeExpr type)
+        {
+            var found = false;
+            TypeSubstitution.Of(type, v =>
+            {
+                found |= _fixed.Contains(v.Name) && !_found[v.Name].Type.Equals(TypeExpr.Any);
+                return null;
+            });
+            return found;
+        }
 
         public TypeExpr Apply(TypeExpr type) =>
             TypeSubstitution.Of(type, v => _found.GetValueOrDefault(v.Name)?.Type ?? TypeExpr.Any);
@@ -578,11 +586,12 @@ internal sealed partial class Inference(ITypeSource source)
 
         // What a queue has said it holds is asked of what is given with it.
         for (var i = 0; i < arguments.Length; i++)
-            if (wanted[i]?.Type is TypeVariable item && bindings.Fixed(item.Name) is { } kept
+            if (wanted[i] is { Type: { } type } parameter && type is not NamedType { Name: QueueValue.TypeName }
+                && bindings.MentionsFixed(type) && bindings.Apply(type) is var kept
                 && TypeOf(arguments[i]) is { } given && Raises(arguments[i], given.Type, kept, given.Lookup) is { } raised)
-                Report($"{name}: {parameters[i].Name} must be {Unify.Show(kept)}, but {Said(arguments[i])} is {Unify.Show(given.Type)}",
+                Report($"{name}: {parameter.Name} must be {Unify.Show(kept)}, but {Said(arguments[i])} is {Unify.Show(given.Type)}",
                     PositionOf(arguments[i], call), $"this is {Inference.Article(Unify.Show(given.Type))}", given,
-                    $"Put a value that the queue holds, or make the queue for another type with queue-of.", raised);
+                    "Put a value that the queue holds, or make the queue for another type with queue-of.", raised);
 
         // Whether a function given here is called with the items of another argument.
         var items = wanted.Any(w => w?.Type is { } other && ItemsOf(other, "Seq") is not null);

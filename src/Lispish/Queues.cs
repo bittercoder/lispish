@@ -8,6 +8,11 @@ internal sealed record QueueValue(TRefCell Items, SExprBase Limit, TypeExpr Item
     // The name that the type is written with, as stm/Queue.
     public const string TypeName = "Queue";
 
+    // Whether a queue of one type is of a type that is asked for. A queue's type is the same one or it does not fit, but
+    // a variable in what is asked stands for any.
+    public static bool Holds(TypeExpr kept, TypeExpr asked) =>
+        kept.Equals(asked) || Relations.Fits(kept, asked) && (Unify.HasVariables(asked) || Relations.Fits(asked, kept));
+
     internal override string KindName => TypeName;
 
     public override string ToSyntax() => Item.Equals(TypeExpr.Any) ? "#<queue>" : $"#<queue {Item}>";

@@ -324,8 +324,8 @@ internal static class Relations
                 return Maybe(FrameSchema.Never(held, asked) ? ReasonKind.ItemsNeverFit : ReasonKind.NotAll, given, wanted);
             // A queue keeps its type from when it is made, so one of another type is another queue.
             if (wanted is { Name: QueueValue.TypeName, Arguments: [var kept] } && given.Arguments is [var stored]
-                && kept is not TypeVariable && stored is not TypeVariable)
-                return Same(stored, kept) ? Verdict.Yes : No(given, wanted);
+                && !Unify.HasVariables(stored))
+                return QueueValue.Holds(stored, kept) ? Verdict.Yes : No(given, wanted);
             if (given.Arguments.Count == wanted.Arguments.Count && (have & ~SomeNamed(wanted)) == ValueClasses.None)
                 return Items(given.Arguments.Zip(wanted.Arguments).Select((p, i) => (new PathStep(i), p.First, p.Second)),
                     given, wanted);

@@ -1,0 +1,7 @@
+error: Bad type
+  ┌─ stm-queue-type-count.lsp:2:20
+  │
+2 │ (defn f [(q :type (stm/Queue String Integer))] nil)
+  │                    ^^^^^^^^^ this takes one type
+
+Write the type that the queue holds, as in (stm/Queue String).

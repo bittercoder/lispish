@@ -72,4 +72,22 @@ public sealed class TypedQueueTests
     [Fact]
     public void What_a_queue_holds_can_only_be_added_by_put() =>
         Assert.Contains("expected a map", Fails("(:items words)").Message);
+
+    [Theory]
+    [InlineData("(defn f<A> [(q :type (stm/Queue A)) & (xs :type A)] :returns nil nil)\n(defn g [] :returns nil (f words \"a\" 5))", 1)]
+    [InlineData("(defn f<A> [(q :type (stm/Queue A)) (xs :type (Vector A))] :returns nil nil)\n(defn g [] :returns nil (f words [1 2]))", 1)]
+    [InlineData("(defn f<A> [(q :type (stm/Queue (Vector A)))] :returns nil nil)\n(defn g [] :returns nil (f (stm/queue-of (Vector Integer))))", 0)]
+    [InlineData("(defn f [(q :type (stm/Queue (or Integer String)))] :returns nil nil)\n(defn g [] :returns nil (f (stm/queue-of (or String Integer))))", 0)]
+    [InlineData("(defrecord Queue [(n :type Integer)])\n(defrecord Held [(q :type (or Queue nil))])\n(defn g [] :returns Held (Held (Queue 1)))", 0)]
+    public void A_queue_type_is_compared_by_what_it_means(string source, int errors) => Assert.Equal(errors, Errors(source).Count);
+
+    [Theory]
+    [InlineData("(defn f<A> [(q :type (stm/Queue (Vector A)))] :returns Integer 1)\n(f (stm/queue-of (Vector Integer)))")]
+    [InlineData("(defn f [(q :type (stm/Queue (or Integer String)))] :returns Integer 1)\n(f (stm/queue-of (or String Integer)))")]
+    public void A_queue_of_the_same_type_is_taken_as_the_program_runs(string source) => Assert.Equal("1", Run(source));
+
+    [Theory]
+    [InlineData("(defn f [(q :type (stm/Queue String Integer))] nil)")]
+    [InlineData("(require lispish.stm :refer (Queue))\n(defn f [(q :type (Queue String Integer))] nil)")]
+    public void A_queue_type_takes_one_type(string source) => Assert.Contains("takes one type", Fails(source).Message);
 }
