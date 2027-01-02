@@ -1,3 +1,5 @@
+using Lispish.LanguageServer;
+
 namespace Lispish.Tests;
 
 public class WorkedResultShownTests
@@ -35,4 +37,20 @@ public class WorkedResultShownTests
         Assert.Contains("Returns Integer.", new Completer(_evaluator).Documentation("order-cost"));
         Assert.Contains("Returns Integer.", _evaluator.EvalAll("(doc-string 'order-cost)").ToSyntax());
     }
+
+    private const string Down = "(language :types :strict)\n(defn down [(n :type Integer)] (if (= n 0) 0 (down (- n 1))))\n";
+
+    private static List<string> Found(string code) =>
+    [
+        .. Server.ForCheck(() => new Evaluator()).CheckText("file:///check.lsp", Down + code)
+            .Where(f => f.Severity <= 2).Select(f => f.Message)
+    ];
+
+    [Fact]
+    public void Strict_mode_works_out_a_function_that_only_ends_in_itself() =>
+        Assert.Empty(Found("(defn twice [(n :type Integer)] (* 2 (down n)))"));
+
+    [Fact]
+    public void A_wrong_use_of_what_it_gives_is_reported() => Assert.Contains("is an Integer",
+        Assert.Single(Found("(defn text [(s :type String)] :returns String s)\n(text (down 2))")));
 }
