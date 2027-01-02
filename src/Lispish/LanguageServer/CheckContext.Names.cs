@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace Lispish.LanguageServer;
 
 // The types that the names of a file stand for, and what is declared or worked out of each.
@@ -54,7 +56,8 @@ internal sealed partial class Server
             var definitions = defining.Named(own).Where(d => d.SymbolKind != 6).ToList();
             // The one definition of this file is followed from where the name is bound.
             if (definitions.Count == 0 || definitions.Count == 1 && defining.Uri == file.Uri
-                || defining.Uri != file.Uri && defining.Text.Contains($"(set! {own} ", StringComparison.Ordinal))
+                // Any file may share the name, so a set! of it anywhere means its type is not told.
+                || server._workspace.Files.Any(f => Sets(f.Text, own)))
                 return null;
             var source = defining.Uri == file.Uri ? lists : new SourceLists(defining.Text);
             var types = definitions
@@ -64,6 +67,9 @@ internal sealed partial class Server
                 ? new(type, $"{symbol.Name} is defined as {Unify.Show(type)}")
                 : null;
         }
+
+        private static bool Sets(string text, string name) => text.Contains("set!", StringComparison.Ordinal)
+            && Regex.IsMatch(text, $@"\(set!\s+(?:[^\s()/]+/)?{Regex.Escape(name)}(?![^\s()\[\]{{}}])");
 
         private TypeExpr? WrittenType(FileInfo defining, SourceLists source, List form)
         {

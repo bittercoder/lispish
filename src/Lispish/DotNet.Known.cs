@@ -70,9 +70,11 @@ internal static partial class DotNet
     }
 
     // Whether every method of the name that takes so many arguments refuses one of those given. A null is an argument
-    // that nothing is known of, which any parameter may take. At is the first argument that none of them takes, or -1.
+    // that nothing is known of, which any parameter may take. One that is not written is a specimen of its type. At is
+    // the first argument that none of them takes, or -1.
     internal static bool NoneTakesGiven(
-        Type[] types, string name, bool instance, IReadOnlyList<SExprBase?> given, out int at)
+        Type[] types, string name, bool instance, IReadOnlyList<SExprBase?> given, IReadOnlyList<bool> written,
+        out int at)
     {
         at = -1;
         var methods = types.SelectMany(type => MethodsNamed(type, name, instance))
@@ -89,7 +91,7 @@ internal static partial class DotNet
             var fits = true;
             for (var i = 0; i < given.Count; i++)
             {
-                if (given[i] is not { } value || TakesAt(parameters, i, value)) taken[i] = true;
+                if (given[i] is not { } value || TakesAt(parameters, i, value, written[i])) taken[i] = true;
                 else fits = false;
             }
 
@@ -100,13 +102,15 @@ internal static partial class DotNet
         at = Array.IndexOf(taken, false);
         return true;
 
-        static bool TakesAt(ParameterInfo[] parameters, int at, SExprBase value)
+        static bool TakesAt(ParameterInfo[] parameters, int at, SExprBase value, bool written)
         {
             var parameter = parameters[Math.Min(at, parameters.Length - 1)];
             var target = parameter.ParameterType is { IsByRef: true } byRef
                 ? byRef.GetElementType()!
                 : parameter.ParameterType;
+            // A conversion of the type's own may refuse the specimen and take the value that is there when it runs.
             return TryConvert(value, target, out _)
+                || !written && target.GetMethods(BindingFlags.Public | BindingFlags.Static).Any(m => m.Name == "op_Implicit")
                 || parameter.IsDefined(typeof(ParamArrayAttribute)) && TryConvert(value, target.GetElementType()!, out _);
         }
     }

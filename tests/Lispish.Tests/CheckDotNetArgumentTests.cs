@@ -24,6 +24,7 @@ public sealed class CheckDotNetArgumentTests
     [InlineData("(defn f [] :returns Object (System.String:Format \"{0}{1}\" 1 2))")]
     [InlineData("(defn f [(n :type Integer)] :returns Object (.IndexOf \"abc\" \"b\" n))")]
     [InlineData("(defn f [(s :type (or String nil))] :returns Object (System.Math:Abs s))")]
+    [InlineData("(defn f [(n :type String)] :returns Object (new System.Xml.Linq.XElement n))")]
     public void Arguments_that_a_method_may_take_are_not_reported(string source) => Assert.Empty(Found(source));
 
     private const string Misspelt = "(defn f [(s :type String)] :returns Object (.Lenght s))";

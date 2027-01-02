@@ -35,7 +35,7 @@ internal sealed partial class Server
         }
 
         private List? DefinitionOf(Symbol name) =>
-            !IsLocal(name) && AsOne(lists, [.. file.Named(name.Name)]) is [{ Broken: false } definition]
+            !IsLocal(name) && file.Named(name.Name).Take(2).ToList() is [{ Broken: false } definition]
             && lists.At(definition.Start) is { First: Symbol head } form
             && DefinitionHeads.IsDefn(Evaluator.Unprefixed(head.Name))
                 ? form

@@ -145,7 +145,10 @@ internal sealed partial class Server
                     ? (taken.TrimEnd(), Unplaced(body))
                     : null;
 
-            if (definitions is not [{ Broken: false } definition]) return null;
+            // Its body is read, which definitions that declare alike need not share.
+            if (definitions is not [{ Broken: false } definition]
+                || defining.Named(definition.Name).Count(d => d.SymbolKind != 6) > 1)
+                return null;
             var source = defining.Uri == file.Uri ? lists : new SourceLists(defining.Text);
             if (FormAt(source, definition.Start) is not { Count: > 3, First: Symbol head } form
                 || Evaluator.Unprefixed(head.Name) is var word && (!DefinitionHeads.IsDefn(word) || DefinitionHeads.IsAsync(word)))

@@ -29,6 +29,11 @@ public sealed class CheckElsewhereValueTests
     public void A_value_of_another_file_used_as_its_type_is_not_reported() =>
         Assert.DoesNotContain("error", Used("(defn f [] :returns Integer (+ limit 1))\n(f)"));
 
+    [Fact]
+    public void A_value_that_set_changes_elsewhere_is_not_given_a_type() => Assert.DoesNotContain("error", Checked(
+        ("main.lsp", "(load \"part.lsp\")\n(defn f [] :returns Integer (.Length n))\n(f)\n"),
+        ("part.lsp", "(def n 0)\n(set!\n n \"a\")\n")));
+
     private static List<Finding> Found(string source) =>
     [
         .. Server.ForCheck(() => new Evaluator()).CheckText("file:///check.lsp", source).Where(f => f.Severity <= 2)

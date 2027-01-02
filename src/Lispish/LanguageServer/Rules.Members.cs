@@ -128,12 +128,15 @@ internal sealed partial class Server
             if (!head.Position.IsKnown || head.Name.Contains('<') || Reassigned.Contains(head.Name)
                 || IsPassedOver(Index.Offset(head.Position))
                 || Context.MemberOf(head, call) is not { } of || call.Count <= of.Taken || of.Item is not null
+                // What a member declares of itself is judged as a signature is.
+                || Context.DotNetSignature(call) is not null
                 || of.Instance && DotNet.Extensions(of.Name, imports).Length > 0)
                 return;
             Type[]? types = of.Receiver is { } receiver ? DotNet.ExactTypes(receiver) : [of.Type];
             SExprBase[] arguments = [.. call.Skip(1 + of.Taken)];
             var given = arguments.Select(Given).ToList();
-            if (types is null || !DotNet.NoneTakesGiven(types, of.Name, of.Instance, given, out var at)) return;
+            var written = arguments.Select((a, i) => ReferenceEquals(a, given[i])).ToList();
+            if (types is null || !DotNet.NoneTakesGiven(types, of.Name, of.Instance, given, written, out var at)) return;
 
             var name = of.Receiver is { } held ? $"{Unify.Show(TypeSubstitution.WithoutNil(held))}.{of.Name}"
                 : of.Name == "new" && !of.Instance ? $"new {DotNet.NameOf(of.Type)}"

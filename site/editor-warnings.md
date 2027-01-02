@@ -14,7 +14,7 @@ It's cautious, so a file with no warnings can still use a name that isn't define
 | Code | Reports | Severity |
 | --- | --- | --- |
 | `undefined-symbol` | A name that isn't defined | warning |
-| `wrong-arity` | A call with the wrong number of arguments | warning |
+| `wrong-arity` | A call with the wrong number of arguments | warning, error in strict mode for a .NET member |
 | `wrong-keyword` | A keyword that the function does not take, or the same one twice | warning |
 | `wrong-type` | A value that [a parameter's type](typed-parameters.md#before-it-runs) refuses | error |
 | `may-be-nil` | In [strict mode](strict-mode-values.md#values-that-may-be-nil), a value that may be `nil` where `nil` isn't taken | error |
