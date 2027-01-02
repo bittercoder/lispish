@@ -19,6 +19,27 @@ internal sealed partial class Server
             SetUpReports();
         }
 
+        private bool IsLocal(Symbol name) =>
+            name.Position.IsKnown && byStart.TryGetValue(_index.Offset(name.Position), out var use) && use.IsLocal;
+
+        // Whether a local, or a definition of the program's own, has the name. A record's predicate is neither.
+        private bool Redefined(Symbol name)
+        {
+            if (IsLocal(name)) return true;
+            var origin = file.Named(name.Name).Any() ? file : server._crossFile.OriginOf(file, name.Name)?.File;
+            if (origin is null) return false;
+            var source = origin == file ? lists : new SourceLists(origin.Text);
+            return origin.Named(name.Name).Any(d => source.At(d.Start) is { First: Symbol head }
+                && Evaluator.Unprefixed(head.Name) is var word && (DefinitionHeads.IsDefine(word) || DefinitionHeads.IsDefn(word)));
+        }
+
+        private List? DefinitionOf(Symbol name) =>
+            !IsLocal(name) && file.Named(name.Name).Take(2).ToList() is [{ Broken: false } definition]
+            && lists.At(definition.Start) is { First: Symbol head } form
+            && DefinitionHeads.IsDefn(Evaluator.Unprefixed(head.Name))
+                ? form
+                : null;
+
         private void SetUpNames()
         {
             _typeSource.Declared = symbol => DeclaredAs(symbol) is { } declared
@@ -35,6 +56,8 @@ internal sealed partial class Server
                 head.Position.IsKnown && byStart.TryGetValue(_index.Offset(head.Position), out var use) && !use.IsLocal
                 && CalleeOnce(use.Name) is { Macro: true };
             _typeSource.BindingOf = DeclarationOf;
+            _typeSource.IsRedefined = Redefined;
+            _typeSource.DefinitionOf = DefinitionOf;
             // Asked of every call, so remembered by name.
             var languages = Remembered(name => !file.Named(name).Any() && server._crossFile.OriginOf(file, name) is null);
             _typeSource.IsLanguage = head =>
@@ -59,7 +82,7 @@ internal sealed partial class Server
             // The name of the definition that a call is of, where it is one whose result can be worked out.
             string? Defined(Symbol head) =>
                 head.Position.IsKnown && byStart.TryGetValue(_index.Offset(head.Position), out var use)
-                && !use.IsLocal && !_reassigned.Contains(use.Name)
+                && !use.IsLocal && !IsAssigned(head)
                     ? use.Name
                     : null;
 
@@ -299,7 +322,7 @@ internal sealed partial class Server
             _typeSource.Delegates = Delegates;
             _typeSource.StaticResult = call =>
             {
-                if (call.First is not Symbol { Package: { } package } head || _reassigned.Contains(head.Name)
+                if (call.First is not Symbol { Package: { } package } head || IsAssigned(head)
                     || DotNetNamed(new Symbol(package) { Position = head.Position }) is not { } type
                     || DotNet.StaticResult(type, head.Name, call.Count - 1) is not { } result)
                     return null;
@@ -327,7 +350,7 @@ internal sealed partial class Server
         // The name that a head has, where it is not a local's and nothing is set! to it.
         private string? GlobalName(Symbol head) =>
             head.Position.IsKnown && byStart.TryGetValue(_index.Offset(head.Position), out var use)
-            && !use.IsLocal && !_reassigned.Contains(use.Name)
+            && !use.IsLocal && !IsAssigned(head)
                 ? use.Name
                 : null;
 
@@ -350,7 +373,7 @@ internal sealed partial class Server
             Imports = namespaces;
             _typeSource.MemberResult = call =>
             {
-                if (call.First is not Symbol head || _reassigned.Contains(head.Name)) return null;
+                if (call.First is not Symbol head || IsAssigned(head)) return null;
                 var result = !DotNet.IsMemberName(head.Name) ? WalkChain(head, call.Count - 1)
                     : call.Count > 1 && Inference.TypeOf(call[1]) is { } target
                       && DotNet.ExactTypes(target.Type) is { } types

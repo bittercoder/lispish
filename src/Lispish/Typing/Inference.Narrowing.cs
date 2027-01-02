@@ -25,6 +25,9 @@ internal sealed partial class Inference
     {
         // Where what is tested is what a name holds by this key, rather than the name itself.
         public string? Key { get; init; }
+
+        // Where the code that it is said of runs after what was tested may have been written to.
+        public bool Stale { get; init; }
     }
 
     // By the writing of a name, or of a lookup such as (:k name).
@@ -173,79 +176,184 @@ internal sealed partial class Inference
     // (Order? x) or (ok? x), where Order is a record and ok a case of a union.
     private TypeExpr? DeclaredPredicate(Symbol head)
     {
-        if (!head.Name.EndsWith('?') || source.ReadType(new Symbol(head.Name[..^1]), []) is not { } read) return null;
+        if (!head.Name.EndsWith('?') || source.IsRedefined(head) || source.ReadType(new Symbol(head.Name[..^1]), []) is not { } read) return null;
         var type = read is GenericType open ? open.Body : read;
         return type is DeclaredType { IsRecord: true } || type.Declared is { Definition.Kind: not TypeDefKind.Choice } ? type : null;
     }
 
-    private void Say(IEnumerable<(Symbol Name, Fact Fact)> facts, SExprBase code)
+    // Says what a test found of names, in code that runs in the order given once it has.
+    private void Say(IEnumerable<(Symbol Name, Fact Fact)> facts, params IEnumerable<SExprBase> codes)
     {
         foreach (var (name, fact) in facts)
-            if (!Reassigned.Contains(name.Name))
-                Mark(code, name, source.BindingOf(name), fact);
+        {
+            if (IsAssigned(name)) continue;
+            var walk = new Walk(name, source.BindingOf(name), fact);
+            foreach (var code in codes) Mark(code, walk);
+        }
+    }
+
+    // One fact on its way through the code that it holds in.
+    private sealed class Walk(Symbol tested, int? declaration, Fact fact)
+    {
+        public Symbol Tested => tested;
+        public int? Declaration => declaration;
+        public Fact Fact => fact;
+
+        // That what was tested may have been written to since.
+        public bool Stale { get; set; }
+
+        // That the name has been defined again.
+        public bool Ended { get; set; }
     }
 
     // Every writing in the code of the name that the test was of, and not of another by the same spelling.
-    private void Mark(SExprBase code, Symbol tested, int? declaration, Fact fact)
+    private void Mark(SExprBase code, Walk walk)
     {
+        if (walk.Ended) return;
+        var (tested, fact) = (walk.Tested, walk.Fact);
+
         void Hold()
         {
             if (!_facts.TryGetValue(code, out var held)) _facts[code] = held = [];
-            held.Add(fact);
+            held.Add(walk.Stale ? fact with { Stale = true } : fact);
         }
 
         switch (code)
         {
-            case Symbol symbol when fact.Key is null && symbol.Name == tested.Name && source.BindingOf(symbol) == declaration:
+            case Symbol symbol when fact.Key is null && symbol.Name == tested.Name && source.BindingOf(symbol) == walk.Declaration:
                 Hold();
                 break;
             case List list when fact.Key is not null && LookupOf(list) is var (name, key) && key == fact.Key
-                                && name.Name == tested.Name && source.BindingOf(name) == declaration:
+                                && name.Name == tested.Name && source.BindingOf(name) == walk.Declaration:
                 Hold();
                 break;
+            case List list when Redefines(list, tested.Name):
+                // Its value is worked out before the name holds it.
+                foreach (var item in list.Rest.Skip(1)) Mark(item, walk);
+                walk.Ended = true;
+                break;
             case List list:
-                foreach (var item in list) Mark(item, tested, declaration, fact);
+                var before = walk.Stale;
+                var head = list is { IsEmpty: false, First: Symbol first } && source.IsLanguage(first) ? first.Name : "";
+                // A function may be run at any time, and a loop comes round again after what it wrote.
+                var later = head is "fn" or "lambda" || DefinitionHeads.IsDefn(Evaluator.Unprefixed(head));
+                walk.Stale |= later || head is "loop" or "for" or "doseq" or "dotimes" or "while" && Writes(list);
+                foreach (var item in list) Mark(item, walk);
+                walk.Stale = later ? before || Writes(list) : walk.Stale || CallWrites(list);
                 break;
             case VectorValue vector:
-                foreach (var item in vector.Items) Mark(item, tested, declaration, fact);
+                foreach (var item in vector.Items) Mark(item, walk);
                 break;
             case SetValue set:
-                foreach (var item in set.Items) Mark(item, tested, declaration, fact);
+                foreach (var item in set.Items) Mark(item, walk);
                 break;
             case MapValue map:
                 foreach (var entry in map.Items)
                 {
-                    Mark(entry.Key, tested, declaration, fact);
-                    Mark(entry.Value, tested, declaration, fact);
+                    Mark(entry.Key, walk);
+                    Mark(entry.Value, walk);
                 }
 
                 break;
         }
     }
 
+    private bool Redefines(List form, string name) =>
+        form is { Count: >= 3, First: Symbol head } && source.IsLanguage(head)
+        && Evaluator.Unprefixed(head.Name) is var word && (DefinitionHeads.IsDefine(word) || DefinitionHeads.IsDefn(word))
+        && (form[1] is List annotated && TypeSyntax.IsAnnotated(annotated) ? TypeSyntax.Split(annotated).Parameter : form[1])
+            is Symbol defined
+        && defined.Name == name;
+
+    private bool Writes(SExprBase code) => code switch
+    {
+        List list => CallWrites(list) || list.Any(Writes),
+        VectorValue vector => vector.Items.Any(Writes),
+        SetValue set => set.Items.Any(Writes),
+        MapValue map => map.Items.Any(e => Writes(e.Key) || Writes(e.Value)),
+        _ => false
+    };
+
+    // The functions being asked whether they write, so that one that calls itself ends.
+    private readonly HashSet<string> _writersBeingRead = new(StringComparer.Ordinal);
+
+    // Whether a call, itself and not its arguments, could change what something holds.
+    private bool CallWrites(List call)
+    {
+        if (call.IsEmpty || call.First is KeywordValue) return false;
+        if (call.First is not Symbol head) return true;
+        // A function that is given to another is called by it.
+        if (call.Rest.OfType<Symbol>().Any(given => source.DefinitionOf(given) is { } passed && DefinitionWrites(given, passed)))
+            return true;
+        if (source.IsLanguage(head))
+            return head.Package is not null || head.Name.Contains('.') || head.Name.EndsWith('!')
+                || EffectTable.Of(head.Name) == "effects";
+        if (source.DefinitionOf(head) is { } definition) return DefinitionWrites(head, definition);
+        return source.CalleeOf(head) is not Callable.Constructor && DeclaredPredicate(head) is null;
+    }
+
+    private bool DefinitionWrites(Symbol name, List definition)
+    {
+        if (!_writersBeingRead.Add(name.Name)) return false;
+        var writes = definition.Rest.Skip(1).Any(Writes);
+        _writersBeingRead.Remove(name.Name);
+        return writes;
+    }
+
+    // Whether a value of a type holds something that a write can change and matches? looks at.
+    private static bool LooksInside(TypeExpr type) => type switch
+    {
+        NamedType { Name: "Atom" or "TRef" or DictionaryTypes.Name, Arguments.Count: > 0 } => true,
+        NamedType named => named.Arguments.Any(LooksInside),
+        UnionType union => union.Choices.Any(LooksInside),
+        IntersectionType all => all.All.Any(LooksInside),
+        TupleType tuple => tuple.Items.Any(LooksInside),
+        ShapeType shape => shape.Entries.Any(e => LooksInside(e.Type)),
+        _ => type.Declared?.Arguments.Any(LooksInside) == true
+    };
+
+    // Whether a write since the test may have undone what it found of a value.
+    private static bool Outdated(Fact fact) => fact.Stale && fact.Kind switch
+    {
+        Holds.Is or Holds.IsNot => LooksInside(fact.Type!),
+        Holds.Either => fact.Ways!.Any(way => way.Any(f => Outdated(f with { Stale = true }))),
+        _ => false
+    };
+
     // What a name is where it is written, given what it is in general.
     public Inferred? Refine(Symbol name, Inferred? found) =>
-        _facts.TryGetValue(name, out var facts) ? Given(facts, found) : found;
+        _facts.TryGetValue(name, out var facts) ? Given(facts.Where(f => !Outdated(f)), found) : found;
 
     public bool Narrows(SExprBase written) => _facts.ContainsKey(written);
 
     // What a lookup gives where it is written. A key that is there holds nil only where its type says it may.
     private Inferred? RefineLookup(List call, Inferred? found)
     {
-        if (!_facts.TryGetValue(call, out var facts)) return found;
-        if (LookupOf(call) is var (target, key) && TypeOf(target) is { } held)
+        if (!_facts.TryGetValue(call, out var marked)) return found;
+        var target = LookupOf(call) is var (name, key) ? TypeOf(name) : null;
+        // What is held by a key of anything but a value that can't change may be another by now.
+        var facts = marked.Where(f => !Outdated(f) && (!f.Stale || target is not null && NeverChanges(target.Type))).ToList();
+        if (LookupOf(call) is var (_, held) && target is not null)
         {
             if (facts.Any(f => f.Kind == Holds.Has)
-                && Intersection.ShapeIn(TypeSubstitution.WithoutNil(held.Type)) is { } shape
-                && shape.Entries.FirstOrDefault(e => e.Key == key) is { } entry && found is not null
+                && Intersection.ShapeIn(TypeSubstitution.WithoutNil(target.Type)) is { } shape
+                && shape.Entries.FirstOrDefault(e => e.Key == held) is { } entry && found is not null
                 && NotNil(entry.Type) == entry.Type)
                 found = Some(found);
             // A put! may change what a dictionary holds after the test, so only nil is followed there.
-            if (DictionaryTypes.Of(held.Type) is not null)
+            if (DictionaryTypes.Of(target.Type) is not null)
                 return Given(facts.Where(f => f.Kind is Holds.Has or Holds.Found or Holds.Some or Holds.Nil), found);
         }
 
         return Given(facts, found);
+    }
+
+    // A map, a shape, a record or a case of a union.
+    private static bool NeverChanges(TypeExpr type)
+    {
+        var held = TypeSubstitution.WithoutNil(type);
+        return held is NamedType { Name: "Map" } or DeclaredType { IsRecord: true }
+            || Intersection.ShapeIn(held) is not null || held.Declared is { Definition.Kind: TypeDefKind.Sum };
     }
 
     private static bool IsNil(Inferred? found) => found?.Type.Equals(TypeExpr.Nil) == true;
@@ -269,9 +377,10 @@ internal sealed partial class Inference
                 // What list? or hash-map? holds of may be of several types, but each is a sequence, or a map.
                 if (fact.Value is not null && (found?.Type.Equals(TypeExpr.Any) ?? true) && Shared(fact.Type) is { } shared)
                     return new(shared, found?.Why, found?.At ?? default);
-                // The members that are of the type say more than it does, such as what a union is applied to.
-                if (found is not null && Kept(found.Type, m => Within(m, fact.Type), out var within))
-                    return found with { Type = within, Matched = fact.Matched };
+                // The members that are of the type say more than it does, such as what a union is applied to. One that may
+                // be of it is kept: as the type that was tested for, where the test names one.
+                if (found is not null && Passing(found.Type, fact, out var passing))
+                    return found with { Type = passing, Matched = fact.Matched };
                 // What is known to pass already may say more than the test. A predicate such as list? holds of values of
                 // more than one type, so it says no type at all.
                 if (found is not null && Members(found.Type).All(m => Within(m, fact.Type)) || fact.Value is not null)
@@ -285,7 +394,7 @@ internal sealed partial class Inference
                 if (found is null || !Kept(found.Type, m => CanHold(m, fact.Value!), out var holding)) holding = found?.Type;
                 return holding switch
                 {
-                    ValuesType { Open: false } set when set.Has(fact.Value!) => found! with { Type = OneOf(set, v => Same(set, v, fact.Value!)) },
+                    ValuesType { Open: false } set when CanHold(set, fact.Value!) => found! with { Type = OneOf(set, v => Same(set, v, fact.Value!)) },
                     NamedType { Name: "Boolean" } when fact.Value is BooleanValue =>
                         found! with { Type = new ValuesType(false, new TypeValue(fact.Value)) },
                     null => null,
@@ -327,6 +436,28 @@ internal sealed partial class Inference
         return SumTypes.Applied(type, sum with { CaseName = name });
     }
 
+    // What is left of a type where a test for another passed. False where that says nothing new.
+    private bool Passing(TypeExpr type, Fact fact, out TypeExpr left)
+    {
+        var asked = fact.Type!;
+        var kept = new System.Collections.Generic.List<TypeExpr>();
+        var changed = false;
+        foreach (var choice in type is UnionType union ? union.Choices : [type])
+        {
+            var members = Members(choice).ToList();
+            var passed = members.Where(m => Within(m, asked) || !Relations.Refuses(m, asked))
+                // A predicate such as list? names no type that says more than the member does.
+                .Select(m => fact.Value is not null || Within(m, asked) ? m : Keeping(asked, m))
+                .ToList();
+            var same = passed.Count == members.Count && passed.Zip(members).All(p => ReferenceEquals(p.First, p.Second));
+            changed |= !same;
+            kept.AddRange(same ? [choice] : passed);
+        }
+
+        left = !changed || kept.Count == 0 ? type : TypeSubstitution.Union([.. kept]);
+        return !ReferenceEquals(left, type);
+    }
+
     // What is left of a type where only some of what it can be passes. False where that says nothing new: all of it
     // passes, or none does, which is code that does not run.
     private bool Kept(TypeExpr type, Func<TypeExpr, bool> passes, out TypeExpr left)
@@ -361,21 +492,21 @@ internal sealed partial class Inference
 
     private static bool CanHold(TypeExpr member, SExprBase value) => member switch
     {
-        ValuesType { Open: false } set => set.Has(value),
+        ValuesType { Open: false } set => set.Values.Any(v => Same(set, v.Value, value)),
         ValuesType => true,
         _ when member.Equals(TypeExpr.Nil) => false,
         // Numbers of different types may be equal.
         NamedType { Arguments.Count: 0, Name: var name } when LiteralName(value) is "Integer" or "Decimal" or "Double" =>
-            name is not ("String" or "Keyword" or "Boolean" or "Char"),
+            name is not ("String" or "Keyword" or "Symbol" or "Boolean" or "Char"),
         _ => LiteralName(value) is not { } literal || !Relations.Refuses(new NamedType(literal), member)
     };
 
     private static TypeExpr OneOf(ValuesType set, Func<SExprBase, bool> keep) =>
         new ValuesType(false, [.. set.Values.Where(v => keep(v.Value))]) { EnumName = set.EnumName };
 
-    // A value of an enum is the same however it is spelled.
+    // Whether = can give true of two values. A value of an enum is the same however it is spelled.
     private static bool Same(ValuesType set, SExprBase one, SExprBase other) =>
-        one.Equals(other) || set.IsEnum && DotNet.SameMember(one, other);
+        one.Equals(other) || set.IsEnum && DotNet.SameMember(one, other) || Evaluator.EqualNumbers(one, other);
 
     // The type without one value, where it lists its values.
     private static TypeExpr Without(TypeExpr type, SExprBase value)

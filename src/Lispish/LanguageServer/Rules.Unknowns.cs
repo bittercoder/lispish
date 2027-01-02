@@ -196,6 +196,8 @@ internal sealed partial class Server
             int? declaration = null;
             if (argument is Symbol symbol)
             {
+                // What set! writes to, with no type declared, may hold anything, and is not asked about.
+                if (Context.IsAssigned(symbol)) return;
                 // Only what the file binds: a name of another file or of the library says nothing here.
                 declaration = Context.DeclarationOf(symbol);
                 if (declaration is null || File.Definitions.Any(d => d.NameStart == declaration && d.Form != "def")) return;

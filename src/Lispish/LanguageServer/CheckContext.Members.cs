@@ -98,7 +98,7 @@ internal sealed partial class Server
         // What a call of a .NET member takes, where that is declared, with the call cut down to its arguments.
         private (CallSignature, List)? DotNetSignature(List call)
         {
-            if (call.First is not Symbol head || _reassigned.Contains(head.Name)
+            if (call.First is not Symbol head || IsAssigned(head)
                 || MemberOf(head, call) is not { } of || call.Count <= of.Taken)
                 return null;
             var name = of.Name == "new" && !of.Instance ? $"new {DotNet.NameOf(of.Type)}" : head.ToSyntax();

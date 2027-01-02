@@ -155,6 +155,20 @@ public sealed partial class Evaluator
         return (an * bd).CompareTo(bn * ad);
     }
 
+    // Whether = gives true of two numbers. False for a pair that it refuses to compare.
+    internal static bool EqualNumbers(SExprBase a, SExprBase b)
+    {
+        if (!IsNumber(a) || !IsNumber(b)) return false;
+        try
+        {
+            return CompareNumbers(a, b, "=") == 0;
+        }
+        catch (EvalException)
+        {
+            return false;
+        }
+    }
+
     private static long ToLong(SExprBase x) => x is ByteValue b ? b.Value : ((IntValue)x).Value;
 
     // Compares without rounding the integer to a double. Returns null for NaN.

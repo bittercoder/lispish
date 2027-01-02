@@ -239,7 +239,7 @@ internal sealed partial class Server
         {
             if (!owner.Position.IsKnown || (DeclarationOf(owner) ?? SelfBefore(owner)) is not { } at) return null;
             var made = _selfClasses.GetValueOrDefault(at)
-                       ?? (_reassigned.Contains(owner.Name) ? null
+                       ?? (IsAssigned(owner) ? null
                            : _instances.GetValueOrDefault(at) ?? ClassWritten(at, property)
                              ?? (KnownAs(owner)?.Type as NamedType)?.Name);
             return made is not null && (_classes.TryGetValue(made, out var properties) || TryReadRequired(made, out properties))
@@ -503,7 +503,7 @@ internal sealed partial class Server
                 var waits = head.Name is "await" or "await-for";
                 var targets = waits ? form.Rest.Skip(head.Name == "await" ? 0 : 1) : [form[1]];
                 foreach (var target in targets.OfType<Symbol>())
-                    if (Resolved(target) is { } at && writes.TryGetValue(at, out var written)
+                    if (OnlyDeclaration(target) is { } at && writes.TryGetValue(at, out var written)
                         && (_cells[at].IsAgent
                             ? waits || head.Name is "deref" or "send" or "send-off" or "restart-agent" or "agent-error"
                             : head.Name is "deref" or "reset!" or "swap!" or "compare-and-set!"))
