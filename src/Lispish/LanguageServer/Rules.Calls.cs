@@ -18,9 +18,13 @@ internal sealed partial class Server
             }
 
             foreach (var (form, headIsLocal, isStep, span) in Judged)
-                if (!headIsLocal && !isStep && !Skipped.Holds(span) && form is { Count: > 2, First: Symbol { Name: "->" or "->>" } thread }
-                    && TypeSource.IsLanguage(thread))
+            {
+                if (headIsLocal || isStep || Skipped.Holds(span)) continue;
+                if (form is { Count: > 2, First: Symbol { Name: "->" or "->>" } thread } && TypeSource.IsLanguage(thread))
                     JudgeSteps(form, last: thread.Name == "->>");
+                else if (!Thrown.Holds(span))
+                    JudgeRequest(form);
+            }
         }
 
         private void JudgeSteps(List form, bool last)
@@ -29,9 +33,29 @@ internal sealed partial class Server
             {
                 if (head is not Symbol { Position.IsKnown: true } function) continue;
                 var start = Index.Offset(function.Position);
+                if (!Thrown.Holds(new TextRange(start, start + function.Name.Length))) JudgeRequest(call);
                 if (ByStart.TryGetValue(start, out var use) && !use.IsLocal && !Reassigned.Contains(use.Name))
                     JudgeCall(use.Name, call, new TextRange(start, start + function.Name.Length));
             }
+        }
+
+        // A request that no call clause takes crashes the server.
+        private void JudgeRequest(List call)
+        {
+            if (Inference.CalledServer(call) is not var (server, clauses) || clauses.Count > 0) return;
+            var request = call[2];
+            var at = request.Position.IsKnown ? request.Position : call.First.Position;
+            if (!at.IsKnown) return;
+            var problem = $"{server.Name} has no call clause that takes {request.ToSyntax()}";
+            var patterns = string.Join(" ", server.Calls.Select(c => c.Pattern.ToSyntax()));
+            Emit(new Diagnostic("No clause fits")
+            {
+                Primary = new Label(at, $"{server.Name} has no call clause for this"),
+                Text = $"call: {problem}",
+                Hint = patterns.Length == 0
+                    ? $"Add a call clause to {server.Name}, such as (call {request.ToSyntax()} state (reply value state))."
+                    : $"The call clauses take {patterns}. Send one of those, or add a clause to {server.Name} for this one."
+            }, at, $"call: {problem}", "wrong-type");
         }
 
         private void JudgeCall(string name, List written, TextRange span)
