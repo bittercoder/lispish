@@ -103,20 +103,27 @@ internal sealed partial class Server
                 return null;
             var name = of.Name == "new" && !of.Instance ? $"new {DotNet.NameOf(of.Type)}" : head.ToSyntax();
             var given = call.Count - 1 - of.Taken;
-            var signature = EntrySignature(of, given, name, [.. call.Skip(1 + of.Taken)])
+            SExprBase[] arguments = [.. call.Skip(1 + of.Taken)];
+            var signature = EntrySignature(of, arguments, name)
+                ?? ItemSignature(of, arguments, name)
                 ?? (of.Item is null ? DotNet.DeclaredSignature(of.Type, of.Name, of.Instance, given, name) : null);
-            return signature is null ? null : (signature, BindingList.Build([head, .. call.Skip(1 + of.Taken)], call.Position));
+            return signature is null ? null : (signature, BindingList.Build([head, .. arguments], call.Position));
         }
 
         // The members of a typed dictionary that are given a key or a value.
-        private CallSignature? EntrySignature(DotNetMember of, int given, string name, SExprBase[] written)
+        private CallSignature? EntrySignature(DotNetMember of, SExprBase[] given, string name)
         {
             if (!of.Instance || of.Receiver is not { } receiver || DictionaryTypes.Of(receiver) is not var (key, value))
                 return null;
-            var arguments = DictionaryTypes.Arguments(DictionaryMethods(of, given), given);
+            // TryRemove also takes a pair, and then its one argument is not a key.
+            if (of.Name == "TryRemove" && given is [var only])
+                return Inference.TypeOf(only)?.Type.ToString().Contains("KeyValuePair") == true
+                    ? null
+                    : new CallSignature(name, [(Parameter)"key" with { Type = key }]);
+            var arguments = DictionaryTypes.Arguments(DictionaryMethods(of, given.Length), given.Length);
             if (arguments.All(a => a is null)) return null;
             return new CallSignature(name, arguments.Select((argument, i) => argument is var (parameter, isKey, _)
-                && !DictionaryTypes.Widens(receiver, isKey ? key : value, written[i], KnownAs(written[i])?.Type)
+                && !DictionaryTypes.Widens(receiver, isKey ? key : value, given[i], KnownAs(given[i])?.Type)
                 ? (Parameter)parameter with
                 {
                     // A default may be nil, which is then what is given back.
@@ -125,6 +132,25 @@ internal sealed partial class Server
                         : value
                 }
                 : $"arg{i}"));
+        }
+
+        // The members of a typed .NET list that are given an item or its index.
+        private CallSignature? ItemSignature(DotNetMember of, SExprBase[] given, string name)
+        {
+            if (!of.Instance || of.Receiver is not { } receiver || DictionaryTypes.ItemOfList(receiver) is not { } item
+                || given is not [.., var last])
+                return null;
+            var index = (Parameter)"index" with { Type = new NamedType("Integer") };
+            var taken = DictionaryTypes.Widens(receiver, item, last, KnownAs(last)?.Type)
+                ? "item"
+                : (Parameter)"item" with { Type = item };
+            return (of.Name, given.Length) switch
+            {
+                ("Add" or "Contains" or "IndexOf" or "Remove", 1) => new CallSignature(name, [taken]),
+                ("Item", 1) => new CallSignature(name, [index]),
+                ("Item" or "Insert", 2) => new CallSignature(name, [index, taken]),
+                _ => null
+            };
         }
 
         // Whether .NET's type of a dictionary's values takes a nil, which an int does not.

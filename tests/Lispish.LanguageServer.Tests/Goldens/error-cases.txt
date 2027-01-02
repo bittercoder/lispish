@@ -197,6 +197,8 @@ strict 3:7-3:11 hint strict: join returns String, as worked out | Write it, so t
 both 4:8-4:12 error wrong-type: join takes 2 arguments | Give a function that takes 1 argument, or change the type of f.
 == tests/Lispish.Tests/ErrorCases/cli-check-generic-result/main.lsp
 both 1:44-1:45 error wrong-type: this is an Integer, not A | Return a value of type A, or change :returns.
+== tests/Lispish.Tests/ErrorCases/cli-check-get-no-keys.lsp
+both 2:8-2:14 error wrong-type: this is (List Integer) | To read an item by its position, use nth.
 == tests/Lispish.Tests/ErrorCases/cli-check-import-vector.lsp
 both 1:9-1:34 warning bad-form: import takes no vector | Write the type and its name without the square brackets:\n    (import System.Array :as Arrays)
 == tests/Lispish.Tests/ErrorCases/cli-check-inherited-result.lsp
@@ -212,6 +214,8 @@ both 2:7-2:29 error wrong-type: this is a lazy sequence, not (List Integer) | De
 both 1:68-1:84 error wrong-type: this is a lazy sequence, not (List Integer) | Declare the result as (Seq Integer), which takes any sequence.
 == tests/Lispish.Tests/ErrorCases/cli-check-library-names/main.lsp
 strict 3:7-3:12 hint strict: shout returns String, as worked out | Write it, so that it is checked and stays so.
+== tests/Lispish.Tests/ErrorCases/cli-check-list-item.lsp
+both 2:18-2:23 error wrong-type: this is a String | Pass a value of type Int32 in its place.
 == tests/Lispish.Tests/ErrorCases/cli-check-member-result.lsp
 both 3:29-3:34 error wrong-type: this is a String | Make size give a value that fits, or change its :returns.
 == tests/Lispish.Tests/ErrorCases/cli-check-module-type-as-value/main.lsp
@@ -633,6 +637,8 @@ strict 1:7-1:10 hint strict: old returns Integer, as worked out | Write it, so t
 both 1:8-1:9 error wrong-type: this is an Integer | Pass a value of type (or Agent Atom TRef) in its place.
 == tests/Lispish.Tests/ErrorCases/dict-literal-dup.lsp
 both 1:14-1:16 error parse: The key :a is in the map twice
+== tests/Lispish.Tests/ErrorCases/dictionary-get-key.lsp
+both 2:13-2:14 error wrong-type: this is an Integer | Give key a value that fits, or change its declared type.
 == tests/Lispish.Tests/ErrorCases/disj-not-set.lsp
 both 1:7-1:12 error wrong-type: this is a Vector | Pass a value of type (or Set nil) in its place.
 == tests/Lispish.Tests/ErrorCases/display-bad-data.lsp

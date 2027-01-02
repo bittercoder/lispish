@@ -21,7 +21,9 @@
         (%sequence-or-string? coll) (raise-error nil :blame coll :expected "a dictionary or set")
         (some? (as System.Collections.Generic.IDictionary<string,object> coll))
         (and (not (equals x nil)) (.ContainsKey (as System.Collections.Generic.IDictionary<string,object> coll) x))
-        (some? (.GetMethod (.GetType coll) "ContainsKey")) (and (not (equals x nil)) (.ContainsKey coll x))
+        (some? (.GetMethod (.GetType coll) "ContainsKey"))
+        (and (not (equals x nil))
+             (check-on-error x (%dictionary-takes? coll 0 x) (%dictionary-wants coll 0) (.ContainsKey coll x)))
         ; A set, or a dictionary such as OrderedDictionary.
         :else (check-on-error coll (some? (as System.Collections.IEnumerable coll)) "a dictionary or set"
                               (.Contains coll x))))
@@ -56,7 +58,8 @@
                                "To read an item by its position, use nth."
                                "To ask whether a .NET set holds an item, use has?."))
         (check-on-error dictionary (some? (as System.Collections.IEnumerable dictionary)) "a dictionary"
-                        (has? dictionary key))
+                        (check-on-error key (%dictionary-takes? dictionary 0 key) (%dictionary-wants dictionary 0)
+                                        (has? dictionary key)))
         (if (some? (as System.Collections.Generic.IDictionary<string,object> dictionary))
             (.Item (as System.Collections.Generic.IDictionary<string,object> dictionary) key)
             (.Item dictionary key))

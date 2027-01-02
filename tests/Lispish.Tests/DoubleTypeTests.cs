@@ -50,6 +50,7 @@ public class DoubleTypeTests
     [InlineData("(defrecord R [(x :type Double)] (:members (method M [this] Double 2))) (println (.M (R 1.0)))")]
     [InlineData("(defclass C (property P double)) (def c (new C)) (set! (.P c) 3)")]
     [InlineData("(def d (new System.Collections.Generic.Dictionary<string,double>)) (.Add d \"a\" 1) (put! d \"b\" 2)")]
+    [InlineData("(def l (new System.Collections.Generic.List<double>)) (.Add l 1) (.Insert l 0 2) (set! (.Item l 0) 3) (.Count l)")]
     public void What_dotnet_converts_is_not_reported(string source)
     {
         Assert.DoesNotContain(new Checker(() => new Evaluator()).CheckText("(language :types :loose)\n" + source),

@@ -102,8 +102,9 @@ internal sealed partial class Server
                 }
 
                 // The key is judged as the place is read.
-                if (form[1] is List { Count: 3, First: Symbol { Name: ".Item" }, Rest.First: var dictionary }
-                    && KnownAs(dictionary) is { } written && DictionaryTypes.Of(written.Type) is { Value: var value })
+                if (form[1] is List { Count: 3, First: Symbol { Name: ".Item" }, Rest.First: var collection }
+                    && KnownAs(collection) is { } written
+                    && (DictionaryTypes.Of(written.Type)?.Value ?? DictionaryTypes.ItemOfList(written.Type)) is { } value)
                 {
                     // A type variable may stand for anything, nil included.
                     if (!Unify.HasVariables(value)

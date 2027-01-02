@@ -24,6 +24,14 @@ internal static class DictionaryTypes
         TypeSubstitution.WithoutNil(dictionary) is NamedType { Name: not Name }
         && DotNet.WidensToFloat(given, known, TypeRules.Carry(held).Carrier);
 
+    // The item type of a .NET List, or null where the type is not of one, or does not say.
+    public static TypeExpr? ItemOfList(TypeExpr type) =>
+        TypeSubstitution.WithoutNil(type) is NamedType { Arguments.Count: 0, Name: var written }
+        && TypeNames.TrySplitGeneric(written, out var open, out var arguments)
+        && open == "System.Collections.Generic.List<>" && Argument(arguments[0]) is var item && !item.Equals(TypeExpr.Any)
+            ? OrNil(item)
+            : null;
+
     private static TypeExpr OrNil(TypeExpr value) =>
         value is NamedType { Name: "String" } ? TypeSubstitution.Union(value, TypeExpr.Nil) : value;
 
