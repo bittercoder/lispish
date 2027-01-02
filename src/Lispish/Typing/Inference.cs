@@ -63,6 +63,9 @@ internal interface ITypeSource
     // What a function of the program's that declares no result gives, or null.
     Inferred? ResultOf(Symbol head);
 
+    // What await gives of a call of an async function that declares no result, or null.
+    Inferred? AwaitedOf(Symbol head);
+
     // The type that a written type means, or null. The names listed are type variables.
     TypeExpr? ReadType(SExprBase type, IReadOnlyList<string> variables);
 
@@ -308,9 +311,13 @@ internal sealed partial class Inference(ITypeSource source)
             case Callable.Program { Closure: var closure }:
                 if (closure.IsAsync) return null;
                 if (closure.TypeVariables.Count > 0 || closure.Types?.Each.Any(t => t?.Type is FunctionType) == true)
-                    return Generically(head.Name, ParametersOf(closure), closure.Returns?.Type, arguments, call) is { } solved
-                        ? solved with { OwnChoices = closure.Returns?.Type is UnionType }
-                        : closure.Returns is null ? source.ResultOf(head) : null;
+                {
+                    // One worked out of the body is in terms of the type variables, as a declared one is.
+                    var worked = closure.Returns is null ? source.ResultOf(head) : null;
+                    return Generically(head.Name, ParametersOf(closure), closure.Returns?.Type ?? worked?.Type, arguments, call) is { } solved
+                        ? solved with { OwnChoices = solved.OwnChoices || closure.Returns?.Type is UnionType }
+                        : worked is not null && !Unify.HasVariables(worked.Type) ? worked : null;
+                }
                 if (closure.Returns is { Type.Spelling.Match: { } match } all && match.ResultOf(closure, all.Type, call) is { } chosen)
                     return new(chosen, $"{head.Name} returns {Unify.Show(chosen)}, as {chosen.Spelling.Because}", all.At)
                         { OwnChoices = true };
@@ -592,9 +599,11 @@ internal sealed partial class Inference(ITypeSource source)
             {
                 case TypeVariable variable:
                     if (given.Equals(TypeExpr.Any) || _fixed.Contains(variable.Name)) return;
+                    var found = origin with { Type = given };
+                    // A union that only comes of joining what is given is not one that the program declared.
                     _found[variable.Name] = _found.TryGetValue(variable.Name, out var held)
-                        ? held with { Type = Unify.Join(held.Type, given) }
-                        : origin with { Type = given };
+                        ? held with { Type = Unify.Join(held.Type, given), OwnChoices = HasOwnUnion(held) || HasOwnUnion(found) }
+                        : found;
                     break;
                 case UnionType union:
                     // A nil that the union allows for says nothing of the variables.
@@ -831,9 +840,11 @@ internal sealed partial class Inference(ITypeSource source)
             Callable.Library { Signature: var signature } => ParametersOf(signature, given.Count),
             _ => null
         };
+        // What an async function gives to a call is a task, which is not said here.
+        if (callee is Callable.Program { Closure.IsAsync: true }) return null;
         var result = callee switch
         {
-            Callable.Program { Closure: var closure } => closure.Returns?.Type,
+            Callable.Program { Closure: var closure } => closure.Returns?.Type ?? source.ResultOf(name)?.Type,
             Callable.Library { Signature: var signature } => signature.Result,
             Callable.Constructor made => made.Record,
             _ => null
@@ -849,7 +860,7 @@ internal sealed partial class Inference(ITypeSource source)
             bindings.Match(type, given[i], from);
         }
 
-        if (result is null) return callee is Callable.Program ? source.ResultOf(name) : null;
+        if (result is null) return null;
         var gives = bindings.Apply(result);
         return gives.Equals(TypeExpr.Any) ? null : new(gives, $"{name.Name} returns {Unify.Show(gives)}");
     }

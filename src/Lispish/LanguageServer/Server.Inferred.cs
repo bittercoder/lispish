@@ -34,7 +34,7 @@ internal sealed partial class Server
     private static string? Shown(Inferred? found) =>
         found is null || found.Type.IsUnknown || found.Type.Equals(TypeExpr.Any) || found.Type is NamedType { Name: "Nothing" }
             ? null
-            : Unify.Show(SumTypes.Widened(found.Type));
+            : SumTypes.Widened(found.Type) is var type && Unify.HasVariables(type) ? type.ToString() : Unify.Show(type);
 
     private Inferred? ResultInSession(string name) =>
         // What a closure has of its own cannot be read from its text.
@@ -148,30 +148,30 @@ internal sealed partial class Server
     // The functions whose results are being worked out across files, so that those in terms of each other end.
     private readonly HashSet<(string Uri, string Name)> _across = [];
 
-    // The last expression of the one function by a name that declares no result, where its body is what it gives.
-    private static SExprBase? Body(FileInfo file, SourceLists lists, string name) =>
-        Body(file.Named(name).Where(d => d.SymbolKind != 6), lists);
+    // The last expression of the one function by a name that declares no result, where its body is what it gives, or
+    // what await gives of it for an async one.
+    private static SExprBase? Body(FileInfo file, SourceLists lists, string name, bool async = false) =>
+        Body(file.Named(name).Where(d => d.SymbolKind != 6), lists, async);
 
-    private static SExprBase? Body(IEnumerable<Definition> definitions, SourceLists lists)
+    private static SExprBase? Body(IEnumerable<Definition> definitions, SourceLists lists, bool async = false)
     {
         if (definitions.Take(2).ToList() is not [{ Broken: false } definition] || lists.At(definition.Start) is not { } form
             || form.First is not Symbol head)
             return null;
         var word = Evaluator.Unprefixed(head.Name);
-        if (!DefinitionHeads.IsDefn(word) || DefinitionHeads.IsAsync(word)) return null;
+        if (!DefinitionHeads.IsDefn(word) || DefinitionHeads.IsAsync(word) != async) return null;
         form = MetaClause.TakeDef(form).Left;
         var parameters = DefnLayout.ParametersAt(form);
-        return form.Count > parameters + 1 && form[1] is Symbol written && GenericName.Split(written.Name).Variables.Count == 0
-               && !form.Any(part => part is KeywordValue { Name: "returns" })
+        return form.Count > parameters + 1 && form[1] is Symbol && !form.Any(part => part is KeywordValue { Name: "returns" })
             ? form.Last()
             : null;
     }
 
-    private Inferred? ResultElsewhere(FileInfo file, string name)
+    private Inferred? ResultElsewhere(FileInfo file, string name, bool async = false)
     {
         if (!_across.Add((file.Uri, name))) return null;
         var found = Ask(file, file.Text,
-            (context, lists) => Body(file, lists, name) is { } body ? context.TypeOf(body) : null);
+            (context, lists) => Body(file, lists, name, async) is { } body ? context.TypeOf(body) : null);
         _across.Remove((file.Uri, name));
         // A place in another file cannot be shown beside this one.
         return found is null ? null : found with { At = default };

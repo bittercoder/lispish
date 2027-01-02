@@ -102,7 +102,7 @@ pattern names a [union](unions.md) case, its variables get the types of that cas
 It knows what `deref` returns for an atom or [agent](atoms.md#agents), if the file only uses it through its name. This
 doesn't work for an agent created with options such as `:error-handler`.
 
-When you `await` a call to a `defn-async` function, you get the type in its `:returns`. The same is true if you give
+When you `await` a call to a `defn-async` function, you get the type in its `:returns`, or the type worked out from its body. The same is true if you give
 the task a name and `await` it later. A [`call` to a server](servers.md#typed-replies) works the same way, with the
 `:returns` of the clause that answers it.
 
@@ -117,18 +117,32 @@ You can't pass a [union](unions.md) where one specific case is needed, such as a
 In strict mode, every function needs a result type. Either declare it with `:returns`, or let Lispish work it out from
 the body. Your editor shows a worked-out type as a hint, with a fix that writes it into your code.
 
-Lispish can work out a recursive function when the call to itself is the last thing it does. That call can be in a branch of `if`, `if-let`, `when`, `when-let`,
-`unless` or `cond`, or at the end of `do` or `let`. This one returns an
-`Integer`, from its other branch:
+Lispish can work out a recursive function when the call to itself is the last thing it does. That call can be in a
+branch of `if`, `if-let`, `when`, `when-let`, `unless`, `cond` or `case`, or at the end of `do` or `let`. This one
+returns an `Integer`, from its other branch:
 
 ```lisp
 (defn count-down [(n :type Integer)]
   (if (= n 0) 0 (count-down (- n 1))))
 ```
 
-If Lispish can't work it out, that's an error. This happens with a function that does more with the result of calling
-itself, or one that returns an untyped parameter. If a function can return anything, write `:returns Any`. Callers then have to check the value before passing it
-to a typed parameter.
+The same goes for functions that call each other, when every such call is the last thing that its function does.
+Here both return a `Boolean`:
+
+```lisp
+(defn is-even [(n :type Integer)]
+  (if (= n 0) true (is-odd (- n 1))))
+
+(defn is-odd [(n :type Integer)]
+  (if (= n 0) false (is-even (- n 1))))
+```
+
+A function with type variables can be worked out too. `(defn pair<T> [(x :type T)] [x x])` returns a `(Vector T)`,
+so `(pair 1)` is a vector of integers.
+
+If Lispish can't work it out, that's an error. This happens with a function that returns an untyped parameter, and can
+happen with a function that does more with the result of calling itself. If a function can return anything, write
+`:returns Any`. Callers then have to check the value before passing it to a typed parameter.
 
 ## Other reports
 

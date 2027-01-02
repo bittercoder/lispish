@@ -140,12 +140,14 @@ internal sealed partial class Inference
 
     // What the task of a call gives, by what the async function declares.
     private Inferred? Awaited(Symbol called) =>
-        source.CalleeOf(called) is Callable.Program
+        source.CalleeOf(called) switch
         {
-            Closure: { IsAsync: true, TypeVariables.Count: 0, Returns: { Type.Spelling.Match: null } returns }
-        } && !returns.Type.Equals(TypeExpr.Any)
-            ? new(returns.Type, $"{called.Name} returns {Unify.Show(returns.Type)}", returns.At) { OwnChoices = true }
-            : null;
+            Callable.Program { Closure: { IsAsync: true, TypeVariables.Count: 0, Returns: { Type.Spelling.Match: null } returns } }
+                when !returns.Type.Equals(TypeExpr.Any) =>
+                new(returns.Type, $"{called.Name} returns {Unify.Show(returns.Type)}", returns.At) { OwnChoices = true },
+            Callable.Program { Closure.Returns: not null } => null,
+            _ => source.AwaitedOf(called)
+        };
 
     // What a value is where it is known not to be nil.
     private static Inferred Some(Inferred found) => found with { Type = NotNil(found.Type) };
