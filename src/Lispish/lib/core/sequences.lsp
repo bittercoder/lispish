@@ -92,17 +92,18 @@
   (when (> (.Count bounds) 3)
     (%too-many "range" "(range), (range end), (range start end) or (range start end step)"))
   (%check-each bounds n (number? n) "a number")
-  (let [count (.Count bounds)
-        start (if (< count 2) 0 (first bounds))
-        end (cond (= count 0) nil
-                  (= count 1) (first bounds)
-                  :else (second bounds))
-        step (if (< count 3) 1 (first (rest (rest bounds))))
-        walk (fn [n]
-               (lazy-seq
-                (when (or (equals end nil) (if (neg? (%assume Number step)) (> n end) (< n end)))
-                  (cons n (%assume Seq (walk (+ (%assume Number n) (%assume Number step))))))))]
-    (walk start)))
+  (%assume (LazySeq Number)
+           (let [count (.Count bounds)
+                 start (if (< count 2) 0 (first bounds))
+                 end (cond (= count 0) nil
+                           (= count 1) (first bounds)
+                           :else (second bounds))
+                 step (if (< count 3) 1 (first (rest (rest bounds))))
+                 walk (fn [n]
+                        (lazy-seq
+                         (when (or (equals end nil) (if (neg? (%assume Number step)) (> n end) (< n end)))
+                           (cons n (%assume Seq (walk (+ (%assume Number n) (%assume Number step))))))))]
+             (walk start))))
 
 ; The items of each collection in turn. It is lazy, so the collections after the first are not read until they are
 ; reached.
@@ -193,7 +194,7 @@
         (check-arg index (integer? index) "an index, which is an Integer")
         (%nth coll index not-found))))
 
-(defn %indexable? [x] :returns Boolean (or (%seqable? x) (%string? x)))
+(defn %indexable? [x] :returns Boolean (%assume Boolean (or (%seqable? x) (%string? x))))
 
 (defn %nth [coll index not-found] :returns Any
   (cond (neg? (%assume Integer index)) not-found

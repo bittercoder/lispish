@@ -14,6 +14,10 @@ internal sealed partial class Server
         public HashSet<List> BaseCalls { get; } = new(ReferenceEqualityComparer.Instance);
         private readonly Dictionary<int, (Symbol Name, SExprBase Start, bool IsAgent)> _cells = [];
         private readonly HashSet<int> _boundCells = [];
+        // The locals of a let that set! writes to, by where each is declared.
+        private readonly System.Collections.Generic.List<(int At, Symbol Name, SExprBase Start)> _setLocals = [];
+        // Those of them that every write to is seen, so have a type.
+        private readonly HashSet<int> _typedSetLocals = [];
 
 
         private static readonly HashSet<string> CellUses =
@@ -26,6 +30,7 @@ internal sealed partial class Server
             Judged.AddRange(found);
             BindNames(found);
             BindCells();
+            BindSetLocals();
             NarrowNames(found);
         }
 
@@ -306,7 +311,10 @@ internal sealed partial class Server
                 BindParameters(form, head);
                 if (head.Name == "let" && form.Count > 1 && BindingList.Items(form[1]) is { } bindings)
                     for (var i = 0; i + 1 < bindings.Count; i += 2)
+                    {
                         BindEach(bindings[i], bindings[i + 1]);
+                        SetLocal(bindings[i], bindings[i + 1]);
+                    }
                 else if (language && head.Name == "loop" && form.Count > 2 && BindingList.Items(form[1]) is { } looped)
                     BindLoop(form, [.. looped]);
                 else if (language && head.Name is "flow" or "pipeline" && form.Count > 1 && form[1] is Symbol flow)
@@ -321,7 +329,6 @@ internal sealed partial class Server
                         : form[1], form[2]);
                 else if (language && head.Name is "flow" or "pipeline" && form.Count > 2 && form[1] is Symbol graph)
                     BindValue(graph, form);
-                else if (!headIsLocal && Inference.BindShaped(form, BindPattern, BindValue)) continue;
                 else if (language && head.Name == "match" && form.Count > 3)
                 {
                     var matched = form[1];
@@ -329,15 +336,17 @@ internal sealed partial class Server
                     for (var i = 0; i < clauses.Count; i++)
                     {
                         var earlier = i;
-                        BindPattern(clauses[i].Pattern, () => Inference.LeftFor(Inference.TypeOf(matched), clauses.Take(earlier)));
+                        BindPattern(clauses[i].Pattern, () => Inference.LeftFor(Inference.TypeOf(matched), clauses.Take(earlier)),
+                            matching: true);
                     }
                 }
+                else if (!headIsLocal && Inference.BindShaped(form, (pattern, given) => BindPattern(pattern, given), BindValue)) continue;
                 else if (language && head.Name == "receive")
                     // A message's type is not known, but a pattern that names a case says what its fields hold.
                     foreach (var clause in Inference.MatchClauses(form, 1))
-                        BindPattern(clause.Pattern, () => null);
-                else if (language && head.Name is "->" or "->>" && form.Count > 2)
-                    BindThreaded(form, last: head.Name == "->>");
+                        BindPattern(clause.Pattern, () => null, matching: true);
+                else if (language && IsThread(head.Name) && form.Count > 2)
+                    BindThreaded(form);
                 // A step is bound with the thread that it is in, which has the value that it is given first.
                 else if (!headIsLocal && !isStep)
                     BindGiven(form);
@@ -382,9 +391,9 @@ internal sealed partial class Server
             }
         }
 
-        private void BindThreaded(List form, bool last)
+        private void BindThreaded(List form)
         {
-            foreach (var (_, call, _) in Steps(form, last))
+            foreach (var (_, call, _) in Steps(form))
                 if (call.First is List { Count: >= 3, First: Symbol { Name: "fn" or "lambda" } } called)
                     BindCalled(called, call);
                 else BindGiven(call);
@@ -519,6 +528,43 @@ internal sealed partial class Server
                     Inference.BindCell(at, name, start, isAgent ? "an agent" : "an atom", writes[at]);
         }
 
+        private void SetLocal(SExprBase name, SExprBase value)
+        {
+            // One that starts as nil is most often set before it is used, which the types cannot show.
+            if (value is not NilValue && name is Symbol { Position.IsKnown: true } symbol && IsAssigned(symbol)
+                && ResolutionOf(symbol) is { } resolution
+                && resolution.Occurrences.Count(o => o.IsDeclaration) == 1)
+                _setLocals.Add((resolution.Declaration!.Range.Start, symbol, value));
+        }
+
+        // A local that only set! writes to holds what it starts as or what is written.
+        private void BindSetLocals()
+        {
+            var locals = _setLocals.ToArray();
+            _setLocals.Clear();
+            if (locals.Length == 0) return;
+            var written = locals.ToDictionary(l => l.At, _ => new System.Collections.Generic.List<SExprBase>());
+            var hidden = new HashSet<int>();
+            foreach (var (form, headIsLocal, _, _) in Judged)
+            {
+                if (headIsLocal || form.First is not Symbol head) continue;
+                if (_typeSource.IsLanguage(head))
+                {
+                    if (form is { Count: 3 } && head.Name == "set!" && form[1] is Symbol target
+                        && OnlyDeclaration(target) is { } at && written.TryGetValue(at, out var values))
+                        values.Add(form[2]);
+                }
+                // A macro of the program's may set! a name that it is given.
+                else if (_typeSource.IsMacro(head))
+                    foreach (var given in form.Rest.SelectMany(SymbolsWithin))
+                        if (OnlyDeclaration(given) is { } passed) hidden.Add(passed);
+            }
+
+            foreach (var (at, name, start) in locals)
+                if (!hidden.Contains(at) && _typedSetLocals.Add(at))
+                    Inference.BindSetLocal(at, name, start, written[at]);
+        }
+
         private void BindValue(SExprBase name, SExprBase value)
         {
             if (name is not Symbol symbol || DeclarationOf(symbol) is not { } at) return;
@@ -527,9 +573,9 @@ internal sealed partial class Server
         }
 
         // Where a pattern's names hold what is not nil, its type is that of what is there.
-        private void BindPattern(SExprBase pattern, Func<Inferred?> given) => Inference.BindPattern(pattern, given, (name, type) =>
+        private void BindPattern(SExprBase pattern, Func<Inferred?> given, bool matching = false) => Inference.BindPattern(pattern, given, (name, type) =>
         {
             if (DeclarationOf(name) is { } at) Inference.Bind(at, type);
-        });
+        }, matching);
     }
 }

@@ -42,7 +42,9 @@ internal sealed partial class Inference
     // Calls are typed afresh, as one that is being worked out further out is not yet known there.
     public T Assuming<T>(Func<T> work)
     {
-        var (calls, bindings) = (_calls, _probedBindings);
+        // A name that is being worked out outside is worked out afresh here, under what is assumed.
+        var (calls, bindings, working) = (_calls, _probedBindings, _working);
+        _working = [];
         (_calls, _probedBindings) = (new(ReferenceEqualityComparer.Instance), []);
         try
         {
@@ -51,7 +53,7 @@ internal sealed partial class Inference
         finally
         {
             Forget();
-            (_calls, _probedBindings) = (calls, bindings);
+            (_calls, _probedBindings, _working) = (calls, bindings, working);
         }
     }
 
@@ -181,6 +183,32 @@ internal sealed partial class Inference
                 return true;
         }
     }
+
+    // Binds a local to what it starts as and to every value that set! gives it.
+    public void BindSetLocal(int at, Symbol name, SExprBase start, IReadOnlyList<SExprBase> written) => Bind(at, () =>
+        Assuming(() =>
+        {
+            if (TypeOf(start) is not { } first) return null;
+            var made = first with { Type = SumTypes.Widened(first.Type), Literal = null, Why = first.Why ?? $"{name.Name} is {Said(start)}" };
+            var held = Widest(made, before =>
+            {
+                Inferred? next = before;
+                foreach (var value in written)
+                {
+                    // What a value reads of the local is what it holds so far.
+                    _bound[at] = next;
+                    _probedBindings!.Add(at);
+                    next = Widen(next, value);
+                    if (next is null) break;
+                }
+
+                return next;
+            });
+            // A test says nothing of a name that set! writes to, so one that may be nil could not be ruled out.
+            return held is not null && TypeSubstitution.WithoutNil(held.Type).Equals(held.Type) && !held.Type.Equals(TypeExpr.Nil)
+                ? held
+                : null;
+        }));
 
     // Binds an atom or agent to what it is made of and what is written to it. The writes are every way that it changes.
     public void BindCell(int at, Symbol name, SExprBase start, string kind, IReadOnlyList<List> writes) => _cells[at] = () =>
@@ -413,14 +441,15 @@ internal sealed partial class Inference
             ? whole with { Type = TypeSubstitution.Union(new NamedType("Seq", item), TypeExpr.Nil) }
             : null;
 
-    private void BindMapPattern(MapValue map, Func<Inferred?> given, Action<Symbol, Func<Inferred?>> bind)
+    private void BindMapPattern(MapValue map, Func<Inferred?> given, Action<Symbol, Func<Inferred?>> bind,
+        bool matching)
     {
         var defaults = map.Items.TryGetValue(new KeywordValue("or"), out var or) && or is MapValue written ? written : MapValue.Empty;
         foreach (var (key, value) in map.Items)
             switch (key)
             {
                 case KeywordValue { Name: "as" }:
-                    BindPattern(value, given, bind);
+                    BindPattern(value, given, bind, matching);
                     break;
                 case KeywordValue { Name: "keys" or "strs" } kind when value is VectorValue names:
                     foreach (var name in names.Items.OfType<Symbol>())
@@ -448,7 +477,7 @@ internal sealed partial class Inference
             if (TypeOf(fallback) is not { } other) return null;
             var joined = Unify.Join(found.Type, other.Type);
             return joined.Equals(TypeExpr.Any) ? null : found with { Type = joined };
-        }, bind);
+        }, bind, matching);
     }
 
     // What a map, or a record, holds under a key, with nil where the key may be missing and nothing stands in for it.

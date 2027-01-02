@@ -15,7 +15,7 @@
 ; A result that is either a value or the reason for there not being one.
 (defunion result
   (ok value)
-  (failure reason))
+  (failure (reason :type String)))
 
 (defn parse-age [(text :type String)] :returns result
   (try (ok (int:Parse text))

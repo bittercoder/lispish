@@ -126,10 +126,10 @@ internal sealed partial class Server
 
             var word = Evaluator.Unprefixed(head.Name);
             if (word is "quote" or "quasiquote") return;
-            if (head.Name is "->" or "->>" && call.Count > 2 && context.TypeSource.IsLanguage(head))
+            if (IsThread(head.Name) && call.Count > 2 && context.TypeSource.IsLanguage(head))
             {
                 Read(call[1]);
-                foreach (var (_, step, _) in Steps(call, head.Name == "->>")) Call(step);
+                foreach (var (_, step, _) in Steps(call)) Call(step);
                 return;
             }
 

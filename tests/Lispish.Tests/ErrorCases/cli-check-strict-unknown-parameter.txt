@@ -4,7 +4,7 @@ error: Unknown value
 3 │   (* n 2))
   │      ^ the type of n is unknown until it runs
 
-*: numbers takes a Number, and the type of n is unknown until it runs
+*: numbers takes a Number, and the type of n is unknown until it runs, as nothing says what n holds
 
 Declare what n takes, or check it with expect or matches? before the call.
 

@@ -75,6 +75,16 @@ functions:
 To fix it, declare the parameter, as in `(n :type Integer)`. For a value from outside your program, check it with
 [`expect`](checking-values.md), or test it with `matches?` before the call. This rule doesn't apply to .NET calls.
 
+A declared result works the same way. If a function says `:returns Integer`, you can't return a value of unknown type
+from it:
+
+```lisp no-run
+(defn age-of [person] :returns Integer
+  person)   ; error: the type of person is unknown until it runs
+```
+
+To fix it, declare what the value comes from, as in `(person :type Integer)`, or check the result with `expect`.
+
 A test in your code also tells Lispish the type. After a test such as `matches?`, `number?` or `list?`, the type is
 known in the code that runs when it's true. With [`check-arg`](raising-errors.md), it's known in all the code that
 follows:
@@ -95,9 +105,34 @@ The same happens after a `when` or `unless` that throws. The code below it only 
 (half 8)   ;=> 4
 ```
 
-You don't need to declare everything. Lispish works out the types of `loop` variables, destructured names and rest
-parameters. It also knows what `nth`, `get`, `apply` and static .NET methods return. In a [`receive`](processes.md), if a
-pattern names a [union](unions.md) case, its variables get the types of that case's fields.
+You don't need to declare everything. Lispish works out the types of `loop` variables and rest parameters. When it
+knows what a collection holds, it also knows what `nth`, `get` and [destructuring](destructuring.md) take out of it. It
+knows what `apply` returns when it knows what the function returns. In a [`receive`](processes.md), if a pattern names a
+[union](unions.md) case, its variables get the types of that case's fields. A call to a [protocol](protocols.md)
+function gives the `:returns` that the protocol declares.
+
+A static .NET method has a known type when it returns a string, a character, a Boolean, an integer, a `Double` or a
+`Decimal`. It has none when it returns a collection, as `System.IO.File:ReadAllLines` does. Say what the collection
+holds with [`expect`](checking-values.md), as [text and files](text-and-files.md#strict-mode-and-arrays) shows. A static
+.NET method that returns nothing gives `nil`.
+
+An empty `{}` doesn't say what the map will hold. In a `reduce` that starts with one, check what `get` returns, as in
+`(expect Integer (get counts word 0))`.
+
+A variable of `let` that you change with `set!` has the types of every value that you give it. Here `total` is an
+`Integer`:
+
+```lisp
+(defn sum-to [(n :type Integer)] :returns Integer
+  (let [total 0]
+    (dotimes [i n]
+      (set! total (+ total i)))
+    total))
+
+(sum-to 4)   ;=> 6
+```
+
+Its type stays unknown if one of the values is unknown or may be `nil`.
 
 It knows what `deref` returns for an atom or [agent](atoms.md#agents), if the file only uses it through its name. This
 doesn't work for an agent created with options such as `:error-handler`.
@@ -117,31 +152,27 @@ You can't pass a [union](unions.md) where one specific case is needed, such as a
 In strict mode, every function needs a result type. Either declare it with `:returns`, or let Lispish work it out from
 the body. Your editor shows a worked-out type as a hint, with a fix that writes it into your code.
 
-Lispish can work out a recursive function when the call to itself is the last thing it does. That call can be in a
-branch of `if`, `if-let`, `when`, `when-let`, `unless`, `cond` or `case`, or at the end of `do` or `let`. This one
-returns an `Integer`, from its other branch:
+Lispish can work out a recursive function too. This one returns an `Integer`. It gets that from the branch that stops,
+and then checks that the other branch agrees:
 
 ```lisp
-(defn count-down [(n :type Integer)]
-  (if (= n 0) 0 (count-down (- n 1))))
+(defn factorial [(n :type Integer)]
+  (if (= n 0) 1 (* n (factorial (- n 1)))))
+
+(factorial 5)   ;=> 120
 ```
 
-The same goes for functions that call each other, when every such call is the last thing that its function does.
-Here both return a `Boolean`:
+The same goes for functions that call each other, for recursive functions with type variables, and for `defn-async`
+functions that `await` themselves.
 
-```lisp
-(defn is-even [(n :type Integer)]
-  (if (= n 0) true (is-odd (- n 1))))
+A `defn-async` function that calls itself without `await` returns a task. Lispish can't work that out, so `await` the
+call.
 
-(defn is-odd [(n :type Integer)]
-  (if (= n 0) false (is-even (- n 1))))
-```
+A function with type variables can be worked out. `(defn pair<T> [(x :type T)] [x x])` returns a `(Vector T)`, so
+`(pair 1)` is a vector of integers.
 
-A function with type variables can be worked out too. `(defn pair<T> [(x :type T)] [x x])` returns a `(Vector T)`,
-so `(pair 1)` is a vector of integers. A function that has type variables and is also recursive needs `:returns`.
-
-If Lispish can't work it out, that's an error. This happens with a function that returns an untyped parameter, and can
-happen with a function that does more with the result of calling itself. If a function can return anything, write
+If Lispish can't work it out, that's an error. This happens with a function that returns an untyped parameter, and with a
+function that never returns anything but its own result. If a function can return anything, write
 `:returns Any`. Callers then have to check the value before passing it to a typed parameter.
 
 ## Other reports

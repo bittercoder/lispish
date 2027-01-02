@@ -39,32 +39,27 @@ internal sealed partial class Server
         return null;
     }
 
+    // The forms whose steps are written without the value that they are given.
+    private static bool IsThread(string head) => head is "->" or "->>" or "doto";
+
     // The calls that a threading form's steps make, each with what the steps before it give, or null for the first.
-    private static IEnumerable<(SExprBase Head, List Call, SExprBase? Threaded)> Steps(List form, bool last)
+    private static IEnumerable<(SExprBase Head, List Call, SExprBase? Threaded)> Steps(List form)
     {
         var parts = form.ToArray();
+        var thread = ((Symbol)form.First).Name;
         var value = parts[1];
         foreach (var step in parts.Skip(2))
         {
             var items = step is List { IsEmpty: false } written ? written.ToArray() : [step];
-            SExprBase[] made = last ? [.. items, value] : [items[0], value, .. items[1..]];
+            SExprBase[] made = thread == "->>" ? [.. items, value] : [items[0], value, .. items[1..]];
             var call = BindingList.Build(made, step.Position);
             yield return (items[0], call, value == parts[1] ? null : value);
-            value = call;
+            // doto gives every step the same value.
+            if (thread != "doto") value = call;
         }
     }
 
-    // The calls that the steps of a ->, ->> or doto make. Every step of a doto is given what it starts with.
-    private static IEnumerable<List> ThreadedCalls(List form)
-    {
-        if (form.First is not Symbol { Name: "doto" }) return Steps(form, last: ((Symbol)form.First).Name == "->>").Select(s => s.Call);
-        var value = form[1];
-        return form.Skip(2).Select(step =>
-        {
-            var items = step is List { IsEmpty: false } written ? written.ToArray() : [step];
-            return BindingList.Build([items[0], value, .. items[1..]], step.Position);
-        });
-    }
+    private static IEnumerable<List> ThreadedCalls(List form) => Steps(form).Select(s => s.Call);
 
     // The forms that bind or test a value.
     private static readonly HashSet<string> ReadsAValue =

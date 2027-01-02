@@ -132,7 +132,7 @@ type:
 
 ```lisp
 (defn parse [(text :type String)] :returns (Tuple Boolean Int32)
-  (System.Int32:TryParse text))
+  (expect (Tuple Boolean Int32) (System.Int32:TryParse text)))
 
 (parse "12")
 ;=> (true 12)

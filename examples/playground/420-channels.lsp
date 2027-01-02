@@ -9,7 +9,8 @@
 (defn-async worker [(name :type String)] :returns nil
   (doseq-chan [n jobs]
     (<! (timeout (* (expect Integer n) 20)))
-    (>! results (str name " squared " n " to get " (* (expect Integer n) (expect Integer n))))))
+    (>! results (str name " squared " n " to get " (* (expect Integer n) (expect Integer n)))))
+  nil)
 
 (worker "Ada")
 (worker "Alan")

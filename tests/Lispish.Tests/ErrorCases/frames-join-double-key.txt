@@ -1,0 +1,11 @@
+error: Type mismatch
+  ┌─ frames-join-double-key.lsp:3:40
+  │
+3 │ (f/join t (f/columns :units ["1"]) :on :units)
+  │                                        ^^^^^^ a double column and a string column
+
+f/join cannot match :units, a double column, with :units, a string column
+
+Make :units a string first, on the left frame:
+
+    (f/with t :units (format "{0}" :units))

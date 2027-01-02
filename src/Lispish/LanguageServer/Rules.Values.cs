@@ -217,17 +217,45 @@ internal sealed partial class Server
         private void CheckVariables()
         {
             foreach (var (closure, last) in Context.GenericResults)
+            {
+                _rebound.Clear();
                 foreach (var (code, theirs) in Ends(last, NotConcrete(closure)))
                 {
                     if (!code.Position.IsKnown || Thrown.Holds(new TextRange(Index.Offset(code.Position), Index.Offset(code.Position))))
                         continue;
                     var literal = TypeSyntax.IsLiteral(code) || code is VectorValue or MapValue or SetValue;
-                    var given = literal ? null : Given(code, theirs);
-                    if (!literal && (given is null || given.Equals(TypeExpr.Any) || given.Equals(closure.Returns!.Type)
-                                     || given is not TypeVariable && Unify.HasVariables(given)))
+                    var given = literal ? null
+                        : Policy.Asks(Question.UnknownValue) && MayBeAnything(closure, code, theirs) ? TypeExpr.Any
+                        : Given(code, theirs) is { } other && !other.Equals(TypeExpr.Any) ? other
+                        : null;
+                    if (!literal && (given is null || given.Equals(closure.Returns!.Type)
+                                     || !given.Equals(TypeExpr.Any) && given is not TypeVariable && Unify.HasVariables(given)))
                         continue;
                     Report(Evaluator.NotOfVariable(closure.Name ?? "the function", closure.Returns!, code, given));
                 }
+            }
+        }
+
+        // The names that a let binds on the way to what is returned, which are no longer the parameters of those names.
+        private readonly HashSet<string> _rebound = [];
+
+        // Whether what is returned is declared or inferred to take any value, so that nothing makes it of the variable.
+        private bool MayBeAnything(ClosureValue closure, SExprBase code, HashSet<string> theirs)
+        {
+            if (code is Symbol named)
+            {
+                if (Reassigned.Contains(named.Name)) return false;
+                if (Context.DeclaredAs(code) is { } declared) return declared.Type.Equals(TypeExpr.Any);
+                var at = _rebound.Contains(named.Name) ? -1 : closure.Parameters.IndexOf(named.Name);
+                // What is after & is a list, whatever it holds.
+                if (at >= 0 && !(closure.IsVariadic && at == closure.Required + closure.OptionalCount)
+                    && closure.Types?.Each[at] is null)
+                    return true;
+            }
+            // A call that is given such a value may give it back.
+            else if (Mentions(code, theirs)) return false;
+
+            return KnownAs(code)?.Type.Equals(TypeExpr.Any) == true;
         }
 
         // The parameters that may hold a value of a type variable: those not declared to be of one type.
@@ -268,8 +296,11 @@ internal sealed partial class Server
                     {
                         var held = Mentions(bindings[i + 1], inner);
                         foreach (var name in Destructuring.Names(bindings[i]))
+                        {
+                            _rebound.Add(name.Name);
                             if (held || Reassigned.Contains(name.Name)) inner.Add(name.Name);
                             else inner.Remove(name.Name);
+                        }
                     }
 
                     return Ends(form[form.Count - 1], inner);

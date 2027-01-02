@@ -8,7 +8,7 @@ public class ProtocolTypeCheckTests
     private const string Show = """
         (defprotocol Show (show [x] :returns String))
         (extend int Show (show [x] "n"))
-        (defn f [(s :type Show)] :returns String (show s))
+        (defn f [(s :type Show)] :returns Any (show s))
 
         """;
 

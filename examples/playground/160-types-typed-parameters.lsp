@@ -11,7 +11,8 @@
 (println (type-of 2.5))
 
 ; A wrong value says which parameter it was for
-(try (order "coffee" :count 0)
+; The call is wrong on purpose, and (expect Any ...) tells check not to report it
+(try (order "coffee" :count (expect Any 0))
   (catch System.Exception e (.Message e)))
 (println (:message (expect {:message String} (first (expect (Seq Any) (check (order 42))))))) ; without running
 (println (:type (infer (order "tea"))) (count (expect (Seq Any) (unknowns))))

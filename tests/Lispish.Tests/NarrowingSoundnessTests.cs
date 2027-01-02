@@ -49,7 +49,7 @@ public sealed class NarrowingSoundnessTests
     [InlineData("(defn f [(x :type (or Order String))] (if (Order? x) (text x) 0))", "Order")]
     [InlineData("(defn f [(d :type (MutableDictionary Keyword String))] (if (some? (get d :k)) (do (clear d) (text (get d :k))) 0))", "nil")]
     [InlineData("(defn f [(d :type (MutableDictionary Keyword String))] (when (some? (get d :k)) (fn [] (text (get d :k)))))", "nil")]
-    [InlineData("(defn put [(a :type Atom)] (reset! a \"x\"))\n(defn f [(a :type Atom)] (if (matches? (Atom Integer) a) (do (put a) (number (deref a))) 0))", "number")]
+    [InlineData("(defn put [(a :type Atom)] :returns Any (reset! a \"x\"))\n(defn f [(a :type Atom)] (if (matches? (Atom Integer) a) (do (put a) (number (deref a))) 0))", "number")]
     [InlineData("(defn g [] (let [x 1] (set! x 2) 3))\n(defn f [(x :type (or String nil))] (text x))", "nil")]
     [InlineData("(defn f [(x :type (or String nil))] (set! x nil) (text x))", "nil")]
     [InlineData("(defn f [(x :type (or String nil))] (if (some? x) (do (set! x nil) (text x)) 0))", "nil")]

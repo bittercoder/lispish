@@ -28,7 +28,7 @@ runs after the test passes. [`lispish check`](typed-parameters.md) uses this. Yo
 ```lisp
 (defn host-of [address] :returns (or String nil)
   (when (matches? System.Uri address)
-    address.Host))
+    (expect String address.Host)))
 ```
 
 ## What doesn't fit

@@ -51,7 +51,7 @@ public sealed class ServerReplyTypeTests
 
     [Theory]
     [InlineData("(defn-async f [] :returns Integer (+ 1 (await (call (spawn counter 10) :get))))")]
-    [InlineData("(def c (spawn counter 10))\n(defn-async f [] :returns String (name (await (call c (list :add 5)))))")]
+    [InlineData("(def c (spawn counter 10))\n(defn-async f [] :returns String (expect String (name (await (call c (list :add 5))))))")]
     [InlineData("(defn-async f [(c :type (Pid counter))] :returns Integer (+ 1 (await (call c :get))))")]
     [InlineData("(defn-async f [(c :type (Pid counter))] :returns Integer (let [t (call c :get)] (+ 1 (await t))))")]
     [InlineData("(defn-async f [(c :type (Pid counter))] :returns Integer (-> c (call :get) (await) (inc)))")]

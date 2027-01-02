@@ -1,0 +1,11 @@
+error: May be nil
+  ┌─ main.lsp:3:10
+  │
+3 │   (whole (reduce + prices)))
+  │          ^^^^^^^^^^^^^^^^^ this may be nil, as it is (or Number nil)
+
+whole: n must be Integer, but (reduce + prices) may be nil
+
+Give a value for nil, as in (?? (reduce + prices) fallback), test it with some? or if-let, or declare n as (or Integer nil).
+Checked 1 file: 1 error.
+To turn strict mode off, write (language :types :loose) at the top of a file.

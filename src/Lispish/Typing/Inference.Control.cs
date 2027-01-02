@@ -135,6 +135,16 @@ internal sealed partial class Inference
         return clauses;
     }
 
+    // What a receive gives: the result of the clause that fits, or else the last of the body of its after.
+    private Inferred? Received(List call)
+    {
+        var timed = call.Count % 2 == 0 && call.Last() is List { IsEmpty: false, First: Symbol { Name: "after" } };
+        var arms = timed ? BindingList.Build([.. call.SkipLast(1)], call.Position) : call;
+        var results = MatchClauses(arms, 1).Select(c => (SExprBase?)c.Result);
+        if (call.Last() is List after && timed) results = results.Append(after.Count > 2 ? after.Last() : NilValue.Instance);
+        return Joined(results);
+    }
+
     // Whether the part of a case at a place is a result: one that follows a value, or the default.
     internal static bool IsCaseResult(int at, int count) => at >= 2 && (at % 2 == 1 || at == count - 1);
 
@@ -234,6 +244,24 @@ internal sealed partial class Inference
                 // (dosync :isolation :snapshot body...) has an option before its body.
                 result = Last([.. parts.Skip(parts[1] is KeywordValue { Name: "isolation" } ? 3 : 1)]);
                 return true;
+            // Gives what its body ends in, and then disposes of what it bound.
+            case "using" when parts.Length > 1:
+                result = Last(parts[2..]);
+                return true;
+            case "fstr":
+                result = new(new NamedType("String"), "fstr gives a String");
+                return true;
+            case "fn" or "lambda" when parts.Length > 2:
+                result = new(Fn(parts), "fn makes a function");
+                return true;
+            case "dosync-async" when parts.Length > 1:
+                var committed = Last([.. parts.Skip(parts[1] is KeywordValue { Name: "isolation" } ? 3 : 1)]);
+                result = new(new NamedType(TypeNames.Task, committed?.Type ?? TypeExpr.Any), "dosync-async gives a task");
+                return true;
+            // A value of the one interface or class that it is written as.
+            case "reify" when parts.Length > 1:
+                result = Reified(parts);
+                return result is not null;
             case "let" when parts.Length > 2:
                 result = TypeOf(parts[^1]);
                 return true;
@@ -241,15 +269,23 @@ internal sealed partial class Inference
                 // Where no clause fits, it throws.
                 result = Joined(MatchClauses(call).Select(c => c.Result));
                 return true;
+            // Gives back what it was given to work on.
+            case "doto" when parts.Length > 1:
+                result = TypeOf(parts[1]);
+                return result is not null;
+            case "lazy-seq":
+                result = new(new NamedType("LazySeq", TypeExpr.Any));
+                return true;
+            // It waits until a clause fits, or until the time of an after is up.
+            case "receive" when parts.Length > 1:
+                result = Received(call);
+                return true;
             // Each value is data, and each result follows one. Where none is left over and none matches, it throws.
             case "case" when parts.Length > 2:
                 result = Joined(parts.Where((_, i) => IsCaseResult(i, parts.Length)));
                 return true;
             case "try":
-                var clauses = parts.Skip(1).Where(p => IsClause(p, "catch") || IsClause(p, "finally")).ToList();
-                var body = parts.Skip(1).Except(clauses).ToArray();
-                result = Joined(clauses.Where(c => IsClause(c, "catch")).Select(c => ((List)c).Last())
-                    .Prepend(body.Length == 0 ? null : body[^1]));
+                result = Joined(TryResults(parts));
                 return true;
             case "??" when parts.Length > 1:
                 result = TypeOf(parts[1]);
@@ -267,6 +303,12 @@ internal sealed partial class Inference
             case "%assume" when parts.Length == 3:
                 result = source.ReadType(parts[1], []) is { } assumed ? new(assumed, $"it is taken to be {assumed}") : null;
                 return true;
+            // A number that is cast is of the type, or the cast throws.
+            case "cast" when parts.Length == 3:
+                result = source.ReadType(parts[1], []) is NamedType number && Unify.IsNumber(number.Name)
+                    ? new(number, $"it is cast to {number}", parts[1].Position)
+                    : null;
+                return result is not null;
             case "expect" when parts.Length == 3:
                 result = source.ReadType(parts[1], []) is { } expected && (TakesExpectedAny || !expected.Equals(TypeExpr.Any))
                     ? new(expected, $"it is expected to be {expected}", parts[1].Position)
@@ -323,6 +365,34 @@ internal sealed partial class Inference
         }
     }
 
+    // What a fn takes and gives, as far as it is written or can be worked out of its last expression.
+    private TypeExpr Fn(SExprBase[] parts)
+    {
+        var function = new NamedType("Function");
+        if (BindingList.Items(parts[1]) is not { } written) return function;
+        var parameters = written.ToList();
+        // Only parameters that are given by their place are counted by a (fn [...] ...) type.
+        if (parameters.Any(Evaluator.IsMarker)) return function;
+        var takes = parameters.Select(p => p is List annotated && TypeSyntax.IsAnnotated(annotated)
+            ? source.ReadType(TypeSyntax.Split(annotated).Type, []) ?? TypeExpr.Any
+            : TypeExpr.Any).ToList();
+        var body = BindingList.Build([.. parts.Skip(2)], default);
+        var gives = Evaluator.TakeReturns(ref body) is { } declared
+            ? source.ReadType(declared, [])
+            : TypeOf(parts[^1])?.Type;
+        if (gives is null || gives.Equals(Never) || Unify.HasVariables(gives)) gives = TypeExpr.Any;
+        return new FunctionType(takes, SumTypes.Widened(gives));
+    }
+
+    private Inferred? Reified(SExprBase[] parts)
+    {
+        var bases = parts.Skip(1).OfType<List>()
+            .Where(c => c is { Count: > 0, First: KeywordValue { Name: "implements" or "extends" } }).ToList();
+        return bases is [{ Count: > 1 } only] && only[1] is Symbol written && source.ReadType(written, []) is { } type
+            ? new(type, $"reify makes a {written.Name}")
+            : null;
+    }
+
     private NamedType MadeDictionary(SExprBase[] parts)
     {
         if (DictionaryTypes.Written(parts) is var (key, value)
@@ -357,6 +427,11 @@ internal sealed partial class Inference
         return joined;
     }
 
+    // What the body of a try ends in, null where it is empty, and what each catch ends in.
+    private static IEnumerable<SExprBase?> TryResults(SExprBase[] parts) =>
+        parts.Skip(1).Where(p => IsClause(p, "catch")).Select(c => (SExprBase?)((List)c).Last())
+            .Prepend(parts.Skip(1).LastOrDefault(p => !IsClause(p, "catch") && !IsClause(p, "finally")));
+
     private static bool IsClause(SExprBase part, string word) =>
         part is List { IsEmpty: false, First: Symbol head } && head.Name == word;
 
@@ -372,7 +447,8 @@ internal sealed partial class Inference
     }
 
     // Binds the names that a pattern takes what it is given apart into.
-    public void BindPattern(SExprBase pattern, Func<Inferred?> given, Action<Symbol, Func<Inferred?>> bind)
+    public void BindPattern(SExprBase pattern, Func<Inferred?> given, Action<Symbol, Func<Inferred?>> bind,
+        bool matching = false)
     {
         switch (pattern)
         {
@@ -383,19 +459,20 @@ internal sealed partial class Inference
                 // What follows :as is the whole of what is taken apart.
                 for (var i = 0; i + 1 < vector.Items.Length; i++)
                     if (vector.Items[i] is KeywordValue { Name: "as" })
-                        BindPattern(vector.Items[i + 1], given, bind);
+                        BindPattern(vector.Items[i + 1], given, bind, matching);
                 for (var i = 0; i < vector.Items.Length && vector.Items[i] is not (Symbol { Name: "&" } or KeywordValue); i++)
                 {
                     var at = i;
-                    BindPattern(vector.Items[i], () => given() is not { } whole ? null : ItemOf(whole, at), bind);
+                    BindPattern(vector.Items[i], () => given() is not { } whole ? null : matching ? ItemOf(whole, at) : ItemOrNil(whole, at),
+                        bind, matching);
                 }
 
                 var rest = Array.FindIndex(vector.Items.ToArray(), item => item is Symbol { Name: "&" });
                 if (rest >= 0 && rest + 1 < vector.Items.Length && vector.Items[rest + 1] is not MapValue)
-                    BindPattern(vector.Items[rest + 1], Rest(given), bind);
+                    BindPattern(vector.Items[rest + 1], Rest(given, matching), bind, matching);
                 break;
             case MapValue map:
-                BindMapPattern(map, given, bind);
+                BindMapPattern(map, given, bind, matching);
                 break;
             case List { IsEmpty: false, First: Symbol { Name: "list" } } listed:
                 var taken = listed.Rest.ToArray();
@@ -403,11 +480,11 @@ internal sealed partial class Inference
                 for (var i = 0; i < (from < 0 ? taken.Length : from); i++)
                 {
                     var at = i;
-                    BindPattern(taken[i], () => given() is not { } whole ? null : ItemOf(whole, at), bind);
+                    BindPattern(taken[i], () => given() is not { } whole ? null : ItemOf(whole, at), bind, matching);
                 }
 
                 if (from >= 0 && from + 1 < taken.Length)
-                    BindPattern(taken[from + 1], Rest(given), bind);
+                    BindPattern(taken[from + 1], Rest(given, matching), bind, matching);
                 break;
             case List { IsEmpty: false, First: Symbol } record when RecordOf(record) is { } type:
                 var parts = record.Rest.ToArray();
@@ -420,23 +497,26 @@ internal sealed partial class Inference
                         return held.Equals(TypeExpr.Any)
                             ? null
                             : new(held, $"{type.Name}'s {field.Name} is declared {held}", field.At) { OwnChoices = true };
-                    }, bind);
+                    }, bind, matching);
                 }
 
                 break;
             // A type pattern binds a value of the type that it names, and each property that follows.
             case List { Count: >= 2, First: Symbol named } typed when typed.Count % 2 == 0 && PatternType(named) is var (of, dotNet):
-                BindPattern(typed[1], () => new(new NamedType(of), $"the pattern takes a {of}"), bind);
+                BindPattern(typed[1], () => new(new NamedType(of), $"the pattern takes a {of}"), bind, matching);
                 for (var i = 2; i + 1 < typed.Count; i += 2)
                     if (typed[i] is KeywordValue property && PropertyTypeName(dotNet, property.Name) is { } held)
-                        BindPattern(typed[i + 1], () => new(new NamedType(held), $"{of}'s {property.Name} is a {held}"), bind);
+                        BindPattern(typed[i + 1], () => new(new NamedType(held), $"{of}'s {property.Name} is a {held}"), bind, matching);
                 break;
         }
     }
 
     // What & takes is a sequence, whatever is not known of its items.
-    private static Func<Inferred?> Rest(Func<Inferred?> given) =>
-        () => (given() is { } whole ? RestOf(whole) : null) ?? new(new NamedType("List", TypeExpr.Any));
+    // A match gives it a list, which may be empty; a binding gives nil where nothing is left.
+    private static Func<Inferred?> Rest(Func<Inferred?> given, bool matching) =>
+        () => (given() is { } whole ? RestOf(whole) : null) ?? new(matching
+            ? new NamedType("List", TypeExpr.Any)
+            : TypeSubstitution.Union(new NamedType("Seq", TypeExpr.Any), TypeExpr.Nil));
 
     // The type that a type pattern names: what it is called here, and the name that .NET has its properties under.
     // A built-in name is not read as a written type, which would advise on how it is spelled.
@@ -464,9 +544,17 @@ internal sealed partial class Inference
             : null;
     }
 
+    // A name at a place that a sequence may not reach is nil there.
+    private static Inferred? ItemOrNil(Inferred whole, int at) =>
+        ItemOf(whole, at) is not { } item ? null
+            : at < whole.AtLeast ? item
+            : LookedUpNil(item with { Type = TypeSubstitution.Union(item.Type, TypeExpr.Nil) });
+
     // The type of each item that walking a value gives, or of the item at a place.
     public static Inferred? ItemOf(Inferred whole, int at = 0) =>
         NotNil(whole.Type) is TupleType tuple
             ? at < tuple.Items.Count ? whole with { Type = tuple.Items[at] } : null
-            : ItemsOf(whole.Type, "Seq") is { } item && !item.Equals(TypeExpr.Any) ? whole with { Type = item } : null;
+            : ItemsOf(whole.Type, "Seq") is { } item && !item.Equals(TypeExpr.Any)
+                ? whole with { Type = item, Holding = (whole.ItemsAtLeast, item) }
+                : null;
 }

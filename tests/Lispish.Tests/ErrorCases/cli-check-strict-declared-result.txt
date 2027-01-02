@@ -1,0 +1,13 @@
+error: Unknown value
+  ┌─ main.lsp:3:3
+  │
+3 │   person)
+  │   ^^^^^^ the type of person is unknown until it runs
+
+age-of: the result must be Integer, and the type of person is unknown until it runs, as nothing says what person holds
+
+Declare what person takes, or check it with expect.
+
+    (defn age-of [(person :type Integer)] :returns Integer
+Checked 1 file: 1 error.
+To turn strict mode off, write (language :types :loose) at the top of a file.

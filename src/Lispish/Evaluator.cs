@@ -182,7 +182,6 @@ public sealed partial class Evaluator
         DefineMatchCoverage();
         DefinePatternTypes();
         DefinePatternRefusal();
-        DefinePatternExact();
         DefineProcesses();
         DefineQueues();
         DefineChannels();

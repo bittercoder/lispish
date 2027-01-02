@@ -41,7 +41,7 @@ public sealed class RelateTests
     // A name that nothing here has may be an interface that a program declares.
     [InlineData("Named", "Priced", "Maybe")]
     [InlineData("System.Collections.Generic.List<System.Int32>", "System.Collections.Generic.List<System.String>", "Maybe")]
-    [InlineData("Vector", "System.Int32[]", "Maybe")]
+    [InlineData("Vector", "System.Int32[]", "No")]
     [InlineData("Keyword", "System.ConsoleKey", "Maybe")]
     public void ByName(string given, string wanted, string answer) =>
         Assert.Equal(answer, Relations.Relate(Named(given), Named(wanted)).Answer.ToString());

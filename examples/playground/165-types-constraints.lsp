@@ -10,5 +10,6 @@
 
 (defn boxes [(eggs :type (Integer :multiple-of 6))] (/ eggs 6))
 (println (boxes 12))
-(try (boxes 8)
+; The call is wrong on purpose, and (expect Any ...) tells check not to report it
+(try (boxes (expect Any 8))
   (catch System.Exception e (println (.Message e))))

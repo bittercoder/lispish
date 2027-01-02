@@ -185,10 +185,11 @@
   [destination control & args] :returns (or String nil)
   (unless (or (equals destination nil) (equals destination true))
     (%format-fail "cl-format: the destination must be nil or true"))
-  (let [pieces (drop 0 (%assume (or Seq nil) (System.Text.RegularExpressions.Regex:Split
-                                              control "(~(?:'.|[-+]?\\d+|,)*[:@]*[\\s\\S])")))
-        out (new System.Text.StringBuilder)]
-    (%cl-run (first (%assume (or Seq nil) (%cl-read (%cl-tokens pieces true) nil (list)))) args nil out)
-    (if (some? destination)
-        (System.Console:Write (.ToString out))
-        (.ToString out))))
+  (%assume (or String nil)
+           (let [pieces (drop 0 (%assume (or Seq nil) (System.Text.RegularExpressions.Regex:Split
+                                                       control "(~(?:'.|[-+]?\\d+|,)*[:@]*[\\s\\S])")))
+                 out (new System.Text.StringBuilder)]
+             (%cl-run (first (%assume (or Seq nil) (%cl-read (%cl-tokens pieces true) nil (list)))) args nil out)
+             (if (some? destination)
+                 (System.Console:Write (.ToString out))
+                 (.ToString out)))))

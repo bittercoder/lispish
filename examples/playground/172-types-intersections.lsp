@@ -10,5 +10,6 @@
   (str (:name item) " costs " (:price item)))
 
 (println (label {:name "tea" :price 3M}))
-(try (label {:name "tea"})
+; The call is wrong on purpose, and (expect Any ...) tells check not to report it
+(try (label (expect Any {:name "tea"}))
   (catch System.Exception e (.Message e)))

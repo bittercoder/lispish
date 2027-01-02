@@ -155,7 +155,7 @@ public sealed class StrictModeTests
     [Theory]
     [InlineData("(defn g [x] :returns Integer (nap x))", "(defn g [(x :type Integer)] :returns Integer (nap x))")]
     [InlineData("(defn load [] :returns Any 1)\n(nap (load))", "(defn load [] :returns Any 1)\n(nap (expect Integer (load)))")]
-    [InlineData("(def m (atom {:a 1}))\n(nap (:b @m))", "(def m (atom {:a 1}))\n(nap (expect Integer (:b @m)))")]
+    [InlineData("(defn load [] :returns Any 1)\n(nap (:b (load)))", "(defn load [] :returns Any 1)\n(nap (expect Integer (:b (load))))")]
     public void An_unknown_value_is_not_given_to_a_typed_parameter(string source, string expected)
     {
         var found = Assert.Single(Errors(Nap + source));

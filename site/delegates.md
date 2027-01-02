@@ -34,7 +34,8 @@ or as `Type:Event` for a static one. To remove a handler, pass the same function
 (def element (new System.Xml.Linq.XElement (System.Xml.Linq.XName:Get "book")))
 
 (defn changed [sender args] :returns nil
-  (System.Console:WriteLine "changed"))
+  (System.Console:WriteLine "changed")
+  nil)
 
 (add! (.Changed element) changed)
 (.SetValue element "Dune")

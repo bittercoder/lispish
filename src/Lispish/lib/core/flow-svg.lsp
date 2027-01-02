@@ -77,17 +77,18 @@
 ; The layer of each node: one after the latest of those that feed it. Rounds as many as there are nodes settle it, and a
 ; cycle stops at the last layer, so that every edge of a cycle still goes somewhere.
 (defn %sv-layers [ids edges] :returns Map
-  (let [ids (%assume (Seq String) ids)
-        edges (%assume (Seq %DrawnEdge) edges)]
-    (let [cap (- (%assume Integer (%flow-count ids)) 1)
-          start (reduce (fn [m id] (assoc m id 0)) {} ids)
-          relax (fn [m e]
-                  (let [e (%assume %DrawnEdge e)
-                        a (get e :from) b (get e :to)]
-                    (let [m (%assume (Map String Integer) m)]
-                      (if (= a b) m (assoc m b (min cap (max (?? (get m b) 0) (+ 1 (?? (get m a) 0)))))))))
-          round (fn [m r] (reduce relax m edges))]
-      (reduce round start (range 0 (%assume Integer (%flow-count ids)))))))
+  (%assume Map
+           (let [ids (%assume (Seq String) ids)
+                 edges (%assume (Seq %DrawnEdge) edges)]
+             (let [cap (- (%assume Integer (%flow-count ids)) 1)
+                   start (reduce (fn [m id] (assoc m id 0)) {} ids)
+                   relax (fn [m e]
+                           (let [e (%assume %DrawnEdge e)
+                                 a (get e :from) b (get e :to)]
+                             (let [m (%assume (Map String Integer) m)]
+                               (if (= a b) m (assoc m b (min cap (max (?? (get m b) 0) (+ 1 (?? (get m a) 0)))))))))
+                   round (fn [m r] (reduce relax m edges))]
+               (reduce round start (range 0 (%assume Integer (%flow-count ids))))))))
 
 (defn %sv-index-by-layer [ids layers] :returns Map
   (let [ids (%assume (Seq String) ids)
@@ -125,12 +126,13 @@
                       (assoc m k (concat (%assume Seq (?? (get m k) '())) (%assume Seq (get (%assume Map b) k)))))) a (keys (%assume Map b))))
 
 (defn %sv-sweeps [orders layers edges top] :returns Map
-  (let [top (%assume Integer top)]
-    (let [all (%sv-merge-lists (%sv-neighbours edges :to :from) (%sv-neighbours edges :from :to))
-          forward (range 1 (+ top 1))
-          backward (reverse (range 0 top))
-          sweep (fn [ords ls] (reduce (fn [o l] (%sv-reorder o layers all l)) ords (%assume Seq ls)))]
-      (reduce (fn [ords round] (sweep (sweep ords forward) backward)) orders (range 0 4)))))
+  (%assume Map
+           (let [top (%assume Integer top)]
+             (let [all (%sv-merge-lists (%sv-neighbours edges :to :from) (%sv-neighbours edges :from :to))
+                   forward (range 1 (+ top 1))
+                   backward (reverse (range 0 top))
+                   sweep (fn [ords ls] (reduce (fn [o l] (%sv-reorder o layers all l)) ords (%assume Seq ls)))]
+               (reduce (fn [ords round] (sweep (sweep ords forward) backward)) orders (range 0 4))))))
 
 ; ---- clusters stay together
 
@@ -151,19 +153,20 @@
 
 ; The nodes of a layer in order, but with those of one cluster side by side, at the place of the first of them.
 (defn %sv-group [ids paths depth] :returns (or Seq nil)
-  (let [ids (%assume (Seq String) ids)
-        paths (%assume Map paths)
-        depth (%assume Integer depth)]
-    (let [key (fn [id] (let [p (get paths id)] (if (> (%assume Integer (%flow-count p)) depth) (nth depth (%assume (Seq Any) p)) id)))
-          firsts (reduce (fn [acc id] (if (empty? (filter (fn [k] (= k (key id))) acc)) (append (%assume Seq acc) (list (key id))) acc))
-                         '() ids)]
-      (apply concat
-             (map (fn [k]
-                    (let [members (filter (fn [id] (= (key id) k)) ids)]
-                      (if (and (= (%assume Integer (%flow-count members)) 1) (= (first members) k))
-                          members
-                          (%sv-group members paths (+ depth 1)))))
-                  firsts)))))
+  (%assume (or Seq nil)
+           (let [ids (%assume (Seq String) ids)
+                 paths (%assume Map paths)
+                 depth (%assume Integer depth)]
+             (let [key (fn [id] (let [p (get paths id)] (if (> (%assume Integer (%flow-count p)) depth) (nth depth (%assume (Seq Any) p)) id)))
+                   firsts (reduce (fn [acc id] (if (empty? (filter (fn [k] (= k (key id))) acc)) (append (%assume Seq acc) (list (key id))) acc))
+                                  '() ids)]
+               (apply concat
+                      (map (fn [k]
+                             (let [members (filter (fn [id] (= (key id) k)) ids)]
+                               (if (and (= (%assume Integer (%flow-count members)) 1) (= (first members) k))
+                                   members
+                                   (%sv-group members paths (+ depth 1)))))
+                           firsts))))))
 
 ; ---- where everything goes
 

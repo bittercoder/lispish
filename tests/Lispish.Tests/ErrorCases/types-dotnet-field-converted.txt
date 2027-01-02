@@ -1,0 +1,15 @@
+error: Wrong type
+  ┌─ types-dotnet-field-converted.lsp:2:8
+  │
+2 │ (Visit System.DateTime.Now)
+  │        ^^^^^^^^^^^^^^^^^^^ this is a System.DateTime
+
+Visit expects at to be:
+
+    System.DateTimeOffset
+
+But it was given:
+
+    #<System.DateTime>
+
+Give at a value that fits, or change its declared type.

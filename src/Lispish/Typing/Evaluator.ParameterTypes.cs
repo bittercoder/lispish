@@ -638,10 +638,24 @@ public sealed partial class Evaluator
         || value is RecordValue { CheckedFor: { } marked } && TypeArguments.Covers(marked, arguments);
 
     // Keywords, written for a value of an enum, are made that value where one is asked for.
-    private static SExprBase Converted(SExprBase value, TypeExpr type) =>
-        value is KeywordValue or SetValue && EnumOf(type) is { } found && DotNet.TryConvert(value, found, out var converted)
+    private static SExprBase Converted(SExprBase value, TypeExpr type)
+    {
+        if (value is not (KeywordValue or SetValue)) return value;
+        return TypeSubstitution.WithoutNil(type) is UnionType union ? ToChoice(value, union) : ToEnum(value, type) ?? value;
+    }
+
+    // Apart, so that a value that is no keyword allocates nothing for what reads it.
+    private static SExprBase ToChoice(SExprBase value, UnionType union)
+    {
+        // A choice that takes the keyword as it is keeps it one.
+        if (union.Choices.Any(c => EnumOf(c) is null && Admit.Accepts(value, c))) return value;
+        return union.Choices.Select(c => ToEnum(value, c)).FirstOrDefault(made => made is not null) ?? value;
+    }
+
+    private static SExprBase? ToEnum(SExprBase value, TypeExpr type) =>
+        EnumOf(type) is { } found && DotNet.TryConvert(value, found, out var converted)
             ? new DotNetObject(converted.Value!)
-            : value;
+            : null;
 
     // None of the built-in names is an enum, and looking for a .NET type by one of them is slow.
     private static Type? EnumOf(TypeExpr type) =>

@@ -1,0 +1,14 @@
+error: Value that may not fit
+  ┌─ main.lsp:4:3
+  │
+4 │   s)
+  │   ^ s is a Shape, which may not be a circle
+
+round: the result must be circle, and s is a Shape, which may not be a circle
+
+Take it apart with match, or check it with circle? or expect.
+
+    (defn round [(s :type Shape)] :returns circle
+      (expect circle s))
+Checked 1 file: 1 error.
+To turn strict mode off, write (language :types :loose) at the top of a file.

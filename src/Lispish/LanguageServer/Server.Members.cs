@@ -12,21 +12,25 @@ internal sealed partial class Server
     private IEnumerable<MemberCall> MemberCalls(FileInfo file, string text, Syntax syntax, Spans opaque,
         Dictionary<string, Syntax> syntaxOf)
     {
-        IEnumerable<MemberCall> Visit(List<Node> nodes, string? parentHead)
+        IEnumerable<MemberCall> Visit(List<Node> nodes, string? parentHead, bool parentIsStep)
         {
-            foreach (var node in nodes.Where(n => n.IsContainer))
+            for (var place = 0; place < nodes.Count; place++)
             {
+                var node = nodes[place];
+                if (!node.IsContainer) continue;
                 if (opaque.Holds(new TextRange(node.Start, node.End)) || IsQuoted(text, node)) continue;
                 var head = node is { Head: { } h } ? h : null;
                 var name = head is null ? null : text[head.Start..head.End];
-                if (name is not null && (parentHead is null || !ClauseHeads.Contains(parentHead)) && !HasSplice(text, node)
+                var clause = IsClausePlace(parentHead, place, parentIsStep);
+                if (name is not null && !clause && !HasSplice(text, node)
                     && MemberCallOf(file, text, node, name, syntaxOf) is { } call)
                     yield return call;
-                foreach (var inner in Visit(node.Children, name)) yield return inner;
+                var isStep = clause && parentHead is not null && IsThread(parentHead);
+                foreach (var inner in Visit(node.Children, name, isStep)) yield return inner;
             }
         }
 
-        return Visit(syntax.Top, null);
+        return Visit(syntax.Top, null, false);
     }
 
     private static bool IsQuoted(string text, Node node) =>

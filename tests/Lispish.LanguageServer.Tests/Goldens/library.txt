@@ -1,8 +1,8 @@
 == src/Lispish.Web/web.lsp
 strict 34:7-34:22 hint strict: %endpoint-title returns String, as worked out | Write it, so that it is checked and stays so.
 == src/Lispish/lib/core/binding.lsp
-both 99:13-99:17 hint unused: 'step' is never used
-both 119:13-119:17 hint unused: 'item' is never used
+both 100:22-100:26 hint unused: 'step' is never used
+both 121:22-121:26 hint unused: 'item' is never used
 == src/Lispish/lib/core/broadcast.lsp
 strict 75:7-75:15 hint strict: %bc-make returns Map, as worked out | Write it, so that it is checked and stays so.
 strict 131:7-131:21 hint strict: %bc-check-kind returns (or Nothing nil), as worked out | Write it, so that it is checked and stays so.
@@ -10,17 +10,17 @@ strict 135:7-135:23 hint strict: %bc-check-source returns (or Nothing nil), as w
 strict 139:7-139:15 hint strict: %bc-mult returns Map, as worked out | Write it, so that it is checked and stays so.
 strict 149:7-149:14 hint strict: ch/mult returns Map, as worked out | Write it, so that it is checked and stays so.
 == src/Lispish/lib/core/ch.lsp
-strict 76:7-76:16 hint strict: %ch-task? returns Boolean, as worked out | Write it, so that it is checked and stays so.
-both 132:15-132:16 hint unused: 'i' is never used
-both 168:15-168:16 hint unused: 'i' is never used
-both 389:99-389:100 hint unused: 'e' is never used
+strict 77:7-77:16 hint strict: %ch-task? returns Boolean, as worked out | Write it, so that it is checked and stays so.
+both 133:15-133:16 hint unused: 'i' is never used
+both 169:15-169:16 hint unused: 'i' is never used
+both 391:108-391:109 hint unused: 'e' is never used
 == src/Lispish/lib/core/channel-interop.lsp
 strict 4:7-4:18 hint strict: from-writer returns Chan, as worked out | Write it, so that it is checked and stays so.
 == src/Lispish/lib/core/channel-processes.lsp
-both 46:67-46:68 hint unused: 'e' is never used
+both 47:76-47:77 hint unused: 'e' is never used
 == src/Lispish/lib/core/channels.lsp
-strict 49:7-49:14 hint strict: to-chan returns Chan, as worked out | Write it, so that it is checked and stays so.
-both 84:9-84:14 hint unused: 'names' is never used
+strict 50:7-50:14 hint strict: to-chan returns Chan, as worked out | Write it, so that it is checked and stays so.
+both 85:9-85:14 hint unused: 'names' is never used
 == src/Lispish/lib/core/control.lsp
 both 74:9-74:15 hint unused: 'limit#' is never used
 == src/Lispish/lib/core/display.lsp
@@ -29,31 +29,31 @@ strict 23:7-23:19 hint strict: show-mermaid returns displayed, as worked out | W
 strict 29:7-29:16 hint strict: show-html returns displayed, as worked out | Write it, so that it is checked and stays so.
 strict 35:7-35:15 hint strict: show-svg returns displayed, as worked out | Write it, so that it is checked and stays so.
 strict 42:7-42:19 hint strict: %json-string returns String, as worked out | Write it, so that it is checked and stays so.
-strict 67:7-67:16 hint strict: show-json returns displayed, as worked out | Write it, so that it is checked and stays so.
-strict 72:7-72:17 hint strict: show-frame returns displayed, as worked out | Write it, so that it is checked and stays so.
-strict 80:7-80:17 hint strict: image-type returns (or String nil), as worked out | Write it, so that it is checked and stays so.
-strict 91:7-91:14 hint strict: %bytes? returns Boolean, as worked out | Write it, so that it is checked and stays so.
-both 95:35-95:36 hint unused: 'e' is never used
-strict 97:7-97:13 hint strict: %image returns displayed, as worked out | Write it, so that it is checked and stays so.
-strict 100:7-100:17 hint strict: show-image returns displayed, as worked out | Write it, so that it is checked and stays so.
-strict 136:7-136:21 hint strict: update-display returns displayed, as worked out | Write it, so that it is checked and stays so.
-strict 151:7-151:21 hint strict: %display-parts returns (or (List Any) nil), as worked out | Write it, so that it is checked and stays so.
+strict 68:7-68:16 hint strict: show-json returns displayed, as worked out | Write it, so that it is checked and stays so.
+strict 73:7-73:17 hint strict: show-frame returns displayed, as worked out | Write it, so that it is checked and stays so.
+strict 81:7-81:17 hint strict: image-type returns (or String nil), as worked out | Write it, so that it is checked and stays so.
+strict 92:7-92:14 hint strict: %bytes? returns Boolean, as worked out | Write it, so that it is checked and stays so.
+both 97:44-97:45 hint unused: 'e' is never used
+strict 99:7-99:13 hint strict: %image returns displayed, as worked out | Write it, so that it is checked and stays so.
+strict 102:7-102:17 hint strict: show-image returns displayed, as worked out | Write it, so that it is checked and stays so.
+strict 139:7-139:21 hint strict: update-display returns displayed, as worked out | Write it, so that it is checked and stays so.
+strict 154:7-154:21 hint strict: %display-parts returns (or (List Any) nil), as worked out | Write it, so that it is checked and stays so.
 == src/Lispish/lib/core/flow-macros.lsp
-strict 24:7-24:22 hint strict: %flow-symbol-id returns Symbol, as worked out | Write it, so that it is checked and stays so.
-strict 30:7-30:22 hint strict: %flowm-numbered returns Symbol, as worked out | Write it, so that it is checked and stays so.
-strict 43:7-43:18 hint strict: %flowm-take returns (or Map Vector), as worked out | Write it, so that it is checked and stays so.
-strict 48:7-48:21 hint strict: %flowm-step-op returns (or String nil), as worked out | Write it, so that it is checked and stays so.
-strict 73:7-73:23 hint strict: %flowm-read-step returns Map, as worked out | Write it, so that it is checked and stays so.
-strict 114:7-114:25 hint strict: %flowm-read-source returns Map, as worked out | Write it, so that it is checked and stays so.
-both 124:9-124:12 hint unused: 'loc' is never used
-strict 141:7-141:23 hint strict: %flowm-head-name returns (or String nil), as worked out | Write it, so that it is checked and stays so.
-strict 193:7-193:19 hint strict: %flowm-pairs returns (LazySeq (List Any)), as worked out | Write it, so that it is checked and stays so.
-strict 220:7-220:28 hint strict: %flowm-pipeline-items returns (List Any), as worked out | Write it, so that it is checked and stays so.
-strict 279:7-279:22 hint strict: %flow-tune-node returns (or Map Vector), as worked out | Write it, so that it is checked and stays so.
-strict 298:7-298:18 hint strict: %flow-place returns (List (or String nil)), as worked out | Write it, so that it is checked and stays so.
-strict 331:7-331:25 hint strict: %flowm-check-twice returns nil, as worked out | Write it, so that it is checked and stays so.
+strict 25:7-25:22 hint strict: %flow-symbol-id returns Symbol, as worked out | Write it, so that it is checked and stays so.
+strict 31:7-31:22 hint strict: %flowm-numbered returns Symbol, as worked out | Write it, so that it is checked and stays so.
+strict 45:7-45:18 hint strict: %flowm-take returns (or Map Vector), as worked out | Write it, so that it is checked and stays so.
+strict 50:7-50:21 hint strict: %flowm-step-op returns (or String nil), as worked out | Write it, so that it is checked and stays so.
+strict 75:7-75:23 hint strict: %flowm-read-step returns Map, as worked out | Write it, so that it is checked and stays so.
+strict 116:7-116:25 hint strict: %flowm-read-source returns Map, as worked out | Write it, so that it is checked and stays so.
+both 126:9-126:12 hint unused: 'loc' is never used
+strict 143:7-143:23 hint strict: %flowm-head-name returns (or String nil), as worked out | Write it, so that it is checked and stays so.
+strict 195:7-195:19 hint strict: %flowm-pairs returns (LazySeq (List Any)), as worked out | Write it, so that it is checked and stays so.
+strict 223:7-223:28 hint strict: %flowm-pipeline-items returns (List Any), as worked out | Write it, so that it is checked and stays so.
+strict 283:7-283:22 hint strict: %flow-tune-node returns (or Map Vector), as worked out | Write it, so that it is checked and stays so.
+strict 302:7-302:18 hint strict: %flow-place returns (List (or String nil)), as worked out | Write it, so that it is checked and stays so.
+strict 336:7-336:25 hint strict: %flowm-check-twice returns nil, as worked out | Write it, so that it is checked and stays so.
 == src/Lispish/lib/core/flow-render.lsp
-strict 150:7-150:21 hint strict: %fr-wrap-words returns (or (LazySeq String) (List (or String nil))), as worked out | Write it, so that it is checked and stays so.
+strict 153:7-153:21 hint strict: %fr-wrap-words returns (or (LazySeq String) (List (or String nil))), as worked out | Write it, so that it is checked and stays so.
 == src/Lispish/lib/core/flow-run.lsp
 strict 21:7-21:23 hint strict: %frun-keep-flow! returns (or Map Vector), as worked out | Write it, so that it is checked and stays so.
 strict 30:7-30:16 hint strict: %frun-in? returns Boolean, as worked out | Write it, so that it is checked and stays so.
@@ -105,62 +105,61 @@ strict 848:7-848:23 hint strict: flow/%node-stats returns (Map Any Any), as work
 == src/Lispish/lib/core/flow-transform.lsp
 strict 45:7-45:22 hint strict: %ft-index-where returns (or Number nil), as worked out | Write it, so that it is checked and stays so.
 strict 54:7-54:20 hint strict: %ft-edge-text returns String, as worked out | Write it, so that it is checked and stays so.
-strict 69:7-69:20 hint strict: flow/add-node returns Map, as worked out | Write it, so that it is checked and stays so.
-strict 80:7-80:24 hint strict: flow/replace-node returns Map, as worked out | Write it, so that it is checked and stays so.
-strict 130:7-130:23 hint strict: flow/remove-node returns Map, as worked out | Write it, so that it is checked and stays so.
-strict 152:7-152:19 hint strict: flow/connect returns Map, as worked out | Write it, so that it is checked and stays so.
-strict 181:7-181:22 hint strict: flow/disconnect returns Map, as worked out | Write it, so that it is checked and stays so.
-strict 191:7-191:21 hint strict: flow/reconnect returns Map, as worked out | Write it, so that it is checked and stays so.
-strict 234:7-234:16 hint strict: flow/diff returns (or (Map Any Any) Map Vector), as worked out | Write it, so that it is checked and stays so.
-strict 261:7-261:24 hint strict: flow/diff-summary returns String, as worked out | Write it, so that it is checked and stays so.
-strict 304:7-304:19 hint strict: %ft-prefixed returns Symbol, as worked out | Write it, so that it is checked and stays so.
-strict 406:7-406:18 hint strict: flow/inline returns Map, as worked out | Write it, so that it is checked and stays so.
-strict 430:7-430:22 hint strict: flow/add-policy returns Map, as worked out | Write it, so that it is checked and stays so.
-strict 447:7-447:24 hint strict: flow/with-fixture returns Map, as worked out | Write it, so that it is checked and stays so.
+strict 70:7-70:20 hint strict: flow/add-node returns Map, as worked out | Write it, so that it is checked and stays so.
+strict 81:7-81:24 hint strict: flow/replace-node returns Map, as worked out | Write it, so that it is checked and stays so.
+strict 131:7-131:23 hint strict: flow/remove-node returns Map, as worked out | Write it, so that it is checked and stays so.
+strict 153:7-153:19 hint strict: flow/connect returns Map, as worked out | Write it, so that it is checked and stays so.
+strict 182:7-182:22 hint strict: flow/disconnect returns Map, as worked out | Write it, so that it is checked and stays so.
+strict 192:7-192:21 hint strict: flow/reconnect returns Map, as worked out | Write it, so that it is checked and stays so.
+strict 236:7-236:16 hint strict: flow/diff returns (or (Map Any Any) Map Vector), as worked out | Write it, so that it is checked and stays so.
+strict 263:7-263:24 hint strict: flow/diff-summary returns String, as worked out | Write it, so that it is checked and stays so.
+strict 307:7-307:19 hint strict: %ft-prefixed returns Symbol, as worked out | Write it, so that it is checked and stays so.
+strict 409:7-409:18 hint strict: flow/inline returns Map, as worked out | Write it, so that it is checked and stays so.
+strict 433:7-433:22 hint strict: flow/add-policy returns Map, as worked out | Write it, so that it is checked and stays so.
+strict 450:7-450:24 hint strict: flow/with-fixture returns Map, as worked out | Write it, so that it is checked and stays so.
 == src/Lispish/lib/core/flow.lsp
 strict 29:7-29:17 hint strict: %flow-text returns String, as worked out | Write it, so that it is checked and stays so.
 strict 32:7-32:20 hint strict: %flow-problem returns Map, as worked out | Write it, so that it is checked and stays so.
 strict 55:7-55:21 hint strict: %flow-no-place returns (List nil), as worked out | Write it, so that it is checked and stays so.
-strict 87:7-87:18 hint strict: %flow-count returns Integer, as worked out | Write it, so that it is checked and stays so.
-strict 95:7-95:16 hint strict: %flow-vec returns Vector, as worked out | Write it, so that it is checked and stays so.
-strict 96:7-96:20 hint strict: %flow-kw-name returns String, as worked out | Write it, so that it is checked and stays so.
-strict 99:7-99:18 hint strict: %flow-pairs returns (or (Map Any Any) Map Vector), as worked out | Write it, so that it is checked and stays so.
-strict 109:7-109:17 hint strict: %flow-edge returns Map, as worked out | Write it, so that it is checked and stays so.
-strict 163:7-163:18 hint strict: flow/stages returns (Map Any Any), as worked out | Write it, so that it is checked and stays so.
-strict 173:7-173:22 hint strict: %flow-register! returns (Map Any Any), as worked out | Write it, so that it is checked and stays so.
-strict 176:7-176:22 hint strict: flow/stage-run! returns (Map Any Any), as worked out | Write it, so that it is checked and stays so.
-strict 187:7-187:21 hint strict: %flow-describe returns (or Map Vector), as worked out | Write it, so that it is checked and stays so.
-strict 209:7-209:15 hint strict: %one-of? returns Boolean, as worked out | Write it, so that it is checked and stays so.
-strict 315:7-315:17 hint strict: flow/graph returns (or (Map Any Any) Map), as worked out | Write it, so that it is checked and stays so.
-strict 390:7-390:19 hint strict: flow/options returns (Map Any Any), as worked out | Write it, so that it is checked and stays so.
-strict 395:7-395:20 hint strict: %flow-by-text returns (or Seq nil), as worked out | Write it, so that it is checked and stays so.
-strict 403:7-403:18 hint strict: %flow-offer returns Map, as worked out | Write it, so that it is checked and stays so.
-strict 420:7-420:23 hint strict: %flow-port-names returns String, as worked out | Write it, so that it is checked and stays so.
-strict 448:7-448:20 hint strict: %flow-context returns Map, as worked out | Write it, so that it is checked and stays so.
-strict 464:7-464:18 hint strict: %flow-shown returns (or Symbol nil), as worked out | Write it, so that it is checked and stays so.
-strict 466:7-466:14 hint strict: %flow-p returns Map, as worked out | Write it, so that it is checked and stays so.
-strict 470:7-470:17 hint strict: %flow-warn returns (Map Any Any), as worked out | Write it, so that it is checked and stays so.
-strict 482:7-482:17 hint strict: %flow-what returns String, as worked out | Write it, so that it is checked and stays so.
-strict 505:7-505:33 hint strict: %flow-node-option-problems returns (LazySeq Any), as worked out | Write it, so that it is checked and stays so.
-strict 516:7-516:23 hint strict: %flow-check-kind returns (List Any), as worked out | Write it, so that it is checked and stays so.
-strict 572:7-572:18 hint strict: %flow-arity returns (List (or Integer nil)), as worked out | Write it, so that it is checked and stays so.
-strict 580:7-580:19 hint strict: %flow-plural returns String, as worked out | Write it, so that it is checked and stays so.
-strict 582:7-582:24 hint strict: %flow-open-inputs returns Integer, as worked out | Write it, so that it is checked and stays so.
-strict 584:7-584:29 hint strict: %flow-effective-inputs returns Integer, as worked out | Write it, so that it is checked and stays so.
-strict 586:7-586:24 hint strict: %flow-check-arity returns (List Any), as worked out | Write it, so that it is checked and stays so.
-strict 604:7-604:20 hint strict: %flow-take-to returns (List Any), as worked out | Write it, so that it is checked and stays so.
-strict 622:7-622:19 hint strict: %flow-cycles returns (Map Any Any), as worked out | Write it, so that it is checked and stays so.
-strict 647:7-647:19 hint strict: %flow-reads? returns Boolean, as worked out | Write it, so that it is checked and stays so.
-strict 656:7-656:25 hint strict: %flow-check-unread returns (or (LazySeq Map) (List Any)), as worked out | Write it, so that it is checked and stays so.
-strict 671:7-671:25 hint strict: %flow-check-topics returns (or (LazySeq (Map Any Any)) (List Any)), as worked out | Write it, so that it is checked and stays so.
-strict 677:7-677:23 hint strict: %flow-check-mult returns (List Any), as worked out | Write it, so that it is checked and stays so.
-strict 682:7-682:31 hint strict: %flow-check-edge-options returns (LazySeq Any), as worked out | Write it, so that it is checked and stays so.
-strict 706:7-706:29 hint strict: %flow-check-missing-fn returns (List Any), as worked out | Write it, so that it is checked and stays so.
-strict 721:7-721:30 hint strict: %flow-check-dead-letter returns (List Any), as worked out | Write it, so that it is checked and stays so.
-strict 729:7-729:26 hint strict: %flow-check-subflow returns (or (LazySeq Any) (List Any)), as worked out | Write it, so that it is checked and stays so.
-strict 773:7-773:27 hint strict: %flow-check-defaults returns (LazySeq Any), as worked out | Write it, so that it is checked and stays so.
-strict 795:7-795:26 hint strict: %flow-node-problems returns (or (LazySeq Any) (List Any)), as worked out | Write it, so that it is checked and stays so.
-strict 811:7-811:24 hint strict: %flow-check-order returns (LazySeq Map), as worked out | Write it, so that it is checked and stays so.
+strict 88:7-88:18 hint strict: %flow-count returns Integer, as worked out | Write it, so that it is checked and stays so.
+strict 96:7-96:16 hint strict: %flow-vec returns Vector, as worked out | Write it, so that it is checked and stays so.
+strict 97:7-97:20 hint strict: %flow-kw-name returns String, as worked out | Write it, so that it is checked and stays so.
+strict 100:7-100:18 hint strict: %flow-pairs returns (or (Map Any Any) Map Vector), as worked out | Write it, so that it is checked and stays so.
+strict 110:7-110:17 hint strict: %flow-edge returns Map, as worked out | Write it, so that it is checked and stays so.
+strict 177:7-177:22 hint strict: %flow-register! returns (Map Any Any), as worked out | Write it, so that it is checked and stays so.
+strict 180:7-180:22 hint strict: flow/stage-run! returns (Map Any Any), as worked out | Write it, so that it is checked and stays so.
+strict 191:7-191:21 hint strict: %flow-describe returns (or Map Vector), as worked out | Write it, so that it is checked and stays so.
+strict 213:7-213:15 hint strict: %one-of? returns Boolean, as worked out | Write it, so that it is checked and stays so.
+strict 319:7-319:17 hint strict: flow/graph returns (or (Map Any Any) Map), as worked out | Write it, so that it is checked and stays so.
+strict 394:7-394:19 hint strict: flow/options returns (Map Any Any), as worked out | Write it, so that it is checked and stays so.
+strict 399:7-399:20 hint strict: %flow-by-text returns (or Seq nil), as worked out | Write it, so that it is checked and stays so.
+strict 407:7-407:18 hint strict: %flow-offer returns Map, as worked out | Write it, so that it is checked and stays so.
+strict 424:7-424:23 hint strict: %flow-port-names returns String, as worked out | Write it, so that it is checked and stays so.
+strict 453:7-453:20 hint strict: %flow-context returns Map, as worked out | Write it, so that it is checked and stays so.
+strict 469:7-469:18 hint strict: %flow-shown returns (or Symbol nil), as worked out | Write it, so that it is checked and stays so.
+strict 471:7-471:14 hint strict: %flow-p returns Map, as worked out | Write it, so that it is checked and stays so.
+strict 475:7-475:17 hint strict: %flow-warn returns (Map Any Any), as worked out | Write it, so that it is checked and stays so.
+strict 487:7-487:17 hint strict: %flow-what returns String, as worked out | Write it, so that it is checked and stays so.
+strict 510:7-510:33 hint strict: %flow-node-option-problems returns (LazySeq Any), as worked out | Write it, so that it is checked and stays so.
+strict 521:7-521:23 hint strict: %flow-check-kind returns (List Any), as worked out | Write it, so that it is checked and stays so.
+strict 578:7-578:18 hint strict: %flow-arity returns (List (or Integer nil)), as worked out | Write it, so that it is checked and stays so.
+strict 586:7-586:19 hint strict: %flow-plural returns String, as worked out | Write it, so that it is checked and stays so.
+strict 588:7-588:24 hint strict: %flow-open-inputs returns Integer, as worked out | Write it, so that it is checked and stays so.
+strict 590:7-590:29 hint strict: %flow-effective-inputs returns Integer, as worked out | Write it, so that it is checked and stays so.
+strict 592:7-592:24 hint strict: %flow-check-arity returns (List Any), as worked out | Write it, so that it is checked and stays so.
+strict 610:7-610:20 hint strict: %flow-take-to returns (List Any), as worked out | Write it, so that it is checked and stays so.
+strict 628:7-628:19 hint strict: %flow-cycles returns (Map Any Any), as worked out | Write it, so that it is checked and stays so.
+strict 653:7-653:19 hint strict: %flow-reads? returns Boolean, as worked out | Write it, so that it is checked and stays so.
+strict 662:7-662:25 hint strict: %flow-check-unread returns (or (LazySeq Map) (List Any)), as worked out | Write it, so that it is checked and stays so.
+strict 677:7-677:25 hint strict: %flow-check-topics returns (or (LazySeq (Map Any Any)) (List Any)), as worked out | Write it, so that it is checked and stays so.
+strict 683:7-683:23 hint strict: %flow-check-mult returns (List Any), as worked out | Write it, so that it is checked and stays so.
+strict 688:7-688:31 hint strict: %flow-check-edge-options returns (LazySeq Any), as worked out | Write it, so that it is checked and stays so.
+strict 712:7-712:29 hint strict: %flow-check-missing-fn returns (List Any), as worked out | Write it, so that it is checked and stays so.
+strict 727:7-727:30 hint strict: %flow-check-dead-letter returns (List Any), as worked out | Write it, so that it is checked and stays so.
+strict 735:7-735:26 hint strict: %flow-check-subflow returns (or (LazySeq Any) (List Any)), as worked out | Write it, so that it is checked and stays so.
+strict 779:7-779:27 hint strict: %flow-check-defaults returns (LazySeq Any), as worked out | Write it, so that it is checked and stays so.
+strict 801:7-801:26 hint strict: %flow-node-problems returns (or (LazySeq Any) (List Any)), as worked out | Write it, so that it is checked and stays so.
+strict 817:7-817:24 hint strict: %flow-check-order returns (LazySeq Map), as worked out | Write it, so that it is checked and stays so.
 == src/Lispish/lib/core/format-cl.lsp
 strict 5:7-5:20 hint strict: %cl-directive returns (List (LazySeq Any)), as worked out | Write it, so that it is checked and stays so.
 strict 58:7-58:17 hint strict: %cl-given? returns Boolean, as worked out | Write it, so that it is checked and stays so.
@@ -180,11 +179,11 @@ strict 17:7-17:12 hint strict: some? returns Boolean, as worked out | Write it, 
 strict 23:7-23:10 hint strict: xor returns Boolean, as worked out | Write it, so that it is checked and stays so.
 == src/Lispish/lib/core/match.lsp
 both 12:15-12:19 hint unused: 'info' is never used
-strict 75:7-75:18 hint strict: %match-seq? returns Boolean, as worked out | Write it, so that it is checked and stays so.
-strict 79:7-79:19 hint strict: %match-dict? returns Boolean, as worked out | Write it, so that it is checked and stays so.
-both 100:9-100:15 hint unused: 'params' is never used
-strict 139:7-139:22 hint strict: %match-shallow? returns Boolean, as worked out | Write it, so that it is checked and stays so.
-strict 147:7-147:22 hint strict: %match-covering returns (or (LazySeq Any) (List Any)), as worked out | Write it, so that it is checked and stays so.
+strict 76:7-76:18 hint strict: %match-seq? returns Boolean, as worked out | Write it, so that it is checked and stays so.
+strict 80:7-80:19 hint strict: %match-dict? returns Boolean, as worked out | Write it, so that it is checked and stays so.
+both 101:9-101:15 hint unused: 'params' is never used
+strict 140:7-140:22 hint strict: %match-shallow? returns Boolean, as worked out | Write it, so that it is checked and stays so.
+strict 148:7-148:22 hint strict: %match-covering returns (or (LazySeq Any) (List Any)), as worked out | Write it, so that it is checked and stays so.
 == src/Lispish/lib/core/numbers.lsp
 strict 3:7-3:10 hint strict: inc returns Number, as worked out | Write it, so that it is checked and stays so.
 strict 8:7-8:10 hint strict: dec returns Number, as worked out | Write it, so that it is checked and stays so.
@@ -192,14 +191,14 @@ strict 13:7-13:12 hint strict: zero? returns Boolean, as worked out | Write it, 
 strict 18:7-18:11 hint strict: pos? returns Boolean, as worked out | Write it, so that it is checked and stays so.
 strict 23:7-23:11 hint strict: neg? returns Boolean, as worked out | Write it, so that it is checked and stays so.
 strict 28:7-28:10 hint strict: abs returns Number, as worked out | Write it, so that it is checked and stays so.
-strict 47:7-47:10 hint strict: rem returns Number, as worked out | Write it, so that it is checked and stays so.
-strict 54:7-54:10 hint strict: mod returns Number, as worked out | Write it, so that it is checked and stays so.
-strict 62:7-62:12 hint strict: even? returns Boolean, as worked out | Write it, so that it is checked and stays so.
-strict 67:7-67:11 hint strict: odd? returns Boolean, as worked out | Write it, so that it is checked and stays so.
+strict 48:7-48:10 hint strict: rem returns Number, as worked out | Write it, so that it is checked and stays so.
+strict 55:7-55:10 hint strict: mod returns Number, as worked out | Write it, so that it is checked and stays so.
+strict 63:7-63:12 hint strict: even? returns Boolean, as worked out | Write it, so that it is checked and stays so.
+strict 68:7-68:11 hint strict: odd? returns Boolean, as worked out | Write it, so that it is checked and stays so.
 == src/Lispish/lib/core/ordering.lsp
 strict 4:7-4:15 hint strict: ordered? returns Boolean, as worked out | Write it, so that it is checked and stays so.
-strict 48:7-48:14 hint strict: sort-by returns (LazySeq Any), as worked out | Write it, so that it is checked and stays so.
-both 73:29-73:30 hint unused: 'e' is never used
+strict 49:7-49:14 hint strict: sort-by returns (LazySeq Any), as worked out | Write it, so that it is checked and stays so.
+both 74:29-74:30 hint unused: 'e' is never used
 == src/Lispish/lib/core/patterns.lsp
 strict 49:7-49:25 hint strict: %match-old-vector? returns Boolean, as worked out | Write it, so that it is checked and stays so.
 strict 106:7-106:19 hint strict: %match-else? returns Boolean, as worked out | Write it, so that it is checked and stays so.
@@ -224,23 +223,23 @@ strict 87:7-87:18 hint strict: stop-server returns (List Keyword), as worked out
 strict 148:7-148:11 hint strict: tell returns Keyword, as worked out | Write it, so that it is checked and stays so.
 == src/Lispish/lib/core/sequences.lsp
 strict 5:7-5:23 hint strict: %collection-hint returns (or String nil), as worked out | Write it, so that it is checked and stays so.
-strict 210:7-210:13 hint strict: remove returns (LazySeq Any), as worked out | Write it, so that it is checked and stays so.
-strict 245:7-245:19 hint strict: %mapcat-part returns (or Seq nil), as worked out | Write it, so that it is checked and stays so.
-strict 303:7-303:20 hint strict: %pattern-rest returns (or (LazySeq Any) nil), as worked out | Write it, so that it is checked and stays so.
-strict 308:7-308:23 hint strict: %pattern-options returns (or (Map Any Any) Map), as worked out | Write it, so that it is checked and stays so.
-strict 324:7-324:25 hint strict: %pattern-field-key returns (or Nothing nil), as worked out | Write it, so that it is checked and stays so.
+strict 211:7-211:13 hint strict: remove returns (LazySeq Any), as worked out | Write it, so that it is checked and stays so.
+strict 246:7-246:19 hint strict: %mapcat-part returns (or Seq nil), as worked out | Write it, so that it is checked and stays so.
+strict 304:7-304:20 hint strict: %pattern-rest returns (or (LazySeq Any) nil), as worked out | Write it, so that it is checked and stays so.
+strict 309:7-309:23 hint strict: %pattern-options returns (or (Map Any Any) Map), as worked out | Write it, so that it is checked and stays so.
+strict 325:7-325:25 hint strict: %pattern-field-key returns (or Nothing nil), as worked out | Write it, so that it is checked and stays so.
 == src/Lispish/lib/core/servers.lsp
-strict 104:7-104:22 hint strict: %server-article returns String, as worked out | Write it, so that it is checked and stays so.
-strict 108:7-108:20 hint strict: %server-shape returns String, as worked out | Write it, so that it is checked and stays so.
-strict 119:7-119:23 hint strict: %server-replies? returns Boolean, as worked out | Write it, so that it is checked and stays so.
-both 224:9-224:13 hint unused: 'kind' is never used
-both 227:9-227:13 hint unused: 'args' is never used
-both 231:9-231:13 hint unused: 'arms' is never used
-both 233:9-233:18 hint unused: 'otherwise' is never used
+strict 106:7-106:22 hint strict: %server-article returns String, as worked out | Write it, so that it is checked and stays so.
+strict 110:7-110:20 hint strict: %server-shape returns String, as worked out | Write it, so that it is checked and stays so.
+strict 121:7-121:23 hint strict: %server-replies? returns Boolean, as worked out | Write it, so that it is checked and stays so.
+both 227:9-227:13 hint unused: 'kind' is never used
+both 230:9-230:13 hint unused: 'args' is never used
+both 234:9-234:13 hint unused: 'arms' is never used
+both 236:9-236:18 hint unused: 'otherwise' is never used
 == src/Lispish/lib/core/strings.lsp
-strict 26:7-26:10 hint strict: str returns String, as worked out | Write it, so that it is checked and stays so.
-strict 32:7-32:11 hint strict: join returns String, as worked out | Write it, so that it is checked and stays so.
-strict 44:7-44:14 hint strict: %spaced returns String, as worked out | Write it, so that it is checked and stays so.
+strict 27:7-27:10 hint strict: str returns String, as worked out | Write it, so that it is checked and stays so.
+strict 33:7-33:11 hint strict: join returns String, as worked out | Write it, so that it is checked and stays so.
+strict 45:7-45:14 hint strict: %spaced returns String, as worked out | Write it, so that it is checked and stays so.
 == src/Lispish/lib/core/supervisors.lsp
 strict 15:7-15:26 hint strict: %child-with-restart returns (List Keyword), as worked out | Write it, so that it is checked and stays so.
 strict 17:7-17:16 hint strict: permanent returns (List Keyword), as worked out | Write it, so that it is checked and stays so.

@@ -54,7 +54,7 @@ surprise you:
 | `Nothing` | None |
 | `Double`, `Single`, `Decimal` | Only a value of that type. `1` doesn't fit `Double`, so the caller writes `1.0` or `(double n)` |
 | `Ratio` | Integers too, as `(/ 4 2)` is `2`. `1.0` doesn't fit `Integer` |
-| A .NET type | Any value that converts to it, so `:Monday` fits `System.DayOfWeek` |
+| A .NET type | A value of that type, or of one that derives from it or implements it. The exceptions are M1-a to M1-d |
 | `(suggest ...)` | Every value |
 | `{:k T}` | Any map whose `:k` fits `T`. Other keys are allowed |
 | `(fn [A] B)` | Anything that can be called. What it takes and returns isn't looked at |
@@ -70,9 +70,14 @@ integer arithmetic, so `(/ 1 3)` would give a ratio. What's given to .NET is con
 (area 1 3)
 ```
 
-- Exception M1-a: a keyword given for a .NET enum becomes the enum's value.
-- Undecided: any other .NET type takes what .NET would convert, such as a `DateTime` for a `DateTimeOffset`. The body
-  gets the value unconverted, so a member of the declared type may be missing.
+- Exception M1-a: a keyword given for a .NET enum becomes the enum's value, also where the enum is one choice of an
+  `(or ...)`. It stays a keyword if another choice takes it as it is.
+- Exception M1-b: an integer fits a sized integer type, such as `Int32`, if it's in the type's range. It also fits
+  `System.Numerics.BigInteger`. A character fits `System.Text.Rune`.
+- Exception M1-c: a function fits a delegate type, such as `System.Func<Int32,Int32>`, if the delegate can call it. The
+  body gets the function.
+- Exception M1-d: a collection fits a read-only collection interface, such as `IReadOnlyList<Int32>`, if its items fit.
+  A map fits the dictionary ones. The body gets the collection. A .NET union type takes what one of its cases takes.
 
 Whether a value fits can change. An atom, a mutable dictionary or a `where` test can give another answer later.
 
@@ -107,7 +112,7 @@ dictionary:
 | Maybe, as a `Pid` doesn't say which server it runs | | reported |
 | Maybe, for any other reason: a narrower number, a `where` test, a key that may be missing, a broader type | | |
 | The type is unknown, for an argument | | reported, except as in P3-c and P3-h |
-| The type is unknown, for a declared result | | reported. Gap: see P3 |
+| The type is unknown, for a declared result | | reported, except as in P3-c and P3-h |
 
 ## Promises
 
@@ -118,16 +123,7 @@ These are about every program, not only the ones in the tests.
 - Assumes that the types stated for built-in functions are right, as nothing checks them. A `LispishType` attribute on a
   C# method is checked when the method returns, but not for a method that returns a task, or for `out` and `ref`
   parameters.
-- Status: gap. See F2, F3 and F4, and the two below.
-- The run never checks a result declared as a type variable. The checker reports one that plainly isn't of the variable's
-  type, such as a literal, but misses others, such as an `Any`. This is strict-clean and fails:
-
-  ```lisp missed
-  (defn pick<A> [(a :type A) (b :type Any)] :returns A (if true b a))
-  (defn number [(n :type Integer)] :returns Integer 1)
-  (number (pick 1 "x"))
-  ```
-
+- Status: gap. See the one below.
 - A type argument of something mutable can stop being true when the same object is
   changed through a broader type. This is also strict-clean and fails:
 
@@ -177,22 +173,13 @@ Exceptions, which strict mode doesn't report on purpose:
 | P3-b | An argument of a .NET call, even one that can never fit, apart from the members of a typed dictionary | .NET picks the overload and converts as the program runs |
 | P3-c | What `(expect Any x)` gives | The program has said that it takes anything |
 
-Status: gap. The gaps in P1 and C4 get past strict mode, and so do these:
+Status: gap. The gaps in P1 get past strict mode, and so do these:
 
-- Strict mode has to report a value of unknown type that is returned where `:returns` declares a type, as it does for an
-  argument. It doesn't:
+- The run never checks a result declared as a type variable. Only `check` does. Strict mode reports an `Any` or an
+  untyped parameter that is returned there. A name that `set!` changes anywhere in the file gets through.
 
-  ```lisp missed
-  (defn g [x] :returns Integer x)
-  (g "a")
-  ```
-
-- A call written directly in `try`, `catch` or `doto` isn't judged, in either mode. Inside a `let` or `do` there, it is:
-
-  ```lisp missed
-  (defn text [(s :type String)] :returns Integer 1)
-  (defn f [] :returns Integer (try (text 1) (finally (println "done"))))
-  (f)
+  ```lisp reported
+  (defn pick<A> [(a :type A) (b :type Any)] :returns A (if true b a))
   ```
 
 - A declared `(or ...)` is asked about when it's a parameter or a field, but not when it's an item that `first` gives:
@@ -211,13 +198,12 @@ Undecided. None of these is reported, and nothing records whether that's on purp
 | P3-e | A member of an inferred `(or ...)` that doesn't fit, as in `(if ready 1 "a")` | Yes |
 | P3-f | A key that may be missing: `Optional` in the type given, not mentioned by it, or the type given is a plain `Map` | No |
 | P3-g | Any other broader type, apart from a union for one of its cases, such as `Object` for a `String`, `(Seq Integer)` for a `(List Integer)`, or `Keyword` for an enum | No |
-| P3-h | An argument of unknown type for a `fn`, `Function` or `Object` parameter. `Object` refuses `nil` | No |
+| P3-h | An argument or result of unknown type where a `fn`, `Function` or `Object` is declared. `Object` refuses `nil` | No |
 | P3-i | What a function is given when it's called by another, as in `(apply number (list "a"))`, `(map number x)` with a plain `List`, or a `Function` parameter | No |
 
 **P4. No silence.** Every piece of code has a type, or is unknown for a reason that the checker can give.
 
-- Status: gap. Inference returns null for unknown, so a form with no rule looks the same as one that can't be known. F5
-  lists the forms known to have no rule.
+- Status: holds. The reason is worked out when strict mode reports an unknown type. Test: `FixedPointTests`.
 
 **P5. Modes only change reports.** A program runs the same in strict and loose mode. From
 [ADR 0003](../adr/0003-strict-mode-only-changes-what-is-reported.md). Status: holds.
@@ -294,7 +280,7 @@ takes, and both ways where a field can be written to.
 `B` is Yes for `D`. Otherwise it's Maybe and never No, as the run accepts any function (M1). Some of these are still
 reported (P2-b).
 
-**R10. .NET types.** Yes if .NET can assign one to the other. No if both are sealed and neither converts to the other.
+**R10. .NET types.** Yes if .NET can assign one to the other. No if both are sealed and neither can be assigned to the other.
 Otherwise Maybe, as a subclass or an interface could fit both.
 
 Status of R1 to R10: holds, apart from what R5 leaves undecided. Tests: `RelateTests`, `TypeIdentityTests`,
@@ -362,6 +348,10 @@ Status of R1 to R10: holds, apart from what R5 leaves undecided. Tests: `RelateT
 (swap! cell inc)                                   => Integer
 (expect String maybe)                              => String
 (case 1 0 0 1)                                     => Integer
+(:a names)                                         => (or String nil)
+(using [z (new System.IO.MemoryStream)] 1)         => Integer
+(fstr "a")                                         => String
+(fn [(x :type Integer)] :returns String "a")       => (fn [Integer] String)
 ```
 
 What the table shows:
@@ -374,48 +364,41 @@ exactly (R5), so they become an `(or ...)` too. A branch that isn't written give
 - **A lookup adds `nil`** unless the key is known to be there, or a default is given.
 - **Arithmetic** keeps the type if every argument is an `Integer`, a `Decimal` or a `Double`, and all are the same. It's a
   `Number` otherwise, as is every division.
-- **A call** gives what `:returns` says, or else what the body gives.
+- **A call** gives what `:returns` says, or else what the body gives. A call of a protocol's function gives the
+  `:returns` that the protocol declares. A static .NET method that returns `void` gives `nil`.
+- **A local of `let` that `set!` writes to** holds what it starts as or any value written to it. It is unknown if it
+  may be `nil`, or if one of those values is unknown.
+- **`cast` to a number type** gives that type.
+- **`dosync-async`** gives a task, and **`reify`** a value of the one interface or class that it's written with.
+- **Recursion.** What functions that call themselves or each other give is assumed and then checked against their bodies,
+  until the two agree. If they never do, it's unknown.
 
-Status: holds, apart from F2 to F4. Tests: `TypeSpecTests`, `TypeInferenceTests`, `EverydayInferenceTests`.
+Status: holds. Tests: `TypeSpecTests`, `TypeInferenceTests`, `EverydayInferenceTests`.
 
-**F2. `reduce` with no start can give `nil`.** With an empty collection it gives `nil`, so its type has to include it.
-Status: gap.
+**F2. `reduce` with no start can give `nil`.** With an empty collection it gives `nil`, so its type includes it, unless
+the collection is written out with an item in it, or a tuple says that it has one.
 
-```lisp missed
+```lisp reported
 (defn number [(n :type Number)] :returns Integer 1)
 (defn f [(xs :type (List Integer))] :returns Integer (number (reduce + xs)))
 (f (list))
 ```
 
-**F3. A name with no item is `nil`.** In `[a b c]`, a name past the end of the sequence is `nil`. Its type has to include
-`nil`, unless a tuple says how many items there are. Status: gap.
+**F3. A name with no item is `nil`.** In `[a b c]` in a binding, a name past the end of the sequence is `nil`. Its type
+includes `nil`, unless a tuple or a written vector or list says that there is an item for it. A pattern of `match` fits
+only a sequence of its length, so its names are the items.
 
-```lisp missed
+```lisp reported
 (defn text [(s :type String)] :returns Integer 1)
 (defn f [(v :type (Vector String))] :returns Integer (let [[a b c] v] (text c)))
 (f ["a"])
 ```
 
-**F4. What `&` takes in a pattern is a sequence or `nil`.** If the type of what's taken apart is unknown, the checker says
-it's a `List`. It may be another sequence, or `nil` if nothing is left. Status: gap.
+**F4. What `&` takes in a binding is a sequence or `nil`.** If the type of what's taken apart is unknown, that is
+`(or (Seq Any) nil)`.
 
-```lisp missed
-(defn listed [(l :type List)] :returns Integer 1)
-(defn f [v] :returns Integer (let [[a & more] v] (listed more)))
-(f [1 2])
-```
-
-**F5. Forms with no rule.** These are unknown, although their parts are known. Status: gap.
-
-```text types
-(:a names)                                         => unknown
-(using [z (new System.IO.MemoryStream)] 1)         => unknown
-(fstr "a")                                         => unknown
-(fn [(x :type Integer)] :returns String "a")       => unknown
-```
-
-Also, calling a parameter declared as `(fn [A] B)` is unknown. M1 says that what it gives isn't checked, so giving it the
-type `B` would break P1 unless the run checked it too. Undecided.
+**F5. Calling a function-typed parameter.** What calling a parameter declared as `(fn [A] B)` gives is unknown. M1 says
+that it isn't checked, so giving it the type `B` would break P1 unless the run checked it too. Undecided.
 
 ## Narrowing
 
@@ -504,7 +487,7 @@ Status: holds.
 
 **N8. A name that `set!` changes isn't narrowed.** This goes by the binding, so a `set!` of one `x` says nothing of
 another. The name is still judged by its declared type. With no declared type, nothing is known of it, and strict mode
-doesn't report it as unknown. Status: holds.
+doesn't report it as unknown, apart from a local of `let` whose type F1 gives. Status: holds.
 
 ### Where a narrowing applies
 
@@ -608,10 +591,11 @@ cover. A literal covers itself. `(or ...)` covers what any part does. These cove
 
 Status of C1 to C3: holds. Tests: `MatchCoveragePropertyTests`, `MatchCoverageTests`.
 
-**C4. A type pattern covers only what it takes.** `(Double q)` takes what fits `Double` (M1), so it covers a declared
-`Double`. Status: gap. Some .NET types still fit values that their pattern refuses, as M1 says:
+**C4. A type pattern takes what fits its type.** `(Double q)` takes what fits `Double` (M1), so it covers a declared
+`Double`. The same goes for every type, so `(Int32 q)` takes `5`, and the first of `(Int32 q)` and `(Int64 q)` that fits
+wins. Status: holds.
 
-```lisp missed
+```lisp reported
 (defn f [(c :type (or System.DateTimeOffset String))] :returns Integer
   (match c (System.DateTimeOffset q) 1 (String s) 2))
 (f System.DateTime.Now)

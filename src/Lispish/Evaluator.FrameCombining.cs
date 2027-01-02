@@ -200,16 +200,18 @@ public sealed partial class Evaluator
                 + $"{Article(k.Right.Type)} column";
             var strings = k.Left.Type == FrameType.String || k.Right.Type == FrameType.String;
             var other = k.Left.Type == FrameType.String ? k.Right : k.Left;
+            // str keeps a double's point, so its text would not match a key such as "6".
+            var spelled = other.Type == FrameType.Double ? $"(format \"{{0}}\" :{other.Name})" : $"(str :{other.Name})";
             throw EvalException.About(message,
                 new CallFault(k.At, "Type mismatch", $"{Article(k.Left.Type)} column and {Article(k.Right.Type)} column")
                 {
                     Hint = strings
-                        ? $"Make :{other.Name} a string first, with (f/with df :{other.Name} (str :{other.Name})) on its frame."
+                        ? $"Make :{other.Name} a string first, with (f/with df :{other.Name} {spelled}) on its frame."
                         : "Make the two columns one type first with f/with.",
                     Corrected = !strings
                         ? null
                         : call => $"Make :{other.Name} a string first, on the {(k.Left.Type == FrameType.String ? "right" : "left")} frame:\n\n    "
-                            + $"(f/with {Blame.Shown(call[k.Left.Type == FrameType.String ? 2 : 1])} :{other.Name} (str :{other.Name}))"
+                            + $"(f/with {Blame.Shown(call[k.Left.Type == FrameType.String ? 2 : 1])} :{other.Name} {spelled})"
                 });
         }).ToList();
 
