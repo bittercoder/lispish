@@ -417,10 +417,12 @@ internal static partial class DotNet
 
         // As in C#, an extension method is used only if no member of the object's own can be.
         var extensions = IsExtensionTarget(args[0], receiver) ? Extensions(name, imports) : [];
-        // LINQ's Count would be given a copy of one of Lispish's collections.
-        if (name == "Count" && rest.Length == 0 && typeArguments is null or { Length: 0 } && extensions.Length > 0
-            && Array.TrueForAll(extensions, m => m.DeclaringType?.Namespace == "System.Linq") && Evaluator.Size(args[0]) is { } size)
-            return Numbers.Int(size);
+        // LINQ would be given a copy of one of Lispish's collections to answer these.
+        if (name is "Count" or "LongCount" or "Any" && rest.Length == 0 && typeArguments is null or { Length: 0 }
+            && extensions.Length > 0 && Array.TrueForAll(extensions, m => m.DeclaringType?.Namespace == "System.Linq")
+            // Of nothing there is no type to infer, which is LINQ's to say.
+            && Evaluator.Size(args[0]) is { } size && (size > 0 || name == "Count"))
+            return name == "Any" ? BooleanValue.True : Numbers.Int(size);
 
         if (extensions.Length > 0)
         {

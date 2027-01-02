@@ -62,6 +62,14 @@ A call of your own overloaded .NET method still needs a [cast](delegates.md#dele
 A LINQ method gets a copy of the whole sequence as an array. It never returns for an endless sequence, so `take`
 first.
 
+`.Count`, `.LongCount` and `.Any` are different when you call them with no function on a vector, list, map or set.
+Lispish answers them from the size of the collection, without a copy.
+
+```lisp
+(.Any #{:a :b})
+;=> true
+```
+
 ```lisp
 (.Sum (take 4 (range)))
 ;=> 6

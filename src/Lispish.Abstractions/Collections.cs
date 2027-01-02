@@ -41,14 +41,30 @@ public sealed record VectorValue(ImmutableArray<SExprBase> Items) : SExprBase, I
     public override string ToSyntax() => Sequences.ToSyntax(this, '[', ']');
 }
 
-/// <summary>What is left of a vector after some of its first items: a sequence that shares the vector's storage.</summary>
+/// <summary>
+/// What is left of a vector after some of its first items: a sequence that shares the vector's storage. A map or set
+/// read as a sequence is one too, which takes each item from it the first time that it is needed.
+/// </summary>
 [System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
-internal sealed record VectorTail(ImmutableArray<SExprBase> Items, int Start)
-    : SExprBase, ISequence, IReadOnlyCollection<SExprBase>
+internal sealed record VectorTail : SExprBase, ISequence, IReadOnlyCollection<SExprBase>
 {
+    private readonly ImmutableArray<SExprBase> _items;
+    private readonly ReadOnDemand? _unread;
+
+    public VectorTail(ImmutableArray<SExprBase> items, int start) => (_items, Start) = (items, start);
+
+    public VectorTail(ReadOnDemand unread, int start) => (_unread, Start) = (unread, start);
+
     internal override string KindName => "Seq";
 
-    public int Count => Math.Max(0, Items.Length - Start);
+    public int Start { get; }
+
+    /// <summary>All the items, including those before <see cref="Start"/>. This reads a map or set to its end.</summary>
+    public ImmutableArray<SExprBase> Items => _unread?.All() ?? _items;
+
+    private int Length => _unread?.Length ?? _items.Length;
+
+    public int Count => Math.Max(0, Length - Start);
 
     public IEnumerator<SExprBase> GetEnumerator() => Items.Skip(Start).GetEnumerator();
 
@@ -56,13 +72,14 @@ internal sealed record VectorTail(ImmutableArray<SExprBase> Items, int Start)
 
     public bool TryUncons(out SExprBase first, out ISequence rest)
     {
-        if (Start >= Items.Length)
+        if (Start >= Length)
         {
             (first, rest) = (null!, List.Empty);
             return false;
         }
 
-        (first, rest) = (Items[Start], new VectorTail(Items, Start + 1));
+        first = _unread is null ? _items[Start] : _unread.At(Start);
+        rest = _unread is null ? new VectorTail(_items, Start + 1) : new VectorTail(_unread, Start + 1);
         return true;
     }
 
@@ -70,6 +87,46 @@ internal sealed record VectorTail(ImmutableArray<SExprBase> Items, int Start)
     public override int GetHashCode() => Sequences.HashCodeOfAny;
 
     public override string ToSyntax() => Sequences.ToSyntax(this);
+}
+
+// The items of a map or set, each taken from it once, so that every reader is given the same objects. It never changes,
+// so they are the same however late they are read. Any thread may read.
+internal sealed class ReadOnDemand(IEnumerable<SExprBase> source, int length)
+{
+    private readonly Lock _gate = new();
+    private IEnumerator<SExprBase>? _source = source.GetEnumerator();
+    private System.Collections.Generic.List<SExprBase>? _read = [];
+    private ImmutableArray<SExprBase> _all;
+
+    public int Length => length;
+
+    public SExprBase At(int index)
+    {
+        lock (_gate)
+        {
+            if (_read is null) return _all[index];
+            ReadTo(index + 1);
+            return _read[index];
+        }
+    }
+
+    public ImmutableArray<SExprBase> All()
+    {
+        lock (_gate)
+        {
+            if (_read is null) return _all;
+            ReadTo(length);
+            _all = [.. _read];
+            _source!.Dispose();
+            (_source, _read) = (null, null);
+            return _all;
+        }
+    }
+
+    private void ReadTo(int count)
+    {
+        while (_read!.Count < count && _source!.MoveNext()) _read.Add(_source.Current);
+    }
 }
 
 /// <summary>
@@ -87,7 +144,7 @@ public sealed record MapValue(ImmutableDictionary<SExprBase, SExprBase> Items) :
 
     public int Count => Items.Count;
 
-    public ISequence Entries() => MapsAndSets.Sequence(Items.Select(Entry));
+    public ISequence Entries() => MapsAndSets.Sequence(Items.Select(Entry), Count);
 
     // What an entry is as an item of the sequence.
     internal static SExprBase Entry(KeyValuePair<SExprBase, SExprBase> entry) => VectorValue.Of([entry.Key, entry.Value]);
@@ -112,7 +169,7 @@ public sealed record SetValue(ImmutableHashSet<SExprBase> Items) : SExprBase
 
     public int Count => Items.Count;
 
-    public ISequence Members() => MapsAndSets.Sequence(Items);
+    public ISequence Members() => MapsAndSets.Sequence(Items, Count);
 
     public bool Equals(SetValue? other) => other is not null && Count == other.Count && Items.SetEquals(other.Items);
 
@@ -123,10 +180,7 @@ public sealed record SetValue(ImmutableHashSet<SExprBase> Items) : SExprBase
 
 internal static class MapsAndSets
 {
-    /// <summary>The items as a sequence that reads them once, however they were produced.</summary>
-    public static ISequence Sequence(IEnumerable<SExprBase> items)
-    {
-        var all = items.ToImmutableArray();
-        return all.IsEmpty ? List.Empty : new VectorTail(all, 0);
-    }
+    /// <summary>The items of a map or set as a sequence that reads each of them once, and only when it is needed.</summary>
+    public static ISequence Sequence(IEnumerable<SExprBase> items, int count) =>
+        count == 0 ? List.Empty : new VectorTail(new ReadOnDemand(items, count), 0);
 }
