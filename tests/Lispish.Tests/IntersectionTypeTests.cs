@@ -71,7 +71,7 @@ public class IntersectionTypeTests
     [Fact]
     public void CheckSaysNothingOfOneThatIsExpectedToFail() => Assert.DoesNotContain(
         Server.ForCheck(() => new Evaluator()).CheckText("file:///check.lsp",
-            "(require lispish.testing :refer [deftest throws?])\n(deftest t (throws? (matches? (and String Integer) 1)))"),
+            "(require lispish.testing :refer (deftest throws?))\n(deftest t (throws? (matches? (and String Integer) 1)))"),
         f => f.Severity == 1);
 
     [Fact]
