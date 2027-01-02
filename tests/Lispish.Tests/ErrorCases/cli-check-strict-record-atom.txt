@@ -1,0 +1,10 @@
+error: Wrong type
+  ┌─ cli-check-strict-record-atom.lsp:3:53
+  │
+3 │ (defn pass [(counter :type Atom)] :returns Any (Box counter))
+  │                                                     ^^^^^^^ this is a plain Atom
+
+Box: cell must be (Atom Integer), but counter is declared Atom, which may already keep another type
+
+Declare counter as (Atom Integer).
+Checked 1 file: 1 error.

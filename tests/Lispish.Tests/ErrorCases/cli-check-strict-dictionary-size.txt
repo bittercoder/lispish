@@ -1,0 +1,10 @@
+error: Wrong type
+  ┌─ cli-check-strict-dictionary-size.lsp:3:81
+  │
+3 │ (defn pass [(sizes :type (MutableDictionary String Int32))] :returns Any (whole sizes))
+  │                                                                                 ^^^^^ this is declared (MutableDictionary String Int32)
+
+whole: d must be (MutableDictionary String Integer), but sizes is declared (MutableDictionary String Int32), which may keep another type
+
+A dictionary keeps its types, and Integer is not Int32 or Int64. Declare both as the same type.
+Checked 1 file: 1 error.

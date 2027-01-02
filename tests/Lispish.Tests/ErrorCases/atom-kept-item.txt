@@ -1,0 +1,15 @@
+error: Wrong type
+  ┌─ atom-kept-item.lsp:4:14
+  │
+4 │ (reset! a [1 "x"])
+  │              ^^^ item 2 of the value is a String
+
+reset! expects item 2 of the value to be:
+
+    Integer
+
+But it was given:
+
+    "x"
+
+The atom was first declared (Atom (Vector Integer)), and keeps that type. Write a value of that type, or use another atom.

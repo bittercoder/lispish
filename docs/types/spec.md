@@ -168,6 +168,17 @@ Exceptions, which strict mode doesn't report on purpose:
 
 Status: gap. The gaps in P1 get past strict mode, and so do these:
 
+- A .NET array whose type is broader than the declared item type, such as an `Object[]` given as an `(Array Integer)`, is
+  judged by what it holds when it's given. Anything can be put in it later. .NET writes can't be intercepted, so closing
+  this means refusing such arrays, including those of types that .NET has no array of. A .NET `List<Object>` given as a
+  `(Seq Integer)` is the same.
+
+  ```lisp missed
+  (defn number [(n :type Integer)] :returns Integer n)
+  (defn f [(xs :type (Array Integer))] :returns Integer (.SetValue xs "a" 0) (number (?? (first xs) 1)))
+  (f (expect (Array Integer) (System.Linq.Enumerable:ToArray<Object> [1])))
+  ```
+
 - The run never checks a result declared as a type variable. Only `check` does. Strict mode reports an `Any` or an
   untyped parameter that is returned there. A name that `set!` changes anywhere in the file gets through.
 
@@ -254,8 +265,15 @@ empty collection fits, which is reported as a No is (M4, P2-a).
   [ADR 0013](../adr/0013-a-container-keeps-its-type.md).
 - `lispish check` says No for an atom or a tref of another type, and for a declared dictionary of another type. Strict mode
   also reports a plain one given where the type of its contents is declared, and one name passed as two types.
-- `lispish check` asks the last two only of the arguments of the program's own functions. It doesn't ask them of a record's
-  field, of a `def` with a type, or of a container inside a collection. Status: gap.
+- Where `Integer` is declared on one side and `Int32` or `Int64` on the other, the run may accept the dictionary, so
+  only strict mode reports it.
+- `lispish check` asks the last two of the arguments of the program's own functions, of a record's fields, of `def` and
+  `set!` with a type, and of containers inside a type's arguments, such as a `(Vector (Atom Integer))`. It doesn't ask them
+  inside a map, a shape or a tuple, or of a keyword argument. Status: gap.
+- A container is claimed once a call is known to fit, so a refused call claims none. An atom that is given twice in one
+  call, as two types, can still keep the first. A lazy sequence of containers claims them as it makes them, as a
+  parameter or as a record's field, but not inside another type, such as a `(Vector (LazySeq (Atom Integer)))`.
+  Status: gap.
 
 **R6. Tuples.** No if the lengths differ or any place is No. Yes if every place is Yes.
 
