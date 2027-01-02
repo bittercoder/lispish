@@ -539,6 +539,8 @@ both 2:13-2:23 warning bad-form: no rule has this name | Did you mean exactly-on
 both 2:33-2:38 warning bad-form: mode cannot be :fsat | Did you mean :fast?
 == tests/Lispish.Tests/ErrorCases/declare-when-no-part.lsp
 both 1:17-1:68 warning bad-form: no part named y has a type | Name a part written as (:expr name T), as in :when test.
+== tests/Lispish.Tests/ErrorCases/default-dotnet-dictionary-key.lsp
+both 3:26-3:30 error wrong-type: this is a Keyword | Pass a value of type String in its place.
 == tests/Lispish.Tests/ErrorCases/defclass-inherited-parameter-count.lsp
 both 4:4-4:9 warning wrong-arity: IShape has no Scale with these parameters | Scale of IShape takes 1 after the parameter for the object itself. Write as many.
 == tests/Lispish.Tests/ErrorCases/defclass-inherited-parameter-type.lsp
