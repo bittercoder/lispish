@@ -149,8 +149,9 @@ call `double`:
 ;error> width must be Double
 ```
 
-`Single` works the same way. Convert to it with `(cast Single x)`. When you call a .NET method, .NET still converts an
-integer to a `double` for you.
+`Decimal` and `Single` work the same way. Write `3M` or `(decimal n)` for a `Decimal`, and `(cast Single x)` for a
+`Single`. When you call a .NET method, .NET still converts an
+integer for you.
 
 `nil` is .NET's `null`. A parameter of type `String` doesn't accept it. Write `(or String nil)` to allow it. This is
 like `string?` in C#, except that Lispish also checks it as the program runs.

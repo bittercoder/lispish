@@ -1,0 +1,15 @@
+error: Wrong type
+  ┌─ types-decimal-field-integer.lsp:2:8
+  │
+2 │ (Order 25)
+  │        ^^ this is an Integer
+
+Order expects total to be:
+
+    Decimal
+
+But it was given:
+
+    25
+
+Convert the number to a Decimal first, as in (decimal n).
