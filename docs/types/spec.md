@@ -431,8 +431,9 @@ only a sequence of its length, so its names are the items.
 `(or (Seq Any) nil)`.
 
 **F5. Calling a function-typed name.** A call of a name that is itself declared `(fn [A] B)`, or `(or (fn [A] B) nil)`,
-gives `B`, as the run holds the function to it (P6). The checker judges the arguments and their number against `A`. So
-does a function that calls the name with items, such as `map`.
+gives `B`, as the run holds the function to it (P6). The checker judges the arguments and their number against `A`.
+Nothing is converted, as the run converts nothing for a held function. A function that calls the name with items, such
+as `map`, has the items judged, and not their number.
 
 - A function from a collection, a `deref` or a `match` isn't held, so what it gives is unknown.
 - `B` that is `Any` or has a type variable is unknown.

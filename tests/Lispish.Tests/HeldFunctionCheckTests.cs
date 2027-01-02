@@ -38,10 +38,19 @@ public sealed class HeldFunctionCheckTests
     [InlineData("(defn f [(g :type (fn [&key {:n Integer}] Integer))] :returns Integer (g :n \"a\"))", "Give :n")]
     [InlineData("(defn f [(g :type (fn [Integer] Integer))] :returns Integer (-> \"a\" g))", "Give argument 1")]
     [InlineData("(defn f [(g :type (fn [Integer] Integer))] :returns Integer (count (map g [\"a\"])))", "Give map items of Integer")]
+    [InlineData("(defn f [(g :type (fn [Double] Double))] :returns Double (g 1))", "Convert the number")]
+    [InlineData("(defn f [(g :type (fn [Double] Double))] :returns Integer (count (map g [1])))", "Give map items of Double")]
     public void A_wrong_call_is_reported(string source, string said)
     {
         var found = Assert.Single(Found(source));
         Assert.Contains(said, found.Hint);
+    }
+
+    [Fact]
+    public void What_is_threaded_in_is_not_offered_as_written()
+    {
+        var found = Assert.Single(Found("(defn f [(g :type (fn [Integer] Integer)) (x :type List)] :returns Integer (-> x first g))"));
+        Assert.DoesNotContain("(expect Integer (first))", found.Hint);
     }
 
     [Theory]

@@ -907,7 +907,8 @@ internal sealed partial class Inference(ITypeSource source)
             case Symbol symbol when HeldAs(symbol) is { } held:
                 for (var i = 0; i < given.Count; i++)
                     if ((i < held.Parameters.Count ? held.Parameters[i] : held.Rest) is { } type && Calls(caller, given, call))
-                        ReportGiven(caller, symbol.Name, symbol, type, given[i], origin, PositionOf(symbol, call), items);
+                        ReportGiven(caller, symbol.Name, symbol, type, given[i], origin, PositionOf(symbol, call), items,
+                            converts: false);
                 return HeldResult(symbol);
             case Symbol symbol:
                 return source.ResultOf(symbol);
@@ -955,10 +956,10 @@ internal sealed partial class Inference(ITypeSource source)
 
     // False where what is given does not fit.
     private bool ReportGiven(string caller, string called, SExprBase site, TypeExpr type, TypeExpr given, Inferred? origin, SourcePosition at,
-        bool items)
+        bool items, bool converts = true)
     {
         if (Unify.HasVariables(type)
-            || Raises(site, ImplicitConversion.Arriving(given, type), type, declared: origin?.Stated == true) is not { } raised)
+            || Raises(site, converts ? ImplicitConversion.Arriving(given, type) : given, type, declared: origin?.Stated == true) is not { } raised)
             return true;
         Report(
             $"{caller}: {called} takes {Article(Unify.Show(type))}, but is given {Article(Unify.Show(given))}",

@@ -288,7 +288,7 @@ internal sealed partial class Server
             switch (TypeSource.CalleeOf(head))
             {
                 case null:
-                    Held(head, call);
+                    Held(head, call, threaded);
                     break;
                 case Callable.Program { Closure: { Types: { } declared } closure }:
                     foreach (var (at, argument) in Evaluator.Placed(closure, call))
@@ -311,11 +311,11 @@ internal sealed partial class Server
         }
 
         // A call of a name whose declared type says what it takes.
-        private void Held(Symbol head, List call)
+        private void Held(Symbol head, List call, SExprBase? threaded = null)
         {
             if ((Context.Inference.HeldAs(head) ?? KnownAs(head)?.Type as FunctionType) is not { } function) return;
             foreach (var (place, wanted, argument) in Evaluator.HeldArguments(function, call.Rest.ToArray()))
-                Unknown(head, place, wanted, argument, null);
+                Unknown(head, place, wanted, argument, threaded);
         }
 
         // A signature that names one type variable for the items of a collection and for what a function takes says that
