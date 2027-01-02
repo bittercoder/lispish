@@ -72,6 +72,21 @@ either code with `lispish.diagnostics.severity`.
 The `nil` keeps that code when it passes through `if`, `cond` or `??`. It also keeps it when you read a key from it, as
 in `(:name (first people))`.
 
+Lispish knows the keys of a map that you write out, such as `{:host "localhost"}`. Reading a key that the map doesn't
+have gives `nil`. Using that `nil` where it isn't accepted always fails, so loose mode reports it too.
+
+A default that you give to `get` takes the place of the `nil`:
+
+```lisp
+(def defaults {:host "localhost"})
+
+(defn port [] :returns Integer
+  (get defaults :port 80))
+```
+
+A key that is a name or a call is only known when the program runs. It could be the key that you ask for. Lispish
+doesn't assume that such a map lacks a key.
+
 ## Another member of an or
 
 Say `id` is a string or a number, and your function has to return a string. Returning `id` is wrong when it's a number:
@@ -88,4 +103,5 @@ Test which type it is first, with [`match`](pattern-matching.md) or `matches?`:
   (if (matches? String id) id (str "#" id)))
 ```
 
-These errors have the code `other-case`. This is only reported for a name whose type you declared.
+These errors have the code `other-case`. This is only reported for a name whose type you declared, or for a copy of that name. Both `(let [shown id] ...)` and the
+`match` pattern `shown` make a copy.

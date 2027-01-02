@@ -86,6 +86,15 @@ public sealed partial class Evaluator
             signature: ["coll", "key", "default"], doc: "The value for the key in an immutable map, or the default if it is not one or has no such key.");
         // Exact, so that what distinct keeps does not depend on the order of an enum's value and its keyword.
         DefineBuiltin("%seen?", args => Boolean(((SetValue)args[0]).Items.Contains(args[1])));
+        // For the error of put!, once a .NET dictionary has refused a key or a value. A part is 0 for the keys.
+        DefineBuiltin("%dictionary-takes?", args => Boolean(
+            HeldBy(args[0], args[1]) is not { } held || DotNet.TryConvert(args[2], held, out _)),
+            signature: ["dictionary", "part", "x"], doc: "False if a .NET dictionary's type of keys or values cannot hold x.");
+        DefineBuiltin("%dictionary-wants", args => new StringValue(
+            HeldBy(args[0], args[1]) is { } held
+                ? $"a {(((IntValue)args[1]).Value == 0 ? "key" : "value")} of type {Blame.TypeName(held)}"
+                : ""),
+            signature: ["dictionary", "part"], doc: "What a .NET dictionary's keys or values have to be.");
         DefineBuiltin("%map-has?", args => Boolean(args[0] switch
         {
             MapValue map => TryLookUp(map, args[1], out _),
@@ -94,6 +103,13 @@ public sealed partial class Evaluator
         }),
             signature: ["coll", "x"], doc: "True if an immutable map has the key, or an immutable set the item. It is false for anything else.");
     }
+
+    // The .NET type of a generic dictionary's keys or values; null where the object is not one.
+    private static Type? HeldBy(SExprBase dictionary, SExprBase part) =>
+        dictionary is DotNetObject { Value: System.Collections.IDictionary held }
+        && held.GetType() is { IsGenericType: true } type && type.GetGenericArguments() is { Length: 2 } arguments
+            ? arguments[((IntValue)part).Value == 0 ? 0 : 1]
+            : null;
 
     private static IEnumerable<SExprBase> Items(SExprBase collection)
     {

@@ -258,6 +258,10 @@ public sealed partial class Evaluator
                         call, declaredAs, isLanguage, judgements) is { } refused)
                     yield return refused;
 
+        if (signature.Name is "get" && builtIn && call.Count is 3 or 4 && declaredAs(call[1]) is { } target
+            && GetByPosition(call, target.Type) is { } unkeyed)
+            yield return unkeyed;
+
         foreach (var (name, written, argument) in Placed(signature, call))
         {
             var declared = new DeclaredParameter(name, written, written.ToString(), default) { BuiltIn = builtIn };
@@ -317,7 +321,7 @@ public sealed partial class Evaluator
             // What a written collection holds has been judged item by item, so only its kind is left.
             VectorValue or SetValue or MapValue => judgements.Raised(given, Head(from.Type), Head(wanted), from.Lookup),
             Symbol or List => judgements.Raised(given, from.Type, wanted, from.Lookup,
-                    declared: given is Symbol && from is { Why: null, Matched: false })
+                    declared: from.CopyOf is not null || given is Symbol && from is { Why: null, Matched: false })
                 ?? (from.Type.Spelling.Because is not null && Relations.Refuses(Head(from.Type), Head(wanted)) ? Question.NeverFits : null),
             _ => null
         };
@@ -327,7 +331,7 @@ public sealed partial class Evaluator
         raised is Question.MayBeNil or Question.NilFromLookup
             ? MayBeNil(raised, function, declared, given, from)
             : raised == Question.OtherChoice
-                ? OtherChoice(function, declared, given, from)
+                ? OtherChoice(function, declared, given, from.CopyOf ?? from)
                 : raised == Question.UnknownServer
                     ? UnknownServer(function, declared, given)
                     : WrongKnown(function, declared, given, from);

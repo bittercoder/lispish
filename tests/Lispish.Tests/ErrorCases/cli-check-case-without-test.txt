@@ -1,0 +1,10 @@
+warning: Case read as a type
+  ┌─ main.lsp:5:6
+  │
+5 │     (sq s) s
+  │      ^^ (sq s) binds the whole value to s, as sq? is not in scope
+
+match: (sq s) binds the whole value to s, as sq? is not in scope
+
+Export sq? from shapes, and name it in :refer if the require has one.
+Checked 2 files: 1 warning.

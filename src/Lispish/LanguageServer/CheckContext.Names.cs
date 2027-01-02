@@ -44,6 +44,13 @@ internal sealed partial class Server
                 ? new(type)
                 : null;
 
+        // Whether the test of a case is in scope wherever its constructor is. Without it a pattern of the case is a type's.
+        public bool SeesTest(string name) =>
+            file.Named(name).Any()
+            || server._crossFile.OriginOf(file, name) is not { File.ModuleName: not null } origin || origin.File == file
+            || server._crossFile.OriginOf(file, name + "?") is not null
+            || server.Session?.TryLookup(name + "?", out _) == true;
+
         // What a global of the language holds, where the file and what it requires have nothing of the name.
         private Inferred? OfLanguage(Symbol symbol)
         {
@@ -125,7 +132,10 @@ internal sealed partial class Server
         public DeclaredParameter? KnownAs(SExprBase given) => (Inference.Narrows(given) ? null : DeclaredAs(given))
             ?? (Inference.TypeOf(given) is not { } found ? null
                 : found.Matched ? new DeclaredParameter("it", found.Type, found.Type.ToString(), default) { Matched = true }
-                : new DeclaredParameter("it", found.Type, Unify.Show(found.Type), found.At) { Why = found.Why ?? "it is this", Lookup = found.Lookup });
+                : new DeclaredParameter("it", found.Type, Unify.Show(found.Type), found.At)
+                {
+                    Why = found.Why ?? "it is this", Lookup = found.Lookup, CopyOf = found.StillDeclared
+                });
 
         // What a call gives, as far as its arguments pick it.
         private static DeclaredParameter? ResultOf(ClosureValue function, List call) =>

@@ -1,0 +1,15 @@
+error: Bad argument
+  ┌─ get-dotnet-set.lsp:2:15
+  │
+2 │ (println (get seen "Ada"))
+  │               ^^^^ this is a System.Collections.Generic.HashSet<System.String>
+
+The get function expects this argument to be:
+
+    a dictionary
+
+But this argument has this value:
+
+    #<System.Collections.Generic.HashSet<System.String>>
+
+To ask whether a .NET set holds an item, use has?.

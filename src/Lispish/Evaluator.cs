@@ -25,6 +25,10 @@ public sealed partial class Evaluator
     // again at every call, so when it is large it is the expanding that does not end.
     [ThreadStatic] private static int _nestedExpansions;
     private const int RunawayExpansions = 100;
+    // The latest macro call of a long run of expansions, for a stack check that has no call of its own to name. Only its
+    // name and position are kept, so the thread does not keep the macro loaded.
+    [ThreadStatic] private static string? _lastMacro;
+    [ThreadStatic] private static SourcePosition _lastMacroAt;
     private ProtocolValue _sequenceProtocol = null!;
     // Replaced rather than changed by DefineForm, which is called before the code that uses the form is evaluated. It is
     // not volatile, as it is read at every evaluation of a list.
@@ -360,6 +364,11 @@ public sealed partial class Evaluator
                         _nestedExpansions++;
                     }
 
+                    // A macro that a macro's body or the language uses along the way is not the one that does not end.
+                    if (_nestedExpansions > RunawayExpansions
+                        && (_nestedExpansions == RunawayExpansions + 1 || _expandingIn is null && !IsBuiltInMacro(macro)))
+                        (_lastMacro, _lastMacroAt) = (macro.Name, list.Position);
+
                     // An expansion takes the place of the call, so it is in tail position if the call was. Counting them
                     // catches a macro that never stops expanding, whether it does so in tail position or by nesting.
                     if (++expansions > MaxExpansions || !RuntimeHelpers.TryEnsureSufficientExecutionStack())
@@ -368,7 +377,7 @@ public sealed partial class Evaluator
                         // have nested a long way since the last one.
                         if (expansions <= MaxExpansions && _depth > 0 && _nestedExpansions <= RunawayExpansions)
                             throw StackFull(list.Position);
-                        throw EndlessExpansion(macro.Name, list.Position);
+                        throw Runaway() ?? EndlessExpansion(macro.Name, list.Position);
                     }
 
                     expr = Expand(macro, list, env);

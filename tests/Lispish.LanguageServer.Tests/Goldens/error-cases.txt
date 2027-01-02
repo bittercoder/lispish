@@ -175,6 +175,8 @@ both 1:7-1:19 warning module: load: broken.lsp does not parse: Unterminated list
 both 1:1-1:2 error parse: Unterminated list, missing ')'
 == tests/Lispish.Tests/ErrorCases/cli-check-broken-require/main.lsp
 both 1:10-1:22 warning module: require: broken.lsp does not parse: Unterminated list, missing ')' on line 1
+== tests/Lispish.Tests/ErrorCases/cli-check-case-without-test/main.lsp
+both 5:6-5:8 warning bad-form: (sq s) binds the whole value to s, as sq? is not in scope | Export sq? from shapes, and name it in :refer if the require has one.
 == tests/Lispish.Tests/ErrorCases/cli-check-defunion-name/main.lsp
 both 1:1-1:32 warning bad-form: the macro defunion refused this
 == tests/Lispish.Tests/ErrorCases/cli-check-extend-type-capital.lsp
@@ -208,6 +210,8 @@ both 1:68-1:84 error wrong-type: this is a lazy sequence, not (List Integer) | D
 strict 3:7-3:12 hint strict: shout returns String, as worked out | Write it, so that it is checked and stays so.
 == tests/Lispish.Tests/ErrorCases/cli-check-member-result.lsp
 both 3:29-3:34 error wrong-type: this is a String | Make size give a value that fits, or change its :returns.
+== tests/Lispish.Tests/ErrorCases/cli-check-module-value/main.lsp
+both 2:10-2:20 warning undefined-symbol: 'geo/origin' is not defined | The module geo exports origin: (require "geo.lsp" :as geo)
 == tests/Lispish.Tests/ErrorCases/cli-check-one-file-arity/main.lsp
 strict 2:7-2:11 hint strict: area returns Number, as worked out | Write it, so that it is checked and stays so.
 strict 2:30-2:35 error strict: the type of width is unknown until it runs | Declare what width takes, or check it with expect or matches? before the call.
@@ -288,6 +292,9 @@ strict 4:7-4:8 hint strict: f returns String, as worked out | Write it, so that 
 both 4:32-4:52 error wrong-type: this is (or a/Order b/Order) | Give s a value that fits, or change the declared type.
 == tests/Lispish.Tests/ErrorCases/cli-check-server-reply-untyped.lsp
 both 8:9-8:30 error strict: the type of (await (call c :get)) is unknown until it runs | Write :returns and a type after the state name of the counter clause that takes :get.
+== tests/Lispish.Tests/ErrorCases/cli-check-server-request-no-clause.lsp
+strict 5:13-5:17 hint strict: show returns nil, as worked out | Write it, so that it is checked and stays so.
+both 6:27-6:33 error wrong-type: counter has no call clause for this | The call clauses take :get. Send one of those, or add a clause to counter for this one.
 == tests/Lispish.Tests/ErrorCases/cli-check-shape-key-differs.lsp
 strict 3:7-3:12 hint strict: greet returns Person, as worked out | Write it, so that it is checked and stays so.
 strict 4:7-4:11 hint strict: load returns Person, as worked out | Write it, so that it is checked and stays so.
@@ -295,6 +302,8 @@ both 4:37-4:40 error wrong-type: this is declared Row | Give person a value that
 == tests/Lispish.Tests/ErrorCases/cli-check-shape-key-inferred.lsp
 strict 2:7-2:12 hint strict: greet returns Person, as worked out | Write it, so that it is checked and stays so.
 both 4:8-4:11 error wrong-type: this is (Map Keyword String) | Give person a value that fits, or change the declared type.
+== tests/Lispish.Tests/ErrorCases/cli-check-strict-copy-other-choice/main.lsp
+strict 2:85-2:90 error other-case: this may be another type, as it is (or Integer String) | Test which it is first, with match or matches?, or declare name as (or Integer String).
 == tests/Lispish.Tests/ErrorCases/cli-check-strict-delegate-parameter/main.lsp
 both 3:35-3:39 error wrong-type: this is a String | Pass a value of type Number in its place.
 == tests/Lispish.Tests/ErrorCases/cli-check-strict-delegate-result/main.lsp
@@ -311,6 +320,8 @@ both 4:24-4:25 hint unused: 'r' is never used
 both 3:70-3:75 error may-be-nil: this may be nil, as it is (or String nil) | Give a value for nil, as in (?? label fallback), test it with some? or if-let, or declare text as (or String nil).
 == tests/Lispish.Tests/ErrorCases/cli-check-strict-may-hold-nil/main.lsp
 both 3:78-3:84 error may-be-nil: this may hold nil, as it is (List (or String nil)) | Give a value for each nil with ?? where labels is made, or declare words to take nil.
+== tests/Lispish.Tests/ErrorCases/cli-check-strict-missing-key/main.lsp
+both 3:39-3:56 error wrong-type: this is nil | Give name a value that fits, or change the declared type.
 == tests/Lispish.Tests/ErrorCases/cli-check-strict-new/main.lsp
 both 4:8-4:16 error wrong-type: this is a System.Text.StringBuilder | Give text a value that fits, or change the declared type.
 == tests/Lispish.Tests/ErrorCases/cli-check-strict-nil-condition/main.lsp
@@ -1071,6 +1082,13 @@ strict 3:7-3:11 error strict: what swap returns is unknown | Write :returns and 
 == tests/Lispish.Tests/ErrorCases/generic-type-items.lsp
 strict 1:7-1:15 error strict: what total returns is unknown | Write :returns and a type after its parameters.
 both 3:8-3:9 error wrong-type: this is an Integer | Give amounts a value that fits, or change its declared type.
+== tests/Lispish.Tests/ErrorCases/get-dotnet-list.lsp
+both 1:6-1:11 warning shadowed-form: 'names' hides the built-in form 'names' here; lisp/names is still the built-in one
+both 3:15-3:20 error wrong-type: this is a System.Collections.Generic.List<System.String> | To read an item by its position, use nth.
+== tests/Lispish.Tests/ErrorCases/get-dotnet-set.lsp
+both 2:15-2:19 error wrong-type: this is a System.Collections.Generic.HashSet<System.String> | To ask whether a .NET set holds an item, use has?.
+== tests/Lispish.Tests/ErrorCases/get-list.lsp
+both 1:15-1:35 error wrong-type: this is (List String) | To read an item by its position, use nth.
 == tests/Lispish.Tests/ErrorCases/good-hint.lsp
 strict 1:7-1:17 error strict: what set-volume returns is unknown | Write :returns and a type after its parameters.
 == tests/Lispish.Tests/ErrorCases/good-shape.lsp
@@ -1297,6 +1315,11 @@ both 1:25-1:26 warning undefined-symbol: 'a' is not defined
 both 2:2-2:7 error bad-form: circle is matched twice | Each case is matched once, and all of them are of one union.
 both 3:11-3:12 hint unused: 'a' is never used
 both 4:11-4:12 hint unused: 'b' is never used
+== tests/Lispish.Tests/ErrorCases/match-case-without-test/main.lsp
+both 6:6-6:8 error bad-form: sq is not a case of Shape here, as sq? is not in scope | Export sq? from shapes, and name it in :refer if the require has one.
+== tests/Lispish.Tests/ErrorCases/match-fields-without-test/main.lsp
+both 5:6-5:10 error bad-form: rect is not read as a case, as rect? is not in scope | Export rect? from shapes, and name it in :refer if the require has one.
+both 5:13-5:14 hint unused: 'h' is never used
 == tests/Lispish.Tests/ErrorCases/match-function-arity.lsp
 strict 1:7-1:16 error strict: what second-of returns is unknown | Write :returns and a type after its parameters.
 == tests/Lispish.Tests/ErrorCases/match-function-fails.lsp
@@ -1709,6 +1732,10 @@ both 1:32-1:55 warning bad-form: a protocol's result does not depend on its argu
 both 1:29-1:37 warning bad-form: no type follows this | Write the type after it, as in (show [x] :returns String).
 == tests/Lispish.Tests/ErrorCases/protocols-wrong-result.lsp
 both 2:28-2:29 error wrong-type: this is declared Int32 | Give the result a value that fits, or change one of the declared types.
+== tests/Lispish.Tests/ErrorCases/put-dotnet-dictionary-key.lsp
+both 2:12-2:16 error wrong-type: this is a Keyword | Give key a value that fits, or change its declared type.
+== tests/Lispish.Tests/ErrorCases/put-dotnet-dictionary-value.lsp
+both 2:18-2:22 error wrong-type: this is a String | Give value a value that fits, or change its declared type.
 == tests/Lispish.Tests/ErrorCases/read-file-missing.lsp
 both 1:2-1:7 warning undefined-symbol: 'slurp' is not defined | (System.IO.File:ReadAllText path) reads a file as a string.
 == tests/Lispish.Tests/ErrorCases/receive-after-empty.lsp
@@ -1816,6 +1843,7 @@ both 3:3-3:47 warning bad-form: a call clause with :when needs a test and a body
 both 1:38-1:51 warning bad-form: a tell clause has no caller to reply to | Give (noreply state), or (stop-server reason state).
 == tests/Lispish.Tests/ErrorCases/server-unknown-msg.lsp
 strict 3:13-3:16 hint strict: go- returns nil, as worked out | Write it, so that it is checked and stays so.
+both 3:44-3:49 error wrong-type: counter has no call clause for this | Did you mean :get? The call clauses take :get. Send one of those, or add a clause to counter for this one.
 == tests/Lispish.Tests/ErrorCases/server-used-as-type.lsp
 strict 2:7-2:12 error strict: what total returns is unknown | Write :returns and a type after its parameters.
 == tests/Lispish.Tests/ErrorCases/set-parameter-wrong-type.lsp
@@ -2061,7 +2089,7 @@ both 1:4-1:27 error wrong-type: this is a Pid | Pass a value of type Number in i
 == tests/Lispish.Tests/ErrorCases/type-names-set.lsp
 both 1:4-1:8 error wrong-type: this is a Set | Pass a value of type Number in its place.
 == tests/Lispish.Tests/ErrorCases/type-nil-plus.lsp
-strict 2:4-2:14 error nil-lookup: this may be nil, as it is (or Integer nil) | Give a value for nil, as in (?? (get m :b) fallback), or test it with some? or if-let.
+both 2:4-2:14 error wrong-type: this is nil | Pass a value of type Number in its place.
 == tests/Lispish.Tests/ErrorCases/type-plus.lsp
 both 1:6-1:9 error wrong-type: this is a String | Pass a value of type Number in its place.
 == tests/Lispish.Tests/ErrorCases/type-str-count.lsp

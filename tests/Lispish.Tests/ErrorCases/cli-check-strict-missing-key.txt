@@ -1,0 +1,13 @@
+error: Wrong type
+  ┌─ main.lsp:3:39
+  │
+1 │ (def defaults {:host "localhost"})
+  │               ------------------- this map has no :owner key
+  ⋮
+3 │ (defn owner [] :returns String (greet (:owner defaults)))
+  │                                       ^^^^^^^^^^^^^^^^^ this is nil
+
+greet: name must be String, but was given (:owner defaults), which is nil
+
+Give name a value that fits, or change the declared type.
+Checked 1 file: 1 error.

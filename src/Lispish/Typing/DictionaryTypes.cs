@@ -14,15 +14,19 @@ internal static class DictionaryTypes
         // .NET holds a nil where its type of the values is a class, as it is of a string.
         NamedType { Arguments.Count: 0, Name: var written } when TypeNames.TrySplitGeneric(written, out var open, out var arguments)
             && open is "System.Collections.Generic.Dictionary<,>" or "System.Collections.Concurrent.ConcurrentDictionary<,>" =>
-            (Argument(arguments[0]), Argument(arguments[1]) is NamedType { Name: "String" } text
-                ? TypeSubstitution.Union(text, TypeExpr.Nil)
-                : Argument(arguments[1])),
+            (Argument(arguments[0]), OrNil(Argument(arguments[1]))),
         _ => null
     };
 
+    private static TypeExpr OrNil(TypeExpr value) =>
+        value is NamedType { Name: "String" } ? TypeSubstitution.Union(value, TypeExpr.Nil) : value;
+
     // Only a name that Lispish has a type for says anything.
-    private static TypeExpr Argument(string name) => BuiltInType.Named(TypeSyntax.Canonical(name)) is { Name: var own }
-        && own != "Object" ? new NamedType(own) : TypeExpr.Any;
+    private static TypeExpr Argument(string name) =>
+        (BuiltInType.Named(TypeSyntax.Canonical(name))?.Name
+            // A dictionary that new made is named with .NET's own names, such as System.Int32.
+            ?? (DotNet.TryFindArgument(name, out var type) ? BuiltInType.Holding(type) : null))
+        is { } own && own != "Object" ? new NamedType(own) : TypeExpr.Any;
 
     // Whether a value of the type is also a value of what is wanted, which is a .NET type or one of the language's.
     public static bool Is(NamedType wanted) => wanted.Arguments.Count == 0

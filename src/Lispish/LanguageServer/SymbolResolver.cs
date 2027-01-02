@@ -56,6 +56,11 @@ internal sealed class SymbolResolver
     /// <summary>Whether the name starting at an offset is the head of a pattern, such as long or a defpattern.</summary>
     public bool IsPatternHead(int start) => _patternHeads.Contains(start);
 
+    private readonly HashSet<int> _typeOperands = [];
+
+    /// <summary>Whether the name at an offset is written where a form takes a type, as in (expect T x).</summary>
+    public bool IsTypeOperand(int start) => _typeOperands.Contains(start);
+
     private readonly HashSet<int> _notCalls = [];
 
     /// <summary>Whether the list starting at an offset is a pattern, or the after of a receive, rather than a call.</summary>
@@ -119,7 +124,7 @@ internal sealed class SymbolResolver
             .Where(f => f is { Count: >= 2, First: Symbol { Name: var head } } && (head == "defonce" || DefinitionHeads.IsDefinition(head)))
             .Select(f => f[1] is List { IsEmpty: false } signature ? signature.First : f[1])
             .OfType<Symbol>().Select(s => s.Name).ToHashSet();
-        new Walker(text, index, resolver._written, resolver._qualified, resolver._chainRoots, resolver._patternHeads,
+        new Walker(text, index, resolver._written, resolver._qualified, resolver._chainRoots, resolver._patternHeads, resolver._typeOperands,
                 resolver._notCalls, resolver._clauseWords, resolver._data, resolver._calls, registry, seen, aliases, values)
             .WalkTopLevel(parsed);
         resolver._qualified.Sort((a, b) => a.Range.Start.CompareTo(b.Range.Start));
@@ -189,7 +194,7 @@ internal sealed class SymbolResolver
 
     private sealed class Walker(string text, TextIndex index, List<Written> written, List<Qualified> qualified,
         Dictionary<int, (string Name, Binding? Binding)> chainRoots,
-        HashSet<int> patternHeads, HashSet<int> notCalls, List<TextRange> clauseWords, HashSet<int> onlyData,
+        HashSet<int> patternHeads, HashSet<int> typeOperands, HashSet<int> notCalls, List<TextRange> clauseWords, HashSet<int> onlyData,
         List<Call> calls,
         FormRegistry forms,
         FormsInText seen,
@@ -404,6 +409,11 @@ internal sealed class SymbolResolver
                 else TypeReferences(parts[i], outside);
         }
 
+        private void NoteTypeOperand(Symbol name)
+        {
+            if (name.Position.IsKnown) typeOperands.Add(index.Offset(name.Position));
+        }
+
         // A type written as a part of a form, as in (expect (one-of :a :b) x), where no list is a call.
         private void TypeOperand(SExprBase type, Scope scope)
         {
@@ -411,6 +421,7 @@ internal sealed class SymbolResolver
             {
                 // A name is checked as any other is, but for the one type word that names nothing else.
                 case Symbol symbol:
+                    NoteTypeOperand(symbol);
                     Reference(type, scope, symbol.Name == "object" ? UseKind.Type : UseKind.Code);
                     break;
                 case VectorValue vector:
@@ -420,7 +431,11 @@ internal sealed class SymbolResolver
                     foreach (var pair in map.Items) TypeOperand(pair.Value, scope);
                     break;
                 case List { IsEmpty: false, First: Symbol head } list:
-                    if (!TypeSyntax.Operators.Contains(head.Name)) Reference(head, scope);
+                    if (!TypeSyntax.Operators.Contains(head.Name))
+                    {
+                        NoteTypeOperand(head);
+                        Reference(head, scope);
+                    }
                     var parts = list.Rest.ToArray();
                     for (var i = 0; i < parts.Length; i++)
                         if (head.Name == "where" && i == 1) Walk(parts[i], scope, top: false);
@@ -646,6 +661,9 @@ internal sealed class SymbolResolver
                 }
         }
 
+        private static bool IsType(Symbol name) =>
+            BuiltInType.Named(TypeSyntax.Canonical(name.Name)) is not null || DotNet.TryFindArgument(name.Name, out _);
+
         // Walks a form that makes bindings or is not code, returning false for one that is not special after all.
         private bool Special(string head, SExprBase[] items, Scope scope, bool top)
         {
@@ -660,6 +678,13 @@ internal sealed class SymbolResolver
                     TypeOperand(items[1], scope);
                     if (head == "fits?") TypeOperand(items[2], scope);
                     else WalkAll(items.Skip(2), scope);
+                    return true;
+                // The types written first in (mutable-dict (long object) ...) are type names; anything else there is an entry.
+                case "mutable-dict" when DictionaryTypes.Written(items) is var (key, value) && IsType(key) && IsType(value):
+                    Reference(items[0], scope);
+                    Reference(key, scope, UseKind.Type);
+                    Reference(value, scope, UseKind.Type);
+                    WalkAll(items.Skip(2), scope);
                     return true;
                 // (typeof long) names a type as C# spells it, which is no value.
                 case "typeof" when count == 2 && items[1] is Symbol:

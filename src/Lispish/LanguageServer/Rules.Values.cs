@@ -98,6 +98,16 @@ internal sealed partial class Server
                     continue;
                 }
 
+                // The key is judged as the place is read.
+                if (form[1] is List { Count: 3, First: Symbol { Name: ".Item" }, Rest.First: var dictionary }
+                    && KnownAs(dictionary) is { } written && DictionaryTypes.Of(written.Type) is { Value: var value })
+                {
+                    // A type variable may stand for anything, nil included.
+                    if (!Unify.HasVariables(value))
+                        JudgeDeclared(new DeclaredParameter("value", value, value.ToString(), written.At), form, takesNil: false);
+                    continue;
+                }
+
                 if (form[1] is not Symbol { Position.IsKnown: true } target
                     || Resolver.Resolve(Index.Offset(target.Position)) is not { Declaration: { } declaration } resolution
                     || resolution.Occurrences.Count(o => o.IsDeclaration) != 1)

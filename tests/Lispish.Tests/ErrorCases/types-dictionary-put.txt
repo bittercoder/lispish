@@ -1,16 +1,16 @@
-error: No method takes these arguments
-  ┌─ types-dictionary-put.lsp:2:3
+error: Bad argument
+  ┌─ types-dictionary-put.lsp:2:22
   │
 2 │   (put! visits "Ada" "once"))
-  │   ^^^^^^^^^^^^^^^^^^^^^^^^^^ .Item does not take these arguments
+  │                      ^^^^^^ this is a String
 
-.Item can be given:
+The put! function expects this argument to be:
 
-    (String Integer)
+    a value of type Integer
 
-But it was given:
+But this argument has this value:
 
-    (String String)
+    "once"
 
 Called from:
 

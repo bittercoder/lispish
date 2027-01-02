@@ -172,7 +172,9 @@
         (raise-error (str "match: " (second (%assume (or Seq nil) found)))
                      :title "Wrong pattern"
                      :label (second (%assume (or Seq nil) found))
-                     :hint "Each case is matched once, and all the patterns are of one union.")
+                     :hint (if (> (count (%assume (or Seq nil) found)) 2)
+                               (%assume String (nth 2 found))
+                               "Each case is matched once, and all the patterns are of one union."))
         (%match-incomplete (second (%assume (or Seq nil) found)) (nth 2 found)))))
 
 ; Code that checks that the types cover the cases of the union that is matched, if it is one.

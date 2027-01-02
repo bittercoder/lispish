@@ -216,8 +216,10 @@ internal sealed partial class Inference
             && shape.Entries.FirstOrDefault(e => e.Key == key) is { } entry && found is not null
             && NotNil(entry.Type) == entry.Type)
             found = Some(found);
-        return Given(facts.Where(f => f.Kind != Holds.Has), found);
+        return Given(facts, found);
     }
+
+    private static bool IsNil(Inferred? found) => found?.Type.Equals(TypeExpr.Nil) == true;
 
     private Inferred? Given(IEnumerable<Fact> facts, Inferred? found) => facts.Aggregate(found, Given);
 
@@ -226,11 +228,12 @@ internal sealed partial class Inference
         switch (fact.Kind)
         {
             case Holds.Has:
-                return found;
+                return IsNil(found) ? null : found;
             case Holds.Nil:
                 return new(TypeExpr.Nil, found?.Why, found?.At ?? default);
             case Holds.Some:
-                return found is null ? null : Some(found);
+                // Code where a test found a value that nil cannot pass does not run, so nothing is said of it.
+                return found is null || IsNil(found) ? null : Some(found);
             case Holds.Is:
                 if (fact.Type!.Equals(TypeExpr.Any)) return found;
                 // What list? or hash-map? holds of may be of several types, but each is a sequence, or a map.
@@ -262,7 +265,9 @@ internal sealed partial class Inference
                 return found is null ? null : found with { Type = Without(found.Type, fact.Value!) };
             default:
                 var ways = fact.Ways!.Select(way => Given(way, found)).ToList();
-                if (ways.Any(w => w is null || ReferenceEquals(w, found))) return found;
+                // A way that says nothing of the value leaves nothing said of it, whichever way was taken.
+                if (ways.Any(w => w is null)) return null;
+                if (ways.Any(w => ReferenceEquals(w, found))) return found;
                 var either = ways.Select(w => w!.Type).Distinct().ToArray();
                 return ways[0]! with { Type = TypeSubstitution.Union(either) };
         }

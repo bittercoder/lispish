@@ -51,7 +51,10 @@
         (or (vector? dictionary) (%string? dictionary)) (%at dictionary key default)
         (set? dictionary) (if (%map-has? dictionary key) key default)
         (or (%sequence-or-string? dictionary) (%set-or-list? dictionary))
-        (raise-error nil :blame dictionary :expected "a dictionary")
+        (raise-error nil :blame dictionary :expected "a dictionary"
+                     :hint (if (or (%sequence-or-string? dictionary) (some? (as System.Collections.IList dictionary)))
+                               "To read an item by its position, use nth."
+                               "To ask whether a .NET set holds an item, use has?."))
         (check-on-error dictionary (some? (as System.Collections.IEnumerable dictionary)) "a dictionary"
                         (has? dictionary key))
         (if (some? (as System.Collections.Generic.IDictionary<string,object> dictionary))
@@ -67,5 +70,8 @@
   (if (some? (as System.Collections.Generic.IDictionary<string,object> dictionary))
       (set! (.Item (as System.Collections.Generic.IDictionary<string,object> dictionary) key) value)
       (check-on-error dictionary (some? (as System.Collections.IEnumerable dictionary)) "a dictionary"
-                      (set! (.Item dictionary key) value)))
+                      (check-on-error key (%dictionary-takes? dictionary 0 key) (%dictionary-wants dictionary 0)
+                                      (check-on-error value (%dictionary-takes? dictionary 1 value)
+                                                      (%dictionary-wants dictionary 1)
+                                                      (set! (.Item dictionary key) value)))))
   value)

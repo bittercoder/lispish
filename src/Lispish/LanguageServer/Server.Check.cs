@@ -19,7 +19,7 @@ internal sealed partial class Server
     public void Folder(string folder) => _workspace.AddFolder(new Uri(folder).AbsoluteUri);
 
     /// <summary>Takes in a file and what it requires and loads.</summary>
-    public void Reach(string file) => _workspace.Reach(file);
+    public IReadOnlyList<string> Reach(string file) => _workspace.Reach(file);
 
     public (string Text, IReadOnlyList<Finding> Findings) Check(string file)
     {

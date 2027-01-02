@@ -10,6 +10,9 @@ internal sealed record DeclaredParameter(string Name, TypeExpr Type, string Writ
     // Whether the type was not declared but is what a matches? found.
     public bool Matched { get; init; }
 
+    // The declaration of the name that this is a copy of, as a let or a match makes.
+    public DeclaredParameter? CopyOf { get; init; }
+
     // Whether this is a parameter of a built-in, which a program cannot declare another way.
     public bool BuiltIn { get; init; }
 

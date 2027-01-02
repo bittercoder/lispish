@@ -53,7 +53,9 @@ internal static class Relations
                 ? OfDictionary((key, value), said)
                 : Maybe(ReasonKind.OnlyRunningCanTell, given, wanted),
             (NamedType held, NamedType { Name: DictionaryTypes.Name, Arguments.Count: 2 } asked) when held.Name != asked.Name
-                && DictionaryTypes.Of(held) is { } said => OfDictionary(said, (asked.Arguments[0], asked.Arguments[1])),
+                // The nil that .NET permits as a value is not one that the dictionary need hold.
+                && DictionaryTypes.Of(held) is { } said => OfDictionary(
+                    (said.Key, TypeSubstitution.WithoutNil(said.Value)), (asked.Arguments[0], asked.Arguments[1])),
             (_, ShapeType shape) => IntoShape(given, shape),
             (ShapeType shape, NamedType { Name: "Map", Arguments: [var key, var value] }) => ShapeIntoMap(shape, key, value, wanted),
             (FunctionType held, FunctionType asked) => Functions(held, asked),
