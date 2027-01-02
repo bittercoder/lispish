@@ -126,10 +126,11 @@ internal static class TextTypes
     {
         // Asked at each check and completion, of every required file, most of which declare none.
         if (!text.Contains("defconversion", StringComparison.Ordinal)) yield break;
+        var forms = Declaring(text, "defconversion").ToList();
+        if (forms.Count == 0) yield break;
         var own = OwnTypes(text);
-        var module = Declaring(text, "module").Select(f => f.Skip(1).FirstOrDefault()).OfType<Symbol>()
-            .FirstOrDefault()?.Name ?? "";
-        foreach (var form in Declaring(text, "defconversion"))
+        var module = ModuleNames.Declared([.. Declaring(text, "module")])?.Name ?? "";
+        foreach (var form in forms)
         {
             Evaluator.ConversionSource source;
             try
@@ -152,11 +153,19 @@ internal static class TextTypes
     }
 
     // The records and unions that the text declares.
-    public static IReadOnlySet<string> OwnTypes(string text) =>
-        Declaring(text, "defrecord", "defunion").SelectMany(f => f.Skip(2).OfType<List>()
-                .Where(c => f.First is Symbol { Name: var head } && Evaluator.Unprefixed(head) == "defunion" && !c.IsEmpty)
-                .Select(c => c.First).Prepend(f.Skip(1).FirstOrDefault()))
-            .OfType<Symbol>().Select(s => s.Name).ToHashSet(StringComparer.Ordinal);
+    public static IReadOnlySet<string> OwnTypes(string text)
+    {
+        var found = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var form in Declaring(text, "defrecord", "defunion"))
+        {
+            if (form.Skip(1).FirstOrDefault() is Symbol name) found.Add(name.Name);
+            if (!Evaluator.Is(form.First, "defunion")) continue;
+            foreach (var declared in form.Skip(2).OfType<List>())
+                if (!declared.IsEmpty && declared.First is Symbol of) found.Add(of.Name);
+        }
+
+        return found;
+    }
 
     // Names that may mean something other than the .NET type of that name: a deftype's, or one that is required.
     public static IReadOnlySet<string> NamesGiven(string text) =>

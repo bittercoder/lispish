@@ -1,0 +1,10 @@
+error: Wrong type
+  ┌─ cli-check-passed-function-count.lsp:2:13
+  │
+2 │ (count (map add [1 2]))
+  │             ^^^ this is called with 1 argument
+
+map: add takes 2 arguments, but is called with 1 argument
+
+Give map a function that takes 1 argument, or change the parameters of add.
+Checked 1 file: 1 error.

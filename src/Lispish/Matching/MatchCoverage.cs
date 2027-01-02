@@ -141,7 +141,7 @@ internal static class MatchCoverage
         }
 
         var found = new System.Collections.Generic.List<Witness[]>();
-        foreach (var ctor in domain)
+        foreach (var ctor in domain.SelectMany(c => Halves(c, heads)))
         {
             var inside = claimed || type.Ctors is not null || ctor.Kind == CoverKind.Sum;
             var fields = Enumerable.Range(0, ctor.Arity).Select(at => (type.Ctors is null ? CoverType.Unknown : ctor.Field(at), inside));
@@ -152,6 +152,18 @@ internal static class MatchCoverage
         }
 
         return found;
+    }
+
+    // A class that one pattern takes as (C :exact) and another as (C :derived) is taken apart into the two, which
+    // together are all of it.
+    private static IEnumerable<CoverCtor> Halves(CoverCtor ctor, IReadOnlyList<CoverPattern> heads)
+    {
+        if (ctor.Type is not { } type || ctor.Kind != CoverKind.Type) return [ctor];
+        var bounded = heads.OfType<CoverPattern.OfType>()
+            .Where(p => p is { Inner: CoverPattern.Wild, HasProperties: false })
+            .Select(p => p.Type).OfType<BoundedType>().Where(b => b.Type.Equals(type))
+            .DistinctBy(ClassConstraints.ModeOf).Where(b => ClassConstraints.ModeOf(b) is not null).ToList();
+        return bounded.Count < 2 ? [ctor] : bounded.Select(half => ctor with { Type = half });
     }
 
     // The constructors of a column that no type is known for, as the patterns in it say.

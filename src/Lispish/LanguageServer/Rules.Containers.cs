@@ -17,15 +17,41 @@ internal sealed partial class Server
                 foreach (var each in written.Items)
                 {
                     index++;
-                    if (each is Symbol or List or VectorValue)
+                    if (each is Symbol or List or VectorValue or MapValue)
                         JudgeContainers(name, declared with { Name = $"item {index} of {declared.Name}", Type = item }, each);
                 }
                 return;
             }
 
+            if (argument is MapValue map)
+            {
+                foreach (var (key, held) in map.Items)
+                {
+                    var (where, asked) = TypeSubstitution.WithoutNil(declared.Type) switch
+                    {
+                        NamedType { Name: "Map", Arguments: [_, var of] } => ($"the value at {key.ToSyntax()} of", of),
+                        ShapeType shape when key is KeywordValue keyword
+                                             && shape.Entries.FirstOrDefault(e => e.Key == keyword.Name) is { } entry =>
+                            ($"key {key.ToSyntax()} of", entry.Type),
+                        _ => ("", null)
+                    };
+                    if (asked is not null)
+                        JudgeContainers(name, declared with { Name = $"{where} {declared.Name}", Type = asked }, held);
+                }
+                return;
+            }
+
+            if (argument is VectorValue vector && TypeSubstitution.WithoutNil(declared.Type) is TupleType tuple)
+            {
+                var index = 0;
+                foreach (var (each, asked) in vector.Items.Zip(tuple.Items))
+                    JudgeContainers(name, declared with { Name = $"item {++index} of {declared.Name}", Type = asked }, each);
+                return;
+            }
+
             if (argument is not (Symbol or List)) return;
             if (Kept(declared.Type) is { } wanted) JudgeContainer(name, declared, wanted, argument);
-            else if (declared.Type is NamedType { Arguments.Count: > 0 }
+            else if (TypeSubstitution.WithoutNil(declared.Type) is NamedType { Arguments.Count: > 0 } or ShapeType or TupleType
                      && KnownAs(argument) is { Why: null, FoundBy: null } known
                      && MayKeepAnother(declared.Type, known.Type)
                      && Context.Judgements.Policy.Asks(Question.UnkeptContainer))
@@ -44,6 +70,16 @@ internal sealed partial class Server
         // Whether a container inside what is held has no declared type, where what is wanted says one.
         private static bool MayKeepAnother(TypeExpr wanted, TypeExpr held)
         {
+            switch (TypeSubstitution.WithoutNil(wanted), TypeSubstitution.WithoutNil(held))
+            {
+                case (TupleType tuple, TupleType other):
+                    return tuple.Items.Count == other.Items.Count
+                           && tuple.Items.Zip(other.Items).Any(p => MayKeepAnother(p.First, p.Second));
+                case (ShapeType shape, ShapeType other):
+                    return shape.Entries.Any(e => other.Entries.FirstOrDefault(o => o.Key == e.Key) is { } entry
+                                                  && MayKeepAnother(e.Type, entry.Type));
+            }
+
             if (TypeSubstitution.WithoutNil(wanted) is not NamedType asked
                 || TypeSubstitution.WithoutNil(held) is not NamedType have
                 || asked.Name != have.Name && asked.Name != "Seq")
@@ -114,10 +150,13 @@ internal sealed partial class Server
                 ? (first, use)
                 : (use, first);
             Refuse(later.Given,
-                $"{later.Function}: {later.Subject} must be {later.Type}, but {given.Name} is also passed as {earlier.Type}",
-                $"this is also passed as {earlier.Type}", earlier.Given.Position,
-                $"{given.Name} keeps the first type that it is declared with. Declare the same type in both places, or pass another one here.");
+                $"{later.Function}: {later.Subject} must be {later.Type}, but {given.Name} is also {Used(earlier)} as {earlier.Type}",
+                $"this is also {Used(earlier)} as {earlier.Type}", earlier.Given.Position,
+                $"{given.Name} keeps the first type that it is declared with. Declare the same type in both places, or pass another one here.",
+                Used(earlier));
         }
+
+        private static string Used(PassedUse use) => use.Subject.EndsWith(Evaluator.TheResult, StringComparison.Ordinal) ? "returned" : "passed";
 
         private static bool Differs(NamedType held, NamedType wanted) =>
             held.Arguments.Count == wanted.Arguments.Count && held.Arguments.Zip(wanted.Arguments).Any(p =>
@@ -135,11 +174,12 @@ internal sealed partial class Server
 
         private static bool IsWhole(TypeExpr type) => type is NamedType { Name: "Integer" or "Int32" or "Int64" };
 
-        private void Refuse(SExprBase given, string message, string label, SourcePosition first, string hint) =>
+        private void Refuse(SExprBase given, string message, string label, SourcePosition first, string hint,
+            string used = "passed") =>
             Emit(new Diagnostic("Wrong type")
             {
                 Primary = new Label(given.Position, label),
-                Secondary = first.IsKnown ? [new Label(first, "it is passed here first")] : [],
+                Secondary = first.IsKnown ? [new Label(first, $"it is {used} here first")] : [],
                 Text = message,
                 Hint = hint
             }, given.Position, message, "wrong-type");

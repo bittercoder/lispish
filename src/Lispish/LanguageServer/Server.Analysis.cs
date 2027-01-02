@@ -660,6 +660,15 @@ internal sealed partial class Server
                 continue;
             }
 
+            // Before the names that are let be, which take -> and a record's name inside another.
+            if (!opaque.Holds(use.Range) && !known.Contains(name) && Session?.TryLookup(name, out _) != true
+                && RecordMeant(file, name) is { } record)
+            {
+                add(use.Range, $"'{name}' is not defined", Warning, "undefined-symbol",
+                    advice: new Advice($"A record's constructor is its name, as in ({record} ...).", (_, _) => []));
+                continue;
+            }
+
             if (known.Contains(name) || Session?.TryLookup(name, out _) == true || ClauseWords.Contains(name) || GlobalNames.Contains(Evaluator.Unprefixed(name))
                 || usesWebHost && WebHost.Names.Contains(name) || IsNotPlain(name) || typeNames.Any(name.Contains)) continue;
             if (opaque.Holds(use.Range)) continue;
@@ -671,6 +680,18 @@ internal sealed partial class Server
             add(use.Range, $"'{name}' is not defined", Warning, "undefined-symbol",
                 advice: AdviseName(file, name, use.Range, syntax, resolver, known));
         }
+    }
+
+    // The record that ->name or map->name is written for, as Clojure names its constructors, or null.
+    private string? RecordMeant(FileInfo file, string name)
+    {
+        var record = name.StartsWith("->", StringComparison.Ordinal) ? name[2..]
+            : name.StartsWith("map->", StringComparison.Ordinal) ? name[5..]
+            : "";
+        if (record.Length == 0) return null;
+        var origin = _crossFile.OriginOf(file, record);
+        var (defining, own) = origin is { } found ? (found.File, found.Name) : (file, record);
+        return defining.Named(own).Any(d => d.Form == "defrecord") ? record : null;
     }
 
     // A union, an enum, an interface, an exception or a class, none of which holds a value by its name.
@@ -1169,11 +1190,12 @@ internal sealed partial class Server
         int from, int to, Conversions conversions, JsonArray result)
     {
         var takers = signature.Parameters.Where(p => p.Kind == ParameterKind.Positional).ToList();
-        for (var i = 0; i < arguments.Count && i < takers.Count; i++)
+        for (var i = 0; i < arguments.Count; i++)
         {
             var argument = arguments[i];
-            if (argument.Kind != NodeKind.Atom && argument.Kind != NodeKind.String || argument.Start < from || argument.Start > to
-                || takers[i].Type is not { } type || ConvertedTo(takers[i], type, text[argument.Start..argument.End], conversions) is not { } arrives)
+            var taker = i < takers.Count ? takers[i] : i > 0 ? KeyedBy(arguments[i - 1]) : null;
+            if (taker is null || argument.Kind != NodeKind.Atom && argument.Kind != NodeKind.String || argument.Start < from || argument.Start > to
+                || taker.Type is not { } type || ConvertedTo(taker, type, text[argument.Start..argument.End], conversions) is not { } arrives)
                 continue;
             var (line, character) = index.PositionOf(argument.End);
             result.Add(new JsonObject
@@ -1185,6 +1207,9 @@ internal sealed partial class Server
                 ["paddingLeft"] = true
             });
         }
+
+        Parameter? KeyedBy(Node word) => signature.Parameters.FirstOrDefault(p => p.Kind == ParameterKind.Key
+            && text.AsSpan(word.Start, word.End - word.Start) is [':', .. var name] && name.SequenceEqual(p.Name.TrimEnd()));
     }
 
     private static string? ConvertedTo(Parameter parameter, TypeExpr type, string written, Conversions conversions)

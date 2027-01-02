@@ -94,14 +94,14 @@ public sealed partial class Evaluator
             if (declared.Written == text) return NilValue.Instance;
             if (!IsLaterReading(form.Position, declared.At))
                 throw new EvalException($"defconversion: there is a conversion from {pair} already", form.Position)
-            {
-                Explain = _ => new Diagnostic("Bad conversion")
                 {
-                    Primary = new Label(default, "this is a second one"),
-                    Secondary = declared.At.IsKnown ? [new Label(declared.At, "the first one")] : [],
-                    Hint = "Keep one conversion for each pair of types."
-                }
-            };
+                    Explain = _ => new Diagnostic("Bad conversion")
+                    {
+                        Primary = new Label(default, "this is a second one"),
+                        Secondary = declared.At.IsKnown ? [new Label(declared.At, "the first one")] : [],
+                        Hint = "Keep one conversion for each pair of types."
+                    }
+                };
         }
 
         var named = $"the conversion from {pair}";
@@ -212,10 +212,12 @@ public sealed partial class Evaluator
     {
         var from = Conversions.KeyOf(acceptance.Type);
         var exists = from is not null && ImplicitConversion.Choices(declared.Type).Select(Conversions.KeyOf).Any(to =>
-            to is not null && (_conversions.Between(from, to) is not null
-                || from is Type source && to is Type target && DotNet.HasOperator(source, target)));
+            to is not null && (_conversions.Between(from, to) is not null || HasOperator(from, to)));
         return exists ? acceptance : throw NoConversion(declared.Name, declared.Type, acceptance);
     }
+
+    private static bool HasOperator(object from, object? to) =>
+        from is Type source && to is Type target && DotNet.HasOperator(source, target);
 
     private static EvalException NoConversion(string parameter, TypeExpr wanted, Acceptance acceptance) => Admission.Bad(
         $":accepts {acceptance.Type}: {parameter} has no conversion from {acceptance.Type} to {wanted}",
@@ -257,7 +259,7 @@ public sealed partial class Evaluator
                         conversions.Declares((ImplicitConversion.NameOf(acceptance.Type), null),
                             (ImplicitConversion.NameOf(to), null), explicitToo: true)
                         || from is Type source && (conversions.DeclaresFrom(source, ImplicitConversion.NameOf(to))
-                            || Conversions.KeyOf(to) is Type target && DotNet.HasOperator(source, target)));
+                            || HasOperator(source, Conversions.KeyOf(to))));
                     if (!exists) return NoConversion(parameter.Name, wanted, acceptance);
                 }
             }

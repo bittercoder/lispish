@@ -1,0 +1,9 @@
+error: Integer overflow
+  ┌─ byte-sum-overflow.lsp:1:1
+  │
+1 │ (reduce + (list (byte 200) (byte 100)))
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this gives 300
+
+A Byte holds 0 to 255, and so does what two of them give.
+
+To total many bytes, start from an Integer, as in (reduce + 0 bytes).

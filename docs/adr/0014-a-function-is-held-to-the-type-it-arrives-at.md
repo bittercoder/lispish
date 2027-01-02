@@ -3,7 +3,9 @@
 Nothing can be found out about what a function takes or returns by looking at it. A `fn` type therefore accepted any
 function and enforced nothing, which [ADR 0002](0002-types-are-optional-and-checked-as-the-program-runs.md) does not
 allow of a declared type. So a function that arrives where a `fn` type is declared is copied with that type, and every
-call of the copy checks the number of arguments, each argument and the result, as a declaration does.
+call of the copy checks the number of arguments, each argument and the result, as a declaration does. Arguments and
+results are converted where a declared parameter or result would be, whatever the function declares, so that what a call
+does follows from the `fn` type alone.
 
 - What fits does not change. Anything that can be called does, and `matches?` and `match` hold it to nothing.
 - The copy is equal to the function. What is keyed by which function it is uses the original.

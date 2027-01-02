@@ -39,7 +39,7 @@ internal sealed partial class Server
         private (int Least, int Most)? Arity(SExprBase code)
         {
             if (code is Symbol symbol && _typeSource.CalleeOf(symbol) is Callable.Program { Closure: var closure })
-                return (closure.Required, closure.TakesMore ? int.MaxValue : closure.Required + closure.OptionalCount);
+                return closure.Arity;
             if (code is not List { Count: >= 3, First: Symbol { Name: "fn" or "lambda" } } lambda
                 || BindingList.Items(lambda[1]) is not { } parameters)
                 return null;

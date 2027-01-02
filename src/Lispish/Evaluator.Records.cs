@@ -457,16 +457,18 @@ public sealed partial class Evaluator
 
     private bool? FieldsFit(RecordType type, SExprBase[] values, Func<int, bool>? isKept)
     {
-        var holds = false;
-        for (var i = 0; i < type.Types.Length && !holds; i++)
-            holds = type.Types[i] is { } holder && HoldsCell(holder.Type);
-        if (!holds) return null;
+        if (!AnyHoldsCell(type.Types)) return null;
+        var plan = new ClaimPlan();
         // A copy, as a field that is refused is looked at again as it was given.
         var arrived = values.ToArray();
         for (var i = 0; i < type.Types.Length; i++)
-            if (type.Types[i] is { } declared
-                && !Arrives(Asked(declared, i, isKept), ref arrived[i], type.Scope!, default, converts: true, out _))
-                return false;
+        {
+            if (type.Types[i] is not { } declared) continue;
+            var asked = Asked(declared, i, isKept);
+            if (!Arrives(asked, ref arrived[i], type.Scope!, default, converts: true, out _)) return false;
+            Rehearse(plan, type.Name, arrived[i], asked, type.Scope!, default, default);
+        }
+
         arrived.CopyTo(values, 0);
         return true;
     }

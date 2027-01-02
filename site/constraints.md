@@ -142,7 +142,25 @@ a `Dog` is wanted, before the program runs:
 (walk (new Animal))   ; reported by lispish check
 ```
 
-For your own classes, this works when `new` is written as the argument itself.
+For your own classes, this works for an argument. Write `new` there, or a name that `def` or `let` binds to `new`.
+Nothing is reported before the run for what a function returns, or for a value that's only known by its declared class.
+
+A [`match`](pattern-matching.md) on both of them covers the class. Give each a name with `deftype`:
+
+```lisp
+(defclass Animal)
+(deftype OnlyAnimal (Animal :exact))
+(deftype SubAnimal (Animal :derived))
+
+(defn label [(a :type (or Animal String))] :returns String
+  (match a
+    (OnlyAnimal x) "plain"
+    (SubAnimal x) "derived"
+    (String s) s))
+
+(label (new Animal))
+;=> "plain"
+```
 
 ## Built-in constraints
 

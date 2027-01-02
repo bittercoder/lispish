@@ -9,8 +9,8 @@ public sealed partial class Evaluator
     // Contagion follows the broader representation. From narrowest to broadest:
     //   byte < int < bigint < decimal < ratio < float < double
     // so (+ 1.0 2.1 10b) is the same as (+ 1.0 2.1 10.0). Decimals sit below ratios because every decimal is exactly
-    // a ratio, but not the other way round. Integers (including bytes) promote to big integers on overflow, and
-    // dividing integers gives an exact ratio. Bytes widen to int when combined with each other, so (+ 200b 100b) is 300.
+    // a ratio, but not the other way round. Integers promote to big integers on overflow, and dividing integers gives
+    // an exact ratio. Two sized integers give a sized one, which is an error to overflow (Sizes).
     //
     // One refinement keeps decimals from being degraded by float/double: when a decimal meets a float or double and the
     // decimal would NOT survive being converted to that type, but the float/double converts to a decimal without
@@ -86,7 +86,9 @@ public sealed partial class Evaluator
     private static SExprBase Subtract(SExprBase a, SExprBase b) => Arithmetic(a, b, "-", Op.Subtract);
     private static SExprBase Multiply(SExprBase a, SExprBase b) => Arithmetic(a, b, "*", Op.Multiply);
     private static SExprBase Divide(SExprBase a, SExprBase b) => Arithmetic(a, b, "/", Op.Divide);
-    private static SExprBase Negate(SExprBase a) => a is not DotNetObject ? Subtract(new IntValue(0), a)
+    private static SExprBase Negate(SExprBase a) =>
+        Sizes.Of(a) is var size && Sizes.IsSigned(size) ? Sizes.Make(-(Int128)Sizes.Whole(a), size, "-", false)
+        : a is not DotNetObject ? Subtract(new IntValue(0), a)
         : DotNet.TryOperator("op_UnaryNegation", out var negated, a) ? negated
         : throw new EvalException($"-: cannot use {a.ToSyntax()}", default);
 
@@ -95,7 +97,8 @@ public sealed partial class Evaluator
     private static bool TryIntArithmetic(SExprBase a, SExprBase b, Op op, out SExprBase result)
     {
         result = null!;
-        if (a is not IntValue { Value: var x } || b is not IntValue { Value: var y }) return false;
+        if (a is not IntValue { Value: var x } left || b is not IntValue { Value: var y } right) return false;
+        if (left.Size != IntSize.None && right.Size != IntSize.None) return false;
 
         long value;
         switch (op)
@@ -123,9 +126,25 @@ public sealed partial class Evaluator
         return true;
     }
 
+    // False where either is an Integer or no whole number, where neither size holds the other, or where the quotient is
+    // not whole. The result is then worked out as for any numbers, and has no size.
+    private static bool TrySizedArithmetic(SExprBase a, SExprBase b, string name, Op op, out SExprBase result)
+    {
+        result = null!;
+        var size = Sizes.Combine(Sizes.Of(a), Sizes.Of(b));
+        if (size == IntSize.None) return false;
+        // Twice the width of the largest size, so that nothing wraps.
+        var (x, y) = ((Int128)Sizes.Whole(a), (Int128)Sizes.Whole(b));
+        if (op == Op.Divide && (y == 0 || x % y != 0)) return false;
+        var value = op switch { Op.Add => x + y, Op.Subtract => x - y, Op.Multiply => x * y, _ => x / y };
+        result = Sizes.Make(value, size, name, a is ByteValue && b is ByteValue);
+        return true;
+    }
+
     private static SExprBase Arithmetic(SExprBase a, SExprBase b, string name, Op op)
     {
         if (TryIntArithmetic(a, b, op, out var fast)) return fast;
+        if (TrySizedArithmetic(a, b, name, op, out var sized)) return sized;
         if (a is DotNetObject || b is DotNetObject)
         {
             var method = op switch

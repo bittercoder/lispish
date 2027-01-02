@@ -1,0 +1,13 @@
+error: Integer overflow
+  ┌─ sized-integer-overflow.lsp:2:3
+  │
+2 │   (+ a b))
+  │   ^^^^^^^ this gives 4000000000
+
+An Int32 holds -2147483648 to 2147483647, and so does what two of them give.
+
+An Integer has no range. Make one of them an Integer first, as in (+ a 0).
+
+Called from:
+
+    sized-integer-overflow.lsp:3:1, calling add

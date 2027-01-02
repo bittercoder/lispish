@@ -1,0 +1,10 @@
+error: Wrong type
+  ┌─ cli-check-passed-fn-count.lsp:1:13
+  │
+1 │ (count (map (fn [x y] x) [1 2]))
+  │             ^^^^^^^^^^^^ this is called with 1 argument
+
+map: the fn takes 2 arguments, but is called with 1 argument
+
+Give map a function that takes 1 argument, or change its parameters.
+Checked 1 file: 1 error.
