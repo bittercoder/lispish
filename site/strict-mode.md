@@ -75,6 +75,16 @@ functions:
 To fix it, declare the parameter, as in `(n :type Integer)`. For a value from outside your program, check it with
 [`expect`](checking-values.md), or test it with `matches?` before the call. This rule doesn't apply to .NET calls.
 
+A declared result works the same way. If a function says `:returns Integer`, you can't return a value of unknown type
+from it:
+
+```lisp no-run
+(defn age-of [person] :returns Integer
+  person)   ; error: the type of person is unknown until it runs
+```
+
+To fix it, declare what the value comes from, as in `(person :type Integer)`, or check the result with `expect`.
+
 A test in your code also tells Lispish the type. After a test such as `matches?`, `number?` or `list?`, the type is
 known in the code that runs when it's true. With [`check-arg`](raising-errors.md), it's known in all the code that
 follows:

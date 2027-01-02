@@ -156,6 +156,9 @@ internal sealed partial class Inference(ITypeSource source)
                 Why = found.Why ?? $"{name.Name} is {Said(value)}"
             });
 
+    // Whether code is a call that gives what a task holds, which is what an async function returns for it.
+    public bool GivesTask(SExprBase code) => KeptTask(code) is not null;
+
     // A call that is kept is a task of what the function says it returns. Where the call is a result instead, an async
     // function gives what the task holds, so TypeOf says nothing of it.
     private Inferred? KeptTask(SExprBase value) =>

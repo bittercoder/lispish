@@ -7,7 +7,7 @@
 (declare-dotnet System.Guid
   (member NewGuid :effect :effects))
 
-(defn fresh [] :returns System.Guid (System.Guid:NewGuid))
+(defn fresh [] :returns System.Guid (expect System.Guid (System.Guid:NewGuid)))
 (defn shout [(s :type String)] :returns String (.ToUpper s))
 
 (println (:effect (effect-of fresh)))

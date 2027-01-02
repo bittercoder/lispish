@@ -68,7 +68,7 @@ Redefining the macro expands its calls again.
   (println "expanding")
   x)
 
-(defn run [] :returns Integer (noisy 1))
+(defn run [] :returns Integer (expect Integer (noisy 1)))
 
 (run)
 ;out> expanding

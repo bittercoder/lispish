@@ -107,7 +107,7 @@ dictionary:
 | Maybe, as a `Pid` doesn't say which server it runs | | reported |
 | Maybe, for any other reason: a narrower number, a `where` test, a key that may be missing, a broader type | | |
 | The type is unknown, for an argument | | reported, except as in P3-c and P3-h |
-| The type is unknown, for a declared result | | reported. Gap: see P3 |
+| The type is unknown, for a declared result | | reported, except as in P3-c and P3-h |
 
 ## Promises
 
@@ -179,14 +179,6 @@ Exceptions, which strict mode doesn't report on purpose:
 
 Status: gap. The gaps in P1, N8 and C4 get past strict mode, and so do these:
 
-- Strict mode has to report a value of unknown type that is returned where `:returns` declares a type, as it does for an
-  argument. It doesn't:
-
-  ```lisp missed
-  (defn g [x] :returns Integer x)
-  (g "a")
-  ```
-
 - An inferred `(or ...)` that may be `nil` isn't reported if another member only may fit, such as a `Number` where an
   `Integer` is wanted:
 
@@ -212,7 +204,7 @@ Undecided. None of these is reported, and nothing records whether that's on purp
 | P3-e | A member of an inferred `(or ...)` that doesn't fit, as in `(if ready 1 "a")` | Yes |
 | P3-f | A key that may be missing: `Optional` in the type given, not mentioned by it, or the type given is a plain `Map` | No |
 | P3-g | Any other broader type, apart from a union for one of its cases, such as `Object` for a `String`, `(Seq Integer)` for a `(List Integer)`, or `Keyword` for an enum | No |
-| P3-h | An argument of unknown type for a `fn`, `Function` or `Object` parameter. `Object` refuses `nil` | No |
+| P3-h | An argument or result of unknown type where a `fn`, `Function` or `Object` is declared. `Object` refuses `nil` | No |
 | P3-i | What a function is given when it's called by another, as in `(apply number (list "a"))`, `(map number x)` with a plain `List`, or a `Function` parameter | No |
 
 **P4. No silence.** Every piece of code has a type, or is unknown for a reason that the checker can give.

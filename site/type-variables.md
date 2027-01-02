@@ -37,7 +37,8 @@ To require more of `A`, such as that its values can be compared, write `(where-t
 (deftype Pair<A,B> (Tuple A B))
 
 (defn name-of [(pair :type (Pair Integer String))] :returns String
-  (second pair))
+  (let [[_ name] pair]
+    name))
 
 (name-of [1 "tea"])
 ;=> "tea"

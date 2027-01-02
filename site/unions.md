@@ -56,7 +56,7 @@ reason there is none.
 ```lisp
 (defunion result
   (ok value)
-  (failure reason))
+  (failure (reason :type String)))
 
 (defn parse-age [text]
   (try (ok (int:Parse text))

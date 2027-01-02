@@ -64,4 +64,22 @@ public sealed class StrictMissedTests
     [InlineData("(defn f [(v :type (Vector String))] :returns Integer (match v [a b] (text b) _ 0))")]
     [InlineData("(defn seen [(s :type (Seq Any))] :returns Integer 1)\n(defn f [v] :returns Integer (match v [a & more] (seen more) _ 0))")]
     public void A_value_that_is_surely_there_is_not_reported(string source) => Assert.Empty(Found(source));
+
+    [Theory]
+    [InlineData("(defn f [x] :returns Integer x)")]
+    [InlineData("(defn f [(x :type Any)] :returns Integer (if true x 1))")]
+    [InlineData("(defn f [x] :returns Integer (let [y x] y))")]
+    [InlineData("(defclass Box\n  (method size [this x] Integer x))")]
+    [InlineData("(defn-async f [x] :returns Integer x)")]
+    public void A_result_of_unknown_type_is_reported(string source) =>
+        Assert.Equal("strict", Assert.Single(Found(source)).Code);
+
+    [Theory]
+    [InlineData("(defn f [x] :returns Any x)")]
+    [InlineData("(defn f [x] :returns Object x)")]
+    [InlineData("(defn f [x] :returns Integer (expect Integer x))")]
+    [InlineData("(defn f [x] :returns Integer (expect Any x))")]
+    [InlineData("(defn-async g [] :returns Integer 1)\n(defn-async f [] :returns Integer (await (g)))")]
+    [InlineData("(defn f [] :returns Integer (throw (new System.Exception \"no\")))")]
+    public void A_result_that_is_not_in_doubt_is_not_reported(string source) => Assert.Empty(Found(source));
 }

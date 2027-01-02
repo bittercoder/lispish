@@ -29,6 +29,105 @@ internal sealed partial class Server
                 else if (head.Name == "match" && TypeSource.IsLanguage(head)) continue;
                 else Arguments(head, form);
             }
+
+            DeclaredResults();
+        }
+
+        // What is returned where :returns declares a type, as an argument is where a parameter does.
+        private void DeclaredResults()
+        {
+            foreach (var (closure, form, last) in Context.WrittenResults)
+                Returned(closure.Name ?? "the function", closure.Returns!.Type, last, form.Position, closure.IsAsync);
+
+            foreach (var member in Context.Bodies)
+            {
+                if (member.Returns is not { } written || member.Body is not [.., var last]) continue;
+                var (meant, _) = Context.Read(written, Context.Named(File, Lists, quiet: true));
+                if (!DotNet.DropsResult(TypeRules.Carry(meant).Carrier))
+                    Returned(member.Name, meant, last, member.Written.Position, isAsync: false);
+            }
+        }
+
+        private void Returned(string function, TypeExpr wanted, SExprBase last, SourcePosition form, bool isAsync)
+        {
+            if (!Asks(wanted) || !form.IsKnown || !last.Position.IsKnown) return;
+            var at = Index.Offset(form);
+            var end = Index.Offset(last.Position);
+            if (Context.Servers.Holds(new TextRange(at, at)) || Thrown.Holds(new TextRange(end, end))
+                || isAsync && Inference.GivesTask(last) || !IsUnknown(last, out var declaration, out var held))
+                return;
+
+            // What is not known inside it has been reported, and is likely why.
+            if (Parser.EndOfExpression(Text, end) is { } close
+                && Findings.Exists(f => f.Code == "strict" && f.Range.Start >= end && f.Range.End <= close))
+                return;
+
+            var said = Blame.ShownWithin(last, 60);
+            var what = $"{function}: the result must be {Unify.Show(wanted)}, and the type of {said} is unknown until it runs";
+            var label = $"the type of {said} is unknown until it runs";
+            if (MissingReply(last) is var (hint, edits))
+            {
+                Add(new Diagnostic("Unknown value") { Primary = new Label(last.Position, label), Text = what, Hint = hint, Fixes = edits },
+                    last.Position, Error);
+                return;
+            }
+
+            var fixes = Remedies(wanted, last, declaration, composed: false);
+            if (held is not null && SomeCaseOf(held, wanted) is var (union, one))
+            {
+                var may = $"{said} is {Inference.Article(union)}, which may not be {Inference.Article(one)}";
+                Add(new Diagnostic("Value that may not fit")
+                {
+                    Primary = new Label(last.Position, may),
+                    Text = $"{function}: the result must be {Unify.Show(wanted)}, and {may}",
+                    Hint = $"Take it apart with match, or check it with {one}? or expect.",
+                    Fixes = fixes
+                }, last.Position, Error);
+                return;
+            }
+
+            Add(new Diagnostic("Unknown value")
+            {
+                Primary = new Label(last.Position, label),
+                Text = what,
+                Hint = declaration is { } own && _bare.ContainsKey(own)
+                    ? $"Declare what {said} takes, or check it with expect."
+                    : "Check it with expect.",
+                Fixes = fixes
+            }, last.Position, Error);
+        }
+
+        // Whether nothing says what a value is, where the file could.
+        private bool IsUnknown(SExprBase code, out int? declaration, out TypeExpr? held)
+        {
+            declaration = null;
+            held = null;
+            if (code is not (Symbol or List { IsEmpty: false }) || !code.Position.IsKnown) return false;
+            held = KnownAs(code)?.Type;
+            if (held is not null && !held.Equals(TypeExpr.Any) || DeclaredByBadType(code)) return false;
+            if (code is Symbol symbol)
+            {
+                // Only what the file binds: a name of another file or of the library says nothing here.
+                declaration = Context.DeclarationOf(symbol);
+                var at = declaration;
+                return at is not null && !File.Definitions.Any(d => d.NameStart == at && d.Form != "def");
+            }
+
+            return ((List)code).First is not Symbol made || !IsUnasked(made);
+        }
+
+        private System.Collections.Generic.List<Fix> Remedies(TypeExpr wanted, SExprBase code, int? declaration, bool composed)
+        {
+            var fixes = new System.Collections.Generic.List<Fix>();
+            // What is composed by threading has no text to edit.
+            if (composed || !Reads(wanted)) return fixes;
+            var written = Written(code);
+            fixes.Add(declaration is { } at && _bare.TryGetValue(at, out var named)
+                ? new Fix($"Declare {named.Name} as {wanted}",
+                    [new Edit(named.Position, named.Name.Length, $"({named.Name} :type {wanted})")], Confidence.Likely)
+                : new Fix($"Check it with (expect {wanted} ...)",
+                    [new Edit(code.Position, written.Length, $"(expect {wanted} {written})")], Confidence.Likely));
+            return fixes;
         }
 
         private void CollectBare(System.Collections.Generic.List<(List Form, bool IsStep)> forms)
@@ -188,22 +287,8 @@ internal sealed partial class Server
         private void Unknown(Symbol function, string parameter, TypeExpr wanted, SExprBase argument, SExprBase? threaded)
         {
             if (wanted is DeclaredProtocol { Protocol: var protocol }) Satisfies(function, parameter, protocol, argument);
-            if (!Asks(wanted) || argument is not (Symbol or List { IsEmpty: false }) || !argument.Position.IsKnown) return;
+            if (!Asks(wanted) || !IsUnknown(argument, out var declaration, out var held)) return;
             var composed = ReferenceEquals(argument, threaded);
-            var held = KnownAs(argument)?.Type;
-            if (held is not null && !held.Equals(TypeExpr.Any)) return;
-            if (DeclaredByBadType(argument)) return;
-            int? declaration = null;
-            if (argument is Symbol symbol)
-            {
-                // Only what the file binds: a name of another file or of the library says nothing here.
-                declaration = Context.DeclarationOf(symbol);
-                if (declaration is null || File.Definitions.Any(d => d.NameStart == declaration && d.Form != "def")) return;
-            }
-            else if (((List)argument).First is Symbol made && IsUnasked(made))
-            {
-                return;
-            }
 
             var said = composed ? "what is threaded in" : Blame.ShownWithin(argument, 60);
             if (MissingReply(argument) is var (hint, edits))
@@ -220,15 +305,7 @@ internal sealed partial class Server
             }
 
             var shownAt = composed ? function.Position : argument.Position;
-            var written = composed ? "" : Written(argument);
-            var fixes = new System.Collections.Generic.List<Fix>();
-            // What is composed by threading has no text to edit.
-            if (!composed && Reads(wanted))
-                fixes.Add(declaration is { } at && _bare.TryGetValue(at, out var named)
-                    ? new Fix($"Declare {named.Name} as {wanted}",
-                        [new Edit(named.Position, named.Name.Length, $"({named.Name} :type {wanted})")], Confidence.Likely)
-                    : new Fix($"Check it with (expect {wanted} ...)",
-                        [new Edit(argument.Position, written.Length, $"(expect {wanted} {written})")], Confidence.Likely));
+            var fixes = Remedies(wanted, argument, declaration, composed);
             if (held is not null && SomeCaseOf(held, wanted) is var (union, one))
             {
                 var may = $"{said} is {Inference.Article(union)}, which may not be {Inference.Article(one)}";

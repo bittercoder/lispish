@@ -37,7 +37,7 @@ error.
 A task that failed or was cancelled throws at the `await`. Catch it with `try`, by the .NET exception's type.
 
 ```lisp
-(defn-async fail []
+(defn-async fail [] :returns Integer
   (await (System.Threading.Tasks.Task:Delay 10))
   (throw (new System.InvalidOperationException "no")))
 

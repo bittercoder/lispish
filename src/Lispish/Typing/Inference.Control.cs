@@ -138,6 +138,16 @@ internal sealed partial class Inference
         return clauses;
     }
 
+    // What a receive gives: the result of the clause that fits, or else the last of the body of its after.
+    private Inferred? Received(List call)
+    {
+        var timed = call.Count % 2 == 0 && call.Last() is List { IsEmpty: false, First: Symbol { Name: "after" } };
+        var arms = timed ? BindingList.Build([.. call.SkipLast(1)], call.Position) : call;
+        var results = MatchClauses(arms, 1).Select(c => (SExprBase?)c.Result);
+        if (call.Last() is List after && timed) results = results.Append(after.Count > 2 ? after.Last() : NilValue.Instance);
+        return Joined(results);
+    }
+
     // Whether the part of a case at a place is a result: one that follows a value, or the default.
     internal static bool IsCaseResult(int at, int count) => at >= 2 && (at % 2 == 1 || at == count - 1);
 
@@ -243,6 +253,13 @@ internal sealed partial class Inference
             case "match" when parts.Length > 3:
                 // Where no clause fits, it throws.
                 result = Joined(MatchClauses(call).Select(c => c.Result));
+                return true;
+            case "lazy-seq":
+                result = new(new NamedType("LazySeq", TypeExpr.Any));
+                return true;
+            // It waits until a clause fits, or until the time of an after is up.
+            case "receive" when parts.Length > 1:
+                result = Received(call);
                 return true;
             // Each value is data, and each result follows one. Where none is left over and none matches, it throws.
             case "case" when parts.Length > 2:
