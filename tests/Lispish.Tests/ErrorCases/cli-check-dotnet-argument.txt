@@ -1,0 +1,15 @@
+error: No method takes these arguments
+  ┌─ main.lsp:2:17
+  │
+2 │   (.Substring s "2"))
+  │                 ^^^ this is a String
+
+System.String.Substring cannot be given ("2")
+
+System.String.Substring can be given:
+
+    (Integer Integer)
+    (Integer)
+
+Give it arguments of one of these types.
+Checked 1 file: 1 error.

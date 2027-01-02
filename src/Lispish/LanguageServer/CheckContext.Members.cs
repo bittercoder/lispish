@@ -26,10 +26,10 @@ internal sealed partial class Server
 
         // Taken is how many parts after the head say which member it is. Item is the type of the items of a receiver that
         // is a collection of Lispish's, which .NET has no type for.
-        private sealed record DotNetMember(
+        public sealed record DotNetMember(
             Type Type, string Name, bool Instance, int Taken, TypeExpr? Receiver = null, TypeExpr? Item = null);
 
-        private DotNetMember? MemberOf(Symbol head, List call)
+        public DotNetMember? MemberOf(Symbol head, List call)
         {
             if (head.Package is { } package)
                 return DotNetNamed(new Symbol(package) { Position = head.Position }) is { } owner
