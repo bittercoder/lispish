@@ -32,5 +32,5 @@
 
 (defn printf
   "Writes what cj-format would give to the console."
-  [control & args] :returns nil
+  [(control :type String) & args] :returns nil
   (System.Console:Write (apply cj-format control args)))

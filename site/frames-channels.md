@@ -37,9 +37,11 @@ frame, a channel of rows or a [plan that reads a large file](frames-streaming.md
 (require lispish.frames :as f)
 (def orders (f/columns :fruit ["apple" "pear" "fig"] :units [3 1 5]))
 
-(map f/shape (await (ch/into [] (f/batch 2 orders))))
+(map f/shape (expect (Vector Frame) (await (ch/into [] (f/batch 2 orders)))))
 ;=> ([2 2] [1 2])
 ```
+
+A channel doesn't say what it holds, so [`expect`](strict-mode.md) states that these are frames.
 
 `f/batch` is a [channel stage](channel-stages.md), so its source goes last. It reads only a little ahead of what you
 take. An error from the source comes out of its channel too.
@@ -97,7 +99,7 @@ columns. [Processes](processes.md) run on several threads, so they can summarise
                (catch System.Exception e (close! answer e)))))
     answer))
 
-(def parts (await (ch/into [] (f/batch 2 orders))))
+(def parts (expect (Vector Frame) (await (ch/into [] (f/batch 2 orders)))))
 (def answers (map totals-elsewhere parts))
 (def partial (await (f/from-chan (apply ch/merge answers))))
 

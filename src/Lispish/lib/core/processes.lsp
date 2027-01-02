@@ -1,7 +1,7 @@
 (needs async match errors)
 
 ; The clauses of a receive as a match that says whether a message fits one: each result is true, and nothing else is false.
-(defn %receive-accepting [(parsed :type (or Seq nil))] :returns (or Seq nil)
+(defn %receive-accepting [(parsed :type (or (Seq (or Seq nil)) nil))] :returns (or Seq nil)
   (concat (expect (or Seq nil) (apply concat (map (fn [(clause :type (or Seq nil))]
                                                     (concat (list (first clause))
                                                             (let [guard (expect (or Seq nil) (nth 2 clause))]

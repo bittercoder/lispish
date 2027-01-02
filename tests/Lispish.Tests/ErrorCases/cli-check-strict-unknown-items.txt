@@ -1,0 +1,11 @@
+error: Unknown value
+  ┌─ main.lsp:5:15
+  │
+5 │   (map double xs))
+  │               ^^ the type of each item of xs is unknown until it runs
+
+map: double's n takes an Integer, and the type of each item of xs is unknown until it runs
+
+Declare what xs holds, or check each item with expect.
+Checked 1 file: 1 error.
+To turn strict mode off, write (language :types :loose) at the top of a file.

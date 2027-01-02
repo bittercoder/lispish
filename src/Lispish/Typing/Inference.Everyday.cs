@@ -28,8 +28,9 @@ internal sealed partial class Inference
     }
 
     // What is judged on an assumption is not one of the check's judgements.
-    private Question? Raises(SExprBase site, TypeExpr given, TypeExpr wanted, bool fromLookup = false) =>
-        _probedBindings is null ? source.Raises(site, given, wanted, fromLookup)
+    private Question? Raises(SExprBase site, TypeExpr given, TypeExpr wanted, bool fromLookup = false,
+        bool declared = false) =>
+        _probedBindings is null ? source.Raises(site, given, wanted, fromLookup, declared)
         : Relations.Refuses(given, wanted) ? Question.NeverFits
         : null;
 
@@ -345,8 +346,68 @@ internal sealed partial class Inference
     }
 
     // (apply f x... more) gives what f does.
+    // A parameter of a function that is given to another to call.
+    internal sealed record TakenParameter(string Called, string Name, TypeExpr Type, bool IsRest, bool IsRequired);
+
+    // The parameters that a function takes by place, each Any where it says no type; none where it is not known.
+    public IReadOnlyList<TakenParameter> TakenBy(SExprBase function) => function switch
+    {
+        List { Count: >= 3, First: Symbol { Name: "fn" or "lambda" } } lambda when BindingList.Items(lambda[1]) is { } written =>
+        [
+            .. Evaluator.ByPlace(written).Select(p => p is List annotated && TypeSyntax.IsAnnotated(annotated)
+                ? new TakenParameter("the fn", annotated.First.ToSyntax(),
+                    source.ReadType(TypeSyntax.Split(annotated).Type, []) ?? TypeExpr.Any, false, true)
+                : new TakenParameter("the fn", p.ToSyntax(), TypeExpr.Any, false, true))
+        ],
+        Symbol head => source.CalleeOf(head) switch
+        {
+            Callable.Program { Closure: var closure } =>
+            [
+                .. closure.Parameters.Take(closure.Parameters.Length - closure.KeyCount).Select((name, i) =>
+                    new TakenParameter(head.Name, name, closure.Types?.Each[i]?.Type ?? TypeExpr.Any,
+                        closure.IsVariadic && i == closure.Required + closure.OptionalCount, i < closure.Required))
+            ],
+            Callable.Library { Signature: var signature } =>
+            [
+                .. signature.Parameters.Where(p => p.Kind != ParameterKind.Key).Select(p => new TakenParameter(head.Name, p.Name,
+                    p.Type ?? TypeExpr.Any, p.Kind == ParameterKind.Rest, p.Kind == ParameterKind.Positional))
+            ],
+            _ => []
+        },
+        _ => []
+    };
+
+    // The parameter that the argument at a place is for.
+    internal static TakenParameter? ParameterAt(IReadOnlyList<TakenParameter> parameters, int at) =>
+        at < parameters.Count && !parameters[at].IsRest ? parameters[at] : parameters.FirstOrDefault(p => p.IsRest);
+
+    // The parameters that the items of what apply spreads may reach, after as many arguments by place.
+    public static IEnumerable<TakenParameter> Spreading(IReadOnlyList<TakenParameter> parameters, int placed) =>
+        parameters.Where((p, i) => p.IsRest || p.IsRequired && i >= placed);
+
+    // The arguments that apply gives by place, and then the items of the last where it is written out.
+    public (IReadOnlyList<SExprBase> Placed, SExprBase? Spread) Spread(SExprBase[] arguments) =>
+        ItemsWritten(arguments[^1]) is { } written
+            ? ([.. arguments[..^1], .. written], null)
+            : (arguments[..^1], arguments[^1]);
+
+    // What apply gives a function is judged as the arguments of a call of it are.
+    private void JudgeApplied(SExprBase function, SExprBase[] arguments)
+    {
+        if (function is not Symbol name || source.CalleeOf(name) is not Callable.Program) return;
+        var parameters = TakenBy(function);
+        var (placed, spread) = Spread(arguments);
+        for (var i = 0; i < placed.Count; i++)
+            if (ParameterAt(parameters, i) is { } taken && TypeOf(placed[i]) is { } given)
+                ReportGiven("apply", name.Name, placed[i], taken.Type, given.Type, given, placed[i].Position, false);
+        if (spread is null || TypeOf(spread) is not { } whole || ItemsOf(whole.Type, "Seq") is not { } item) return;
+        foreach (var taken in Spreading(parameters, placed.Count))
+            if (!ReportGiven("apply", name.Name, spread, taken.Type, item, whole, spread.Position, true)) break;
+    }
+
     private Inferred? Applied(SExprBase function, SExprBase[] arguments)
     {
+        JudgeApplied(function, arguments);
         TypeExpr? result = null;
         switch (function)
         {
@@ -478,6 +539,10 @@ internal sealed partial class Inference
         return held is null || held.Equals(TypeExpr.Any)
             ? null
             : new(held, $"{key.ToSyntax()} holds {Unify.Show(held)}", whole.At)
-                { OwnChoices = whole.OwnChoices || CaseOf(type) is not null };
+                
+                {
+                    OwnChoices = whole.OwnChoices || CaseOf(type) is not null,
+                    Branched = whole.Branched && CaseOf(type) is null
+                };
     }
 }

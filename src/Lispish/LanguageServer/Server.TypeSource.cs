@@ -109,10 +109,10 @@ internal sealed partial class Server
         void ITypeSource.MayLackKey(string message, SourcePosition at, string label, Inferred origin, string hint) =>
             MayLackKey(message, at, label, origin, hint);
 
-        public Func<SExprBase, TypeExpr, TypeExpr, bool, Question?> Raises { get; set; } =
-            static (_, given, wanted, _) => Relations.Refuses(given, wanted) ? Question.NeverFits : null;
+        public Func<SExprBase, TypeExpr, TypeExpr, bool, bool, Question?> Raises { get; set; } =
+            static (_, given, wanted, _, _) => Relations.Refuses(given, wanted) ? Question.NeverFits : null;
 
-        Question? ITypeSource.Raises(SExprBase site, TypeExpr given, TypeExpr wanted, bool fromLookup) =>
-            Raises(site, given, wanted, fromLookup);
+        Question? ITypeSource.Raises(SExprBase site, TypeExpr given, TypeExpr wanted, bool fromLookup, bool declared) =>
+            Raises(site, given, wanted, fromLookup, declared);
     }
 }

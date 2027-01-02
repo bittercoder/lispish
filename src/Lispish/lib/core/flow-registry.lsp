@@ -37,7 +37,7 @@
               :mermaidIds (reduce (fn [(m :type Map) k] (assoc m k (get ids k))) {} (keys ids))
               :nodes (apply vector (map (fn [(e :type Map)] (hash-map :id (get e :id) :kind (get (expect Map (get e :node)) :kind)
                                                                       :label (get e :label) :loc (get (expect Map (get e :node)) :loc)))
-                                        (expect Seq (get view :nodes)))))))
+                                        (expect (Seq Map) (get view :nodes)))))))
 
 (defn flow/control
   "Pauses, resumes or stops a running flow (action is \"pause\", \"resume\" or \"stop\") and gives its flow/info once it has done so."
