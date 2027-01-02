@@ -5,12 +5,12 @@
 ; What a clause gave, which is an error unless it is (reply value state), (noreply state) or one of stop-server.
 (defn %server-check [result] :returns List
   (%assume List
-    (if (and (list? result)
-             (any? (fn [tag] (equals (first result) tag)) (list :reply :noreply :stop :stop-reply)))
-        result
-        (%union-fail "defserver"
-                     (str "a clause must give (reply value state), (noreply state) or (stop-server reason state), not "
-                          (pr-str result))))))
+           (if (and (list? result)
+                    (any? (fn [tag] (equals (first result) tag)) (list :reply :noreply :stop :stop-reply)))
+               result
+               (%union-fail "defserver"
+                            (str "a clause must give (reply value state), (noreply state) or (stop-server reason state), not "
+                                 (pr-str result))))))
 
 (defn-async %server-handle [handler terminate kind message state] :returns List
   (if (nil? terminate)
@@ -75,19 +75,19 @@
 ; The body of a call clause that says what it replies with, which is checked before the reply is sent.
 (defn %server-typed-body [name (clause :type List) (body :type Seq)] :returns List
   (%assume List
-    (let [type (nth 4 clause)
-          written (first (reverse body))]
-      `(let [result# (do ~@body)
-             replied# (%server-reply-of result#)]
-         (if (or (nil? replied#) (matches? ~type (first replied#)))
-             result#
-             (%syntax-error (quote ~written) "Wrong reply"
-                            (str ~(str "defserver: " name " replies with " (pr-str type) " to " (pr-str (second clause))
-                                       ", but the reply is ")
-                                 (pr-str (first replied#)))
-                            (str "this replies " (pr-str (first replied#)))
-                            ~(str "Reply with a value of the type " (pr-str type) ", or change the clause's :returns.")
-                            (quote ~type) "the clause says it replies with this"))))))
+           (let [type (nth 4 clause)
+                 written (first (reverse body))]
+             `(let [result# (do ~@body)
+                    replied# (%server-reply-of result#)]
+                (if (or (nil? replied#) (matches? ~type (first replied#)))
+                    result#
+                    (%syntax-error (quote ~written) "Wrong reply"
+                                   (str ~(str "defserver: " name " replies with " (pr-str type) " to " (pr-str (second clause))
+                                              ", but the reply is ")
+                                        (pr-str (first replied#)))
+                                   (str "this replies " (pr-str (first replied#)))
+                                   ~(str "Reply with a value of the type " (pr-str type) ", or change the clause's :returns.")
+                                   (quote ~type) "the clause says it replies with this"))))))
 
 (defn %server-arm [name (clause :type List) state] :returns Seq
   (let [named (fn [code] `(let [~(nth 2 clause) ~state] ~@code))
@@ -127,16 +127,16 @@
 ; of them. It is put into the handler, not called by it, so that no helper is shown among the calls.
 (defn %server-unfit [name kind message (clauses :type Seq)] :returns List
   (%assume List
-    (let [patterns (%assume (Seq String)
-                            (apply list (map (fn [clause] (pr-str (second (%assume List clause)))) clauses)))
-          taken (join " " patterns)]
-      `(%unknown-pattern (quote ~name) "No clause fits"
-                         (str ~(str "defserver: no " kind " clause fits ") (pr-str ~message))
-                         ~(str name " has no " kind " clause for this")
-                         (pr-str ~message) (quote ~patterns)
-                         ~(if (empty? patterns)
-                              (str "It has no " kind " clauses.")
-                              (str "The " kind " clauses take " taken "."))))))
+           (let [patterns (%assume (Seq String)
+                                   (apply list (map (fn [clause] (pr-str (second (%assume List clause)))) clauses)))
+                 taken (join " " patterns)]
+             `(%unknown-pattern (quote ~name) "No clause fits"
+                                (str ~(str "defserver: no " kind " clause fits ") (pr-str ~message))
+                                ~(str name " has no " kind " clause for this")
+                                (pr-str ~message) (quote ~patterns)
+                                ~(if (empty? patterns)
+                                     (str "It has no " kind " clauses.")
+                                     (str "The " kind " clauses take " taken "."))))))
 
 ; A tell, or any other message, has nobody waiting for an answer.
 (defn %server-unanswered [name kind code] :returns List

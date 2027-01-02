@@ -183,7 +183,7 @@
     (when (and (some? ports) (not (equals topic :other)) (not (any? (fn [t] (equals t topic)) (%assume Seq ports))))
       (throw (new System.ArgumentException (str "ch/sub: " (pr-str topic) " is not one of the topics " (pr-str ports))))))
   (%assume Chan
-    (%bc-add! "ch/sub" p :pub topic (fn [] (if (some? (get p :buffer-fn)) ((get p :buffer-fn) topic) 0)) args)))
+           (%bc-add! "ch/sub" p :pub topic (fn [] (if (some? (get p :buffer-fn)) ((get p :buffer-fn) topic) 0)) args)))
 
 (defn ch/unsub
   "(ch/unsub pub topic ch) ends the subscription ch to the topic, without closing it."

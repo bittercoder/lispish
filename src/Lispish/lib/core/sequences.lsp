@@ -93,17 +93,17 @@
     (%too-many "range" "(range), (range end), (range start end) or (range start end step)"))
   (%check-each bounds n (number? n) "a number")
   (%assume (LazySeq Number)
-    (let [count (.Count bounds)
-          start (if (< count 2) 0 (first bounds))
-          end (cond (= count 0) nil
-                    (= count 1) (first bounds)
-                    :else (second bounds))
-          step (if (< count 3) 1 (first (rest (rest bounds))))
-          walk (fn [n]
-                 (lazy-seq
-                  (when (or (equals end nil) (if (neg? (%assume Number step)) (> n end) (< n end)))
-                    (cons n (%assume Seq (walk (+ (%assume Number n) (%assume Number step))))))))]
-      (walk start))))
+           (let [count (.Count bounds)
+                 start (if (< count 2) 0 (first bounds))
+                 end (cond (= count 0) nil
+                           (= count 1) (first bounds)
+                           :else (second bounds))
+                 step (if (< count 3) 1 (first (rest (rest bounds))))
+                 walk (fn [n]
+                        (lazy-seq
+                         (when (or (equals end nil) (if (neg? (%assume Number step)) (> n end) (< n end)))
+                           (cons n (%assume Seq (walk (+ (%assume Number n) (%assume Number step))))))))]
+             (walk start))))
 
 ; The items of each collection in turn. It is lazy, so the collections after the first are not read until they are
 ; reached.

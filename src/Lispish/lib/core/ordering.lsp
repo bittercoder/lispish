@@ -27,24 +27,24 @@
                    :hint "A keyword, map, set or vector looks a value up and cannot compare two. Write a function that does, as in (sort (fn [a b] (< (:a a) (:a b))) items).")
         (check-arg more (%seqable? (first more)) "a collection" :hint (%collection-hint (first more)))))
   (%assume (or Seq nil)
-    (let [before? (if (empty? more) ordered? x)
-          items (if (empty? more) x (first more))
-          merge (fn [(a :type (or Seq nil)) (b :type (or Seq nil)) (done :type (or Seq nil))]
-                  (cond (empty? a) (concat (reverse done) b)
-                        (empty? b) (concat (reverse done) a)
-                        (before? (first b) (first a)) (merge a (rest b) (cons (first b) done))
-                        :else (merge (rest a) b (cons (first a) done))))
-          split (fn [(xs :type (or Seq nil))]
-                  (if (<= (count xs) 1)
-                      xs
-                      (let [half (/ (count xs) 2)
-                            middle (int half)]
-                        (merge (split (take middle xs)) (split (drop middle xs)) (list)))))]
-      (let [all (expect (or Seq nil) (apply list (cached-seq items)))]
-        (if (empty? more)
-            (try (apply list (split all))
-              (catch System.Exception e (%sort-refused all x e)))
-            (apply list (split all)))))))
+           (let [before? (if (empty? more) ordered? x)
+                 items (if (empty? more) x (first more))
+                 merge (fn [(a :type (or Seq nil)) (b :type (or Seq nil)) (done :type (or Seq nil))]
+                         (cond (empty? a) (concat (reverse done) b)
+                               (empty? b) (concat (reverse done) a)
+                               (before? (first b) (first a)) (merge a (rest b) (cons (first b) done))
+                               :else (merge (rest a) b (cons (first a) done))))
+                 split (fn [(xs :type (or Seq nil))]
+                         (if (<= (count xs) 1)
+                             xs
+                             (let [half (/ (count xs) 2)
+                                   middle (int half)]
+                               (merge (split (take middle xs)) (split (drop middle xs)) (list)))))]
+             (let [all (expect (or Seq nil) (apply list (cached-seq items)))]
+               (if (empty? more)
+                   (try (apply list (split all))
+                     (catch System.Exception e (%sort-refused all x e)))
+                   (apply list (split all)))))))
 
 (defn sort-by
   "The items of coll in order of what key gives for each. (sort-by key before? coll) orders the keys with before?."

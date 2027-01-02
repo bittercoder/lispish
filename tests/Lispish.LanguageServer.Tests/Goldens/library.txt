@@ -1,8 +1,8 @@
 == src/Lispish.Web/web.lsp
 strict 34:7-34:22 hint strict: %endpoint-title returns String, as worked out | Write it, so that it is checked and stays so.
 == src/Lispish/lib/core/binding.lsp
-both 100:15-100:19 hint unused: 'step' is never used
-both 121:15-121:19 hint unused: 'item' is never used
+both 100:22-100:26 hint unused: 'step' is never used
+both 121:22-121:26 hint unused: 'item' is never used
 == src/Lispish/lib/core/broadcast.lsp
 strict 75:7-75:15 hint strict: %bc-make returns Map, as worked out | Write it, so that it is checked and stays so.
 strict 131:7-131:21 hint strict: %bc-check-kind returns (or Nothing nil), as worked out | Write it, so that it is checked and stays so.
@@ -13,11 +13,11 @@ strict 149:7-149:14 hint strict: ch/mult returns Map, as worked out | Write it, 
 strict 77:7-77:16 hint strict: %ch-task? returns Boolean, as worked out | Write it, so that it is checked and stays so.
 both 133:15-133:16 hint unused: 'i' is never used
 both 169:15-169:16 hint unused: 'i' is never used
-both 391:101-391:102 hint unused: 'e' is never used
+both 391:108-391:109 hint unused: 'e' is never used
 == src/Lispish/lib/core/channel-interop.lsp
 strict 4:7-4:18 hint strict: from-writer returns Chan, as worked out | Write it, so that it is checked and stays so.
 == src/Lispish/lib/core/channel-processes.lsp
-both 47:69-47:70 hint unused: 'e' is never used
+both 47:76-47:77 hint unused: 'e' is never used
 == src/Lispish/lib/core/channels.lsp
 strict 50:7-50:14 hint strict: to-chan returns Chan, as worked out | Write it, so that it is checked and stays so.
 both 85:9-85:14 hint unused: 'names' is never used
@@ -33,7 +33,7 @@ strict 68:7-68:16 hint strict: show-json returns displayed, as worked out | Writ
 strict 73:7-73:17 hint strict: show-frame returns displayed, as worked out | Write it, so that it is checked and stays so.
 strict 81:7-81:17 hint strict: image-type returns (or String nil), as worked out | Write it, so that it is checked and stays so.
 strict 92:7-92:14 hint strict: %bytes? returns Boolean, as worked out | Write it, so that it is checked and stays so.
-both 97:37-97:38 hint unused: 'e' is never used
+both 97:44-97:45 hint unused: 'e' is never used
 strict 99:7-99:13 hint strict: %image returns displayed, as worked out | Write it, so that it is checked and stays so.
 strict 102:7-102:17 hint strict: show-image returns displayed, as worked out | Write it, so that it is checked and stays so.
 strict 139:7-139:21 hint strict: update-display returns displayed, as worked out | Write it, so that it is checked and stays so.

@@ -33,18 +33,18 @@
 
 (defn-async %onto-chan [(ch :type Chan) coll keep-open?] :returns Boolean
   (%assume Boolean
-    (let [accepted (atom true)]
-      (try
-        (doseq [x coll]
-          (when (deref accepted)
-            (reset! accepted (await (chan-put ch x)))))
-        ; The takers are told, or what they have would pass for everything.
-        (catch System.Exception e
-          (unless keep-open? (close! ch e))
-          (throw e))
-        (finally
-          (unless keep-open? (close! ch))))
-      (deref accepted))))
+           (let [accepted (atom true)]
+             (try
+               (doseq [x coll]
+                 (when (deref accepted)
+                   (reset! accepted (await (chan-put ch x)))))
+               ; The takers are told, or what they have would pass for everything.
+               (catch System.Exception e
+                 (unless keep-open? (close! ch e))
+                 (throw e))
+               (finally
+                 (unless keep-open? (close! ch))))
+             (deref accepted))))
 
 ; (to-chan coll) makes a channel that gives the items of coll, and then closes.
 (defn to-chan

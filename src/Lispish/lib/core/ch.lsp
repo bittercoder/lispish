@@ -19,11 +19,11 @@
 ; The option pairs of a list, as a map; the keywords must be in allowed.
 (defn %ch-pairs [who (allowed :type Seq) (xs :type Seq)] :returns Map
   (%assume Map
-    (cond (empty? xs) {}
-          (empty? (rest xs)) (%ch-fail who (str "option " (pr-str (first xs)) " has no value"))
-          (not (keyword? (first xs))) (%ch-fail who (str "expected an option keyword, got " (pr-str (first xs))))
-          (not (any? (fn [k] (equals k (first xs))) allowed)) (%unknown-option (str "ch/" who) (first xs) allowed nil)
-          :else (assoc (%ch-pairs who allowed (rest (rest xs))) (first xs) (second xs)))))
+           (cond (empty? xs) {}
+                 (empty? (rest xs)) (%ch-fail who (str "option " (pr-str (first xs)) " has no value"))
+                 (not (keyword? (first xs))) (%ch-fail who (str "expected an option keyword, got " (pr-str (first xs))))
+                 (not (any? (fn [k] (equals k (first xs))) allowed)) (%unknown-option (str "ch/" who) (first xs) allowed nil)
+                 :else (assoc (%ch-pairs who allowed (rest (rest xs))) (first xs) (second xs)))))
 
 (defn %ch-check-options [who (opts :type Map)] :returns Map
   (let [n (get opts :parallel) buffer (get opts :buffer) retry (get opts :retry) on-error (get opts :on-error)
@@ -385,11 +385,11 @@
   "(ch/pipe to in) puts each item of in on the channel to, and gives to. To is closed when in closes, unless :close-sink false is given first. An error of in closes to with it."
   [to & args] :returns Chan
   (%assume Chan
-    (let [parsed (%ch-args "pipe" '(:close-sink) 1 (cons to args))
-          close? (not (equals (get (get parsed :opts) :close-sink) false))]
-      (%ch-channel "pipe" to)
-      (go (try (await (%ch-pump (%assume Chan to) (get parsed :in) close?)) (catch System.Exception e nil)))
-      to)))
+           (let [parsed (%ch-args "pipe" '(:close-sink) 1 (cons to args))
+                 close? (not (equals (get (get parsed :opts) :close-sink) false))]
+             (%ch-channel "pipe" to)
+             (go (try (await (%ch-pump (%assume Chan to) (get parsed :in) close?)) (catch System.Exception e nil)))
+             to)))
 
 (defn %ch-each [f (opts :type Map) (in :type Chan)] :returns Any
   (let [out (chan)]
