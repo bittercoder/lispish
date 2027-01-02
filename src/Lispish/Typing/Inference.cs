@@ -355,16 +355,25 @@ internal sealed partial class Inference(ITypeSource source)
     }
 
     // The channels of a split, where its ports are written out, as it gives one under each and nothing else.
-    private static Inferred? SplitPorts(SExprBase[] arguments)
+    private Inferred? SplitPorts(SExprBase[] arguments)
     {
         var at = Array.FindIndex(arguments, a => a is KeywordValue { Name: "ports" });
-        if (at < 0 || at + 1 >= arguments.Length || arguments[at + 1] is not VectorValue written
-            || !written.Items.All(port => port is KeywordValue))
+        if (at < 0 || at + 1 >= arguments.Length || ItemsWritten(arguments[at + 1]) is not { } written
+            || !written.All(port => port is KeywordValue))
             return null;
         var channel = new NamedType("Chan");
-        return new(new ShapeType([.. written.Items.Cast<KeywordValue>().Select(port => port.Name).Distinct()
+        return new(new ShapeType([.. written.Cast<KeywordValue>().Select(port => port.Name).Distinct()
             .Select(name => new ShapeEntry(name, channel))]), "ch/split gives a channel for each port");
     }
+
+    // The items of a vector or list that is written out, or null where they are only known when it runs.
+    private IEnumerable<SExprBase>? ItemsWritten(SExprBase code) => code switch
+    {
+        VectorValue vector => vector.Items,
+        List { Count: 2, First: Symbol { Name: "quote" } } quoted => quoted[1] as List,
+        List { IsEmpty: false, First: Symbol { Name: "list" or "vector" } head } call when source.IsLanguage(head) => call.Rest,
+        _ => null
+    };
 
     // What a signature cannot say.
     private Inferred? Special(string name, SExprBase[] arguments)

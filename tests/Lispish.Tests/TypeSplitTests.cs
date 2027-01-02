@@ -26,6 +26,9 @@ public sealed class TypeSplitTests
     [InlineData(Split + "(defn f [] :returns Any (ch/into [] (get ports :even)))")]
     [InlineData(Split + "(defn f [] :returns (Map Keyword Chan) ports)")]
     [InlineData("(defn f [(names :type (Vector Keyword))] :returns (Map Keyword Chan) (ch/split evens? :ports names (chan)))")]
+    [InlineData("(defn f [] :returns Any (ch/into [] (get (ch/split evens? :ports '(:even :odd) (chan)) :even)))")]
+    [InlineData("(defn f [] :returns Any (ch/into [] (get (ch/split evens? :ports (list :even :odd) (chan)) :even)))")]
+    [InlineData("(defn f [] :returns Any (ch/into [] (get (ch/split evens? :ports (vector :even :odd) (chan)) :odd)))")]
     public void The_channels_of_a_split_are_known(string code) => Assert.Empty(Found(code));
 
     [Theory]
