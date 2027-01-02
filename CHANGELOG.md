@@ -1,5 +1,38 @@
 # Changelog
 
+## 0.10.0 - 2027-01-02
+
+Typed process replies and queues, more .NET types known to check, and module type names.
+
+### Added
+
+- A type that a module exports can be written with the module's own name, such as `acme.geo/Point`, once the file has
+  required the module. So can the test of such a record or union. This works with or without `:as` and `:refer`.
+- `(MutableDictionary K V)` declares the types of a dictionary's keys and values. `check` reports a `put!` of the wrong
+  type, and knows what `get` returns. The types written in `mutable-dict` are checked the same way, and may now be written
+  as `String` or `Integer`.
+- `check` knows the channels that `ch/split` gives. Where `:ports` is written out, `(get ports :even)` is a channel, with
+  no `expect` around it.
+  Where the names are in a variable, strict mode may now report that `(get ports :even)` may be `nil`.
+- `(stm/queue-of String)` makes a queue that only holds strings, with the type `(stm/Queue String)`, so that strict mode
+  knows what `take!` returns. A queue is no longer a record: its items are reached only through `lispish.stm`, `(:items
+  queue)` and `(:limit queue)` no longer work, and it prints as `#<queue>`.
+- A `call` clause of `defserver` can say what it replies with, as in `(call :get n :returns Integer (reply n n))`, so that
+  strict mode knows what `call` returns. `(Pid counter)` is the type of a process that runs the server `counter`.
+
+### Fixed
+
+- Taking apart a map that is written in the code, as in `(let [{:keys [name age]} {:name "Ada" :age 36}] ...)`, now gives
+  each name the type of its own key. It used to give every name the types of all the values. A key that the map does not
+  have is `nil`, or what `:or` gives for it.
+- Check and the editor now learn from a `:when` guard in `match` and `receive`, as they do from the test of an `if`.
+  After `x :when (string? x)`, `x` is a `String` in the result of that clause, so strict mode no longer reports it as
+  unknown, and reports it where another type is needed.
+- A type pattern that uses an imported name, such as `(Uri _ :Port p)` after `(import (System Uri))`, now tells check
+  and the editor the types of its names, as `(System.Uri _ :Port p)` does.
+- `lispish check` and the editor now know the parameters of a function given to .NET as a delegate, as in `(.Find words (fn [word] ...))`, `.Sort`, LINQ methods and `(cast System.Func<...> f)`. A value of the wrong type in the function, or a result that the delegate cannot take, is reported, in strict mode or not.
+- `lispish check` and the editor now know that `(new System.Text.StringBuilder)` is a `System.Text.StringBuilder`, and the same for other classes, including generic ones over .NET types. Passing one where another type is declared, such as a `String`, is reported, and so is a member that the class does not have.
+
 ## 0.9.0 - 2027-01-02
 
 Strict mode is now on by default, and types, .NET interop and editor support go much further.
