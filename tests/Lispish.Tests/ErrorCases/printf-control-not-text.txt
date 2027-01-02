@@ -1,0 +1,15 @@
+error: Wrong type
+  ┌─ printf-control-not-text.lsp:1:9
+  │
+1 │ (printf 42 "a")
+  │         ^^ this is an Integer
+
+printf expects control to be:
+
+    String
+
+But it was given:
+
+    42
+
+Give control a value that fits, or change its declared type.

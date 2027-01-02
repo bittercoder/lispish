@@ -35,7 +35,9 @@ internal sealed partial class Server
         bool Report(Func<List, EvalException?> check, List list, bool hides = true)
         {
             if (check(list) is not { } found) return false;
-            if (SeverityOf("bad-form", found.IsOldForm || found.IsImpossibleType && !thrown.Holds(RangeOf(list)) ? Error : Warning) is not (> 0 and var severity)) return false;
+            // An interface is defined before anything runs that could catch what is wrong with it.
+            var stops = found.IsOldForm || (found.IsImpossibleType || IsTopInterface(list)) && !thrown.Holds(RangeOf(list));
+            if (SeverityOf("bad-form", stops ? Error : Warning) is not (> 0 and var severity)) return false;
             if (found.IsOldForm) oldForms.Add(RangeOf(list));
             var error = lists.At(index.Offset(list.Position)) is { } same ? check(same) ?? found : found;
             findings.Add(Diagnostics.From(text, error.Diagnostic, error.Position, error.Detail, severity, "bad-form"));
@@ -44,6 +46,9 @@ internal sealed partial class Server
             if (hides && !found.OldFormRefusal) Hide(RangeOf(list));
             return true;
         }
+
+        bool IsTopInterface(List list) =>
+            list.First is Symbol { Name: "definterface" } && forms.Any(f => index.Offset(f.Position) == index.Offset(list.Position));
 
         void Hide(TextRange form)
         {

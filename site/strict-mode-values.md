@@ -127,5 +127,31 @@ declared. The value can be the declared name or a copy of it, such as `shown` in
 a record field such as `(:id order)` or a call to a function with an `(or ...)` in its `:returns`. It can also be
 an item of a declared collection, such as `(first ids)` where `ids` is a `(Vector (or String Integer))`.
 
+They're also reported when your own branches give different types, as in `(if ready 1 "a")` passed where a string is
+taken.
+
 A test narrows the type in the code that it guards. This works on a field too, so after `(matches? String (:id order))`,
 `(:id order)` is a string.
+
+## A broader type
+
+A type that you declared can take more than the code wants. A `Number` may not be an `Integer`:
+
+```lisp no-run
+(defn half [(n :type Integer)] :returns Number
+  (/ n 2))
+
+(defn f [(x :type Number)] :returns Number
+  (half x))   ; error: x may be another type
+```
+
+Test it first, as in `(if (integer? x) (half x) 0)`, or declare `x` as an `Integer`.
+
+The same applies to a `(Seq Integer)` where a list is taken, and to an `Object` where a string is taken. It also applies
+to a shape that may lack a key that's needed. These have the code `other-case` too.
+
+Some broader types aren't reported:
+
+- an `Integer` where a sized type such as `Int32` is taken
+- a plain `Map` where a shape is taken
+- a plain `List` where a `(List Integer)` is taken, as nothing is known of its items

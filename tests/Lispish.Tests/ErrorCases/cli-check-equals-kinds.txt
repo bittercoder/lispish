@@ -1,0 +1,10 @@
+error: Values of different kinds
+  ┌─ main.lsp:2:11
+  │
+2 │   (= name id))
+  │           ^^ this is an Integer
+
+= can't compare name, a String, with id, an Integer.
+
+(equals a b) is false for two kinds, and never an error.
+Checked 1 file: 1 error.

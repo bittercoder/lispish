@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace Lispish.LanguageServer;
 
 // The types that the names of a file stand for, and what is declared or worked out of each.
@@ -42,6 +44,86 @@ internal sealed partial class Server
             && !file.Named(symbol.Name).Any() && Evaluator.TypeOfName(symbol.Name, server.Session) is { } type
                 ? new(type)
                 : null;
+
+        // The type of a name that def gives a value in another file, or more than once in this one, where every
+        // definition writes the same type: as :type, as a value written out, or as a call that says what it gives.
+        private Inferred? OfDefinitions(Symbol symbol)
+        {
+            if (symbol.Package is not null || !symbol.Position.IsKnown || IsLocal(symbol) || IsAssigned(symbol)) return null;
+            if (!_definedTypes.TryGetValue(symbol.Name, out var known))
+                _definedTypes[symbol.Name] = known = DefinedType(symbol.Name);
+            return known is null ? null : new(known, $"{symbol.Name} is defined as {Unify.Show(known)}");
+        }
+
+        private readonly Dictionary<string, TypeExpr?> _definedTypes = new(StringComparer.Ordinal);
+
+        private TypeExpr? DefinedType(string written)
+        {
+            var origin = OriginHere(written);
+            var (defining, own) = origin is { } found ? (found.File, found.Name) : (file, written);
+            if (defining.IsBuiltIn) return null;
+            var definitions = defining.Named(own).Where(d => d.SymbolKind != 6).ToList();
+            // The one definition of this file is followed from where the name is bound.
+            if (definitions.Count == 0 || definitions.Count == 1 && defining.Uri == file.Uri
+                // Any file may share the name, so a set! of it anywhere means its type is not told.
+                || server._workspace.Files.Any(f => Sets(f.Text, own)))
+                return null;
+            var source = defining.Uri == file.Uri ? lists : server.Parsed(defining);
+            var types = definitions
+                .Select(d => FormAt(source, d.Start) is { } form ? WrittenType(defining, source, form) : null)
+                .Distinct().Take(2).ToList();
+            return types is [var type] ? type : null;
+        }
+
+        private static bool Sets(string text, string name) => text.Contains("set!", StringComparison.Ordinal)
+            && Regex.IsMatch(text, $@"\(set!\s+(?:[^\s()/]+/)?{Regex.Escape(name)}(?![^\s()\[\]{{}}])");
+
+        private TypeExpr? WrittenType(FileInfo defining, SourceLists source, List form)
+        {
+            if (MetaClause.TakeDef(form).Left is not { Count: 3, First: Symbol { Name: "def" } } definition) return null;
+            if (definition[1] is List annotated && TypeSyntax.IsAnnotated(annotated)
+                && annotated[annotated.Count - 2] is KeywordValue && TypeSyntax.Split(annotated) is (_, var written))
+                return ReadWritten(defining, source, written);
+
+            if (Inference.LiteralName(definition[2]) is { } name) return new NamedType(name);
+            return definition[2] is List { First: Symbol head } call
+                && MadeBy(defining, source, head, call) is { } made
+                ? ReadWritten(defining, source, made)
+                : null;
+        }
+
+        // The type that a call says it gives: the class of new, a record of the defining file, or what one of its
+        // functions declares that it returns.
+        private SExprBase? MadeBy(FileInfo defining, SourceLists source, Symbol head, List call)
+        {
+            if (head.Name == "new") return call.Count > 1 && call[1] is Symbol made && !made.Name.Contains('<') ? made : null;
+            if (defining.Named(head.Name).Where(d => d.SymbolKind != 6).Take(2).ToList() is not [var definition]
+                || FormAt(source, definition.Start) is not { } form
+                || MetaClause.TakeDef(form).Left is not { First: Symbol defines } left
+                || server._workspace.Files.Any(f => Sets(f.Text, head.Name)))
+                return null;
+            var word = Evaluator.Unprefixed(defines.Name);
+            if (word == "defrecord") return left[1] is Symbol record && record.Name == head.Name ? head : null;
+            // A generic function's result depends on its arguments, and a defn-async gives a task.
+            if (word != "defn" || left.Count <= DefnLayout.ParametersAt(left) || left[1] is not Symbol plain
+                || plain.Name.Contains('<'))
+                return null;
+            return ResultIn(word, left);
+        }
+
+        private TypeExpr? ReadWritten(FileInfo defining, SourceLists source, SExprBase written)
+        {
+            try
+            {
+                var read = TypeSyntax.Read(written, Named(defining, source, quiet: true));
+                return read.Equals(TypeExpr.Any) ? null : read;
+            }
+            catch (EvalException)
+            {
+                // Said when the defining file is checked.
+                return null;
+            }
+        }
 
         // Whether the test of a case is in scope wherever its constructor is. Without it a pattern of the case is a type's.
         public bool SeesTest(string name) =>
@@ -131,11 +213,11 @@ internal sealed partial class Server
         public DeclaredParameter? KnownAs(SExprBase given) => (Inference.Narrows(given) ? null : DeclaredAs(given))
             ?? (Inference.TypeOf(given) is not { } found ? null
                 : found.FoundBy is not null ? new DeclaredParameter("it", found.Type, found.Type.ToString(), default)
-                    { FoundBy = found.FoundBy, OwnChoices = found.OwnChoices }
+                    { FoundBy = found.FoundBy, OwnChoices = found.OwnChoices, Branched = found.Branched }
                 : new DeclaredParameter("it", found.Type, Unify.Show(found.Type), found.At)
                 {
                     Why = found.Why ?? "it is this", Lookup = found.Lookup, CopyOf = found.StillDeclared,
-                    OwnChoices = found.OwnChoices
+                    OwnChoices = found.OwnChoices, Branched = found.Branched
                 });
 
         // What a call gives, as far as its arguments pick it.

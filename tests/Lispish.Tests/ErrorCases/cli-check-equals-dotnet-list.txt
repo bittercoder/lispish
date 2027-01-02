@@ -1,0 +1,10 @@
+error: Values of different kinds
+  ┌─ main.lsp:2:17
+  │
+2 │ (println (= ids [1 2]))
+  │                 ^^^^^ this is (Vector Integer)
+
+= can't compare ids, a System.Collections.Generic.List<System.Int64>, with [1 2], (Vector Integer).
+
+(equals a b) is false for two kinds, and never an error.
+Checked 1 file: 1 error.

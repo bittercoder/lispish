@@ -16,9 +16,17 @@ internal sealed partial class Server
                 if (form is { Count: > 2 } && head.Name is "->" or "->>" or "doto" && TypeSource.IsLanguage(head))
                     foreach (var call in ThreadedCalls(form))
                     {
-                        if (call.First is Symbol member) Judge(member, call, imports);
+                        if (call.First is Symbol member)
+                        {
+                            Judge(member, call, imports);
+                            JudgeArgumentTypes(member, call, imports);
+                        }
                     }
-                else Judge(head, form, imports);
+                else
+                {
+                    Judge(head, form, imports);
+                    JudgeArgumentTypes(head, form, imports);
+                }
             }
         }
 
@@ -114,6 +122,48 @@ internal sealed partial class Server
                 Refused(head, type, types, name, count, refusal);
         }
 
+        // The arguments of a call of a .NET member, where no method of the name takes what they are known to be.
+        private void JudgeArgumentTypes(Symbol head, List call, string[] imports)
+        {
+            if (!head.Position.IsKnown || head.Name.Contains('<') || Reassigned.Contains(head.Name)
+                || IsPassedOver(Index.Offset(head.Position))
+                || Context.MemberOf(head, call) is not { } of || call.Count <= of.Taken || of.Item is not null
+                // What a member declares of itself is judged as a signature is.
+                || Context.DotNetSignature(call) is not null)
+                return;
+            Type[]? types = of.Receiver is { } receiver ? DotNet.ExactTypes(receiver) : [of.Type];
+            SExprBase[] arguments = [.. call.Skip(1 + of.Taken)];
+            var given = arguments.Select(Given).ToList();
+            var written = arguments.Select((a, i) => ReferenceEquals(a, given[i])).ToList();
+            if (types is null || given.All(g => g is null)
+                || !DotNet.NoneTakesGiven(types, of.Name, of.Instance, given, written, out var at)
+                || of.Instance && DotNet.Extensions(of.Name, imports).Length > 0)
+                return;
+
+            var name = of.Receiver is { } held ? $"{Unify.Show(TypeSubstitution.WithoutNil(held))}.{of.Name}"
+                : of.Name == "new" && !of.Instance ? $"new {DotNet.NameOf(of.Type)}"
+                : head.ToSyntax();
+            var message = $"{name} cannot be given ({string.Join(' ', arguments.Select(a => a.ToSyntax()))})";
+            var position = at >= 0 && arguments[at].Position.IsKnown ? arguments[at].Position : head.Position;
+            var kind = at >= 0 ? Blame.Describe(given[at]!) : null;
+            Emit(new Diagnostic("No method takes these arguments")
+            {
+                Primary = new Label(position, kind is null ? $"no {name} takes these together" : $"this is {kind}"),
+                Text = message,
+                ExpectedIntro = $"{name} can be given:",
+                Expected = string.Join('\n', DotNet.MethodSignatures(types, of.Name, of.Instance)),
+                Hint = "Give it arguments of one of these types."
+            }, position, message, "wrong-type", Severity);
+        }
+
+        private SExprBase? Given(SExprBase argument) =>
+            argument is IntValue or DoubleValue or StringValue or CharacterValue or BooleanValue
+                ? argument
+                : argument is Symbol or List && KnownAs(argument)?.Type is { } type ? DotNet.Specimen(type) : null;
+
+        // Each of these fails when it runs, so strict mode counts it as an error.
+        private int Severity => Policy.Asks(Question.UnknownValue) ? Error : Warning;
+
         // The head is what is written: .Member, or a chain that the member is a link of.
         private void Refused(Symbol head, TypeExpr type, Type[] types, string name, int count,
             DotNet.MemberRefusal refusal)
@@ -146,7 +196,7 @@ internal sealed partial class Server
                 }
             };
             var code = refusal == DotNet.MemberRefusal.ArgumentCount ? "wrong-arity" : "unknown-member";
-            Emit(diagnostic, head.Position, message, code, Warning);
+            Emit(diagnostic, head.Position, message, code, Severity);
         }
 
         private static Diagnostic Unknown(Symbol head, Type type, string name, string message)

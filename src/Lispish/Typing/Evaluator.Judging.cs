@@ -63,6 +63,24 @@ public sealed partial class Evaluator
                 () => WrongResult(closure.Name ?? "the function", returns, last, last.Position))
             : null;
 
+    /// <summary>The error of an async function whose result is a call that is not awaited.</summary>
+    internal static EvalException TaskResult(string function, DeclaredParameter returns, List call, Symbol called)
+    {
+        var shown = Blame.ShownWithin(call, 60);
+        var message = $"{function}: the result must be {returns.Type}, but {shown} is a task";
+        return new EvalException(message, call.Position)
+        {
+            Explain = _ => new Diagnostic("Wrong result")
+            {
+                Primary = new Label(default, "this call gives a task"),
+                Secondary = returns.At.IsKnown ? [new Label(returns.At, "the result is declared here")] : [],
+                Text = $"{called.Name} is async, so calling it gives a task. "
+                       + $"{function} returns that task, not what the task gives.",
+                Hint = $"Use await, as (await {shown})."
+            }
+        };
+    }
+
     /// <summary>
     /// The error of a function given for a parameter that takes another number of arguments than it is called with, or
     /// null.
@@ -332,19 +350,21 @@ public sealed partial class Evaluator
         {
             // What a written collection holds has been judged item by item, so only its kind is left.
             VectorValue or SetValue or MapValue => judgements.Raised(given, Head(from.Type), Head(wanted), from.Lookup),
-            Symbol or List => judgements.Raised(given, from.Type, wanted, from.Lookup, IsDeclared(from))
+            Symbol or List => judgements.Raised(given, from.Type, wanted, from.Lookup, IsDeclared(from), from.Branched)
                 ?? (from.Type.Spelling.Because is not null && Relations.Refuses(Head(from.Type), Head(wanted)) ? Question.NeverFits : null),
             _ => null
         };
 
     // A call with no Why is typed by what the function is declared to return.
-    private static bool IsDeclared(DeclaredParameter known) =>
+    internal static bool IsDeclared(DeclaredParameter known) =>
         known.CopyOf is not null || known.OwnChoices || known is { Why: null, FoundBy: null };
 
     private static EvalException Said(Question raised, string function, DeclaredParameter declared, SExprBase given,
         DeclaredParameter from) =>
         raised is Question.MayBeNil or Question.NilFromLookup
             ? MayBeNil(raised, function, declared, given, from)
+            : raised == Question.BroaderType
+                ? Broader(function, declared, given, from.CopyOf ?? from)
             : raised == Question.OtherChoice
                 ? OtherChoice(function, declared, given, from.CopyOf ?? from)
                 : raised == Question.UnknownServer
@@ -396,11 +416,34 @@ public sealed partial class Evaluator
         };
     }
 
+    private static EvalException Broader(string function, DeclaredParameter declared, SExprBase given,
+        DeclaredParameter from)
+    {
+        var expected = Description(declared.Type) ?? declared.Written;
+        var shown = Blame.ShownWithin(given, 60);
+        var subject = declared.Name == TheResult ? "the result" : declared.Name;
+        var message = $"{function}: {subject} must be {expected}, but {shown} may be another type"
+                      + Differs(from.Type, declared.Type);
+        var converting = ConvertingNumber(declared.Type, from.Type, given.Position);
+        return new EvalException(message, given.Position)
+        {
+            Explain = _ => new Diagnostic(TitleOf(Question.BroaderType))
+            {
+                Primary = new Label(default, $"this may be another type, as it is {from.Type}"),
+                Secondary = from.At.IsKnown ? [new Label(from.At, from.Why ?? $"{from.Name} is declared {from.Written}")] : [],
+                Text = message,
+                Hint = converting?.Hint
+                       ?? $"Check it first, with matches? or expect, or declare it as {declared.Type} where it comes from.",
+                Fixes = converting?.Fixes ?? []
+            }
+        };
+    }
+
     internal static string TitleOf(Question raised) => raised switch
     {
         Question.MayBeNil => "May be nil",
         Question.NilFromLookup => "Lookup may give nil",
-        Question.OtherChoice => "May be another type",
+        Question.OtherChoice or Question.BroaderType => "May be another type",
         _ => "Wrong type"
     };
 
@@ -527,7 +570,7 @@ public sealed partial class Evaluator
         {
             if (TypeSyntax.IsLiteral(item)) return IsRefused(item, Expected(type));
             if (item is not (Symbol or List) || declaredAs(item) is not { } known
-                || judgements.Raised(item, known.Type, type, known.Lookup, IsDeclared(known)) is not { } question)
+                || judgements.Raised(item, known.Type, type, known.Lookup, IsDeclared(known), known.Branched) is not { } question)
                 return false;
             raised[item] = question;
             return true;

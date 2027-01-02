@@ -10,3 +10,5 @@ before running, as half-written and untyped programs have to run.
 
 - A declared type can be trusted by the code after it, and costs a check at each call.
 - A finding before running that running would not give is a bug.
+- A few findings are reported for code that runs, as each is a likely mistake. [The spec](../types/spec.md) lists them as
+  exceptions to P2.

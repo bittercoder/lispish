@@ -12,6 +12,8 @@ public class EndlessMacroPathTests
     [InlineData("(defmacro m [] '(m)) (macroexpand-all '(m))")]
     [InlineData("(defmacro m [] '(+ 1 (m))) (macroexpand-all '(m))")]
     [InlineData("(defmacro m [x] `(m ~x)) (m (await (System.Threading.Tasks.Task:FromResult 1)))")]
+    // Took over a minute in a Release build, while the stack filled.
+    [InlineData("(defmacro m [x] `(+ 1 (m ~x))) (defn f [] (+ 1 (m 2))) (f)")]
     public async Task The_macro_that_does_not_end_is_named(string source)
     {
         using var evaluator = new Evaluator();

@@ -1,0 +1,10 @@
+error: Wrong type
+  ┌─ main.lsp:2:6
+  │
+2 │ (inc greeting)
+  │      ^^^^^^^^ this is a String
+
+inc: x must be Number, but was given greeting, which is a String
+
+Pass a value of type Number in its place.
+Checked 2 files: 1 error.

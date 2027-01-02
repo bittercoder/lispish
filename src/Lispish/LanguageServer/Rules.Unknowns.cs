@@ -12,15 +12,21 @@ internal sealed partial class Server
         public override void Run()
         {
             if (!Policy.Asks(Question.UnknownValue)) return;
-            var forms = Context.Judged.Where(j => !j.HeadIsLocal && !Context.Skipped.Holds(j.Span)
+            var forms = Context.Judged.Where(j => !Context.Skipped.Holds(j.Span)
                                                    // The names that a server's clauses bind cannot be given types.
                                                    && !Context.Servers.Holds(j.Span))
-                .Select(j => (j.Form, j.IsStep)).ToList();
-            CollectBare(forms);
-            foreach (var (form, isStep) in forms)
+                .Select(j => (j.Form, j.IsStep, j.HeadIsLocal)).ToList();
+            CollectBare(forms.Where(j => !j.HeadIsLocal).Select(j => j.Form));
+            foreach (var (form, isStep, headIsLocal) in forms)
             {
                 // A step is written without what it is threaded, so it is read with the form that threads it.
                 if (isStep || form.First is not Symbol head || !form.Position.IsKnown) continue;
+                if (headIsLocal)
+                {
+                    Held(head, form);
+                    continue;
+                }
+
                 var word = Evaluator.Unprefixed(head.Name);
                 // A declaration of metadata is written like a function and is none.
                 if (word == "defmeta") continue;
@@ -74,9 +80,10 @@ internal sealed partial class Server
             int? declaration, TypeExpr? held, bool composed, string before, string check)
         {
             var label = $"the type of {said} is unknown until it runs";
+            var unknown = composed ? "The type of what is threaded in is unknown" : $"The type of `{said}` is unknown";
             if (MissingReply(value) is var (hint, edits))
             {
-                Add(new Diagnostic("Unknown value") { Primary = new Label(at, label), Text = $"{asked}, and {label}, as {Inference.WhyUnknown(value)}", Hint = hint, Fixes = edits },
+                Add(new Diagnostic("Unknown value") { Headline = unknown, Primary = new Label(at, label), Text = $"{asked}, and {label}, as {Inference.WhyUnknown(value)}", Hint = hint, Fixes = edits },
                     at, Error);
                 return;
             }
@@ -87,6 +94,7 @@ internal sealed partial class Server
                 var may = $"{said} is {Inference.Article(union)}, which may not be {Inference.Article(one)}";
                 Add(new Diagnostic("Value that may not fit")
                 {
+                    Headline = composed ? null : $"`{said}` may not be {Inference.Article(one)}",
                     Primary = new Label(at, may),
                     Text = $"{asked}, and {may}",
                     Hint = $"Take it apart with match, or check it with {one}? or expect{before}.",
@@ -97,6 +105,7 @@ internal sealed partial class Server
 
             Add(new Diagnostic("Unknown value")
             {
+                Headline = unknown,
                 Primary = new Label(at, label),
                 Text = $"{asked}, and {label}, as {Inference.WhyUnknown(value)}",
                 Hint = declaration is { } own && _bare.ContainsKey(own)
@@ -159,9 +168,9 @@ internal sealed partial class Server
             return fixes;
         }
 
-        private void CollectBare(System.Collections.Generic.List<(List Form, bool IsStep)> forms)
+        private void CollectBare(IEnumerable<List> forms)
         {
-            foreach (var (form, _) in forms)
+            foreach (var form in forms)
             {
                 if (form.First is not Symbol head) continue;
                 var word = Evaluator.Unprefixed(head.Name);
@@ -226,6 +235,7 @@ internal sealed partial class Server
                 var clause = MissingReply(body!);
                 Add(new Diagnostic("Result of unknown type")
                 {
+                    Headline = $"What `{said}` returns is unknown",
                     Primary = new Label(name.Position, $"what {said} returns is unknown"),
                     Text = $"{said}: strict mode needs to know what it returns, which is unknown as {Inference.WhyUnknown(body!)}",
                     Hint = clause?.Hint ?? "Write :returns and a type after its parameters.",
@@ -289,13 +299,155 @@ internal sealed partial class Server
                         Unknown(head, record.Fields[i].Name, record.Fields[i].Type, values[i], threaded);
                     break;
             }
+
+            if (TypeSource.IsLanguage(head) && GivesItems.Contains(head.Name)) Called(head, call, threaded);
+            else Linked(head, call, threaded);
         }
+
+        // A call of a parameter whose declared type says what it takes.
+        private void Held(Symbol head, List call)
+        {
+            if (KnownAs(head)?.Type is not FunctionType function) return;
+            var arguments = call.Rest.ToArray();
+            for (var i = 0; i < arguments.Length && i < function.Parameters.Count; i++)
+            {
+                // What such a parameter gives is declared, though a run does not check it.
+                if (arguments[i] is List { First: Symbol given } && KnownAs(given)?.Type is FunctionType) continue;
+                Unknown(head, $"argument {i + 1}", function.Parameters[i], arguments[i], null);
+            }
+        }
+
+        // A signature that names one type variable for the items of a collection and for what a function takes says that
+        // the function is given those items.
+        private void Linked(Symbol head, List call, SExprBase? threaded)
+        {
+            var arguments = call.Rest.ToArray();
+            var language = TypeSource.IsLanguage(head);
+            // sort-by declares no such variable, and reduce with no start takes its start from the items.
+            if (language && head.Name == "sort-by")
+            {
+                if (arguments.Length is 2 or 3) Each(head, Inference.TakenBy(arguments[0]), 0, arguments[^1], threaded);
+                return;
+            }
+
+            if (language && head.Name == "reduce" && arguments.Length == 2)
+            {
+                var taken = Inference.TakenBy(arguments[0]);
+                Each(head, taken, 0, arguments[1], threaded);
+                Each(head, taken, 1, arguments[1], threaded);
+                return;
+            }
+
+            var placed = TypeSource.CalleeOf(head) switch
+            {
+                Callable.Program { Closure: { Types: { } declared } closure } => Evaluator.Placed(closure, call)
+                    .Where(p => declared.Each[p.Parameter] is not null)
+                    .Select(p => (Wanted: declared.Each[p.Parameter]!.Type, p.Argument)).ToList(),
+                // Read from the signature, as Placed leaves out the type variables.
+                Callable.Library { Signature: var signature } when signature.Accepts(arguments.Length) => arguments
+                    .Zip(signature.Parameters)
+                    .Where(p => p.Second.Type is not null && p.Second.Kind != ParameterKind.Key)
+                    .Select(p => (Wanted: p.Second.Type!, Argument: p.First)).ToList(),
+                _ => []
+            };
+            foreach (var (wanted, function) in placed)
+            {
+                if (TypeSubstitution.WithoutNil(wanted) is not FunctionType { Parameters: var parameters }) continue;
+                var taken = Inference.TakenBy(function);
+                for (var i = 0; i < parameters.Count; i++)
+                {
+                    if (parameters[i] is not TypeVariable variable) continue;
+                    foreach (var (other, argument) in placed)
+                    {
+                        if (ItemVariable(other) == variable.Name) Each(head, taken, i, argument, threaded);
+                        else if (other.Equals(variable) && Inference.ParameterAt(taken, i) is { } own)
+                            Unknown(head, own.Name, own.Type, argument, threaded);
+                    }
+                }
+            }
+        }
+
+        private void Each(Symbol head, IReadOnlyList<Inference.TakenParameter> parameters, int at, SExprBase collection,
+            SExprBase? threaded)
+        {
+            if (Inference.ParameterAt(parameters, at) is { } taken) UnknownItems(head, taken, collection, threaded);
+        }
+
+        private static string? ItemVariable(TypeExpr type) => TypeSubstitution.WithoutNil(type) is NamedType
+        {
+            Name: "List" or "Vector" or "Set" or "Seq" or "LazySeq" or "Array", Arguments: [TypeVariable item]
+        }
+            ? item.Name
+            : null;
+
+        // The functions of the language that call the function that they are given with items.
+        private static readonly HashSet<string> GivesItems = new(StringComparer.Ordinal)
+            { "apply", "map", "mapcat", "filter", "remove" };
+
+        private void Called(Symbol head, List call, SExprBase? threaded)
+        {
+            var arguments = call.Rest.ToArray();
+            if (arguments.Length < 2) return;
+            var parameters = Inference.TakenBy(arguments[0]);
+            if (head.Name != "apply")
+            {
+                for (var i = 1; i < arguments.Length; i++)
+                    if (Inference.ParameterAt(parameters, i - 1) is { } taken)
+                        UnknownItems(head, taken, arguments[i], threaded);
+                return;
+            }
+
+            var (placed, spread) = Inference.Spread(arguments[1..]);
+            for (var i = 0; i < placed.Count; i++)
+                if (Inference.ParameterAt(parameters, i) is { } taken)
+                    Unknown(head, taken.Name, taken.Type, placed[i], threaded);
+            if (spread is not null
+                && Inference.Spreading(parameters, placed.Count).FirstOrDefault(p => Asks(p.Type)) is { } first)
+                UnknownItems(head, first, spread, threaded);
+        }
+
+        private void UnknownItems(Symbol head, Inference.TakenParameter taken, SExprBase collection, SExprBase? threaded)
+        {
+            if (!Asks(taken.Type) || collection is not (Symbol or List { IsEmpty: false })
+                || (KnownAs(collection)?.Type is { } held && !HoldsUnknown(held))
+                // A name that the file does not bind is reported as that, if at all.
+                || collection is Symbol name && Context.DeclarationOf(name) is null
+                || DeclaredByBadType(collection))
+                return;
+            var composed = ReferenceEquals(collection, threaded);
+            var at = composed || !collection.Position.IsKnown ? head.Position : collection.Position;
+            // One that is unknown as a whole may have been said already.
+            if (!at.IsKnown) return;
+            var offset = Index.Offset(at);
+            if (Findings.Exists(f => f.Code == "strict" && f.Range.Start == offset)) return;
+            var said = composed ? "what is threaded in" : Blame.ShownWithin(collection, 60);
+            var wanted = Unify.Show(taken.Type);
+            var unknown = $"the type of each item of {said} is unknown until it runs";
+            Add(new Diagnostic("Unknown value")
+            {
+                Primary = new Label(at, unknown),
+                Text = $"{head.Name}: {taken.Called}'s {taken.Name} takes {Inference.Article(wanted)}, and {unknown}",
+                Hint = $"Declare what {said} holds, or check each item with expect."
+            }, at, Error);
+        }
+
+        // Whether a collection says nothing of its items. One that is not a sequence is not asked about.
+        private static bool HoldsUnknown(TypeExpr type) => TypeSubstitution.WithoutNil(type) switch
+        {
+            var any when any.Equals(TypeExpr.Any) => true,
+            NamedType { Name: "List" or "Vector" or "Set" or "Seq" or "LazySeq", Arguments: var items } =>
+                items.All(i => i.Equals(TypeExpr.Any)),
+            _ => false
+        };
 
         // Whether a parameter of a type asks anything of what it is given.
         private static bool Asks(TypeExpr type) => !type.Equals(TypeExpr.Any) && !Unify.HasVariables(type) && type switch
         {
             FunctionType => false,
-            NamedType { Name: "Function" or "Object" } => false,
+            NamedType { Name: "Function" } => false,
+            // (or Object nil) is every value there is.
+            UnionType union when union.Choices.Contains(TypeExpr.Nil)
+                                 && union.Choices.Any(c => c is NamedType { Name: "Object" }) => false,
             UnionType union => union.Choices.All(Asks) || union.Choices.All(c => c.Equals(TypeExpr.Nil) || Asks(c)),
             _ => true
         };

@@ -28,7 +28,7 @@ internal static partial class DotNet
                 : []));
     }
 
-    private static MethodBase[] Extensions(string name, string[] imports)
+    internal static MethodBase[] Extensions(string name, string[] imports)
     {
         LoadFramework(); // before the cache is chosen, as loading assemblies replaces it
         var cache = _extensions;

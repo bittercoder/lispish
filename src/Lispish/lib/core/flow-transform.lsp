@@ -322,7 +322,7 @@
 ; Defaults the inner graph set, as options of an inner node that takes them and has not got its own.
 (defn %ft-bake-defaults [(node :type Map) (defaults :type Map)] :returns Map
   (let [valid (%assume (Seq Any) (?? (%flow-valid-options node) '()))
-        opts (?? (get node :opts) {})]
+        opts (%assume Map (?? (get node :opts) {}))]
     (assoc node :opts
            (reduce (fn [(o :type Map) k]
                      (if (and (not (has? o k)) (any? (fn [v] (equals v k)) valid)) (assoc o k (get defaults k)) o))

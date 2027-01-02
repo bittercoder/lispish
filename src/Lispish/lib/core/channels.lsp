@@ -134,5 +134,5 @@
                                  ~@(if (some? default) '(:default nil) '())))
            ~chosen (nth 0 ~result)]
        (cond
-        ~@(apply concat (map (fn [i (c :type (or Seq nil))] `((equals ~chosen ~i) ~(%select-body (second c) result (rest (rest c))))) (range (count operations)) operations))
+        ~@(apply concat (map (fn [i (c :type (or Seq nil))] `((equals ~chosen ~i) ~(%select-body (second c) result (rest (rest c))))) (range (count operations)) (expect (Seq (or Seq nil)) operations)))
         true ~(if (some? default) `(do ~@(rest (expect (or Seq nil) default))) `(throw (new System.InvalidOperationException "select: no clause was chosen")))))))

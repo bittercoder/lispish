@@ -22,7 +22,7 @@ internal sealed partial class Inference
             ? Math.Min(2, parts.Length)
             : parts.Length;
         for (var i = 1; i < inSequence; i++)
-            if (Passed(parts[i]) is var (test, held))
+            foreach (var (test, held) in Passed(parts[i]))
                 Say(test, held,
                     parts.Skip(i + 1).Where(p => p is not List { IsEmpty: false, First: Symbol { Name: "catch" or "finally" } }));
 
@@ -50,6 +50,9 @@ internal sealed partial class Inference
                 }
 
                 break;
+            case "case" when parts.Length > 3 && Tested(parts[1]) is var (name, key):
+                NarrowCase(name, key, parts);
+                break;
             case "match" when parts.Length > 3:
                 NarrowClauses(parts[1] as Symbol, MatchClauses(form));
                 break;
@@ -64,8 +67,8 @@ internal sealed partial class Inference
     {
         for (var i = 0; i < forms.Count; i++)
         {
-            if (Passed(forms[i]) is not var (test, held)) continue;
-            Say(test, held, forms.Skip(i + 1));
+            foreach (var (test, held) in Passed(forms[i]))
+                Say(test, held, forms.Skip(i + 1));
         }
     }
 
@@ -75,21 +78,62 @@ internal sealed partial class Inference
             ? call.ToArray()
             : null;
 
-    // The test of a check-arg, or of a when, unless or if that throws one way, and what it gave wherever what follows
-    // it runs.
-    private (SExprBase Test, bool Held)? Passed(SExprBase code)
+    // The tests of a check-arg, of a when, unless or if that never returns one way, or of a cond, and what each gave
+    // wherever what follows it runs.
+    private IEnumerable<(SExprBase Test, bool Held)> Passed(SExprBase code)
     {
-        if (Called(code, "check-arg") is { Length: >= 3 } check) return (check[2], true);
-        if (Called(code, "when") is { Length: > 2 } when && Throws(when[^1])) return (when[1], false);
-        if (Called(code, "unless") is { Length: > 2 } unless && Throws(unless[^1])) return (unless[1], true);
-        if (Called(code, "if") is not { Length: > 2 } branch) return null;
-        if (Throws(branch[2])) return (branch[1], false);
-        return branch.Length > 3 && Throws(branch[3]) ? (branch[1], true) : null;
+        if (Called(code, "check-arg") is { Length: >= 3 } check) return [(check[2], true)];
+        if (Called(code, "when") is { Length: > 2 } when && Throws(when[^1])) return [(when[1], false)];
+        if (Called(code, "unless") is { Length: > 2 } unless && Throws(unless[^1])) return [(unless[1], true)];
+        if (Called(code, "cond") is { Length: > 2 } cond) return PassedCond(cond);
+        if (Called(code, "if") is not { Length: > 2 } branch) return [];
+        if (Throws(branch[2])) return [(branch[1], false)];
+        return branch.Length > 3 && Throws(branch[3]) ? [(branch[1], true)] : [];
     }
+
+    // The tests before the first clause that returns all failed. Where it is the only one, and some clause is always
+    // taken, its own test passed.
+    private IEnumerable<(SExprBase Test, bool Held)> PassedCond(SExprBase[] parts)
+    {
+        var clauses = (parts.Length - 1) / 2;
+        var returning = Enumerable.Range(0, clauses).Where(i => !Throws(parts[2 * i + 2])).ToList();
+        var first = returning.Count > 0 ? returning[0] : clauses;
+        for (var i = 0; i < first; i++) yield return (parts[2 * i + 1], false);
+        if (returning.Count == 1
+            && Enumerable.Range(0, clauses).Any(i => IsCatchAll(parts[2 * i + 1])))
+            yield return (parts[2 * first + 1], true);
+    }
+
+    private static bool IsCatchAll(SExprBase test) => test is KeywordValue { Name: "else" } or BooleanValue { Value: true };
 
     private bool Throws(SExprBase code) =>
         Called(code, "throw") is not null || Called(code, "raise-error") is not null
-        || Called(code, "do") is { Length: > 1 } body && Throws(body[^1]);
+        || Called(code, "do") is { Length: > 1 } body && Throws(body[^1])
+        || code is List { IsEmpty: false, First: Symbol head } && source.CalleeOf(head) switch
+        {
+            Callable.Program { Closure: { IsAsync: false, Returns: { } returns } } => returns.Type.Equals(Never),
+            Callable.Library { Signature: { IsAwaited: false, Result: { } result } } => result.Equals(Never),
+            _ => false
+        };
+
+    // Each result of a case is reached by the values before it, and the default by none of any.
+    private void NarrowCase(Symbol tested, string? key, SExprBase[] parts)
+    {
+        var earlier = new System.Collections.Generic.List<(Symbol, Fact)>();
+        var i = 2;
+        for (; i + 1 < parts.Length; i += 2)
+        {
+            var values = parts[i] is List group ? group.ToArray() : [parts[i]];
+            // What is not written out is a symbol or a collection, which says nothing of a type.
+            if (!values.All(v => v is NilValue || TypeSyntax.IsLiteral(v))) continue;
+            var ways = values.Select(v => (IReadOnlyList<Fact>)[Compared(v, equal: true, key)]).ToList();
+            Say([(tested, ways is [[var only]] ? only : new Fact(Holds.Either, Ways: ways) { Key = key })], null, parts[i + 1]);
+            earlier.AddRange(values.Select(v => (tested, Compared(v, equal: false, key))));
+        }
+
+        if (i < parts.Length) Say(earlier, null, parts[i]);
+
+    }
 
     // The tested name is null where a clause is given no name, as in receive.
     private void NarrowClauses(Symbol? tested, List<MatchClause> clauses)
@@ -172,18 +216,37 @@ internal sealed partial class Inference
     {
         Inferred? joined = null;
         var lookups = true;
+        var each = new System.Collections.Generic.List<Inferred>();
         foreach (var branch in branches)
         {
             // A branch that is not written gives nil.
             if ((branch is null ? new(TypeExpr.Nil) : TypeOf(branch)) is not { } found) return null;
             lookups &= found.Lookup || !HoldsNil(found.Type);
+            each.Add(found);
             joined = joined is null
                 ? found
-                : new(Unify.Join(joined.Type, found.Type)) { OwnChoices = HasOwnUnion(joined) || HasOwnUnion(found) };
+                : new(Unify.Join(joined.Type, found.Type))
+                {
+                    OwnChoices = HasOwnUnion(joined) || HasOwnUnion(found), Branched = joined.Branched || found.Branched
+                };
         }
 
-        return joined is null || joined.Type.Equals(TypeExpr.Any) ? null : lookups ? LookedUpNil(joined) : joined;
+        if (joined is null || joined.Type.Equals(TypeExpr.Any)) return null;
+        joined = FromBranches(joined, each);
+        return lookups ? LookedUpNil(joined) : joined;
     }
+
+    // A union that no one branch had is made by the program's own branches, unless a branch brought one that a library
+    // gave. A Map and a (Map Any Any) are not two kinds of value.
+    private static Inferred FromBranches(Inferred joined, IReadOnlyList<Inferred> branches) =>
+        joined.Type is UnionType union
+        && union.Choices.OfType<NamedType>().GroupBy(c => c.Name).All(same => same.Count() == 1)
+        && !branches.Any(b => b.Type.Equals(joined.Type))
+        && !branches.Any(b => b is { Type: UnionType, OwnChoices: false })
+        // Every member of one that was declared is asked about, whatever is joined to it.
+        && !branches.Any(b => b is { Type: UnionType, Stated: true })
+            ? joined with { OwnChoices = true, Branched = true }
+            : joined;
 
     private static bool HasOwnUnion(Inferred found) => found is { OwnChoices: true, Type: UnionType };
 
@@ -212,7 +275,7 @@ internal sealed partial class Inference
                 for (var i = 1; i + 1 < parts.Length; i += 2)
                 {
                     choices.Add(parts[i + 1]);
-                    covered |= parts[i] is KeywordValue { Name: "else" } or BooleanValue { Value: true };
+                    covered |= IsCatchAll(parts[i]);
                 }
 
                 if (!covered) choices.Add(null);
@@ -293,8 +356,11 @@ internal sealed partial class Inference
                 {
                     // Only the last of them can give its nil.
                     if (result is null || TypeOf(other) is not { } next) return (result = null) is null;
+                    var before = result;
                     // One that is always nil adds nothing.
-                    result = new(result.Type.Equals(TypeExpr.Nil) ? next.Type : Unify.Join(NotNil(result.Type), next.Type));
+                    result = new(result.Type.Equals(TypeExpr.Nil) ? next.Type : Unify.Join(NotNil(result.Type), next.Type))
+                        { OwnChoices = HasOwnUnion(before) || HasOwnUnion(next), Branched = before.Branched || next.Branched };
+                    result = FromBranches(result, [before, next]);
                     if (next.Lookup) result = LookedUpNil(result);
                 }
 

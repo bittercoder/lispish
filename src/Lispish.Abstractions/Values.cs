@@ -94,7 +94,10 @@ public sealed record FloatValue(float Value) : AtomBase
 {
     internal override string KindName => KindNames.Float;
 
-    public override string ToSyntax() => Value.ToString("R", CultureInfo.InvariantCulture) + "f";
+    // There is no literal for a float that isn't finite, so it is written as the double is.
+    public override string ToSyntax() => float.IsFinite(Value)
+        ? Value.ToString("R", CultureInfo.InvariantCulture) + "f"
+        : new DoubleValue(Value).ToSyntax();
 }
 
 /// <summary>The default fractional type: <c>1.5</c>, <c>2.0</c>, <c>1e3</c>, <c>##NaN</c>, <c>##Inf</c>, <c>##-Inf</c>.</summary>

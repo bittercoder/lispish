@@ -75,7 +75,7 @@ internal sealed partial class Inference
             case "matches?" when arguments is [var type, var asked] && Tested(asked) is var (name, key):
                 if (source.ReadType(type, []) is { } read)
                     yield return (name,
-                        (passed ? new Fact(Holds.Is, read, FoundBy: "matches?") : new(Holds.IsNot, read)) with { Key = key });
+                        (passed ? new Fact(Holds.Is, Looked(read), FoundBy: "matches?") : new(Holds.IsNot, read)) with { Key = key });
                 break;
             case "=" or "/=" or "!=" or "not=" when arguments is [var one, var other]:
                 var (tested, value) = Tested(one) is { } first && TypeSyntax.IsLiteral(other) ? (first, other)
@@ -95,9 +95,7 @@ internal sealed partial class Inference
                 // A key that was thought to be missing holds something, if that is equal to a value.
                 if (tested.Key is not null && value is not NilValue && equal)
                     yield return (tested.Name, new(Holds.Some) { Key = tested.Key });
-                yield return (tested.Name, (value is NilValue
-                    ? new(equal ? Holds.Nil : Holds.Some)
-                    : new Fact(equal ? Holds.Equal : Holds.Differ, Value: value)) with { Key = tested.Key });
+                yield return (tested.Name, Compared(value, equal, tested.Key));
                 break;
             case "not" when arguments is [var inner]:
                 foreach (var fact in Facts(inner, !passed)) yield return fact;
@@ -127,6 +125,20 @@ internal sealed partial class Inference
                 break;
         }
     }
+
+    // A lazy sequence passes a type test whatever it holds, so the test says nothing of the items of what may be one.
+    private static TypeExpr Looked(TypeExpr type) => type switch
+    {
+        NamedType { Name: "LazySeq" or "Seq", Arguments.Count: 1 } sequence => new NamedType(sequence.Name, TypeExpr.Any),
+        UnionType union => TypeSubstitution.Union([.. union.Choices.Select(Looked)]),
+        _ => type
+    };
+
+    // What holds of a value that was found equal to one that is written out, or found not to be.
+    private static Fact Compared(SExprBase value, bool equal, string? key) =>
+        (value is NilValue
+            ? new Fact(equal ? Holds.Nil : Holds.Some)
+            : new Fact(equal ? Holds.Equal : Holds.Differ, Value: value)) with { Key = key };
 
     // The name that a test is of, and the key where it is of what the name holds by one.
     private (Symbol Name, string? Key)? Tested(SExprBase written) => written switch

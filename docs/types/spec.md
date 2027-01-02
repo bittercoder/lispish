@@ -110,7 +110,8 @@ dictionary:
 | Maybe, as some members of an *inferred* `(or ...)` don't fit | | |
 | Maybe, as a union is given where one of its cases is wanted | | reported |
 | Maybe, as a `Pid` doesn't say which server it runs | | reported |
-| Maybe, for any other reason: a narrower number, a `where` test, a key that may be missing, a broader type | | |
+| Maybe, as a *declared* type is broader: a narrower number, a key that may be missing | | reported, except as in P3-e to P3-g |
+| Maybe, for any other reason, such as a `where` test, or a broader type that was inferred | | |
 | The type is unknown, for an argument | | reported, except as in P3-c and P3-h |
 | The type is unknown, for a declared result | | reported, except as in P3-c and P3-h |
 
@@ -143,13 +144,15 @@ From [ADR 0002](../adr/0002-types-are-optional-and-checked-as-the-program-runs.m
   whatever it holds, and fails only when an item is used. ADR 0002 doesn't mention this exception.
 - Status: gap. Every gap in P1 can cause a false alarm in loose mode, as a value is then judged by a type that it isn't of.
 
-Undecided. These are reported in both modes although the code runs, and ADR 0002 mentions neither. Each finds likely
-mistakes, so the answer may be to make them exceptions:
+Exceptions. These are reported in both modes although the code runs, as each finds a likely mistake:
 
 | ID | Reported | Why it runs |
 |---|---|---|
 | P2-b | A function given for `(fn [A] B)`, if what it takes or gives can never fit, or it takes another number of parameters | The run accepts any function (M1) |
-| P2-c | A value of the wrong type put in a typed atom or mutable dictionary, with `reset!`, `put!` or `.Add`, or looked up in one with `.ContainsKey` | The run checks the container when it's given, and not what is put in it later |
+| P2-c | A key of the wrong type looked up in, or removed from, a typed mutable dictionary, as with `.ContainsKey` | The key is just not found |
+
+A value of the wrong type put in a typed atom or mutable dictionary, with `reset!`, `put!` or `.Add`, is reported too.
+The run checks the container when it's given, and not what is put in it later, so this is a gap in P2.
 
 ```lisp false-alarm
 (defn name-of [(n :type Integer)] :returns String "a")
@@ -172,6 +175,12 @@ Exceptions, which strict mode doesn't report on purpose:
 | P3-a | A value that fails a `where` test | Only running the test can tell |
 | P3-b | An argument of a .NET call, even one that can never fit, apart from the members of a typed dictionary | .NET picks the overload and converts as the program runs |
 | P3-c | What `(expect Any x)` gives | The program has said that it takes anything |
+| P3-d | A number that was inferred, given where a narrower one is wanted. An `Integer`, even a declared one, where a sized type such as `Int32` is | Each would be reported for ordinary arithmetic |
+| P3-e | A plain `Map` given where a key is needed | It says nothing of its keys |
+| P3-f | A broader type that was inferred, apart from a member of a union that branches make and that can't fit | Nothing that the program wrote is too broad |
+| P3-g | A plain collection given for a typed one of its kind, such as a `List` for a `(List Integer)`, or a `Seq` for a `(Seq Any)` | Nothing is known of its items. A plain `Seq` can be a map, which `(Seq Any)` refuses |
+| P3-h | An argument or result of unknown type where a `fn` or `Function` is declared | Any function is accepted (M1) |
+| P3-i | The arguments of a call through a `Function` parameter | What it takes isn't declared |
 
 Status: gap. The gaps in P1 get past strict mode, and so do these:
 
@@ -182,24 +191,14 @@ Status: gap. The gaps in P1 get past strict mode, and so do these:
   (defn pick<A> [(a :type A) (b :type Any)] :returns A (if true b a))
   ```
 
-- A declared `(or ...)` is asked about when it's a parameter or a field, but not when it's an item that `first` gives:
+- The items that a built-in function is given aren't judged when it is passed to `reduce`, `some` or the like:
 
   ```lisp missed
-  (defn number [(n :type Integer)] :returns Integer 1)
-  (defn f [(v :type (Vector (or Integer String)))] :returns Integer (number (?? (first v) 1)))
-  (f ["a"])
+  (reduce + 0 ["a"])
   ```
 
-Undecided. None of these is reported, and nothing records whether that's on purpose:
-
-| ID | Not reported | On the [strict mode page](../../site/strict-mode.md)? |
-|---|---|---|
-| P3-d | A number given where a narrower one is wanted, such as a `Number` for an `Integer` | Only `Int32` and ratios |
-| P3-e | A member of an inferred `(or ...)` that doesn't fit, as in `(if ready 1 "a")` | Yes |
-| P3-f | A key that may be missing: `Optional` in the type given, not mentioned by it, or the type given is a plain `Map` | No |
-| P3-g | Any other broader type, apart from a union for one of its cases, such as `Object` for a `String`, `(Seq Integer)` for a `(List Integer)`, or `Keyword` for an enum | No |
-| P3-h | An argument or result of unknown type where a `fn`, `Function` or `Object` is declared. `Object` refuses `nil` | No |
-| P3-i | What a function is given when it's called by another, as in `(apply number (list "a"))`, `(map number x)` with a plain `List`, or a `Function` parameter | No |
+- `=` between a .NET collection and a vector isn't reported where the collection is only known as a `Seq`, such as a
+  parameter declared `Seq`.
 
 **P4. No silence.** Every piece of code has a type, or is unknown for a reason that the checker can give.
 
@@ -447,6 +446,7 @@ The failed branch follows N1 in the same way. Status: holds.
 | | a built-in predicate, such as `(string? x)` or `(string? k)` | fits its type | doesn't | holds |
 | | `(Order? x)`, `(Order? k)`, for a record or a case | is an `Order` | isn't | holds |
 | | `(= x literal)`, `(= k literal)` | can equal the literal | isn't that literal | holds |
+| | `(case x v a ... b)`, `(case k ...)` | `a`: equals `v` | `b`: equals none of the values | holds |
 | | `(has? x :key)` | `(:key x)` is there | nothing | holds |
 | N5 | `(not t)` | what `t` says if it failed | what `t` says if it passed | holds |
 | | `(and t u)` | both | what `t` and `u` both say on failing, as an `or` | holds |
@@ -481,9 +481,8 @@ Status: holds.
 (f (mutable-dict))
 ```
 
-- Undecided: `(matches? (LazySeq Integer) s)` passes without looking at the items (M1), and nothing checks them later.
-  The checker still takes the items to be `Integer`. `matches?` could say only `LazySeq`, or could return a sequence
-  that checks its items.
+A `matches?` with `(LazySeq T)` or `(Seq T)` passes a lazy sequence without looking at the items (M1), so it narrows
+only to the sequence.
 
 **N8. A name that `set!` changes isn't narrowed.** This goes by the binding, so a `set!` of one `x` says nothing of
 another. The name is still judged by its declared type. With no declared type, nothing is known of it, and strict mode
@@ -499,9 +498,10 @@ doesn't report it as unknown, apart from a local of `let` whose type F1 gives. S
 | `(when t body...)`, `(unless t body...)` | the body, if passed or failed |
 | `(and t u ...)`, `(or t u ...)` | each later part, if passed for `and` or failed for `or` |
 | `(cond t a u b ...)` | `a` if passed, and everything after it if failed |
+| A `cond` whose first clauses never return | everything after it in the same body, as their tests failed. If only one clause returns and the `cond` has `:else`, its test passed |
 | `(match x p :when g a ...)` | see N10 |
 | `(check-arg x t "...")` | everything after it in the same body, if passed |
-| `(when t ... (throw e))`, and `unless` and `if` that end in `throw` or `raise-error` | everything after it in the same body, or after it in the file at the top level |
+| `(when t ... (throw e))`, and `unless` and `if` that end in `throw`, `raise-error` or a call declared `:returns Nothing` | everything after it in the same body, or after it in the file at the top level |
 | A `:when` in `for` | the later bindings and the body, if passed |
 
 A narrowing follows the binding and not the spelling, so an inner `x` isn't narrowed by a test of an outer one. A later
@@ -536,12 +536,14 @@ alternative says, joined. Status: holds. Tests: `TypePatternNarrowingTests`.
 
 These are safe, as they only make the checker know less. Each can make strict mode report code that is right.
 
-**N11. Undecided.** Nothing says whether these should narrow:
+**N11.** These don't narrow, by choice:
 
-- `x` after a call to a function that is declared `:returns Nothing`, or after a `cond` with a clause that throws.
 - A test that was given a name: `(let [ok (some? x)] (if ok ...))`.
+- Two names compared with `=`.
+
+Undecided. Nothing says whether these should narrow:
+
 - Another name for the same value: `(let [y x] (if (some? x) (text y) 0))`.
-- `x` in `(case x ...)`, and two names compared with `=`.
 
 ## The coverage of `match`
 

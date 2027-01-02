@@ -7,6 +7,10 @@ internal sealed partial class Server
     {
         // Judged once every name is bound.
         public System.Collections.Generic.List<(ClosureValue Closure, List Form, SExprBase Last)> WrittenResults { get; } = [];
+
+        // The last forms of async functions, which must not be tasks that :returns refuses.
+        public System.Collections.Generic.List<(ClosureValue Closure, SExprBase Last)> AsyncResults { get; } = [];
+
         // Those that give a type variable, of which a case of a match may say what it is.
         public System.Collections.Generic.List<(ClosureValue Closure, List Form, List Last)> VariableResults { get; } = [];
         // Those that return a type variable, which only a value of it can be.
@@ -122,11 +126,14 @@ internal sealed partial class Server
                 foreach (var wrong in Evaluator.UnfitDefaults(closure)) Report(wrong);
                 var body = form is { Count: 3 } && form[2] is List lambda && form.First is Symbol { Name: var def }
                     && DefinitionHeads.IsDefine(Evaluator.Unprefixed(def)) && form[1] is Symbol ? lambda : form;
-                if (closure is { Returns: { Type: not MatchType } returns }
-                    && !Unify.HasVariables(returns.Type)
-                    && body.Last() is (Symbol or List or VectorValue or SetValue or MapValue) and var last
-                    && !(body.First is Symbol { Name: var macro } && Evaluator.Unprefixed(macro) == "defmacro"))
-                    WrittenResults.Add((closure, body, last));
+                var isMacro = body.First is Symbol { Name: var macro } && Evaluator.Unprefixed(macro) == "defmacro";
+                if (!isMacro && closure is { Returns: { Type: not MatchType } returns }
+                    && !Unify.HasVariables(returns.Type))
+                {
+                    if (closure.IsAsync) AsyncResults.Add((closure, body.Last()));
+                    if (body.Last() is (Symbol or List or VectorValue or SetValue or MapValue) and var last)
+                        WrittenResults.Add((closure, body, last));
+                }
                 if (closure is { Returns.Type: TypeVariable }
                     && !(body.First is Symbol { Name: var maker } && Evaluator.Unprefixed(maker) == "defmacro"))
                     GenericResults.Add((closure, body.Last()));
