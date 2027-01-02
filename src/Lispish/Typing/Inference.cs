@@ -156,6 +156,9 @@ internal sealed record DelegateArgument(int Argument, string Parameter, Function
 // what goes through the type variables of their signatures. Unknown is null, and nothing is said of it.
 internal sealed partial class Inference(ITypeSource source)
 {
+    // Those of the program that is being read.
+    public Conversions Conversions { get; init; } = new();
+
     private readonly Dictionary<int, Func<Inferred?>> _bindings = [];
 
     private readonly Dictionary<int, Inferred?> _bound = [];
@@ -790,7 +793,7 @@ internal sealed partial class Inference(ITypeSource source)
 
             var asked = bindings.Apply(function.Result);
             if (!Unify.HasVariables(function.Result)
-                && Raises(arguments[i], ImplicitConversion.Arriving(gave.Type, function.Result), function.Result,
+                && Raises(arguments[i], ImplicitConversion.Arriving(gave.Type, function.Result, Conversions), function.Result,
                     gave.Lookup) is { } raised)
                 Report(
                     $"{name}: {parameters[i].Name} must give {Unify.Show(asked)}, but {Said(arguments[i])} gives {Unify.Show(gave.Type)}",
@@ -1012,7 +1015,7 @@ internal sealed partial class Inference(ITypeSource source)
         bool items)
     {
         if (Unify.HasVariables(type)
-            || Raises(site, ImplicitConversion.Arriving(given, type), type, declared: origin?.Stated == true) is not { } raised)
+            || Raises(site, ImplicitConversion.Arriving(given, type, Conversions), type, declared: origin?.Stated == true) is not { } raised)
             return true;
         Report(
             $"{caller}: {called} takes {Article(Unify.Show(type))}, but is given {Article(Unify.Show(given))}",

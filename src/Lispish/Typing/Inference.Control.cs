@@ -369,10 +369,12 @@ internal sealed partial class Inference
             case "%assume" when parts.Length == 3:
                 result = source.ReadType(parts[1], []) is { } assumed ? new(assumed, $"it is taken to be {assumed}") : null;
                 return true;
-            // A number that is cast is of the type, or the cast throws.
+            // A value that is cast to a number, or to what a defconversion leads to, is of the type, or the cast throws.
             case "cast" when parts.Length == 3:
-                result = source.ReadType(parts[1], []) is NamedType number && Unify.IsNumber(number.Name)
-                    ? new(number, $"it is cast to {number}", parts[1].Position)
+                result = source.ReadType(parts[1], []) is { } cast
+                         && (cast is NamedType number && Unify.IsNumber(number.Name)
+                             || Conversions.LeadsTo(ImplicitConversion.NameOf(cast)))
+                    ? new(cast, $"it is cast to {cast}", parts[1].Position)
                     : null;
                 return result is not null;
             case "expect" when parts.Length == 3:

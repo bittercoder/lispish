@@ -1,0 +1,7 @@
+error: Bad conversion
+  ┌─ conversion-flag.lsp:2:16
+  │
+2 │ (defconversion :implicit [(c :type C)] :returns Double (:d c))
+  │                ^^^^^^^^^ this is not :explicit
+
+Write :explicit for a conversion that only cast and :accepts use, or nothing.

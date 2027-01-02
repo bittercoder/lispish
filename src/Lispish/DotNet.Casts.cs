@@ -168,13 +168,16 @@ internal static partial class DotNet
         return true;
     }
 
-    private static bool TryConversionOperator(object value, Type target, out object? result)
-    {
-        var source = value.GetType();
-        var conversion = new[] { source, target }
+    // The implicit or explicit operator of either type that cast would run for a value of the source type.
+    private static MethodInfo? ConversionOperator(Type source, Type target) =>
+        new[] { source, target }
             .SelectMany(ConversionsOf)
             .FirstOrDefault(m => target.IsAssignableFrom(m.ReturnType)
                 && ProfileOf(m).Parameters is [var from] && from.ParameterType.IsAssignableFrom(source));
+
+    private static bool TryConversionOperator(object value, Type target, out object? result)
+    {
+        var conversion = ConversionOperator(value.GetType(), target);
         result = conversion is null ? null : Guard("cast", () => conversion.Invoke(null, [value]));
         return conversion is not null;
     }

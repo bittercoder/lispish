@@ -123,6 +123,8 @@ internal sealed partial class Server
                     || form is not { First: Symbol conversion, Rest.First: Symbol { Package: null, Position.IsKnown: true } type }
                     || !TypeSource.IsLanguage(conversion))
                     continue;
+                // cast also takes a type that a defconversion of the program's own leads to.
+                if (conversion.Name == "cast" && Context.Judgements.Conversions.LeadsTo(type.Name)) continue;
                 if (OwnKind(type.Name) is { } kind) NotDotNet(conversion.Name, type, kind);
                 else if (NoSuchType(type.Name, span)
                          || !Context.Names.Known.Contains(type.Name) && !File.Named(type.Name).Any()

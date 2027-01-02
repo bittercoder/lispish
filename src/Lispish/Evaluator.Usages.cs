@@ -510,6 +510,11 @@ public sealed partial class Evaluator
             (defconstraint multiple-of "The number has to divide by n." :on Integer [(n :type Integer)]
               :check (fn [value n] (= 0 (mod value n))) :error (fn [value n] (str "has to be a multiple of " n)))
             """,
+        ["defconversion"] = """
+            (defrecord Celsius [(degrees :type Double)])
+            (defconversion [(c :type Celsius)] :returns Double (:degrees c))
+            (defconversion :explicit [(d :type Double)] :returns Celsius (Celsius d))
+            """,
         ["defmeta"] = """
             (defmeta owner [(team :type String)] :on #{:function})
             (defmeta route "Where it is served." [(path :type String)] :on #{:function} :repeats true)

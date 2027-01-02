@@ -1,0 +1,7 @@
+error: Bad filter
+  ┌─ conversion-accepts-none.lsp:2:36
+  │
+2 │ (defn f [(x :type Integer :accepts C)] x)
+  │                                    ^ there is no conversion from this type
+
+Define it first with defconversion, or write (:type T :converter f).

@@ -328,7 +328,8 @@ internal sealed partial class Server
     {
         Imported = ImportedAliases(uri), Forms = FormsFor(uri), Elsewhere = (name, at) => ImportedFunction(uri, name, at),
         Worked = (text, name) => ResultWorked(uri, text, name),
-        RequiredConstraints = () => RequiredConstraints(uri)
+        RequiredConstraints = () => RequiredConstraints(uri),
+        RequiredConversions = () => RequiredConversions(uri)
     };
 
     private JsonNode? Completion(JsonNode? parameters)

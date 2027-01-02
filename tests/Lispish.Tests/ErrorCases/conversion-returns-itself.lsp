@@ -1,0 +1,5 @@
+(defrecord C [(d :type Double)])
+(defrecord F [(d :type Double)])
+(defconversion [(c :type C)] :returns F c)
+(defn f [(x :type F)] x)
+(f (C 1.0))

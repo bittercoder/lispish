@@ -26,6 +26,7 @@
 (def [name (or Symbol List) value Any])
 (deprecate [name Symbol ":since" Keyword version String use Symbol])
 (defunion-types [Name Symbol Type Symbol])
+(defconversion [":explicit?" Keyword "[(name :type From)]" Vector ":returns" Keyword To Symbol body Any])
 
 ; code as data
 (quote [x Any])

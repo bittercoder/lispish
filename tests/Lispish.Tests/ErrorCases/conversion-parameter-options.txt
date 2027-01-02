@@ -1,0 +1,7 @@
+error: Bad filter
+  ┌─ conversion-parameter-options.lsp:2:28
+  │
+2 │ (defconversion [(c :type C :strict true)] :returns Double (:d c))
+  │                            ^^^^^^^ this cannot be used here
+
+Remove it.
