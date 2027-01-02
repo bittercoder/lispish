@@ -24,7 +24,7 @@ public sealed class MetadataTests
     [InlineData("(defclass J (:meta (System.Obsolete \"no\") (tag \"c\")) (property T String (:meta (tag \"p\")))) (list (count (meta-of J tag)) (count (meta-of J.T tag)))", "(1 1)")]
     [InlineData("(defn f (:meta (route :get \"/o\")) [] 1) (defn g [] 2) (names :meta route)", "(#<function f>)")]
     [InlineData("(map :name (meta-keys :function))", "(deprecated doc private route since)")]
-    [InlineData("(defn f (:meta (doc \"What.\")) [] 1) (doc-string 'f)", "\"(f)\\nEffect: pure.\\nWhat.\"")]
+    [InlineData("(defn f (:meta (doc \"What.\")) [] 1) (doc-string 'f)", "\"(f)\\nReturns Integer.\\nEffect: pure.\\nWhat.\"")]
     [InlineData("(defmacro make [name value] `(def ~name ~value)) (make y (:meta (since \"2\")) 3) (list y (:version (meta-of y since)))", "(3 \"2\")")]
     [InlineData("(defmacro make [& parts] `(do (def ~(first parts) 1))) (make y (:meta (since \"2\"))) (:version (meta-of y since))", "\"2\"")]
     [InlineData("(def v (:meta {:meta 1})) v", "1")]

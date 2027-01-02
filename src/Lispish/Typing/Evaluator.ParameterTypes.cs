@@ -13,6 +13,9 @@ internal sealed record DeclaredParameter(string Name, TypeExpr Type, string Writ
     // The declaration of the name that this is a copy of, as a let or a match makes.
     public DeclaredParameter? CopyOf { get; init; }
 
+    // Whether a union in the type was worked out from what the program declared.
+    public bool OwnChoices { get; init; }
+
     // Whether this is a parameter of a built-in, which a program cannot declare another way.
     public bool BuiltIn { get; init; }
 

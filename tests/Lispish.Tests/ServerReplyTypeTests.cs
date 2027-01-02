@@ -88,6 +88,33 @@ public sealed class ServerReplyTypeTests
     [InlineData("(defserver any (init [] 0) (call m n :when (= m :a) (reply m n)))\n(defn f [] :returns Any (call (spawn any) :b))")]
     public void A_request_that_a_clause_may_take_is_not_reported(string source) => Assert.Empty(Errors(Counter + source));
 
+    private const string Log = """
+        (defserver log
+          (init [] 0)
+          (call :get n (reply n n))
+          (tell :clear n (noreply 0))
+          (tell [:add k] n (noreply (+ n k))))
+
+        """;
+
+    [Theory]
+    [InlineData("(defn f [(c :type (Pid log))] :returns Any (tell c :get))")]
+    [InlineData("(defn f [(c :type (Pid log))] :returns Any (tell c [:add 1 2]))")]
+    [InlineData("(def c (spawn log))\n(tell c \"clear\")")]
+    [InlineData("(defn f [(c :type (Pid log))] :returns Any (-> c (tell :rest)))")]
+    [InlineData("(defserver silent (init [] 0) (call :get n (reply n n)))\n(tell (spawn silent) :clear)")]
+    public void A_message_that_no_tell_clause_takes_is_reported(string source) =>
+        Assert.EndsWith(" has no tell clause for this", Assert.Single(Errors(Log + source)).Message);
+
+    [Theory]
+    [InlineData("(defn f [(c :type (Pid log))] :returns Any (tell c :clear))")]
+    [InlineData("(defn f [(c :type (Pid log)) (n :type Integer)] :returns Any (tell c [:add n]))")]
+    [InlineData("(defn f [(c :type (Pid log)) m] :returns Any (tell c (expect Any m)))")]
+    [InlineData("(defn f [(c :type Pid)] :returns Any (tell c :rest))")]
+    [InlineData("(defserver any (init [] 0) (tell m n :when (= m :a) (noreply n)))\n(tell (spawn any) :b)")]
+    public void A_message_that_a_tell_clause_may_take_is_not_reported(string source) =>
+        Assert.Empty(Errors(Log + source));
+
     [Fact]
     public void A_reply_written_out_is_checked_against_the_clause() =>
         Assert.Single(Errors("(defserver s (init [] 0) (call :get n :returns Integer (reply \"five\" n)))"));
