@@ -17,6 +17,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Lispish.Playground" />
     <InternalsVisibleTo Include="Lispish.Site" />
+    <InternalsVisibleTo Include="Lispish.Site.Tests" />
     <InternalsVisibleTo Include="lispish-web" />
     <InternalsVisibleTo Include="Lispish.LanguageServer.Tests" />
     <InternalsVisibleTo Include="Lispish.Tests" />
@@ -42,6 +43,18 @@
     <EmbeddedResource Include="Typing\LibraryTypes.Frames.lsp" LogicalName="Lispish.LibraryTypes.Frames.lsp" />
     <EmbeddedResource Include="Typing\FormTypes.lsp" LogicalName="Lispish.FormTypes.lsp" />
   </ItemGroup>
+
+  <!-- The pages of the documentation, for lispish doc. -->
+  <Target Name="ZipDocs" BeforeTargets="AssignTargetPaths">
+    <MakeDir Directories="$(IntermediateOutputPath)" />
+    <ZipDirectory SourceDirectory="$(MSBuildThisFileDirectory)..\..\site"
+                  DestinationFile="$(IntermediateOutputPath)docs.zip" Overwrite="true" />
+    <ItemGroup>
+      <EmbeddedResource Include="$(IntermediateOutputPath)docs.zip" LogicalName="Lispish.docs.zip" Type="Non-Resx"
+                        WithCulture="false" />
+      <FileWrites Include="$(IntermediateOutputPath)docs.zip" />
+    </ItemGroup>
+  </Target>
 
   <ItemGroup>
     <None Include="README.md" Pack="true" PackagePath="\" />

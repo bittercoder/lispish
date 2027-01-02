@@ -21,6 +21,13 @@ void Run()
         return;
     }
 
+    if (command is Command.Doc doc)
+    {
+        exitCode = Documentation.Run(doc.Words, doc.Search, Console.Out, Console.Error, "lispish-web",
+            DiagnosticRenderer.ColorsStandardError, LispishWeb.NewEvaluator);
+        return;
+    }
+
     if (command is Command.Publish publish)
     {
         exitCode = Publish.Run(publish.Path, publish.To, Console.Out, Console.Error,

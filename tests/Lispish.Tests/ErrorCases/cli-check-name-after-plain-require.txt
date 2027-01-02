@@ -1,0 +1,8 @@
+warning: 'area' is not defined
+  ┌─ main.lsp:3:11
+  │
+3 │ (println (area 2))
+  │           ^^^^
+
+The module shapes exports area: (require "shapes.lsp" :refer (area))
+Checked 2 files: 1 warning.

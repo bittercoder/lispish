@@ -20,7 +20,7 @@ internal abstract record Command
     public sealed record Restore(string Path, bool Locked) : Command;
 
     /// <summary>A project or a file to report the problems of, without running it.</summary>
-    public sealed record Check(string Path) : Command;
+    public sealed record Check(string Path, bool Json = false) : Command;
 
     /// <summary>A project or a file to run the tests of.</summary>
     public sealed record Test(string Path) : Command;
@@ -36,6 +36,9 @@ internal abstract record Command
 
     /// <summary>A library to make the package of, into bin/pack inside it if no folder is given.</summary>
     public sealed record Pack(string Path, string? To) : Command;
+
+    /// <summary>The documentation of a name or a page, or a search of it.</summary>
+    public sealed record Doc(string[] Words, bool Search) : Command;
 
     public sealed record Format(string[] Arguments) : Command;
 
@@ -70,6 +73,10 @@ internal static class CommandLine
                lispish pack [-o folder] [folder]           check and test a library, and make its .nupkg
                lispish check [folder|project.lsp|file.lsp] report problems without running the program
                lispish test [folder|project.lsp|file.lsp]  run a project's or a library's tests, or a file's
+               lispish doc [name | page.md | --search words]
+                                                           read the documentation, with no network
+               lispish [--errors=json|text] check [folder|project.lsp|file.lsp]
+                                                           report problems as JSON, for a program to read
                lispish fmt [--width columns] [--check] [file or folder ...]
                                                            format files, or standard input
                lispish lsp                                 start the language server, which an editor runs
@@ -88,6 +95,8 @@ internal static class CommandLine
                                                            report problems without running the program
                lispish-web test [folder|project.lsp|file.lsp]
                                                            run tests, with the web forms
+               lispish-web doc [name | page.md | --search words]
+                                                           read the documentation, with no network
                lispish-web repl                            start the REPL
                lispish-web help [command]                  show this, or what one command takes
         """;
@@ -99,7 +108,7 @@ internal static class CommandLine
         string[] onlyLispish = ["new", "restore", "upgrade", "pack", "fmt", "lsp", "dap"];
         var (name, usage) = web ? ("lispish-web", WebUsage) : ("lispish", Usage);
         Command Wrong(string reason) => new Command.Say($"{name}: {reason}\n{usage}", 2);
-        const string ErrorsUse = "--errors is json or text, and comes before a file or project to run";
+        const string ErrorsUse = "--errors is json or text, and comes before check, or a file or project to run";
 
         var json = false;
         if (!web && args is [var option, ..] && option.StartsWith("--errors", StringComparison.Ordinal))
@@ -159,6 +168,18 @@ internal static class CommandLine
             return true;
         }
 
+        Command Doc(string[] given)
+        {
+            var search = given is ["--search", ..];
+            var words = search ? given[1..] : given;
+            if (search && words.Length == 0) return Wrong("--search takes the words to look for");
+            if (!search && words is [var first, ..] && first.StartsWith("--", StringComparison.Ordinal))
+                return Wrong($"doc has no {first} option");
+            return !search && words.Length > 1
+                ? Wrong("doc takes one name or page, or --search and words")
+                : new Command.Doc(words, search);
+        }
+
         // The one path a command is for, which is the current folder if none is given.
         Command OnePath(string command, string[] given, Func<string, Command> made)
         {
@@ -170,8 +191,8 @@ internal static class CommandLine
         }
 
         string[] commands = web
-            ? ["publish", "check", "test", "repl", "help"]
-            : ["new", "restore", "upgrade", "publish", "pack", "check", "test", "fmt", "lsp", "dap", "repl", "help"];
+            ? ["publish", "check", "test", "doc", "repl", "help"]
+            : ["new", "restore", "upgrade", "publish", "pack", "check", "test", "doc", "fmt", "lsp", "dap", "repl", "help"];
 
         // The lines of the usage that are about one command.
         Command HelpFor(string command)
@@ -226,6 +247,7 @@ internal static class CommandLine
             ["upgrade", .. var given] => Upgrade(given),
             ["check", .. var given] => OnePath("check", given, path => new Command.Check(path)),
             ["test", .. var given] => OnePath("test", given, path => new Command.Test(path)),
+            ["doc", .. var given] => Doc(given),
             ["fmt", .. var given] => new Command.Format(given),
             // Some clients name the transport, and standard input and output is the only one.
             ["lsp"] or ["lsp", "--stdio"] => new Command.Lsp(),
@@ -247,10 +269,11 @@ internal static class CommandLine
             _ => new Command.RunFiles(args)
         };
 
-        // Only running a program reports its errors as json.
+        // Only running and checking a program report errors as json.
         return !json ? command : command switch
         {
             Command.Run run => run with { Json = true },
+            Command.Check check => check with { Json = true },
             Command.Say => command,
             _ => Wrong(ErrorsUse)
         };

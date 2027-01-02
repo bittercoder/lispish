@@ -59,9 +59,6 @@ internal static class RequiredLibraries
         if (require.Alias is { } alias)
             foreach (var (name, export) in exports)
                 yield return ($"{alias}/{name}", export);
-        else if (require.Refer.Count == 0)
-            foreach (var (name, export) in exports)
-                yield return (name, export);
         foreach (var referred in require.Refer)
             if (exports.TryGetValue(referred.Name, out var export))
                 yield return (referred.Local, export);

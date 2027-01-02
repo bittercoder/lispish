@@ -56,6 +56,14 @@ internal sealed class SymbolResolver
     /// <summary>Whether the name starting at an offset is the head of a pattern, such as long or a defpattern.</summary>
     public bool IsPatternHead(int start) => _patternHeads.Contains(start);
 
+    private readonly Dictionary<int, string> _extendMembers = [];
+
+    /// <summary>
+    /// For the name of a method in an extend, which need not be in scope, the protocol as the extend writes it; null for
+    /// any other offset.
+    /// </summary>
+    public string? ExtendedProtocol(int start) => _extendMembers.GetValueOrDefault(start);
+
     private readonly HashSet<int> _typeOperands = [];
 
     /// <summary>Whether the name at an offset is written where a form takes a type, as in (expect T x).</summary>
@@ -125,7 +133,8 @@ internal sealed class SymbolResolver
             .Select(f => f[1] is List { IsEmpty: false } signature ? signature.First : f[1])
             .OfType<Symbol>().Select(s => s.Name).ToHashSet();
         new Walker(text, index, resolver._written, resolver._qualified, resolver._chainRoots, resolver._patternHeads, resolver._typeOperands,
-                resolver._notCalls, resolver._clauseWords, resolver._data, resolver._calls, registry, seen, aliases, values)
+                resolver._notCalls, resolver._clauseWords, resolver._data, resolver._calls, registry, seen, aliases, values,
+                Walker.TypesNamedBy(parsed.OfType<List>()), resolver._extendMembers)
             .WalkTopLevel(parsed);
         resolver._qualified.Sort((a, b) => a.Range.Start.CompareTo(b.Range.Start));
         resolver._written.Sort((a, b) => a.Range.Start.CompareTo(b.Range.Start));
@@ -199,7 +208,9 @@ internal sealed class SymbolResolver
         FormRegistry forms,
         FormsInText seen,
         HashSet<string> aliases,
-        HashSet<string> values)
+        HashSet<string> values,
+        HashSet<string> types,
+        Dictionary<int, string> extendMembers)
     {
         // Definitions made in a body ahead of where they are written, so that the body can use them earlier.
         private readonly HashSet<int> _hoisted = [];
@@ -661,8 +672,33 @@ internal sealed class SymbolResolver
                 }
         }
 
-        private static bool IsType(Symbol name) =>
-            BuiltInType.Named(TypeSyntax.Canonical(name.Name)) is not null || DotNet.TryFindArgument(name.Name, out _);
+        private bool IsType(Symbol name) =>
+            BuiltInType.Named(TypeSyntax.Canonical(name.Name)) is not null || DotNet.TryFindArgument(name.Name, out _)
+            || aliases.Contains(name.Name) || types.Contains(name.Name);
+
+        // The names that a file's imports and type definitions give to types.
+        public static HashSet<string> TypesNamedBy(IEnumerable<List> forms)
+        {
+            var named = new HashSet<string>();
+            foreach (var form in forms)
+                switch (form.ToArray())
+                {
+                    case [Symbol { Name: "import" }, _, KeywordValue { Name: "as" }, Symbol alias]:
+                        named.Add(alias.Name);
+                        break;
+                    case [Symbol { Name: "import" }, List { Count: >= 2 } group]:
+                        named.UnionWith(group.Rest.OfType<Symbol>().Select(s => s.Name));
+                        break;
+                    case [Symbol { Name: "import" }, Symbol whole] when TypeAliases.OfType(whole.Name) is var (name, _):
+                        named.Add(name);
+                        break;
+                    case [Symbol { Name: "defrecord" or "defclass" or "defunion" or "defenum" or "definterface" or "defexception" }, Symbol defined, ..]:
+                        named.Add(GenericName.Bare(defined).Name);
+                        break;
+                }
+
+            return named;
+        }
 
         // Walks a form that makes bindings or is not code, returning false for one that is not special after all.
         private bool Special(string head, SExprBase[] items, Scope scope, bool top)
@@ -846,7 +882,10 @@ internal sealed class SymbolResolver
                     Walk(items[2], scope, top: false);
                     foreach (var item in items.Skip(3))
                     {
-                        if (item is List { Count: >= 2 } method) MethodBody(method.ToArray(), 0, 1, 2, scope, headKind: UseKind.Code);
+                        if (item is not List { Count: >= 2 } method) continue;
+                        if (items[2] is Symbol protocol && method.First is Symbol name && RangeOf(name) is { } range)
+                            extendMembers[range.Start] = protocol.Name;
+                        MethodBody(method.ToArray(), 0, 1, 2, scope, headKind: UseKind.Code);
                     }
 
                     return true;

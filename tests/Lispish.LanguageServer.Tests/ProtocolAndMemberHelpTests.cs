@@ -38,7 +38,7 @@ public class ProtocolAndMemberHelpTests
 
     [Theory]
     [InlineData(Shape + "(ar|ea 1)")]
-    [InlineData("(require work)\n(ar|ea 1)")]
+    [InlineData("(require work :refer (area))\n(ar|ea 1)")]
     public void HoveringAUseOfAProtocolFunctionSaysWhatItIs(string source)
     {
         var said = Hover(source, Work);
@@ -51,7 +51,7 @@ public class ProtocolAndMemberHelpTests
 
     [Theory]
     [InlineData(Shape + "(area |")]
-    [InlineData("(require work)\n(area |")]
+    [InlineData("(require work :refer (area))\n(area |")]
     public void AUseOfAProtocolFunctionHasSignatureHelp(string source) =>
         Assert.Equal("(area s)", Label(source, Work));
 

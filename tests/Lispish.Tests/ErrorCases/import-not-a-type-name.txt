@@ -1,0 +1,9 @@
+error: Wrong part
+  ┌─ import-not-a-type-name.lsp:1:22
+  │
+1 │ (import (System.Text "x"))
+  │                      ^^^ this is not a type's own name
+
+import is written:
+
+    (import Type :as Name), (import Type), (import Namespace) or (import (Namespace Type...))

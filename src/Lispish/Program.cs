@@ -30,7 +30,8 @@ var main = new Thread(() =>
             status = Pack.Run(pack.Path, pack.To, Console.Out, Console.Error, DiagnosticRenderer.ColorsStandardError);
             break;
         case Command.Check check:
-            status = Check.Run(check.Path, Console.Out, Console.Error, DiagnosticRenderer.ColorsStandardError);
+            status = Check.Run(check.Path, Console.Out, Console.Error, DiagnosticRenderer.ColorsStandardError,
+                json: check.Json);
             break;
         case Command.Test test:
             status = Testing.Run(test.Path, Console.Out, Console.Error, DiagnosticRenderer.ColorsStandardError);
@@ -38,6 +39,10 @@ var main = new Thread(() =>
         case Command.Upgrade upgrade:
             status = Upgrade.Run(upgrade.Path, upgrade.To, Console.Out, Console.Error,
                 DiagnosticRenderer.ColorsStandardError);
+            break;
+        case Command.Doc doc:
+            status = Documentation.Run(doc.Words, doc.Search, Console.Out, Console.Error,
+                color: DiagnosticRenderer.ColorsStandardError);
             break;
         case Command.Format format:
             status = FormatCommand.Run(format.Arguments, Console.In, Console.Out, Console.Error,

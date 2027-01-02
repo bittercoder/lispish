@@ -9,5 +9,7 @@ usage: lispish-web                                 run the project here, or star
                                                    report problems without running the program
        lispish-web test [folder|project.lsp|file.lsp]
                                                    run tests, with the web forms
+       lispish-web doc [name | page.md | --search words]
+                                                   read the documentation, with no network
        lispish-web repl                            start the REPL
        lispish-web help [command]                  show this, or what one command takes

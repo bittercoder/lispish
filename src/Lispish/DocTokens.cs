@@ -1,10 +1,10 @@
-namespace Lispish.Site;
+namespace Lispish;
 
 /// <summary>
 /// What a page writes in place of a version number, so that no release has to edit it. The tests that read the pages
 /// compile this file too.
 /// </summary>
-public static class DocTokens
+internal static class DocTokens
 {
     /// <summary>
     /// The page with <c>{{version}}</c> as the whole version, <c>{{series}}</c> as what a new project asks for and its
