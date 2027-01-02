@@ -467,11 +467,16 @@ public sealed partial class Evaluator
                 }
             };
         var values = args.ToArray();
+        // As for the arguments of a call, no field's container is claimed until every field is known to fit.
+        var holds = type.Types.Any(t => t is { } holder && HoldsCell(holder.Type));
+        var fitted = holds && Enumerable.Range(0, type.Types.Length).All(i =>
+            type.Types[i] is not { } asked || Fits(values[i], asked.Type, type.Scope!, default));
+        var unfit = holds && !fitted;
         for (var i = 0; i < type.Types.Length; i++)
         {
             if (type.Types[i] is not { } declared) continue;
-            if (!Fits(values[i], declared.Type, type.Scope!, default)
-                || !Claim(values[i], declared.Type, declared, type.Scope!, default))
+            if (!(fitted || Fits(values[i], declared.Type, type.Scope!, default))
+                || !unfit && !Claim(values[i], declared.Type, declared, type.Scope!, default))
             {
                 var found = Admit.FirstRefusal(values[i], declared.Type, written: false);
                 if (found is { Trouble: Trouble.MissingKey or Trouble.Count })
@@ -504,6 +509,9 @@ public sealed partial class Evaluator
             // A number is held as the kind the field declares, which is what C# is given.
             if (type.Numbers[i] is { } number && DotNet.TryConvert(values[i], number, out var converted))
                 values[i] = DotNet.ToLispish(converted.Value);
+            // What is yet to be made of a lazy sequence of containers is claimed as it is used.
+            if (values[i] is LazySeq lazy && LazyItemsOf(declared.Type) is { } item && HoldsCell(item))
+                values[i] = CheckedAsUsed(type.Name, declared, item, lazy, lazy.Position, type.Scope!, default);
         }
 
         return ImmutableCollectionsMarshal.AsImmutableArray(values);

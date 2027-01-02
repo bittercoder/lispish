@@ -4,17 +4,41 @@ namespace Lispish.LanguageServer;
 // argument against a parameter's type does not see of that is asked here.
 internal sealed partial class Server
 {
-    private sealed partial class CallsRule
+    private abstract partial class CheckRule
     {
-        // The first type that each name which has none of its own was passed as, by where the name is declared.
-        private readonly Dictionary<int, (NamedType Type, SourcePosition At)> _passedAs = [];
-
-        private void JudgeContainers(string name, ClosureValue closure, List written)
+        // What is given where a type that says what a container holds is declared, or one with such a type inside it.
+        protected void JudgeContainers(string name, DeclaredParameter declared, SExprBase argument)
         {
-            if (closure.Types is not { } types) return;
-            foreach (var (place, argument) in Evaluator.Placed(closure, written))
-                if (argument is Symbol or List && types.Each[place] is { } declared && Kept(declared.Type) is { } wanted)
-                    JudgeContainer(name, declared, wanted, argument);
+            // Each item of a vector that is written out is what is given for the item's type.
+            if (argument is VectorValue written
+                && TypeSubstitution.WithoutNil(declared.Type) is NamedType { Name: "Vector" or "Seq", Arguments: [var item] })
+            {
+                foreach (var each in written.Items)
+                    JudgeContainers(name, declared with { Type = item }, each);
+                return;
+            }
+
+            if (argument is not (Symbol or List)) return;
+            if (Kept(declared.Type) is { } wanted) JudgeContainer(name, declared, wanted, argument);
+            else if (declared.Type is NamedType { Arguments.Count: > 0 }
+                     && KnownAs(argument) is { Why: null, Matched: false } known
+                     && MayKeepAnother(declared.Type, known.Type)
+                     && Context.Judgements.Policy.Asks(Question.UnkeptContainer))
+                Refuse(argument,
+                    $"{name}: {declared.Name} must be {declared.Type}, but {argument.ToSyntax()} is declared {known.Type}, which may hold a container that keeps another type",
+                    $"this is declared {known.Type}", default, $"Declare it as {declared.Type}.");
+        }
+
+        // Whether a container inside what is held has no declared type, where what is wanted says one.
+        private static bool MayKeepAnother(TypeExpr wanted, TypeExpr held)
+        {
+            if (TypeSubstitution.WithoutNil(wanted) is not NamedType asked
+                || TypeSubstitution.WithoutNil(held) is not NamedType have
+                || asked.Name != have.Name && asked.Name != "Seq")
+                return false;
+            if (Kept(asked) is not null) return have.Arguments.Count == 0;
+            return asked.Arguments.Count == have.Arguments.Count
+                   && asked.Arguments.Zip(have.Arguments).Any(p => MayKeepAnother(p.First, p.Second));
         }
 
         // The type of a container whose contents the type says.
@@ -43,6 +67,13 @@ internal sealed partial class Server
                         Refuse(argument, $"{name}: {declared.Name} must be {wanted}, but {shown} is declared {held}",
                             $"this is declared {held}", default,
                             $"A dictionary keeps its types, so they have to match exactly. Declare {declared.Name} as {held}, or pass another dictionary.");
+                    // A dictionary that .NET made takes a long or an int for Integer, so the run may accept it.
+                    else if (wanted.Name == DictionaryTypes.Name && SizeDiffers(held, wanted)
+                             && Context.Judgements.Policy.Asks(Question.UnkeptContainer))
+                        Refuse(argument,
+                            $"{name}: {declared.Name} must be {wanted}, but {shown} is declared {held}, which may keep another type",
+                            $"this is declared {held}", default,
+                            $"A dictionary keeps its types, and Integer is not Int32 or Int64. Declare both as the same type.");
                     return;
                 }
             }
@@ -58,7 +89,7 @@ internal sealed partial class Server
             if (given is null || !Context.Judgements.Policy.Asks(Question.UnkeptContainer)
                 || Context.DeclarationOf(given) is not { } at)
                 return;
-            if (!_passedAs.TryGetValue(at, out var first)) _passedAs[at] = (wanted, given.Position);
+            if (!Context.PassedAs.TryGetValue(at, out var first)) Context.PassedAs[at] = (wanted, given.Position);
             else if (first.Type.Name == wanted.Name && Differs(first.Type, wanted))
                 Refuse(given,
                     $"{name}: {declared.Name} must be {wanted}, but {given.Name} is also passed as {first.Type}",
@@ -69,8 +100,16 @@ internal sealed partial class Server
         private static bool Differs(NamedType held, NamedType wanted) =>
             held.Arguments.Count == wanted.Arguments.Count && held.Arguments.Zip(wanted.Arguments).Any(p =>
                 KeptType.Asks(p.First) && KeptType.Asks(p.Second) && !QueueValue.Holds(p.First, p.Second)
-                // A dictionary that .NET made takes a long or an int for Integer.
-                && !(IsWhole(p.First) && IsWhole(p.Second)));
+                && !MayBeSame(p.First, p.Second));
+
+        private static bool SizeDiffers(NamedType held, NamedType wanted) =>
+            held.Arguments.Count == wanted.Arguments.Count && held.Arguments.Zip(wanted.Arguments)
+                .Any(p => !p.First.Equals(p.Second) && MayBeSame(p.First, p.Second));
+
+        private static bool MayBeSame(TypeExpr held, TypeExpr wanted) =>
+            IsWhole(held) && IsWhole(wanted) && (IsInteger(held) || IsInteger(wanted));
+
+        private static bool IsInteger(TypeExpr type) => type is NamedType { Name: "Integer" };
 
         private static bool IsWhole(TypeExpr type) => type is NamedType { Name: "Integer" or "Int32" or "Int64" };
 

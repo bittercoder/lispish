@@ -49,4 +49,41 @@ public class KeptContainerCheckTests
     [InlineData("(defn f [(a :type (Atom Integer))] :returns Any (ints a))")]
     [InlineData("(def (hits :type (Atom Number)) (atom 0)) (numbers hits)")]
     public void WhatRunsIsNotReported(string source) => Assert.Empty(Errors("strict", source));
+
+    private const string Holders = """
+        (defrecord Box [(cell :type (Atom Integer))])
+        (defn nested [(v :type (Vector (Atom Integer)))] :returns Any v)
+
+        """;
+
+    [Theory]
+    [InlineData("(defn f [(a :type Atom)] :returns Any (Box a))", "this is a plain Atom")]
+    [InlineData("(def (h :type Atom) (atom 1)) (def (c :type (Atom Integer)) h)", "this is a plain Atom")]
+    [InlineData("(defn f [(a :type Atom)] :returns nil (def (c :type (Atom Integer)) (atom 1)) (set! c a) nil)", "this is a plain Atom")]
+    [InlineData("(defn f [(v :type (Vector Atom))] :returns Any (nested v))", "this is declared (Vector Atom)")]
+    [InlineData("(defn f [(a :type Atom)] :returns Any (nested [a]))", "this is a plain Atom")]
+    [InlineData("(def hits (atom 0)) (Box hits) (numbers hits)", "is also passed as (Atom Integer)")]
+    [InlineData("(defn f [(d :type (MutableDictionary String Int32))] :returns Any (scores d))", "this is declared (MutableDictionary String Int32)")]
+    public void WhatMayBeRefusedInsideAnotherTypeIsReportedInStrictModeOnly(string source, string said)
+    {
+        Assert.Empty(Errors("loose", Holders + source));
+        Assert.Contains(Errors("strict", Holders + source), m => m.Contains(said));
+    }
+
+    [Theory]
+    [InlineData("(defn f [(a :type (Atom Number))] :returns Any (Box a))")]
+    [InlineData("(defn f [(v :type (Vector (Atom Number)))] :returns Any (nested v))")]
+    [InlineData("(defn sized [(d :type (MutableDictionary String Int64))] :returns Any d) (defn f [(d :type (MutableDictionary String Int32))] :returns Any (sized d))")]
+    public void WhatKeepsAnotherTypeInsideAnotherIsReportedInBothModes(string source)
+    {
+        Assert.NotEmpty(Errors("loose", Holders + source));
+        Assert.NotEmpty(Errors("strict", Holders + source));
+    }
+
+    [Theory]
+    [InlineData("(Box (atom 1))")]
+    [InlineData("(defn f [(a :type (Atom Integer))] :returns Any (Box a))")]
+    [InlineData("(def (c :type (Atom Integer)) (atom 1)) (nested [c])")]
+    [InlineData("(nested [(atom 1)])")]
+    public void WhatRunsInsideAnotherTypeIsNotReported(string source) => Assert.Empty(Errors("strict", Holders + source));
 }

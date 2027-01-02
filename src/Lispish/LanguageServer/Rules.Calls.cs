@@ -74,9 +74,11 @@ internal sealed partial class Server
             if (callee is null && Context.RecordCalled(name) is { } record && written.Count - 1 == record.Fields.Count)
             {
                 foreach (var (field, argument) in record.Fields.Zip(written.Rest))
-                    if (Unfit(name, new DeclaredParameter(field.Name, field.Type, field.Type.ToString(), Here(record.Name, field.At)),
-                            argument, written) is { } wrong)
-                        Report(wrong);
+                {
+                    var declared = new DeclaredParameter(field.Name, field.Type, field.Type.ToString(), Here(record.Name, field.At));
+                    if (Unfit(name, declared, argument, written) is { } wrong) Report(wrong);
+                    else JudgeContainers(name, declared, argument);
+                }
             }
             else if (callee is var (closure, macro))
             {
@@ -87,7 +89,10 @@ internal sealed partial class Server
                 if (!macro)
                 {
                     JudgeArities(closure, written);
-                    JudgeContainers(name, closure, written);
+                    if (closure.Types is { } types)
+                        foreach (var (place, argument) in Evaluator.Placed(closure, written))
+                            if (types.Each[place] is { } declared)
+                                JudgeContainers(name, declared, argument);
                 }
                 if (closure.Rules is { } rules && Evaluator.BrokenRule(
                         CallSignature.Of(closure.Name ?? name, closure.Written()) with { Rules = rules }, written) is { } broken)
@@ -159,10 +164,10 @@ internal sealed partial class Server
                 if (fields.IndexOf(key.Name) is >= 0 and var at)
                 {
                     var field = record.Fields[at];
-                    if (i + 1 < call.Count && Unfit(record.Name,
-                            new DeclaredParameter(field.Name, field.Type, field.Type.ToString(), Here(record.Name, field.At)),
-                            call[i + 1], call) is { } wrong)
-                        Report(wrong);
+                    if (i + 1 >= call.Count) continue;
+                    var declared = new DeclaredParameter(field.Name, field.Type, field.Type.ToString(), Here(record.Name, field.At));
+                    if (Unfit(record.Name, declared, call[i + 1], call) is { } wrong) Report(wrong);
+                    else JudgeContainers(record.Name, declared, call[i + 1]);
                     continue;
                 }
 

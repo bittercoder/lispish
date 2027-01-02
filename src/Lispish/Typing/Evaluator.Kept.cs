@@ -189,22 +189,50 @@ public sealed partial class Evaluator
         throw WrongWrite(name, container, kept, value, argument);
     }
 
+    // Which item of a collection that was refused is the wrong one, to follow what was expected of the whole.
+    private string ItemRefused(KeptType kept, SExprBase given) =>
+        Admit.FirstRefusal(given, kept.Type, written: false, Passes(kept.Scope, default))
+            is { Trouble: Trouble.Wrong, Path.Count: > 0 } found
+            ? $", with {Inference.Article(found.Type.ToString())} as {Where(found, "it")}"
+            : "";
+
     // A value as a container of the type would hold it, such as the enum value that a keyword stands for.
     internal static SExprBase AsHeld(SExprBase value, KeptType? kept) =>
         kept is null ? value : Converted(value, kept.Type);
 
-    private static EvalException WrongWrite(string name, string container, KeptType kept, SExprBase given, int argument,
+    private EvalException WrongWrite(string name, string container, KeptType kept, SExprBase given, int argument,
         string? part = null)
     {
         var it = container == "Atom" ? "atom" : container == "TRef" ? "tref" : "dictionary";
         var (shown, kind, expected, _) = Said(kept.Declared, given);
         var holds = part is null ? $"holds {kept.Type}" : $"has {part}s of type {kept.Type}";
-        return EvalException.Blaming($"{name}: this {it} {holds}, but was given {shown}, {kind}",
+        var said = $"was given {shown}, {kind}";
+        var note = $"this gives {kind}";
+        var asks = part is null ? $"{name} expects the {it}'s new value to be:" : $"{name} expects the {part} to be:";
+        var definition = WithDefinition(kept.Type, expected);
+        Func<SExprBase, SourcePosition>? within = null;
+
+        var found = Admit.FirstRefusal(given, kept.Type, written: false, Passes(kept.Scope, default));
+        if (found is { Path.Count: > 0, Trouble: Trouble.Wrong or Trouble.MissingKey or Trouble.Count })
+        {
+            var where = Where(found, part is null ? "the value" : $"the {part}");
+            within = found.PositionIn;
+            if (found.Trouble == Trouble.Wrong)
+            {
+                var leaf = kept.Declared with { Type = found.Type, Written = found.Type.ToString() };
+                var (item, itemKind, itemExpected, _) = Said(leaf, found.Value);
+                (said, note, shown) = ($"{where} is {item}, {itemKind}", $"{where} is {itemKind}", item);
+                (asks, definition) = ($"{name} expects {where} to be:", WithDefinition(found.Type, itemExpected));
+            }
+            else (said, note) = ($"{where} {Lacks(found)}", $"{where} {Lacks(found)}");
+        }
+
+        return EvalException.Blaming($"{name}: this {it} {holds}, but {said}",
             new Blame(argument, name, expected, given)
             {
-                Fault = (TitleFor(kept.Type, given), $"this gives {kind}"),
-                Wanted = (part is null ? $"{name} expects the {it}'s new value to be:" : $"{name} expects the {part} to be:",
-                    WithDefinition(kept.Type, expected), shown),
+                Fault = (TitleFor(kept.Type, given), note),
+                Wanted = (asks, definition, shown),
+                Within = within,
                 Hint = (part is null ? $"The {it} was first declared ({container} {kept.Type}), and keeps that type. "
                         : $"The dictionary was first declared with {part}s of type {kept.Type}, and keeps that type. ")
                     + $"Write a {part ?? "value"} of that type, or use another {it}."

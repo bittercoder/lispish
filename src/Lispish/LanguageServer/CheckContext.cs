@@ -7,6 +7,9 @@ internal sealed partial class Server
         Dictionary<int, SymbolResolver.Use> byStart, SymbolResolver resolver, Spans opaque, ProgramNames names,
         List<Finding> findings, HashSet<(TextRange, string, string)> seen, Judgements judgements)
     {
+        // The first type that each name which has none of its own was passed as, by where the name is declared.
+        public Dictionary<int, (NamedType Type, SourcePosition At)> PassedAs { get; } = [];
+
         // The names whose types say more than the value written beside them.
         private readonly HashSet<int> _obvious = [];
         private readonly TextIndex _index = new(text);

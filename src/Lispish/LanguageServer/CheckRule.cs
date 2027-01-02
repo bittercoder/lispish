@@ -3,7 +3,7 @@ namespace Lispish.LanguageServer;
 internal sealed partial class Server
 {
     // One kind of thing that is wrong with the types of a file, which reports what it finds to the check.
-    private abstract class CheckRule(CheckContext context)
+    private abstract partial class CheckRule(CheckContext context)
     {
         protected CheckContext Context => context;
 

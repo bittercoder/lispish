@@ -666,11 +666,11 @@ public sealed partial class Evaluator
 
     // Whether a value fits, and what is bound for it.
     private bool TryAdmit(string name, DeclaredParameter declared, SExprBase value, Environment scope, SourcePosition at,
-        out SExprBase bound)
+        out SExprBase bound, bool fitted = false)
     {
         _justRefused = null;
         // A type that a matches? found only asked, so it claims nothing.
-        var fits = Fits(value, declared.Type, scope, at)
+        var fits = (fitted || Fits(value, declared.Type, scope, at))
                    && (declared.Matched || Claim(value, declared.Type, declared, scope, at));
         bound = fits ? Checking(name, declared, Converted(value, declared.Type), scope, at) : value;
         return fits;
@@ -687,11 +687,27 @@ public sealed partial class Evaluator
     {
         var bound = args;
         var positional = closure.Required + closure.OptionalCount;
+        DeclaredParameter? TypeOf(int i) =>
+            i < positional ? types.Each[i] : closure.IsVariadic ? types.Each[positional] : null;
+
+        // Where a container would be given its type, every argument is looked at first, so that a refused call claims
+        // none of them.
+        var fitted = false;
+        for (var i = 0; i < args.Length && !fitted; i++)
+            fitted = TypeOf(i) is { } first && HoldsCell(first.Type);
+        if (fitted)
+            for (var i = 0; i < args.Length; i++)
+            {
+                _justRefused = null;
+                if (TypeOf(i) is { } asked && !Fits(args[i], asked.Type, types.Scope, at))
+                    throw WrongArgument(CalledName(closure, call), asked, args[i], types.Scope,
+                        ExpressionAt(call, args.Length, i), at);
+            }
+
         for (var i = 0; i < args.Length; i++)
         {
-            var index = i < positional ? i : closure.IsVariadic ? positional : -1;
-            if (index < 0 || types.Each[index] is not { } declared) continue;
-            var converted = AdmitArgument(CalledName(closure, call), declared, args, i, types.Scope, call, at);
+            if (TypeOf(i) is not { } declared) continue;
+            var converted = AdmitArgument(CalledName(closure, call), declared, args, i, types.Scope, call, at, fitted);
             if (ReferenceEquals(converted, args[i])) continue;
             if (ReferenceEquals(bound, args)) bound = [.. args];
             bound[i] = converted;
@@ -702,9 +718,9 @@ public sealed partial class Evaluator
 
     // The argument as it is to be bound, once it has been found to be what is declared.
     private SExprBase AdmitArgument(string name, DeclaredParameter declared, SExprBase[] args, int index, Environment scope,
-        List? call, SourcePosition at)
+        List? call, SourcePosition at, bool fitted = false)
     {
-        if (!TryAdmit(name, declared, args[index], scope, at, out var converted))
+        if (!TryAdmit(name, declared, args[index], scope, at, out var converted, fitted))
             throw WrongArgument(name, declared, args[index], scope, ExpressionAt(call, args.Length, index), at);
         if (Mismatch.HasShape(declared.Type) && UnknownKey(name, declared, ExpressionAt(call, args.Length, index), at) is { } unknown)
             throw unknown;
@@ -806,6 +822,10 @@ public sealed partial class Evaluator
                 ? ($"{Inference.Article(actual)} of an earlier defrecord", expected)
                 : (Inference.Article(Qualified(made.Type)), Qualified(own));
         }
+        else if (DotNetDictionary(given, declared.Type) is { } dotNet)
+        {
+            (shown, kind) = ($"#<{dotNet}>", $"a .NET {dotNet}");
+        }
         else if (KeptFor(given, declared.Type) is var (container, kept))
         {
             kind = $"{(container == "Atom" ? "an" : "a")} ({container} {kept.Type})";
@@ -861,6 +881,19 @@ public sealed partial class Evaluator
         : named.Name == "Atom" && given is AtomCell { Kept: { } atom } ? ("Atom", atom)
         : named.Name == "TRef" && given is TRefCell cell && KeptOf(cell) is { } tref ? ("TRef", tref)
         : null;
+
+    // The short name of a dictionary that new or .NET made, where a mutable dictionary is asked for.
+    private static string? DotNetDictionary(SExprBase given, TypeExpr asked)
+    {
+        if (TypeSubstitution.WithoutNil(asked) is not NamedType { Name: DictionaryTypes.Name }
+            || given is not DotNetObject { Value: System.Collections.IDictionary and not IKeptDictionary } held)
+            return null;
+        var type = held.Value!.GetType();
+        static string Short(Type named) => DotNet.NameOf(named).Replace("System.Collections.Generic.", "").Replace("System.", "");
+        return type.IsGenericType
+            ? $"{Short(type.GetGenericTypeDefinition()).Split('<')[0]}<{string.Join(", ", type.GetGenericArguments().Select(Short))}>"
+            : Short(type);
+    }
 
     private static string? DictionaryAdvice(DeclaredParameter declared, SExprBase given)
     {

@@ -76,8 +76,8 @@
                                                       (%dictionary-wants dictionary 1)
                                                       (do
                                                         (when-let [[wanted hint] (%kept-refusal dictionary 0 key)]
-                                                          (raise-error nil :blame key :expected (str "a key of type " wanted) :hint hint))
+                                                          (raise-error nil :blame key :expected wanted :hint hint))
                                                         (when-let [[wanted hint] (%kept-refusal dictionary 1 value)]
-                                                          (raise-error nil :blame value :expected (str "a value of type " wanted) :hint hint))
+                                                          (raise-error nil :blame value :expected wanted :hint hint))
                                                         (set! (.Item dictionary key) value))))))
   value)
