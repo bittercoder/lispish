@@ -1,0 +1,8 @@
+warning: 'shapes/Point' is not defined
+  ┌─ main.lsp:3:10
+  │
+3 │ (println shapes/Point)
+  │          ^^^^^^^^^^^^
+
+The module shapes exports Point: (require "shapes.lsp" :as shapes)
+Checked 2 files: 1 warning.

@@ -58,6 +58,18 @@ public class CrossFileTests
     }
 
     [Fact]
+    public void APlainRequireOfAModuleGivesNoBareNameToGoToOrRename()
+    {
+        using var ws = new TempWorkspace(("mod.lsp", Module), ("user.lsp", "(require acme.strings)\n(shout \"a\")\n"));
+        using var client = Start(ws, "user.lsp");
+        Assert.Null(client.Request("textDocument/definition", At(ws, "user.lsp", 1, 2))["result"]);
+
+        var rename = At(ws, "mod.lsp", 2, 7);
+        rename["newName"] = "yell";
+        Assert.DoesNotContain("user.lsp", client.Request("textDocument/rename", rename).ToJsonString());
+    }
+
+    [Fact]
     public void ABuiltInModuleIsNotTakenFromAFile()
     {
         using var ws = new TempWorkspace(("lispish/frames.lsp", "(defn columns [x] x)\n"),

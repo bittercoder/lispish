@@ -77,6 +77,22 @@ internal sealed class CrossFile(Workspace workspace)
         return !IsValue(origin) && !(called && definitions.Any(d => d.SymbolKind == Definitions.Struct));
     }
 
+    /// <summary>
+    /// Whether a definition makes a type whose name holds no value. A record's name is its constructor, and a deftype's is
+    /// the type itself.
+    /// </summary>
+    public static bool IsTypeOnly(Definition definition) =>
+        definition.Form is "defenum" or "definterface" or "defexception" or "defclass"
+        || definition is { Form: "defunion", SymbolKind: Definitions.Interface };
+
+    // Whether every definition of what a module exports by a name passes a test.
+    public bool IsExportOf(FileInfo module, string name, Func<Definition, bool> test)
+    {
+        var origin = Follow(new Origin(module, name), 0);
+        var definitions = origin.File.Named(origin.Name).ToList();
+        return definitions.Count > 0 && definitions.All(test);
+    }
+
     // A module may export a name that it imported, so the file that exports a name is not always the one that defines it.
     private Origin Follow(Origin origin, int depth)
     {
@@ -108,19 +124,21 @@ internal sealed class CrossFile(Workspace workspace)
                     && (referred.Local == name || referred.Name == name && (at is null || InRequire(file, at.Value)))
                     && workspace.Resolve(file, require) is { } target && target.Exports.Contains(referred.Name))
                     return new Origin(target, referred.Name);
-        // A require with neither an alias nor a :refer list brings in every export under its own name.
         foreach (var require in file.Requires)
         {
-            if (require.Alias is not null || require.Refer.Count > 0) continue;
-            if (workspace.Resolve(file, require) is not { } target) continue;
-            if (require.IsLoad && target.ModuleName is not null) continue;
+            if (!MakesGlobal(require) || workspace.Resolve(file, require) is not { ModuleName: null } target) continue;
             if (target.Exports.Contains(name)) return new Origin(target, name);
-            // Whatever a loaded file loads is global as well.
-            if (require.IsLoad && depth < 16 && Direct(target, name, null, depth + 1) is { } deeper) return deeper;
+            // Whatever such a file loads or requires so is global as well.
+            if (depth < 16 && Direct(target, name, null, depth + 1) is { } deeper) return deeper;
         }
 
         return null;
     }
+
+    // A load, or a require with neither an alias nor a :refer list. Either makes global what a file that is not a module
+    // defines. A module's names stay its own.
+    private static bool MakesGlobal(RequireInfo require) =>
+        require.IsLoad || require.Alias is null && require.Refer.Count == 0;
 
     /// <summary>
     /// For a name that a file imports under a :rename, the file's own name for it: it is renamed and looked up where it is
@@ -173,11 +191,12 @@ internal sealed class CrossFile(Workspace workspace)
                     if (file.ExportList.Contains(referred.Local)) Visit(file, referred.Local, editable && referred.Local == name);
                 }
 
-                if (require.Alias is null && require.Refer.Count == 0 && !Defines(file, name))
+                var global = MakesGlobal(require) && exporter.ModuleName is null;
+                if (global && !Defines(file, name))
                     foreach (var o in resolver.Globals(name)) Add(file, o.Range, false, editable);
 
-                // A name a loaded file defines is global, so it is also there for whatever loads the file that loads it.
-                if (require.IsLoad) Visit(file, name, editable);
+                // A global name is also there for whatever loads or requires the file that made it so.
+                if (global) Visit(file, name, editable);
 
                 var qualifier = isValue ? null : QualifierOf(file, require, exporter);
                 foreach (var prefix in new[] { require.Alias, qualifier })
@@ -193,7 +212,10 @@ internal sealed class CrossFile(Workspace workspace)
         return sites;
     }
 
-    /// <summary>The names that a file brings in by <c>load</c>, however far the loads go, or null if some load cannot be followed.</summary>
+    /// <summary>
+    /// The names that a file has from files that are not modules, by <c>load</c> or a plain require, however far these go,
+    /// or null if one cannot be followed.
+    /// </summary>
     public HashSet<string>? LoadedNames(FileInfo file)
     {
         var names = new HashSet<string>();
@@ -203,9 +225,9 @@ internal sealed class CrossFile(Workspace workspace)
     private bool Gather(FileInfo file, HashSet<string> names, HashSet<string> visited)
     {
         if (file.UnfollowedLoad) return false;
-        foreach (var load in file.Requires.Where(r => r.IsLoad))
+        foreach (var require in file.Requires.Where(MakesGlobal))
         {
-            if (workspace.Resolve(file, load) is not { } target) return false;
+            if (workspace.Resolve(file, require) is not { } target) return false;
             if (target.ModuleName is not null || !visited.Add(target.Uri)) continue;
             names.UnionWith(target.Exports);
             if (!Gather(target, names, visited)) return false;

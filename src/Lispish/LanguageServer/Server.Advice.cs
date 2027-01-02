@@ -5,8 +5,10 @@ internal sealed partial class Server
 {
     // The built-in module that exports the name, or what to write for one from another language, or a name that is near
     // among what can be used where it is written.
-    private Advice? AdviseName(string name, TextRange use, Syntax syntax, SymbolResolver resolver, HashSet<string> known)
+    private Advice? AdviseName(FileInfo file, string name, TextRange use, Syntax syntax, SymbolResolver resolver,
+        HashSet<string> known)
     {
+        if (AdviseRefer(file, name, syntax) is { } refer) return refer;
         var around = syntax.Top.FirstOrDefault(n => n.Start <= use.Start && use.End <= n.End);
         var locals = resolver.Uses.Where(u => u.IsLocal && u.IsDeclaration && around is not null
             && around.Start <= u.Range.Start && u.Range.End <= around.End).Select(u => u.Name);
@@ -25,6 +27,26 @@ internal sealed partial class Server
                 var add = new DocumentFix($"Add {require}", Confidence.Likely, [(at, at, require + "\n")]);
                 return [add, .. near?.Fixes(text, range) ?? []];
             });
+    }
+
+    // For a name that a module exports, where the file requires the module without an alias or a :refer list.
+    private Advice? AdviseRefer(FileInfo file, string name, Syntax syntax)
+    {
+        foreach (var require in file.Requires)
+        {
+            if (require.IsLoad || require.Alias is not null || require.Refer.Count > 0
+                || _workspace.Resolve(file, require) is not { ModuleName: { } module } target
+                || !target.Exports.Contains(name))
+                continue;
+            var written = require.ByName ? module : $"\"{require.Target}\"";
+            var corrected = $"(require {written} :refer ({name}))";
+            return new Advice($"The module {module} exports {name}: {corrected}", (text, _) =>
+                syntax.Top.FirstOrDefault(n => text[n.Start..n.End] == $"(require {written})") is { } old
+                    ? [new DocumentFix($"Write {corrected}", Confidence.Likely, [(old.Start, old.End, corrected)])]
+                    : []);
+        }
+
+        return null;
     }
 
     // The start of the file, or of the line after the module form that has to come first.

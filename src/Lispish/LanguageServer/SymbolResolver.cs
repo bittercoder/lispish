@@ -125,7 +125,8 @@ internal sealed class SymbolResolver
             .Select(f => f[1] is List { IsEmpty: false } signature ? signature.First : f[1])
             .OfType<Symbol>().Select(s => s.Name).ToHashSet();
         new Walker(text, index, resolver._written, resolver._qualified, resolver._chainRoots, resolver._patternHeads, resolver._typeOperands,
-                resolver._notCalls, resolver._clauseWords, resolver._data, resolver._calls, registry, seen, aliases, values)
+                resolver._notCalls, resolver._clauseWords, resolver._data, resolver._calls, registry, seen, aliases, values,
+                Walker.TypesNamedBy(parsed.OfType<List>()))
             .WalkTopLevel(parsed);
         resolver._qualified.Sort((a, b) => a.Range.Start.CompareTo(b.Range.Start));
         resolver._written.Sort((a, b) => a.Range.Start.CompareTo(b.Range.Start));
@@ -199,7 +200,8 @@ internal sealed class SymbolResolver
         FormRegistry forms,
         FormsInText seen,
         HashSet<string> aliases,
-        HashSet<string> values)
+        HashSet<string> values,
+        HashSet<string> types)
     {
         // Definitions made in a body ahead of where they are written, so that the body can use them earlier.
         private readonly HashSet<int> _hoisted = [];
@@ -661,8 +663,33 @@ internal sealed class SymbolResolver
                 }
         }
 
-        private static bool IsType(Symbol name) =>
-            BuiltInType.Named(TypeSyntax.Canonical(name.Name)) is not null || DotNet.TryFindArgument(name.Name, out _);
+        private bool IsType(Symbol name) =>
+            BuiltInType.Named(TypeSyntax.Canonical(name.Name)) is not null || DotNet.TryFindArgument(name.Name, out _)
+            || aliases.Contains(name.Name) || types.Contains(name.Name);
+
+        // The names that a file's imports and type definitions give to types.
+        public static HashSet<string> TypesNamedBy(IEnumerable<List> forms)
+        {
+            var named = new HashSet<string>();
+            foreach (var form in forms)
+                switch (form.ToArray())
+                {
+                    case [Symbol { Name: "import" }, _, KeywordValue { Name: "as" }, Symbol alias]:
+                        named.Add(alias.Name);
+                        break;
+                    case [Symbol { Name: "import" }, List { Count: >= 2 } group]:
+                        named.UnionWith(group.Rest.OfType<Symbol>().Select(s => s.Name));
+                        break;
+                    case [Symbol { Name: "import" }, Symbol whole] when TypeAliases.OfType(whole.Name) is var (name, _):
+                        named.Add(name);
+                        break;
+                    case [Symbol { Name: "defrecord" or "defclass" or "defunion" or "defenum" or "definterface" or "defexception" }, Symbol defined, ..]:
+                        named.Add(GenericName.Bare(defined).Name);
+                        break;
+                }
+
+            return named;
+        }
 
         // Walks a form that makes bindings or is not code, returning false for one that is not special after all.
         private bool Special(string head, SExprBase[] items, Scope scope, bool top)

@@ -596,7 +596,7 @@ internal sealed partial class Server
                 continue;
             }
 
-            if (plain) known.UnionWith(module.Exports);
+            if (plain && module.ModuleName is null) known.UnionWith(module.Exports);
         }
 
         // What loaded files define is known if every load can be followed; any other load brings in definitions that cannot be.
@@ -622,18 +622,59 @@ internal sealed partial class Server
         var defined = Workspace.Defined(_workspace.Files.Concat(
             file.Requires.Select(r => _workspace.Resolve(file, r)).OfType<FileInfo>()));
         var usesWebHost = file.UsesWebHost(defined) || _workspace.Files.Any(f => f.DeclaresWebHost);
+        var values = ValuePositions(file, text, resolver);
         foreach (var use in uses.Where(u => !u.IsLocal && !u.IsDeclaration && u.Kind == UseKind.Code))
         {
             var name = use.Name;
             if (!opaque.Holds(use.Range) && Specialised(file, name, use.Range, known, add)) continue;
+            if (!opaque.Holds(use.Range) && values.Contains(use.Range.Start) && TypeUsedAsValue(file, use, add)) continue;
             if (known.Contains(name) || Session?.TryLookup(name, out _) == true || ClauseWords.Contains(name) || GlobalNames.Contains(Evaluator.Unprefixed(name))
                 || usesWebHost && WebHost.Names.Contains(name) || IsNotPlain(name) || typeNames.Any(name.Contains)) continue;
             if (opaque.Holds(use.Range)) continue;
             // A pattern may be named by a type, or by a defpattern of any file, so what starts one is not judged.
             if (resolver.IsPatternHead(use.Range.Start)) continue;
             add(use.Range, $"'{name}' is not defined", Warning, "undefined-symbol",
-                advice: AdviseName(name, use.Range, syntax, resolver, known));
+                advice: AdviseName(file, name, use.Range, syntax, resolver, known));
         }
+    }
+
+    // A union, an enum, an interface, an exception or a class named where a value is wanted.
+    private bool TypeUsedAsValue(FileInfo file, SymbolResolver.Use use, Report add)
+    {
+        if (_crossFile.OriginOf(file, use.Name) is not { File.IsBuiltIn: false } origin
+            || Session?.TryLookup(use.Name, out _) == true
+            || !origin.File.Named(origin.Name).Any() || !origin.File.Named(origin.Name).All(CrossFile.IsTypeOnly))
+            return false;
+
+        AddTypeAsValue(use.Range, use.Name, add);
+        return true;
+    }
+
+    private static void AddTypeAsValue(TextRange range, string name, Report add) =>
+        add(range, $"'{name}' is a type, and has no value", Warning, "undefined-symbol",
+            advice: new Advice("Write a value of the type. The type's own name goes after :type, or where a form such "
+                + "as expect takes a type.", static (_, _) => []));
+
+    // Where a name is certainly evaluated: an argument of a function, or what def gives a name. A form or a macro may
+    // take a type where it is written.
+    private HashSet<int> ValuePositions(FileInfo file, string text, SymbolResolver resolver)
+    {
+        var isFunction = Remembered(name => _crossFile.OriginOf(file, name) is { } origin
+            ? origin.File.Named(origin.Name).Any()
+              && origin.File.Named(origin.Name).All(d => d.Form is "defn" or "defn-async")
+            : Evaluator.SpecialFormOf(name) is null
+              && Evaluator.ValueWithoutRunning(name) is BuiltinFunction or ClosureValue or GenericFunction);
+        var found = new HashSet<int>();
+        var index = new TextIndex(text);
+        foreach (var (form, headIsLocal, _, _) in resolver.Calls)
+        {
+            if (headIsLocal || form is not { IsEmpty: false, First: Symbol { Package: null } head }) continue;
+            var arguments = head.Name == "def" ? form.Skip(2) : isFunction(head.Name) ? form.Rest : [];
+            foreach (var argument in arguments.OfType<Symbol>())
+                if (argument.Position.IsKnown) found.Add(index.Offset(argument.Position));
+        }
+
+        return found;
     }
 
     // Name<Type>, where Name is a generic .NET method that the program has a name for: the name is known, so what may be

@@ -297,8 +297,6 @@ src/Lispish/Forms/Collections/MutableSetForm.cs | throw Evaluator.PlaceOn(e, e.B
 src/Lispish/Forms/Definitions/SetForm.cs | throw Evaluator.CopyOfStruct(head.Name, default)
 src/Lispish/Forms/DotNet/CastForms.cs | throw context.BadForm("typeof expects (typeof Type)", form)
 src/Lispish/Forms/DotNet/ImportForm.cs | throw new EvalException($"Unknown .NET type: {full}", name.Position)
-src/Lispish/Forms/DotNet/ImportForm.cs | throw new EvalException(usage, item.Position)
-src/Lispish/Forms/DotNet/ImportForm.cs | throw new EvalException(usage, list.Position)
 src/Lispish/Forms/DotNet/NamespacesForm.cs | throw new EvalException($"Unknown .NET namespace: {parent}", list.Position)
 src/Lispish/Forms/DotNet/NewForm.cs | throw context.BadForm("new expects (new Type argument...)", list)
 src/Lispish/Forms/DotNet/TypesForm.cs | throw new EvalException($"Unknown .NET namespace: {name}", list.Position)
