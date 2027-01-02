@@ -376,7 +376,10 @@ public sealed partial class Evaluator
         if (value is not (List or LazySeq or ConsSequence)) return value;
 
         if (!RuntimeHelpers.TryEnsureSufficientExecutionStack())
+        {
+            if (Runaway() is { } endless) throw endless;
             throw new EvalException($"The code made by the macro {macro.Name} is nested too deeply", at);
+        }
 
         var items = new List<SExprBase>();
         var changed = value is not List;

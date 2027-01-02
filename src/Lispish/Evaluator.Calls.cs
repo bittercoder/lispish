@@ -156,7 +156,7 @@ public sealed partial class Evaluator
     private void EnterCall(SourcePosition at)
     {
         if (_depth >= MaxCallDepth) throw new EvalException($"Call depth exceeded {MaxCallDepth}", at);
-        if (!RuntimeHelpers.TryEnsureSufficientExecutionStack()) throw StackFull(at);
+        if (!RuntimeHelpers.TryEnsureSufficientExecutionStack()) throw Runaway() ?? StackFull(at);
         _depth++;
     }
 
@@ -185,14 +185,20 @@ public sealed partial class Evaluator
             }
         };
 
+    // The error for a stack that is found full after a long run of expansions, which is then what has used it, or null.
+    // Every check of the stack that an expansion can reach asks, as which of them comes first is chance.
+    private static EvalException? Runaway(in (string Name, SourcePosition At, bool BuiltIn)? expanded = null) =>
+        _nestedExpansions > RunawayExpansions && (expanded?.Name ?? _lastMacro) is { } macro
+            ? EndlessExpansion(macro, expanded?.At ?? _lastMacroAt)
+            : null;
+
     // For code outside any function, where it is the source or what a macro made that nests.
     // By reference, to keep Eval's frame small: it is what nests.
     private static void CheckNesting(in (string Name, SourcePosition At, bool BuiltIn)? expanded, SourcePosition at)
     {
         if (RuntimeHelpers.TryEnsureSufficientExecutionStack()) return;
-        throw expanded is { } macro && _nestedExpansions > RunawayExpansions
-            ? EndlessExpansion(macro.Name, macro.At)
-            : new EvalException("The code is nested too deeply", at)
+        if (Runaway(expanded) is { } endless) throw endless;
+        throw new EvalException("The code is nested too deeply", at)
             {
                 Explain = _ => new Diagnostic("The code is nested too deeply")
                 {

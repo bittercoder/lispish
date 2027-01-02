@@ -25,6 +25,10 @@ public sealed partial class Evaluator
     // again at every call, so when it is large it is the expanding that does not end.
     [ThreadStatic] private static int _nestedExpansions;
     private const int RunawayExpansions = 100;
+    // The latest macro call expanded, for a check that has no call of its own to name. Not the macro, which a thread
+    // must not keep loaded.
+    [ThreadStatic] private static string? _lastMacro;
+    [ThreadStatic] private static SourcePosition _lastMacroAt;
     private ProtocolValue _sequenceProtocol = null!;
     // Replaced rather than changed by DefineForm, which is called before the code that uses the form is evaluated. It is
     // not volatile, as it is read at every evaluation of a list.
@@ -359,6 +363,8 @@ public sealed partial class Evaluator
                         expandingOutside ??= _nestedExpansions;
                         _nestedExpansions++;
                     }
+
+                    (_lastMacro, _lastMacroAt) = (macro.Name, list.Position);
 
                     // An expansion takes the place of the call, so it is in tail position if the call was. Counting them
                     // catches a macro that never stops expanding, whether it does so in tail position or by nesting.
