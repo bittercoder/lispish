@@ -9,6 +9,11 @@ internal sealed record Inferred(TypeExpr Type, string? Why = null, SourcePositio
     // What found the type where none was declared, as a matches? or the pattern of a match, or null.
     public string? FoundBy { get; init; }
 
+    // The type of what new made here, which is of that class itself. A copy with another type may not be.
+    public TypeExpr? Made { get; init; }
+
+    public bool Exact => ReferenceEquals(Made, Type);
+
     // The type that first, get or the like gave. A copy with another type has nil from elsewhere too, or none.
     public TypeExpr? LookedUp { get; init; }
 
@@ -305,6 +310,8 @@ internal sealed partial class Inference(ITypeSource source)
         _calls[call] = null;
         // What a call gives is not the map that any part of it wrote.
         var worked = Worked(call);
+        // Only the call of new is sure of the class: what another call hands on may have been changed on the way.
+        if (worked?.Made is not null && call is not { First: Symbol { Package: null, Name: "new" } }) worked = worked with { Made = null };
         if (worked?.Literal is not null) worked = worked with { Literal = null };
         // A shape says what each of its keys holds, so get of one is judged as the keyword is.
         if (worked is not null && call.First is Symbol { Name: "first" or "second" or "last" or "nth" or "get" } lookup
@@ -339,7 +346,7 @@ internal sealed partial class Inference(ITypeSource source)
         if (source.DotNetCall(call) is { Signature: { Result: { } given } dotNet })
             return new(given, $"{dotNet.Name} returns {Unify.Show(given)}");
         if (head is { Package: null, Name: "new" } && arguments is [Symbol written, ..] && source.IsLanguage(head))
-            return source.Constructed(written);
+            return source.Constructed(written) is { } made ? made with { Made = made.Type } : null;
         if (head.Package is not null && source.StaticResult(call) is { } stated) return stated;
         if (head.Name is ['.', .. var member] && arguments is [Symbol self] && source.Property(self, member) is { } property)
             return property;

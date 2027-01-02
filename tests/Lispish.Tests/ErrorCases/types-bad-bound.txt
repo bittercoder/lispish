@@ -4,4 +4,4 @@ error: Bad type
 1 │ (defn wait [(times :type (Integer :least 1))] times)
   │                          ^^^^^^^^^^^^^^^^^^ this is not a type
 
-A bound is one of :min, :max, :min-length, :max-length and :matches and then its value, as in (Integer :min 0), or a constraint that defconstraint declares.
+A bound is one of :min, :max, :min-length, :max-length, :matches, :exact and :derived and then its value, as in (Integer :min 0), or a constraint that defconstraint declares.

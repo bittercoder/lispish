@@ -328,6 +328,26 @@ reported (P2-b).
 **R10. .NET types.** Yes if .NET can assign one to the other. No if both are sealed and neither can be assigned to the other.
 Otherwise Maybe, as a subclass or an interface could fit both.
 
+**R11. `:exact` and `:derived`.** `(A :exact)` is the class `A` alone and `(A :derived)` what derives from `A`, at any
+depth. For a class `B` that derives from `A`:
+
+| Given | Wanted | Answer |
+|---|---|---|
+| `(A :exact)` or `(A :derived)` | `A` | Yes |
+| `A` | `(A :exact)` or `(A :derived)` | Maybe |
+| `(A :exact)` | `(A :derived)`, or the other way | No |
+| `(B :exact)`, `(B :derived)` or `B` | `(A :derived)` | Yes |
+| `(A :exact)` | `B` | No |
+
+What `new` makes is `(A :exact)` where it is passed on as it is, through a name or not, and not once it has been put in
+a collection or joined with another branch. A type that no value fits, or that the constraint adds nothing to, is an
+error where it is written. A test for one of the two that fails leaves the other, if the type was `A`.
+
+Gaps: the checker reads a class that the file declares with `defclass` as `Any`, so it relates .NET classes only. For a
+file's own class it reports just a `new` written as the argument to a function's parameter, and a `:exact` or
+`:derived` that a `defclass` makes useless is found when the program runs. `match` coverage does not combine the two.
+Tests: `ClassConstraintTests`.
+
 Status of R1 to R10: holds, apart from what R5 leaves undecided. Tests: `RelateTests`, `TypeIdentityTests`,
 `TypeRelationPropertyTests`.
 

@@ -1,0 +1,17 @@
+error: Wrong type
+  ┌─ types-class-new-base.lsp:4:7
+  │
+3 │ (defn walk [(dog :type Dog)] dog)
+  │                        --- dog is declared here
+4 │ (walk (new Animal))
+  │       ^^^^^^^^^^^^ this is an Animal
+
+walk expects dog to be:
+
+    Dog
+
+But it was given:
+
+    #<Animal>
+
+Give dog a value that fits, or change its declared type.

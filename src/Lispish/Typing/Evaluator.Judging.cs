@@ -425,6 +425,13 @@ public sealed partial class Evaluator
                     : null;
     }
 
+    internal static EvalException WrongClass(string function, DeclaredParameter declared, List made)
+    {
+        var name = made[1].ToSyntax();
+        return WrongInferred(function, declared with { Type = new NamedType(declared.Written) }, made,
+            new DeclaredParameter("it", new NamedType(name), name, default));
+    }
+
     private static EvalException RefusedDerived(string function, DeclaredParameter declared, SExprBase code, TypeExpr held)
     {
         var what = $"{code.ToSyntax()} is {Inference.Article(held.ToString())}, and {declared.Name} takes no derived type";
@@ -466,7 +473,8 @@ public sealed partial class Evaluator
             // What a written collection holds has been judged item by item, so only its kind is left.
             VectorValue or SetValue or MapValue => judgements.Raised(given, Head(from.Type), Head(wanted), from.Lookup),
             Symbol or List => judgements.Raised(given,
-                    converts ? ImplicitConversion.Arriving(from.Type, wanted) : from.Type, wanted, from.Lookup, IsDeclared(from),
+                    from.Exact ? ClassConstraints.Made(from.Type)
+                        : converts ? ImplicitConversion.Arriving(from.Type, wanted) : from.Type, wanted, from.Lookup, IsDeclared(from),
                     from.Branched)
                 ?? (from.Type.Spelling.Because is not null && Relations.Refuses(Head(from.Type), Head(wanted)) ? Question.NeverFits : null),
             _ => null
