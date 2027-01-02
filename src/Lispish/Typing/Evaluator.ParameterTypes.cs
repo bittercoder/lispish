@@ -671,15 +671,29 @@ public sealed partial class Evaluator
 
     // Whether a value fits, and what is bound for it.
     private bool TryAdmit(string name, DeclaredParameter declared, SExprBase value, Environment scope, SourcePosition at,
-        out SExprBase bound, bool fitted = false)
+        out SExprBase bound, bool fitted = false) =>
+        TryAdmit(name, declared, value, scope, at, out bound, converts: false, out _, fitted);
+
+    // tried is what converting came to, so that an error does not run a conversion again.
+    private bool TryAdmit(string name, DeclaredParameter declared, SExprBase value, Environment scope, SourcePosition at,
+        out SExprBase bound, bool converts, out ImplicitConversion.Outcome? tried, bool fitted = false)
     {
+        tried = null;
         _justRefused = null;
-        // A type that a matches? found only asked, so it claims nothing.
-        var fits = (fitted || Fits(value, declared.Type, scope, at))
-                   && (declared.Matched || Claim(value, declared.Type, declared, scope, at));
+        var fits = fitted || Fits(value, declared.Type, scope, at);
+        // Only a value that does not fit is looked at for a conversion, so that one that does costs nothing more.
+        if (!fits && converts && (tried = ImplicitConversion.Of(value, declared.Type)) is ImplicitConversion.Made made)
+        {
+            value = made.Value;
+            _justRefused = null;
+            fits = Fits(value, declared.Type, scope, at);
+        }
+
+        // A type that a matches? or a pattern found only asked, so it claims nothing.
+        fits = fits && (declared.FoundBy is not null || Claim(value, declared.Type, declared, scope, at));
         bound = fits ? Checking(name, declared, Converted(value, declared.Type), scope, at) : value;
-        // A type that a matches? found only asked, so it holds a function to nothing.
-        if (fits && !declared.Matched) bound = Hold(name, declared, bound, scope);
+        // A type that a matches? or a pattern found only asked, so it holds a function to nothing.
+        if (fits && declared.FoundBy is null) bound = Hold(name, declared, bound, scope);
         return fits;
     }
 
@@ -709,6 +723,19 @@ public sealed partial class Evaluator
         return bound;
     }
 
+    // Whether a value fits, or does once converted, and then the converted value takes its place.
+    private bool FitsConverted(ref SExprBase value, TypeExpr type, Environment scope, SourcePosition at,
+        out ImplicitConversion.Outcome? tried)
+    {
+        tried = null;
+        if (Fits(value, type, scope, at)) return true;
+        if ((tried = ImplicitConversion.Of(value, type)) is not ImplicitConversion.Made made) return false;
+        _justRefused = null;
+        if (!Fits(made.Value, type, scope, at)) return false;
+        value = made.Value;
+        return true;
+    }
+
     // The type of the argument in a place, where those past positional have the type of the one at rest, if there is one.
     private static DeclaredParameter? TypeAt(ImmutableArray<DeclaredParameter?> each, int i, int positional, int rest) =>
         i < positional ? each[i] : rest >= 0 ? each[rest] : null;
@@ -725,9 +752,14 @@ public sealed partial class Evaluator
         for (var i = 0; i < args.Length; i++)
         {
             _justRefused = null;
-            if (TypeAt(each, i, positional, rest) is { } asked && !Fits(args[i], asked.Type, scope, at))
-                throw WrongArgument(name ?? CalledName(closure!, call), asked, args[i], scope,
-                    ExpressionAt(call, args.Length, i), at);
+            if (TypeAt(each, i, positional, rest) is { } asked
+                && !FitsConverted(ref args[i], asked.Type, scope, at, out var tried))
+            {
+                var called = name ?? CalledName(closure!, call);
+                throw Unconverted(called, asked.Name, asked, args[i], tried, ExpressionAt(call, args.Length, i), at)
+                      ?? WrongArgument(called, asked, AsChecked(args[i], tried), scope,
+                          ExpressionAt(call, args.Length, i), at);
+            }
         }
 
         return true;
@@ -737,8 +769,10 @@ public sealed partial class Evaluator
     private SExprBase AdmitArgument(string name, DeclaredParameter declared, SExprBase[] args, int index, Environment scope,
         List? call, SourcePosition at, bool fitted = false)
     {
-        if (!TryAdmit(name, declared, args[index], scope, at, out var converted, fitted))
-            throw WrongArgument(name, declared, args[index], scope, ExpressionAt(call, args.Length, index), at);
+        if (!TryAdmit(name, declared, args[index], scope, at, out var converted, converts: true, out var tried, fitted))
+            throw Unconverted(name, declared.Name, declared, args[index], tried, ExpressionAt(call, args.Length, index), at)
+                ?? WrongArgument(name, declared, AsChecked(args[index], tried), scope,
+                    ExpressionAt(call, args.Length, index), at);
         NotePassed(converted, args[index], WrittenAt(call, args.Length, index));
         if (Mismatch.HasShape(declared.Type) && UnknownKey(name, declared, ExpressionAt(call, args.Length, index), at) is { } unknown)
             throw unknown;
@@ -1050,9 +1084,11 @@ public sealed partial class Evaluator
 
     // What a function or macro gave, as it is to be passed on; a result that its :returns refuses is an error.
     private SExprBase CheckResult(string name, DeclaredParameter returns, SExprBase value, Environment scope, SourcePosition at) =>
-        TryAdmit(name, returns, value, scope, at, out var bound)
+        TryAdmit(name, returns, value, scope, at, out var bound, converts: true, out var tried)
             ? bound
-            : throw (WrongInside(name, TheResult, returns, value, scope, null, at) ?? WrongResult(name, returns, value, at));
+            : throw (Unconverted(name, TheResult, returns, value, tried, null, at)
+                ?? WrongInside(name, TheResult, returns, AsChecked(value, tried), scope, null, at)
+                ?? WrongResult(name, returns, AsChecked(value, tried), at));
 
     // The declared result of one call, which the value of an argument may pick.
     private static DeclaredParameter ResultFor(ClosureValue closure, Environment call) =>

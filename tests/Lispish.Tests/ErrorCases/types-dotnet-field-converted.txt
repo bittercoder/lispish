@@ -1,8 +1,8 @@
 error: Wrong type
   ┌─ types-dotnet-field-converted.lsp:2:8
   │
-2 │ (Visit System.DateTime.Now)
-  │        ^^^^^^^^^^^^^^^^^^^ this is a System.DateTime
+2 │ (Visit "2027-01-02")
+  │        ^^^^^^^^^^^^ this is a String
 
 Visit expects at to be:
 
@@ -10,6 +10,6 @@ Visit expects at to be:
 
 But it was given:
 
-    #<System.DateTime>
+    "2027-01-02"
 
 Give at a value that fits, or change its declared type.

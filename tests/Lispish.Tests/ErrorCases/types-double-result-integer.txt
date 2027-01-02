@@ -1,10 +1,10 @@
 error: Wrong result
   ┌─ types-double-result-integer.lsp:2:1
   │
-1 │ (defn start [] :returns Double 0)
+1 │ (defn start [] :returns Double (/ 1 3))
   │                         ------ the result is declared here
 2 │ (start)
-  │ ^^^^^^^ this call of start gives an Integer
+  │ ^^^^^^^ this call of start gives a Ratio
 
 start declares that it returns:
 
@@ -12,6 +12,6 @@ start declares that it returns:
 
 But it gave:
 
-    0
+    1/3
 
 Convert the number to a Double first, as in (double n).

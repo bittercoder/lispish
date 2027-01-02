@@ -26,7 +26,7 @@ internal sealed partial class Server
             if (argument is not (Symbol or List)) return;
             if (Kept(declared.Type) is { } wanted) JudgeContainer(name, declared, wanted, argument);
             else if (declared.Type is NamedType { Arguments.Count: > 0 }
-                     && KnownAs(argument) is { Why: null, Matched: false } known
+                     && KnownAs(argument) is { Why: null, FoundBy: null } known
                      && MayKeepAnother(declared.Type, known.Type)
                      && Context.Judgements.Policy.Asks(Question.UnkeptContainer))
                 Refuse(argument,
@@ -35,9 +35,9 @@ internal sealed partial class Server
         }
 
         // Reports what is given if it is refused, and otherwise asks what containers it holds.
-        protected void Judge(string name, DeclaredParameter declared, SExprBase argument, List call)
+        protected void Judge(string name, DeclaredParameter declared, SExprBase argument, List call, bool converts = false)
         {
-            if (Unfit(name, declared, argument, call) is { } wrong) Report(wrong);
+            if (Unfit(name, declared, argument, call, converts) is { } wrong) Report(wrong);
             else JudgeContainers(name, declared, argument);
         }
 
@@ -68,7 +68,7 @@ internal sealed partial class Server
             var known = KnownAs(argument);
             var held = known is null ? null : TypeSubstitution.WithoutNil(known.Type) as NamedType;
             if (held is not null && held.Name != wanted.Name) return;
-            var isDeclared = known is { Why: null, Matched: false };
+            var isDeclared = known is { Why: null, FoundBy: null };
             if (held is { Arguments.Count: > 0 })
             {
                 // An atom or a tref of another type is refused where the types are compared. What mutable-dict writes is

@@ -60,11 +60,13 @@ while your program still runs.
 A [queue](transaction-queues.md) from `lispish.stm` isn't a record in 0.10.0. Code that reads `(:items queue)` or
 `(:limit queue)` stops working. Use the functions of `lispish.stm` to work with a queue.
 
-`Double`, `Single` and `Decimal` accept only a value of that type. A call that passes `3` where a `Double` is declared is
-an error. Write `3.0`, or `(double n)` for a number you already have. For a `Decimal`, write `3M` or `(decimal n)`. `lispish check` finds most of these calls.
+A parameter declared `Double`, `Single` or `Decimal` now gets a value of that type. Before, `3` stayed an integer. A
+whole number is [converted](types.md#types-and-net), but other numbers aren't, so write `(double q)` for a ratio. A
+`def` with a type and `set!` don't convert, so write `3.0` there. `lispish check` finds most of these places.
 
-A [.NET type in a signature](types.md#types-and-net) no longer accepts what .NET would convert to it. Convert the value
-yourself, as in `(cast System.DateTimeOffset value)`. An array type such as `System.Int32[]` no longer accepts a vector.
+A [.NET type in a signature](types.md#types-and-net) no longer accepts what .NET converts only when asked to. Convert
+the value yourself, as in `(cast System.DayOfWeek 1)`. An array type such as `System.Int32[]` no longer accepts a
+vector.
 
 A type pattern in `match` now takes every value that fits its type. `(Int32 n)` takes `5`, so put a narrower type before
 a wider one, as in `(Int32 n)` before `(Int64 n)`.

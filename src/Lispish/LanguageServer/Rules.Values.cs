@@ -148,7 +148,7 @@ internal sealed partial class Server
 
         // What a write into an array that is declared (Array T) should be, where strict mode asks.
         private DeclaredParameter? ArrayItem(SExprBase array) =>
-            Policy.Asks(Question.ArrayWrite) && KnownAs(array) is { Why: null, Matched: false } known
+            Policy.Asks(Question.ArrayWrite) && KnownAs(array) is { Why: null, FoundBy: null } known
             && TypeSubstitution.WithoutNil(known.Type) is NamedType { Name: "Array", Arguments: [var item] }
             && !Unify.HasVariables(item)
                 ? new DeclaredParameter("item", item, item.ToString(), known.At)
@@ -374,7 +374,7 @@ internal sealed partial class Server
         {
             foreach (var (closure, form, last) in Context.WrittenResults)
                 if (last.Position.IsKnown && !Thrown.Holds(new TextRange(Index.Offset(last.Position), Index.Offset(last.Position)))
-                    && Unfit(closure.Name ?? "the function", closure.Returns!, last, form) is { } wrong)
+                    && Unfit(closure.Name ?? "the function", closure.Returns!, last, form, converts: true) is { } wrong)
                     Report(wrong);
         }
 
@@ -386,7 +386,7 @@ internal sealed partial class Server
                     foreach (var (code, said) in BranchResults(closure, last))
                         if (code.Position.IsKnown && !Thrown.Holds(new TextRange(Index.Offset(code.Position), Index.Offset(code.Position)))
                             && Unfit(closure.Name ?? "the function",
-                                new DeclaredParameter("the result", said, Unify.Show(said), closure.Returns!.At), code, form) is { } wrong)
+                                new DeclaredParameter("the result", said, Unify.Show(said), closure.Returns!.At), code, form, converts: true) is { } wrong)
                             Report(wrong);
         }
 
@@ -426,7 +426,7 @@ internal sealed partial class Server
                             Evaluator.IsDeclared(given), given.Branched) is not { } raised
                         || raised is Question.MayBeNil or Question.NilFromLookup && DotNet.TakesNilResult(returns)))
                     continue;
-                if (Unfit(member.Name, new DeclaredParameter(Evaluator.TheResult, meant, Unify.Show(meant), member.ReturnsElsewhere ? default : at), last, member.Written) is { } wrong)
+                if (Unfit(member.Name, new DeclaredParameter(Evaluator.TheResult, meant, Unify.Show(meant), member.ReturnsElsewhere ? default : at), last, member.Written, converts: true) is { } wrong)
                     Report(member.Base is { } inherited ? Inherited(wrong, member, inherited) : wrong);
             }
         }

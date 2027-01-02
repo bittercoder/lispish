@@ -1,2 +1,2 @@
 (defrecord Order [(total :type Decimal)])
-(Order 25)
+(Order 2.5)

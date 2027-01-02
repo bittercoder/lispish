@@ -900,7 +900,8 @@ internal sealed partial class Inference(ITypeSource source)
         bool items)
     {
         if (Unify.HasVariables(type)
-            || Raises(site, given, type, declared: origin?.Stated == true) is not { } raised) return true;
+            || Raises(site, ImplicitConversion.Arriving(given, type), type, declared: origin?.Stated == true) is not { } raised)
+            return true;
         Report(
             $"{caller}: {called} takes {Article(Unify.Show(type))}, but is given {Article(Unify.Show(given))}",
             at, items ? "this is called with each item" : $"this is called with {Article(Unify.Show(given))}",

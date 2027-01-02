@@ -43,14 +43,23 @@ public class DotNetTypeTests
     public void A_value_has_to_be_of_the_type(string source, string expected) => Assert.Equal(expected, Eval(source));
 
     [Theory]
-    [InlineData(At + "(at System.DateTime.Now)")]
-    [InlineData("(defn at [] :returns System.DateTimeOffset System.DateTime.Now) (at)")]
-    [InlineData("(defrecord P [(x :type System.DateTimeOffset)]) (P System.DateTime.Now)")]
-    public void What_dotnet_would_convert_is_refused_when_run_and_in_both_modes(string source)
+    [InlineData(At + "(at \"2027-01-02\")")]
+    [InlineData("(defn at [] :returns System.DateTimeOffset \"2027-01-02\") (at)")]
+    [InlineData("(defrecord P [(x :type System.DateTimeOffset)]) (P \"2027-01-02\")")]
+    public void What_has_no_implicit_conversion_is_refused_when_run_and_in_both_modes(string source)
     {
         foreach (var mode in (string[])["loose", "strict"])
             Assert.Contains(Check(mode, source), f => f.Severity == 1);
         Assert.Throws<EvalException>(() => Eval(source));
+    }
+
+    [Theory]
+    [InlineData(At + "(at (new System.DateTime 2027 1 1))", "2027")]
+    [InlineData("(defrecord P [(x :type System.DateTimeOffset)]) (.Year (:x (P (new System.DateTime 2027 1 1))))", "2027")]
+    public void What_dotnet_converts_implicitly_arrives_converted(string source, string expected)
+    {
+        Assert.Equal(expected, Eval(source));
+        Assert.DoesNotContain(Check("strict", source), f => f.Message.Contains("must be"));
     }
 
     [Theory]

@@ -60,7 +60,12 @@ public sealed partial class Evaluator
     internal EvalException? UnfitResult(ClosureValue closure, SExprBase last) =>
         closure.Returns is { } returns
             ? Judged(closure.Name ?? "the function", TheResult, returns, last, last.Position,
-                () => WrongResult(closure.Name ?? "the function", returns, last, last.Position))
+                () =>
+                {
+                    var tried = TriedReading(last, returns.Type);
+                    return Unconverted(closure.Name ?? "the function", TheResult, returns, last, tried, last, last.Position)
+                        ?? WrongResult(closure.Name ?? "the function", returns, AsChecked(last, tried), last.Position);
+                }, converts: true)
             : null;
 
     /// <summary>The error of an async function whose result is a call that is not awaited.</summary>
@@ -151,7 +156,8 @@ public sealed partial class Evaluator
         if (closure.Types is not { } types) yield break;
         var name = CalledName(closure, call);
         foreach (var (index, argument) in Placed(closure, call))
-            if (types.Each[index] is { } declared && Unfit(name, declared, argument, call, declaredAs, isLanguage, judgements) is { } wrong)
+            if (types.Each[index] is { } declared
+                && Unfit(name, declared, argument, call, declaredAs, isLanguage, judgements, converts: true) is { } wrong)
                 yield return wrong;
     }
 
@@ -176,6 +182,13 @@ public sealed partial class Evaluator
         }
     }
 
+    // A rule looks at a value as it arrives, converted if the parameter's type calls for it.
+    private static SExprBase? Arrived(CallSignature signature, string name, SExprBase? value) =>
+        value is not null && signature.Parameters.FirstOrDefault(p => p.Name.TrimEnd() == name)?.Type is { } type
+        && !Admit.Accepts(value, type) && Arrival(value, type) is { } arrived
+            ? arrived
+            : value;
+
     /// <summary>The error of a rule that a call, as it is written, breaks, or null.</summary>
     internal static EvalException? BrokenRule(CallSignature signature, List call)
     {
@@ -185,7 +198,7 @@ public sealed partial class Evaluator
         if (!fits) return null;
 
         bool Given(string name) => written.ContainsKey(name);
-        SExprBase? ValueOf(string name) => RuleCheck.ValueOf(signature, written, name, complete: true);
+        SExprBase? ValueOf(string name) => Arrived(signature, name, RuleCheck.ValueOf(signature, written, name, complete: true));
         bool IsKey(string name) => signature.Parameters.Any(p => p.Kind == ParameterKind.Key && p.Name == name);
         if (RuleCheck.Of(signature.Rules, Given, ValueOf, complete: true).FirstOrDefault() is not { } broken) return null;
         var (keyword, value) = written.GetValueOrDefault(broken.Name);
@@ -213,7 +226,7 @@ public sealed partial class Evaluator
 
     // What is said of a literal, or of a map or vector that is written out, that the type refuses.
     private static EvalException? Judged(string name, string subject, DeclaredParameter declared, SExprBase code,
-        SourcePosition at, Func<EvalException> whole)
+        SourcePosition at, Func<EvalException> whole, bool converts = false)
     {
         if (!TypeSyntax.IsLiteral(code) && code is not (MapValue or VectorValue or SetValue)) return null;
         Mismatch? found;
@@ -228,10 +241,33 @@ public sealed partial class Evaluator
             return null;
         }
 
-        if (found is null) return null;
+        if (found is null || converts && Arrival(code, declared.Type) is not null) return null;
         if (found is { Trouble: Trouble.Wrong, Path.Count: 0 }) return whole();
         var position = found.PositionIn(code, out var reached);
         return Inside(name, subject, declared, found, position.IsKnown ? position : at, reached && position.IsKnown);
+    }
+
+    // What converting a literal comes to, as running would find.
+    private static ImplicitConversion.Outcome? TriedReading(SExprBase code, TypeExpr wanted)
+    {
+        if (!TypeSyntax.IsLiteral(code)) return null;
+        using var reading = EditorLimits.Reading();
+        return ImplicitConversion.Of(code, wanted);
+    }
+
+    // What a literal is converted to, where the type takes the result; null where it does not.
+    private static SExprBase? Arrival(SExprBase code, TypeExpr wanted)
+    {
+        try
+        {
+            return TriedReading(code, wanted) is ImplicitConversion.Made made && Admit.Accepts(made.Value, wanted)
+                ? made.Value
+                : null;
+        }
+        catch (Exception e) when (e is EvalException or InvalidCastException or ArgumentException or RegexMatchTimeoutException)
+        {
+            return null;
+        }
     }
 
     // A test that was written is not run, so it is taken to pass.
@@ -295,7 +331,8 @@ public sealed partial class Evaluator
         foreach (var (name, written, argument) in Placed(signature, call))
         {
             var declared = new DeclaredParameter(name, written, written.ToString(), default) { BuiltIn = builtIn };
-            if (Unfit(signature.Name, declared, argument, call, declaredAs, isLanguage, judgements) is { } wrong) yield return wrong;
+            if (Unfit(signature.Name, declared, argument, call, declaredAs, isLanguage, judgements, converts: true) is { } wrong)
+                yield return wrong;
         }
     }
 
@@ -336,21 +373,34 @@ public sealed partial class Evaluator
         _ => TypeExpr.Any
     };
 
+    /// <param name="converts">Whether what is given there is converted as it arrives, as an argument of a function is.</param>
     internal EvalException? Unfit(string function, DeclaredParameter declared, SExprBase given, List call,
-        Func<SExprBase, DeclaredParameter?> declaredAs, Func<Symbol, bool> isLanguage, Judgements judgements) =>
-        Judged(function, declared.Name, declared, given, call.Position,
-            () => WrongType(function, declared, given, given.Position, call.Position)) is { } wrong ? wrong
+        Func<SExprBase, DeclaredParameter?> declaredAs, Func<Symbol, bool> isLanguage, Judgements judgements,
+        bool converts = false)
+    {
+        converts &= !declared.BuiltIn;
+        return Judged(function, declared.Name, declared, given, call.Position,
+            () =>
+            {
+                var tried = converts ? TriedReading(given, declared.Type) : null;
+                return Unconverted(function, declared.Name, declared, given, tried, given, call.Position)
+                    ?? WrongType(function, declared, AsChecked(given, tried), given.Position, call.Position);
+            }, converts) is { } wrong ? wrong
         : JudgedItems(function, declared, given, declaredAs, isLanguage, judgements) is { } item ? item
-        : declaredAs(given) is { } from && RaisedBy(given, from, declared.Type, judgements) is { } raised
+        : declaredAs(given) is { } from && RaisedBy(given, from, declared.Type, judgements, converts) is { } raised
             ? Said(raised, function, declared, given, from)
             : null;
+    }
 
-    private static Question? RaisedBy(SExprBase given, DeclaredParameter from, TypeExpr wanted, Judgements judgements) =>
+    private static Question? RaisedBy(SExprBase given, DeclaredParameter from, TypeExpr wanted, Judgements judgements,
+        bool converts) =>
         given switch
         {
             // What a written collection holds has been judged item by item, so only its kind is left.
             VectorValue or SetValue or MapValue => judgements.Raised(given, Head(from.Type), Head(wanted), from.Lookup),
-            Symbol or List => judgements.Raised(given, from.Type, wanted, from.Lookup, IsDeclared(from), from.Branched)
+            Symbol or List => judgements.Raised(given,
+                    converts ? ImplicitConversion.Arriving(from.Type, wanted) : from.Type, wanted, from.Lookup, IsDeclared(from),
+                    from.Branched)
                 ?? (from.Type.Spelling.Because is not null && Relations.Refuses(Head(from.Type), Head(wanted)) ? Question.NeverFits : null),
             _ => null
         };

@@ -1,0 +1,11 @@
+error: Number cannot be converted
+  ┌─ types-conversion-inexact.lsp:2:7
+  │
+1 │ (defn area [(w :type Double)] w)
+  │                      ------ w is declared here
+2 │ (area 9007199254740993)
+  │       ^^^^^^^^^^^^^^^^ 9007199254740993 has no exact Double
+
+area: w must be Double, but 9007199254740993 has no exact Double
+
+To round it to the nearest Double, write (double 9007199254740993).

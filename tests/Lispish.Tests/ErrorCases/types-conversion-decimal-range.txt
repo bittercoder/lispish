@@ -1,0 +1,7 @@
+error: Number cannot be converted
+  ┌─ types-conversion-decimal-range.lsp:2:8
+  │
+2 │ (Order 100000000000000000000000000000000)
+  │        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ 100000000000000000000000000000000N is outside the range of a Decimal
+
+Give a smaller number.
