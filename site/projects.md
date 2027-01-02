@@ -24,7 +24,7 @@ lispish new web shop         # one that serves HTTP
 `lispish new` also makes [libraries](making-libraries.md), with `library` or `extension` for the kind.
 
 The folder gets `project.lsp`, a program in `src/`, a test in `tests/`, a `Dockerfile`, ignore files for git and Docker
-and a README. The project asks for the version of Lispish that made it, and so do the images in its `Dockerfile`.
+and a README. It also gets `AGENTS.md`, which tells a [coding agent](agents.md) how to check its work. The project asks for the version of Lispish that made it, and so do the images in its `Dockerfile`.
 New in 0.6.6, a project made on .NET 10 gets the images tagged `-net10.0`.
 
 A name starts with a letter and holds letters, digits, `-` and `_`. `new` never writes over a file. If one of those
