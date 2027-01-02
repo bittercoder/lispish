@@ -57,8 +57,8 @@ public sealed class KeptAtomTests
         "(defenum Color :red :green)\n(defn f [(a :type (Atom Color))] :returns nil (reset! a :red) nil)\n(def a (atom Color:Green))\n(f a)\n(compare-and-set! a :red :green)"));
 
     [Fact]
-    public void A_keyword_that_an_atom_holds_is_not_claimed_as_an_enum() => Assert.Contains("Color", Fails(
-        "(defenum Color :red :green)\n(defn f [(a :type (Atom Color))] :returns nil nil)\n(f (atom :red))"));
+    public void A_keyword_that_an_atom_holds_becomes_the_enum_value_when_the_type_is_claimed() => Assert.Equal("Color", Run(
+        "(defenum Color :red :green)\n(defn f [(a :type (Atom Color))] :returns nil nil)\n(def a (atom :red))\n(f a)\n(type-of @a)"));
 
     [Fact]
     public void A_host_cannot_write_what_the_atom_does_not_hold()

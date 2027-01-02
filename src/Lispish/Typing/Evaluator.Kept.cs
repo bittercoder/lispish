@@ -116,7 +116,7 @@ public sealed partial class Evaluator
     }
 
     // A value as a container of the type would hold it, such as the enum value that a keyword stands for.
-    private static SExprBase AsHeld(SExprBase value, KeptType? kept) =>
+    internal static SExprBase AsHeld(SExprBase value, KeptType? kept) =>
         kept is null ? value : Converted(value, kept.Type);
 
     private static EvalException WrongWrite(string name, KeptType kept, SExprBase given, int argument)

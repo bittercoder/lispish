@@ -39,7 +39,9 @@ public sealed record AtomCell : AtomBase
             var state = State;
             if (state is Claimed already) return already.Kept.Is(kept.Type);
             if (!admits((SExprBase)state)) return false;
-            if (ReferenceEquals(Interlocked.CompareExchange(ref _state, new Claimed((SExprBase)state, kept), state), state))
+            // A keyword held for an enum becomes its value, as it would on a write.
+            var held = Evaluator.AsHeld((SExprBase)state, kept);
+            if (ReferenceEquals(Interlocked.CompareExchange(ref _state, new Claimed(held, kept), state), state))
                 return true;
         }
     }
