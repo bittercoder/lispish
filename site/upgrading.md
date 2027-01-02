@@ -77,6 +77,14 @@ In a [library](making-libraries.md), `lispish upgrade` adds a line to the `.cspr
 
 A script on its own has neither file. To keep it as it was, write `(language :types :loose)` at its top.
 
+Some other changes in {{next}} can stop a program that works today. `lispish check` reports most of them:
+
+- `(strict)` is now written `(language :types :strict)`, and `(:strict)` in `project.lsp` is `(:language :types :strict)`.
+- `set!` holds the new value to the type that was declared.
+- A `Decimal` no longer takes a character.
+- A C# method marked with `LispishType` now checks what it's given and what it returns.
+- A lazy sequence, such as the result of `map`, isn't a `List`. Declare such a parameter `(Seq T)`.
+
 ## From 0.7
 
 A condition has to be `true` or `false` in Lispish 0.8.0. `nil` and other values are an error.
