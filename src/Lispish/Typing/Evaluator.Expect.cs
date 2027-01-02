@@ -20,7 +20,7 @@ public sealed partial class Evaluator
         declared ??= Declare(TheValue, type, asked, type) with { At = default };
         if (TryAdmit("expect", declared, value, env, written.Position, out var bound))
         {
-            if (!ReferenceEquals(bound, value) && HeldOf(bound) is { } held) held.Written = written.Position;
+            NotePassed(bound, value, written.Position);
             return bound;
         }
 

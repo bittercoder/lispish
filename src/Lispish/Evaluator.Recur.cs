@@ -11,7 +11,7 @@ public sealed partial class Evaluator
             if (scope.Closure is { IsHelper: false } found)
             {
                 // What the function passes to itself is not what its caller passed it.
-                var closure = found.Held.Value is null ? found : found with { Held = default };
+                var closure = (ClosureValue)Unheld(found);
                 return !closure.IsVariadic ? closure
                     : closure with { IsVariadic = false, Types = closure.Types is { } types ? RestAsSequence(types, closure.RestIndex) : null };
             }

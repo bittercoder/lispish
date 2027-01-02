@@ -337,8 +337,9 @@ public sealed partial class Evaluator
     {
         if (closure.Held.Value is { } held)
         {
-            var admitted = AdmitHeld(held, args, call, at);
-            (args, givesArguments) = (admitted, givesArguments || !ReferenceEquals(admitted, args));
+            var passed = args;
+            args = AdmitHeld(held, args, call, at);
+            givesArguments |= !ReferenceEquals(args, passed);
         }
 
         var required = closure.Required;
@@ -553,7 +554,7 @@ public sealed partial class Evaluator
                     ? bound
                     : throw WrongArgument(name, declared, value, types.Scope, WrittenValue(call, parameter), at);
                 if (UnknownKey(name, declared, written, at) is { } unknown) throw unknown;
-                if (!ReferenceEquals(value, passing) && WrittenValue(call, parameter) is { } argument) NotePassed(value, passing, argument);
+                NotePassed(value, passing, WrittenValue(call, parameter)?.Position ?? default);
             }
             scope.Bind(parameter, value);
         }

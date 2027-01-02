@@ -27,24 +27,23 @@ internal sealed class Contract(
 
     public string Subject => declared.Name == Evaluator.TheResult ? "the returned function" : declared.Name;
 
-    private DeclaredParameter?[]? _parameters;
-    private DeclaredParameter? _rest;
+    private DeclaredParameter?[]? _arguments;
 
-    public DeclaredParameter Parameter(int index) => index < type.Parameters.Count
-        ? (_parameters ??= new DeclaredParameter?[type.Parameters.Count])[index] ??= Argument(index, type.Parameters[index])
-        : _rest is { } rest && rest.Name == Named(index) ? rest : _rest = Argument(index, type.Rest!);
-
-    private DeclaredParameter Argument(int index, TypeExpr of) => new(Named(index), of, of.ToString(), declared.At);
-
-    private string Named(int index) => $"argument {index + 1} of {Subject}";
+    // What the argument at this place is held to, or null where it may be anything. Made once, as a call may be in a loop.
+    public DeclaredParameter? Parameter(int index)
+    {
+        var of = index < type.Parameters.Count ? type.Parameters[index] : type.Rest!;
+        if (_arguments is null || index >= _arguments.Length)
+            Array.Resize(ref _arguments, Math.Max(index + 1, type.Parameters.Count));
+        return _arguments[index] ?? (KeptType.Asks(of)
+            ? _arguments[index] = new($"argument {index + 1} of {Subject}", of, of.ToString(), declared.At)
+            : null);
+    }
 
     // Null where the result may be anything.
-    public DeclaredParameter? Result { get; } = Asks(type.Result)
+    public DeclaredParameter? Result { get; } = KeptType.Asks(type.Result)
         ? new(Evaluator.TheResult, type.Result, type.Result.ToString(), declared.At)
         : null;
-
-    // A part with a type variable is not checked.
-    public static bool Asks(TypeExpr part) => !part.Equals(TypeExpr.Any) && !Unify.HasVariables(part);
 }
 
 public sealed partial class Evaluator
@@ -67,12 +66,13 @@ public sealed partial class Evaluator
             return value;
 
         // One that already has the type is not held to it again, so that recursion does not add up.
-        var tested = CallSignature.IsTested(type);
-        for (var other = HeldOf(value); other is not null; other = other.Earlier)
+        var tested = HasTest(type);
+        var earlier = HeldOf(value);
+        for (var other = earlier; other is not null; other = other.Earlier)
             if (other.Type.Equals(type) && (!tested || ReferenceEquals(other.Scope, scope)))
                 return value;
 
-        var contract = new Contract(this, type, holder, declared, scope, Unheld(value), HeldOf(value));
+        var contract = new Contract(this, type, holder, declared, scope, earlier?.Original ?? value, earlier);
         return value switch
         {
             ClosureValue closure => closure with { Held = new(contract) },
@@ -115,19 +115,22 @@ public sealed partial class Evaluator
 
     private static bool AsksAnything(FunctionType type, SExprBase value)
     {
-        var asks = Contract.Asks(type.Result) || type.Rest is { } rest && Contract.Asks(rest);
-        foreach (var parameter in type.Parameters) asks |= Contract.Asks(parameter);
+        var asks = KeptType.Asks(type.Result) || type.Rest is { } rest && KeptType.Asks(rest);
+        foreach (var parameter in type.Parameters) asks |= KeptType.Asks(parameter);
         // With nothing to check but how many there are, a fn type that takes any number of them checks nothing.
         if (!asks) return type.Rest is null && type.Keys is null;
         return !DeclaresTheSame(type, value);
     }
+
+    private static bool HasTest(FunctionType type) => CallSignature.IsTested(type.Result)
+        || type.Rest is { } rest && CallSignature.IsTested(rest) || type.Parameters.Any(CallSignature.IsTested);
 
     // Whether the function declares the very types that it would be held to, and so checks them itself.
     private static bool DeclaresTheSame(FunctionType type, SExprBase value)
     {
         if (value is not ClosureValue { IsVariadic: false, OptionalCount: 0, KeyCount: 0, Rules: null } closure
             || type.Rest is not null || type.Keys is not null || closure.Parameters.Length != type.Parameters.Count
-            || CallSignature.IsTested(type))
+            || HasTest(type))
             return false;
 
         for (var i = 0; i < type.Parameters.Count; i++)
@@ -152,8 +155,7 @@ public sealed partial class Evaluator
             var checkedTo = type.Rest is null ? count : bound.Length;
             for (var i = 0; i < checkedTo; i++)
             {
-                if (!Contract.Asks(i < count ? type.Parameters[i] : type.Rest!)) continue;
-                var declared = contract.Parameter(i);
+                if (contract.Parameter(i) is not { } declared) continue;
                 if (!TryAdmit(contract.Holder, declared, bound[i], contract.Scope, at, out var converted))
                     throw WrongHeldArgument(contract, declared, i, bound[i], ExpressionAt(call, args.Length, i), at);
                 if (ReferenceEquals(converted, bound[i])) continue;
@@ -244,16 +246,17 @@ public sealed partial class Evaluator
     private static EvalException WrongHeldCount(Contract held, int count, SourcePosition at)
     {
         var takes = held.Type.Parameters.Count;
-        var least = held.Type.Rest is null && held.Type.Keys is null ? "" : "at least ";
+        var most = held.Type.Rest is null && held.Type.Keys is null ? takes : int.MaxValue;
+        var wanted = CountOfArguments(ArgumentRange(takes, most));
         return new EvalException(
-            $"{held.Holder}: {held.Subject} takes {least}{Arguments(takes)}, but was called with {count}", at)
+            $"{held.Holder}: {held.Subject} takes {wanted}, but was called with {count}", at)
         {
             Explain = _ => new Diagnostic("Wrong number of arguments")
             {
                 Primary = new Label(default, $"{Arguments(count)} given"),
                 Secondary = DeclaredHere(held),
                 Text = $"{held.Holder} declares {held.Subject} as {held.Type}.",
-                Hint = $"Call {held.Subject} with {least}{Arguments(takes)}, or change its declared type."
+                Hint = $"Call {held.Subject} with {wanted}, or change its declared type."
             }
         };
     }
@@ -270,8 +273,8 @@ public sealed partial class Evaluator
     private static EvalException WrongHeldArity(Contract held, ClosureValue function, int count, SourcePosition at)
     {
         var name = FunctionName(function);
-        var takes = function.TakesMore || function.OptionalCount > 0
-            ? $"at least {Arguments(function.Required)}" : Arguments(function.Required);
+        var takes = CountOfArguments(ArgumentRange(function.Required,
+            function.TakesMore ? int.MaxValue : function.Required + function.OptionalCount));
         return new EvalException(
             $"{held.Holder}: {held.Subject} is called with {Arguments(count)}, but {name} takes {takes}", AtFault(held, at))
         {

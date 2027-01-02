@@ -710,21 +710,16 @@ public sealed partial class Evaluator
     {
         if (!TryAdmit(name, declared, args[index], scope, at, out var converted))
             throw WrongArgument(name, declared, args[index], scope, ExpressionAt(call, args.Length, index), at);
-        NotePassed(converted, args[index], call, args.Length, index);
+        NotePassed(converted, args[index], WrittenAt(call, args.Length, index));
         if (Mismatch.HasShape(declared.Type) && UnknownKey(name, declared, ExpressionAt(call, args.Length, index), at) is { } unknown)
             throw unknown;
         return converted;
     }
 
     // The function that has just been held to a type remembers where it was passed in.
-    private static void NotePassed(SExprBase bound, SExprBase given, List? call, int count, int index)
+    private static void NotePassed(SExprBase bound, SExprBase given, SourcePosition written)
     {
-        if (!ReferenceEquals(bound, given) && HeldOf(bound) is { } held) held.Written = WrittenAt(call, count, index);
-    }
-
-    private static void NotePassed(SExprBase bound, SExprBase given, SExprBase written)
-    {
-        if (!ReferenceEquals(bound, given) && HeldOf(bound) is { } held) held.Written = written.Position;
+        if (!ReferenceEquals(bound, given) && HeldOf(bound) is { } held) held.Written = written;
     }
 
     // The argument as it was written, if the call has the arguments as they were written, as one through apply need not.
@@ -1100,7 +1095,7 @@ public sealed partial class Evaluator
         var written = form[2];
         if (!TryAdmit("set!", declared, value, scope, written.Position, out var bound))
             throw WrongArgument("set!", declared, value, scope, written, form.Position);
-        NotePassed(bound, value, written);
+        NotePassed(bound, value, written.Position);
         return Mismatch.HasShape(declared.Type) && UnknownKey("set!", declared, written, form.Position) is { } unknown
             ? throw unknown
             : bound;
@@ -1112,7 +1107,7 @@ public sealed partial class Evaluator
         var unknown = UnknownKey("def", declared, written, written.Position);
         if (TryAdmit("def", declared, value, env, written.Position, out var bound))
         {
-            NotePassed(bound, value, written);
+            NotePassed(bound, value, written.Position);
             return unknown is null ? bound : throw unknown;
         }
 
