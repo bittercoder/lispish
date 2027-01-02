@@ -11,23 +11,23 @@ public sealed class CheckDotNetArgumentTests
     ];
 
     [Theory]
-    [InlineData("(defn f [] :returns Object (System.Math:Abs \"a\"))")]
-    [InlineData("(defn f [(s :type String)] :returns Object (.Substring s \"x\"))")]
-    [InlineData("(defn f [] :returns Object (.IndexOf \"abc\" 5.5))")]
-    [InlineData("(defn f [] :returns Object (new System.Text.StringBuilder true))")]
+    [InlineData("(defn f [] :returns Any (System.Math:Abs \"a\"))")]
+    [InlineData("(defn f [(s :type String)] :returns Any (.Substring s \"x\"))")]
+    [InlineData("(defn f [] :returns Any (.IndexOf \"abc\" 5.5))")]
+    [InlineData("(defn f [] :returns Any (new System.Text.StringBuilder true))")]
     public void Arguments_that_no_method_takes_are_an_error(string source) =>
         Assert.Equal(1, Assert.Single(Found(source)).Severity);
 
     [Theory]
-    [InlineData("(defn f [] :returns Object (System.Math:Max 1 2.5))")]
-    [InlineData("(defn f [] :returns Object (System.String:Join \",\" (list 1 2)))")]
-    [InlineData("(defn f [] :returns Object (System.String:Format \"{0}{1}\" 1 2))")]
-    [InlineData("(defn f [(n :type Integer)] :returns Object (.IndexOf \"abc\" \"b\" n))")]
-    [InlineData("(defn f [(s :type (or String nil))] :returns Object (System.Math:Abs s))")]
-    [InlineData("(defn f [(n :type String)] :returns Object (new System.Xml.Linq.XElement n))")]
+    [InlineData("(defn f [] :returns Any (System.Math:Max 1 2.5))")]
+    [InlineData("(defn f [] :returns Any (System.String:Join \",\" (list 1 2)))")]
+    [InlineData("(defn f [] :returns Any (System.String:Format \"{0}{1}\" 1 2))")]
+    [InlineData("(defn f [(n :type Integer)] :returns Any (.IndexOf \"abc\" \"b\" n))")]
+    [InlineData("(defn f [(s :type (or String nil))] :returns Any (System.Math:Abs s))")]
+    [InlineData("(defn f [(n :type String)] :returns Any (new System.Xml.Linq.XElement n))")]
     public void Arguments_that_a_method_may_take_are_not_reported(string source) => Assert.Empty(Found(source));
 
-    private const string Misspelt = "(defn f [(s :type String)] :returns Object (.Lenght s))";
+    private const string Misspelt = "(defn f [(s :type String)] :returns Any (.Lenght s))";
 
     [Fact]
     public void A_misspelt_member_is_an_error_in_strict_mode() => Assert.Equal(1, Assert.Single(Found(Misspelt)).Severity);
