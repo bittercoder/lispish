@@ -395,7 +395,11 @@ internal static partial class DotNet
                 return Call(Choose(candidates, all, dotted, extensions), null, dotted, args);
         }
 
-        if (methods.Length > 0) Choose([], rest, dotted, methods); // which says why none of them will do
+        if (methods.Length > 0)
+        {
+            if (NotHeld(dotted, methods, rest, skipped: 1) is { } refused) throw refused;
+            Choose([], rest, dotted, methods); // which says why none of them will do
+        }
         // GetType works on collections too, which otherwise expose no .NET members.
         if (receiver is null && name == "GetType" && rest.Length == 0 && args[0] is not NilValue)
             return ToLispish(args[0].GetType());
@@ -500,7 +504,8 @@ internal static partial class DotNet
     /// <summary>
     /// Sets a property or field of the first argument of <c>.Member</c>, or its indexer at the other arguments.
     /// </summary>
-    public static void WriteMember(string dotted, IReadOnlyList<SExprBase> args, SExprBase value)
+    public static void WriteMember(string dotted, IReadOnlyList<SExprBase> args, SExprBase value,
+        Func<EvalException, EvalException>? place = null)
     {
         var receiver = Receiver(dotted, args);
         var type = MemberType(args[0], receiver);
@@ -523,7 +528,9 @@ internal static partial class DotNet
         {
             var setters = indexers.Select(p => p.GetSetMethod()).OfType<MethodInfo>().ToArray<MethodBase>();
             if (setters.Length == 0) throw new EvalException($"{dotted} cannot be set", default);
-            Invoke(setters, receiver, [.. indices, value], dotted);
+            SExprBase[] given = [.. indices, value];
+            if (NotHeld(dotted, setters, given) is { } refused) throw place is null ? refused : place(refused);
+            Invoke(setters, receiver, given, dotted);
             return;
         }
 

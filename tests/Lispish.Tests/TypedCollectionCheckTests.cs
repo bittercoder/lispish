@@ -35,6 +35,46 @@ public sealed class TypedCollectionCheckTests
     [InlineData("(def d (mutable-dict))\n(.Add d 1 \"x\")\n(set! (.Item d :a) 2)")]
     public void A_right_key_and_value_are_not_reported(string source) => Assert.Empty(Errors(source));
 
+    private const string Extensions = "(import System.Collections.Generic)\n";
+    private const string Shared = "(def shared (new System.Collections.Concurrent.ConcurrentDictionary<string,int>))\n";
+
+    [Theory]
+    [InlineData(Scores + "(.ContainsKey scores 1)")]
+    [InlineData(Scores + "(.ContainsValue scores \"x\")")]
+    [InlineData(Scores + "(.Remove scores :a)")]
+    [InlineData(Scores + "(.TryGetValue scores 2)")]
+    [InlineData(Made + "(.ContainsKey made 1)")]
+    [InlineData(Declared + "(.ContainsKey d 1) nil)")]
+    [InlineData(Extensions + Scores + "(.GetValueOrDefault scores 3)")]
+    [InlineData(Extensions + Scores + "(.GetValueOrDefault scores \"a\" \"zero\")")]
+    [InlineData(Shared + "(.GetOrAdd shared 1 2)")]
+    [InlineData(Shared + "(.TryUpdate shared \"a\" 1 \"x\")")]
+    public void A_wrong_key_or_value_asked_about_is_reported(string source) => Assert.Single(Errors(source));
+
+    [Theory]
+    [InlineData(Scores + "(.ContainsKey scores \"a\")\n(.Remove scores \"a\")\n(.TryGetValue scores \"a\")")]
+    [InlineData(Extensions + Scores + "(.GetValueOrDefault scores \"a\")\n(.GetValueOrDefault scores \"a\" 0)\n(.GetValueOrDefault scores \"a\" nil)")]
+    [InlineData(Shared + "(.GetOrAdd shared \"a\" 1)\n(.GetOrAdd shared \"a\" (fn [k] 1))\n(.TryRemove shared \"a\")")]
+    [InlineData("(def d (mutable-dict))\n(.ContainsKey d 1)\n(.Remove d :a)")]
+    public void A_right_key_asked_about_is_not_reported(string source) => Assert.Empty(Errors(source));
+
+    [Theory]
+    [InlineData(Made + "(.Add made \"a\" \"x\")", "value", "Int32", "\"x\")")]
+    [InlineData(Made + "(.Add made 1 2)", "key", "String", "1 2)")]
+    [InlineData(Made + "(made.Add \"a\" \"x\")", "value", "Int32", "\"x\")")]
+    [InlineData(Made + "(set! (.Item made \"a\") \"x\")", "value", "Int32", "\"x\")")]
+    [InlineData(Made + "(set! (.Item made 1) 2)", "key", "String", "1) 2)")]
+    [InlineData(Made + "(.ContainsKey made 1)", "key", "String", "1)")]
+    public void A_member_of_a_dotnet_dictionary_says_what_is_at_fault(string source, string part, string type, string at)
+    {
+        using var evaluator = new Evaluator();
+        var error = Assert.Throws<EvalException>(() => evaluator.EvalAll(source));
+        Assert.Contains($"takes a {part} of type {type}", error.Message);
+        var lines = DiagnosticRenderer.Render(error).Split('\n');
+        var caret = Array.FindIndex(lines, l => l.Contains('^'));
+        Assert.Equal(lines[caret - 1].IndexOf(at, StringComparison.Ordinal), lines[caret].IndexOf('^'));
+    }
+
     // .NET permits a nil value that the dictionary need not hold, and a type variable may stand for nil.
     [Theory]
     [InlineData("(defn f [(d :type (MutableDictionary String String))] :returns nil nil)\n(f (new System.Collections.Generic.Dictionary<string,string>))")]
@@ -67,7 +107,7 @@ public sealed class TypedCollectionCheckTests
         Assert.Contains("String", Assert.Single(Errors(source)).Message);
 
     [Theory]
-    [InlineData("(def d (new System.Collections.Generic.Dictionary<string,int>))\n(put! d \"a\" \"x\")", "value", "Integer")]
+    [InlineData("(def d (new System.Collections.Generic.Dictionary<string,int>))\n(put! d \"a\" \"x\")", "value", "Int32")]
     [InlineData("(def d (new System.Collections.Generic.Dictionary<string,int>))\n(put! d 5 1)", "key", "String")]
     public void Put_says_what_a_dotnet_dictionary_holds(string source, string parameter, string type)
     {

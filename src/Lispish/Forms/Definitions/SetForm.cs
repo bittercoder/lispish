@@ -51,7 +51,9 @@ internal sealed class SetForm() : KernelForm("set!")
                     if (args is [DotNetObject { Value: ValueType and not Enum } or TypedValue { Value: ValueType and not Enum }, ..] && Evaluator.IsMemberUse(place[1], env))
                         throw Evaluator.CopyOfStruct(head.Name, default);
                     var value = context.Eval(list[2]);
-                    DotNet.WriteMember(head.Name, args, value);
+                    // The indices are written in the place, after the member and its object, and the value after it.
+                    DotNet.WriteMember(head.Name, args, value, e => Evaluator.PlaceOn(
+                        e, e.Blame!.Argument + 2 < place.Count ? place[e.Blame.Argument + 2] : list[2], list.Position));
                     return Step.Value(value);
                 }
             }

@@ -92,7 +92,7 @@ public sealed partial class Evaluator
             signature: ["dictionary", "part", "x"], doc: "False if a .NET dictionary's type of keys or values cannot hold x.");
         DefineBuiltin("%dictionary-wants", args => new StringValue(
             HeldBy(args[0], args[1]) is { } held
-                ? $"a {(((IntValue)args[1]).Value == 0 ? "key" : "value")} of type {Blame.TypeName(held)}"
+                ? $"a {(((IntValue)args[1]).Value == 0 ? "key" : "value")} of type {BuiltInType.Holding(held) ?? Blame.TypeName(held)}"
                 : ""),
             signature: ["dictionary", "part"], doc: "What a .NET dictionary's keys or values have to be.");
         DefineBuiltin("%map-has?", args => Boolean(args[0] switch

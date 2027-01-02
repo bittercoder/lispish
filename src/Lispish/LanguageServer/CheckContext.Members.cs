@@ -1,3 +1,6 @@
+using System.Collections.Concurrent;
+using System.Reflection;
+
 namespace Lispish.LanguageServer;
 
 // Which member of which .NET type a call is of.
@@ -105,14 +108,34 @@ internal sealed partial class Server
             return signature is null ? null : (signature, BindingList.Build([head, .. call.Skip(1 + of.Taken)], call.Position));
         }
 
-        // The members of a typed dictionary that are given a key, or a key and its value.
+        // The members of a typed dictionary that are given a key or a value.
         private static CallSignature? EntrySignature(DotNetMember of, int given, string name)
         {
             if (!of.Instance || of.Receiver is not { } receiver || DictionaryTypes.Of(receiver) is not var (key, value))
                 return null;
-            if ((of.Name, given) is not (("Item", 1 or 2) or ("Add" or "TryAdd", 2))) return null;
-            return new CallSignature(name,
-                new[] { (Parameter)"key" with { Type = key }, (Parameter)"value" with { Type = value } }.Take(given));
+            var arguments = DictionaryTypes.Arguments(DictionaryMethods(of, given), given);
+            if (arguments.All(a => a is null)) return null;
+            return new CallSignature(name, arguments.Select((argument, i) => argument is var (parameter, isKey)
+                ? (Parameter)parameter with
+                {
+                    // A default may be nil, which is then what is given back.
+                    Type = isKey ? key
+                        : of.Name == "GetValueOrDefault" ? TypeSubstitution.Union(value, TypeExpr.Nil)
+                        : value
+                }
+                : $"arg{i}"));
+        }
+
+        private static IEnumerable<MethodBase> DictionaryMethods(DotNetMember of, int given)
+        {
+            var type = of.Type.IsGenericType && of.Type.GetGenericTypeDefinition() == typeof(ConcurrentDictionary<,>)
+                ? typeof(ConcurrentDictionary<,>)
+                : typeof(Dictionary<,>);
+            var member = of.Name != "Item" ? of.Name : given == 1 ? "get_Item" : "set_Item";
+            var own = type.GetMethods(BindingFlags.Public | BindingFlags.Instance).Where(m => m.Name == member).ToList();
+            return own.Count > 0 || member != "GetValueOrDefault"
+                ? own
+                : typeof(System.Collections.Generic.CollectionExtensions).GetMethods().Where(m => m.Name == member);
         }
     }
 }

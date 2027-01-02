@@ -105,6 +105,30 @@ internal static partial class DotNet
 
     private static bool IsAboveChar(SExprBase value) => value is CharacterValue { Value.IsBmp: false };
 
+    // For a key or a value that a .NET dictionary cannot hold, says which of the two it is, and underlines it. The blame
+    // counts from the first argument that the member takes, after those skipped.
+    private static EvalException? NotHeld(
+        string dotted, MethodBase[] methods, IReadOnlyList<SExprBase> args, int skipped = 0)
+    {
+        var arguments = global::Lispish.DictionaryTypes.Arguments(methods, args.Count);
+        for (var i = 0; i < args.Count; i++)
+        {
+            if (arguments[i] is not var (_, isKey)) continue;
+            var held = ValueType(ProfileOf(methods[0]).Inputs[i]);
+            if (TryConvert(args[i], held, out _)) continue;
+            var part = isKey ? "key" : "value";
+            var wanted = $"a {part} of type {BuiltInType.Holding(held) ?? Blame.TypeName(held)}";
+            return EvalException.Blaming($"{dotted} takes {wanted}, got {args[i].ToSyntax()}",
+                new Blame(i + skipped, dotted, wanted, args[i])
+                {
+                    Fault = ("Bad argument", $"this is {Blame.Describe(args[i])}"),
+                    Wanted = ($"{dotted} expects this argument to be:", wanted, Blame.Shown(args[i]))
+                });
+        }
+
+        return null;
+    }
+
     private static EvalException NoneTakes(
         string message, string name, IReadOnlyList<SExprBase> args, IEnumerable<MethodBase> methods) =>
         new(message, default)

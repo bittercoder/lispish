@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Reflection;
 
 namespace Lispish;
 
@@ -27,6 +28,36 @@ internal static class DictionaryTypes
             // A dictionary that new made is named with .NET's own names, such as System.Int32.
             ?? (DotNet.TryFindArgument(name, out var type) ? BuiltInType.Holding(type) : null))
         is { } own && own != "Object" ? new NamedType(own) : TypeExpr.Any;
+
+    // For each argument of a member of a .NET dictionary, its name, and whether it is a key or a value, where every
+    // overload that takes this many declares it so; null elsewhere. An extension method's first parameter is the
+    // dictionary.
+    public static (string Name, bool Key)?[] Arguments(IEnumerable<MethodBase> methods, int count)
+    {
+        var overloads = methods.Select(Open).OfType<MethodBase>()
+            .Select(m => m.GetParameters().Skip(m.IsStatic ? 1 : 0).Where(p => !(p.IsOut && !p.IsIn)).ToArray())
+            .Where(p => p.Length == count).ToList();
+        return Enumerable.Range(0, count)
+            .Select(i => overloads.Select(p => IsKey(p[i].ParameterType)).Distinct().ToArray() is [{ } key]
+                ? (overloads[0][i].Name!, key)
+                : ((string, bool)?)null)
+            .ToArray();
+    }
+
+    // The method as the generic type declares it, which says TKey where a made type says String.
+    private static MethodBase? Open(MethodBase method) => method.IsStatic
+        ? method
+        : method.DeclaringType is { IsGenericType: true } type && type.GetInterfaces().Any(i => i.IsGenericType
+            && i.GetGenericTypeDefinition() == typeof(IReadOnlyDictionary<,>))
+            ? method.Module.ResolveMethod(method.MetadataToken)
+            : null;
+
+    private static bool? IsKey(Type parameter) => !parameter.IsGenericParameter ? null : parameter.Name switch
+    {
+        "TKey" => true,
+        "TValue" => false,
+        _ => null
+    };
 
     // Whether a value of the type is also a value of what is wanted, which is a .NET type or one of the language's.
     public static bool Is(NamedType wanted) => wanted.Arguments.Count == 0
