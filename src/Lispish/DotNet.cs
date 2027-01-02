@@ -108,6 +108,9 @@ internal static partial class DotNet
     [GeneratedRegex(@"_v\d+(?=`|$)")]
     private static partial Regex Redefinition();
 
+    [GeneratedRegex(@"`\d+")]
+    private static partial Regex GenericArity();
+
     private static readonly ConcurrentDictionary<string, Type> Types = new();
 
     // The names that were not found, each with how many assemblies had been loaded when it was looked for.
@@ -505,8 +508,10 @@ internal static partial class DotNet
         // A type that a program made with no namespace is known to it by the name it was given.
         if (type.Namespace == ClassNamespace) name = Redefinition().Replace(type.Name, "");
         if (!type.IsGenericType) return name;
-        var tick = name.IndexOf('`');
-        if (tick >= 0) name = name[..tick];
+        // The full name of a constructed type ends with its arguments, which are written after it instead.
+        var arguments = name.IndexOf('[');
+        if (arguments >= 0) name = name[..arguments];
+        name = GenericArity().Replace(name, "");
         return name + "<" + string.Join(",", type.GetGenericArguments().Select(NameOf)) + ">";
     }
 }
