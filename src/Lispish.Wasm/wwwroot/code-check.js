@@ -25,10 +25,26 @@ export function createCodeCheck(runtime, editor) {
     let visible = false;
     let waiting, hovering, leaving;
     let asked = 0; // goes up with each request and each close of the card
+    let answer; // what the card was last asked of and told, until it is closed
+    let drawn; // which parts of the answer are in the card
 
+    // A name that is still being typed, with names offered for it, is not yet said to be unknown.
+    function reported() {
+        if (!editor.listOpen()) return problems;
+        const cursor = input.selectionStart;
+        // The problem may be of what was there before more of the name was typed.
+        const typing = p => p.title === 'Not defined' && p.start < cursor
+            && /^[^\s()[\]{}]*$/.test(input.value.slice(p.start, cursor));
+        return problems.filter(p => !typing(p));
+    }
+
+    let painted; // what the marks were last made of
     function paint() {
         const spans = [];
-        const points = problems.map(p => [p.start, endOf(p), p.severity]);
+        const points = reported().map(p => [p.start, endOf(p), p.severity]);
+        const painting = JSON.stringify([text, points]);
+        if (painting === painted) return;
+        painted = painting;
         // Where marks cross, the worse one shows.
         const edges = [...new Set(points.flatMap(([from, to]) => [from, to]))].sort((a, b) => a - b);
         for (let i = 0; i + 1 < edges.length; i++) {
@@ -63,6 +79,13 @@ export function createCodeCheck(runtime, editor) {
                 text = source;
                 fresh = true;
                 paint();
+                // An open card takes them in, with the place links and fixes that only they have.
+                if (card.hidden) answer = undefined;
+                else if (answer) {
+                    const { scrollTop } = card;
+                    render();
+                    card.scrollTop = scrollTop;
+                }
             }
         } while (input.value !== source);
         checking = false;
@@ -76,6 +99,7 @@ export function createCodeCheck(runtime, editor) {
     function close() {
         stay();
         asked++;
+        answer = drawn = undefined;
         // Hiding what has the focus would lose it.
         if (card.contains(document.activeElement)) input.focus({ preventScroll: true });
         card.hidden = true;
@@ -116,7 +140,7 @@ export function createCodeCheck(runtime, editor) {
         // A cursor just after a name is about that name.
         if (offset > 0 && /^[\s)\]}]?$/.test(input.value.charAt(offset))) offset--;
         const rect = editor.placeOf(offset);
-        await show(pointed = offset, rect.left + 16, rect.top + rect.height / 2);
+        await show(pointed = offset, rect.left + 16, true);
         if (!card.hidden && document.activeElement === input) card.focus({ preventScroll: true });
     }
 
@@ -193,10 +217,10 @@ export function createCodeCheck(runtime, editor) {
             }));
     }
 
-    async function show(offset, x, y) {
+    // With full, as for F1, the card says everything, whatever else is on screen.
+    async function show(offset, x, full = false) {
         const mine = ++asked;
         const source = input.value;
-        const here = problems.filter(p => offset >= p.start && offset < endOf(p));
         let hover = null;
         try {
             hover = await runtime.hover(source, offset);
@@ -205,17 +229,77 @@ export function createCodeCheck(runtime, editor) {
         }
 
         if (mine !== asked || input.value !== source) return;
-        if (!here.length && !hover) return void (card.hidden = true);
-        card.replaceChildren(
-            ...here.map(problemPart),
-            ...hover ? [create('div', { class: 'lispish-hover-doc' }, ...prose(hover.markdown))] : []);
+        answer = { offset, x, full, hover };
+        drawn = undefined;
+        render();
+    }
+
+    // Whether the card would repeat what the signature card or a problem says of the name, or get in the way of the list.
+    function isSaid(hover, here, { carded, listOpen }) {
+        if (listOpen) return true;
+        const name = input.value.slice(hover.start, hover.start + hover.length);
+        // The type worked out of a name is said nowhere else.
+        if (carded === name && !/^Type: /m.test(hover.markdown)) return true;
+        // A problem with the number of arguments may already say how the name is called.
+        return here.some(({ expected }) => expected === `(${name})` || expected?.startsWith(`(${name} `));
+    }
+
+    // Puts in the card what of the answer is not already on screen, and places it.
+    function render() {
+        const { offset, x, full, hover } = answer;
+        const here = (full ? problems : reported()).filter(p => offset >= p.start && offset < endOf(p));
+        const popups = editor.popups();
+        const described = !!hover && (full || !isSaid(hover, here, popups));
+        if (!here.length && !described) {
+            card.hidden = true;
+            drawn = undefined;
+            return;
+        }
+
+        // Rebuilt only when what it says changes, so that it is not scrolled back and its buttons stay.
+        const same = drawn?.described === described && drawn.here.length === here.length
+            && here.every((problem, i) => problem === drawn.here[i]);
+        if (!same) {
+            drawn = { described, here };
+            card.replaceChildren(
+                ...here.map(problemPart),
+                ...described ? [create('div', { class: 'lispish-hover-doc' }, ...prose(hover.markdown))] : []);
+            card.scrollTop = 0;
+        }
+
         card.hidden = false;
-        card.scrollTop = 0;
-        // Under the line that is pointed at, or over it if there is not room below.
-        const line = parseFloat(getComputedStyle(input).lineHeight);
+        position(editor.placeOf(offset), x, full ? [] : popups.rects);
+    }
+
+    // Over the line, or under it, whichever is first to fit clear of the popups; failing that, the side that covers less
+    // of them. It is cut to fit only where neither side holds all of it, and is never put away from the line.
+    function position(line, x, popups) {
+        card.style.maxHeight = '';
         card.style.left = `${Math.max(8, Math.min(x - 16, innerWidth - card.offsetWidth - 8))}px`;
-        const below = y + line / 2 + 2;
-        card.style.top = `${below + card.offsetHeight < innerHeight ? below : Math.max(8, y - line / 2 - 2 - card.offsetHeight)}px`;
+        // Room is left for what stays at the top of the page, as its header does.
+        const highest = Math.max(8, parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0);
+        const height = card.offsetHeight;
+        const { left, right } = card.getBoundingClientRect();
+        const covered = top => popups.reduce((sum, r) => sum
+            + Math.max(0, Math.min(right, r.right) - Math.max(left, r.left))
+            * Math.max(0, Math.min(top + height, r.bottom) - Math.max(top, r.top)), 0);
+        const fitting = [line.top - 2 - height, line.bottom + 2]
+            .filter(top => top >= highest && top + height <= innerHeight - 8);
+        if (fitting.length) {
+            card.style.top = `${fitting.reduce((best, top) => covered(top) < covered(best) ? top : best)}px`;
+            return;
+        }
+
+        const above = line.top - 2 - highest;
+        const below = innerHeight - 8 - line.bottom - 2;
+        card.style.maxHeight = `${Math.max(above, below)}px`;
+        card.style.top = `${above >= below ? line.top - 2 - card.offsetHeight : line.bottom + 2}px`;
+    }
+
+    // A popup has opened, closed or moved. The card is left as it is while it is in use.
+    function popupsChanged() {
+        paint();
+        if (answer && !answer.full && !card.matches(':hover') && !card.contains(document.activeElement)) render();
     }
 
     let pointed; // the offset that the card is of or is about to be
@@ -226,7 +310,8 @@ export function createCodeCheck(runtime, editor) {
         hovering = setTimeout(() => {
             const offset = offsetAt(clientX, clientY);
             if (offset === undefined) return leave();
-            if (offset !== pointed || card.hidden) show(pointed = offset, clientX, clientY);
+            if (offset !== pointed) show(pointed = offset, clientX);
+            else if (card.hidden) answer?.offset === offset ? render() : show(offset, clientX);
         }, hoverPause);
     }
 
@@ -238,6 +323,9 @@ export function createCodeCheck(runtime, editor) {
 
     input.addEventListener('mousemove', point);
     input.addEventListener('mouseleave', leave);
+    // Not mousedown, which a tap sends after the mousemove that asks for the card.
+    input.addEventListener('pointerdown', close);
+    editor.onPopups(popupsChanged);
     card.addEventListener('mouseenter', stay);
     card.addEventListener('mouseleave', leave);
     input.addEventListener('input', changed);

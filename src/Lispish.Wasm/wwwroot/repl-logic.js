@@ -48,6 +48,13 @@ export const prompt = module => module ? `${module}> ` : '> ';
 export const applyCompletion = (text, start, cursor, item) =>
     ({ text: text.slice(0, start) + item + text.slice(cursor), cursor: start + item.length });
 
+/** A suggestion's detail without the doc that follows it, for where a doc card says that. */
+export const briefOf = detail => {
+    const brief = detail.split(' - ')[0];
+    // A " - " inside brackets is code, as in a definition's first line.
+    return brief.split(/[([{]/).length === brief.split(/[)\]}]/).length ? brief : detail;
+};
+
 /** Which suggestion Up or Down moves to, going round at the ends. */
 export const stepSelection = (selected, count, key) =>
     (selected + (key === 'ArrowUp' ? -1 : 1) + count) % count;

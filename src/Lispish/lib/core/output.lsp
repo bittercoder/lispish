@@ -33,4 +33,5 @@
 (defn printf
   "Writes what cj-format would give to the console."
   [control & args] :returns nil
+  (check-arg control (string? control) "a string" :hint "Write the text to format first, as in (printf \"~a items\" count).")
   (%assume nil (System.Console:Write (apply cj-format control args))))

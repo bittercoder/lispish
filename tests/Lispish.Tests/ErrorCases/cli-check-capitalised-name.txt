@@ -1,0 +1,6 @@
+warning: 'Total' is not defined
+  ┌─ main.lsp:1:10
+  │
+1 │ (println Total)
+  │          ^^^^^
+Checked 1 file: 1 warning.

@@ -1,0 +1,10 @@
+warning: Bad type
+  ┌─ main.lsp:1:28
+  │
+1 │ (defn apply-one [(f :type (Fn [Integer] Integer))] :returns Integer (f 1))
+  │                            ^^ a function type is written with a lowercase fn
+
+Write (fn [Integer] Integer).
+
+    (defn apply-one [(f :type (fn [Integer] Integer))] :returns Integer (f 1))
+Checked 1 file: 1 warning.

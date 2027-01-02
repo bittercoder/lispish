@@ -92,6 +92,11 @@ internal sealed partial class Server
             else if (!Skipped.Holds(span))
             {
                 var made = Context.Made(name);
+                if (made is null && written.First is Symbol head && TypeSource.IsLanguage(head))
+                {
+                    JudgeArray(head.Name, written);
+                    JudgeKinds(head.Name, written);
+                }
                 var library = made ?? Context.LibraryOnce(name);
                 if (library is null) return;
                 foreach (var wrong in Evaluator.UnfitArguments(library, written, KnownAs, TypeSource.IsLanguage, Context.Judgements,
@@ -101,6 +106,117 @@ internal sealed partial class Server
                     Emit(broken.Diagnostic, broken.Position, broken.Detail, "argument-rule");
             }
         }
+
+        // .NET arrays are of a fixed size, and = compares them with nothing but another array or nil.
+        private void JudgeArray(string name, List call)
+        {
+            if (name == "conj")
+            {
+                if (call.Count >= 2 && ArrayType(call[1]) is { } array)
+                    ReportArray(call[1], array, "Type mismatch", $"conj can't add to {call[1].ToSyntax()}, which is an array",
+                        "an array can't be added to");
+            }
+            else if (name is "=" or "/=" or "!=" or "not=")
+            {
+                var arrays = call.Rest.Select(ArrayType).ToList();
+                foreach (var (left, right) in ComparedPairs(name, call.Count))
+                {
+                    var (at, other) = arrays[left - 1] is not null ? (left, right) : (right, left);
+                    if (arrays[at - 1] is not { } array || KindOther(call[other]) is not { } kind) continue;
+                    ReportArray(call[at], array, Evaluator.DifferentKindsTitle,
+                        $"{name} can't compare the array {call[at].ToSyntax()} with a {kind}", $"this is an {array}",
+                        offersCopy: kind is "Vector" or "List" or "LazySeq");
+                    return;
+                }
+            }
+        }
+
+        // /= asks that all differ, so it compares every two. The others compare each argument with the next.
+        private static IEnumerable<(int Left, int Right)> ComparedPairs(string name, int count) =>
+            from right in Enumerable.Range(2, Math.Max(0, count - 2))
+            from left in Enumerable.Range(1, right - 1)
+            where name == "/=" || left == right - 1
+            select (left, right);
+
+        private TypeExpr? ArrayType(SExprBase given) =>
+            KnownAs(given)?.Type is { } type && TypeSubstitution.WithoutNil(type) is NamedType { Name: "Array" } array
+                ? array
+                : null;
+
+        // The kind of a value that = refuses to compare with an array, or null where it may not.
+        private string? KindOther(SExprBase given) => given is KeywordValue
+            ? "Keyword"
+            : KnownAs(given)?.Type is NamedType { Name: "Vector" or "List" or "LazySeq" or "Set" or "Map" or "String" or "Integer" or "Keyword" } known
+                ? known.Name
+                : null;
+
+        private void ReportArray(SExprBase at, TypeExpr array, string title, string message, string label, bool offersCopy = true)
+        {
+            var position = at.Position;
+            if (!position.IsKnown) return;
+            var copy = $"(vec {at.ToSyntax()})";
+            Emit(new Diagnostic(title)
+            {
+                Primary = new Label(position, label),
+                Text = $"{message}. Its type is {array}.",
+                Hint = offersCopy ? $"Make a vector of its items, with {copy}." : Evaluator.DifferentKindsHint,
+                Fixes = offersCopy && at is Symbol && Fix.Replace(position, copy, null, Confidence.Suggestion) is { } fix ? [fix] : []
+            }, position, message, "wrong-type");
+        }
+
+        // = compares two values only where they are of one kind, or one of them is nil.
+        private void JudgeKinds(string name, List call)
+        {
+            if (name is not ("=" or "/=" or "!=" or "not=")) return;
+            foreach (var (left, right) in ComparedPairs(name, call.Count))
+            {
+                if (KindsOf(call[left]) is not var (first, firstKinds) || KindsOf(call[right]) is not var (second, secondKinds)
+                    || firstKinds.Overlaps(secondKinds)) continue;
+                var position = call[right].Position.IsKnown ? call[right].Position : call.First!.Position;
+                if (!position.IsKnown) return;
+                var (one, other) = (Inference.Article(Unify.Show(first)), Inference.Article(Unify.Show(second)));
+                var message = $"{name} can't compare {Blame.ShownWithin(call[left], 60)}, {one}, with "
+                              + $"{Blame.ShownWithin(call[right], 60)}, {other}";
+                Emit(new Diagnostic(Evaluator.DifferentKindsTitle)
+                {
+                    Primary = new Label(position, $"this is {other}"),
+                    Text = $"{message}.",
+                    Hint = Evaluator.DifferentKindsHint
+                }, position, message, "wrong-type");
+                return;
+            }
+        }
+
+        // The type of a value with the kinds that = tells apart in it, or null where it may be compared with anything.
+        private (TypeExpr Type, HashSet<string> Kinds)? KindsOf(SExprBase given)
+        {
+            var inferred = Inference.TypeOf(given);
+            if ((KnownAs(given)?.Type ?? inferred?.Type) is not { } type) return null;
+            var held = inferred?.DotNetHeld == true;
+            var kinds = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var choice in type is UnionType union ? union.Choices : [type])
+            {
+                if (KindOf(choice, held) is not { } kind) return null;
+                kinds.Add(kind);
+            }
+
+            return (type, kinds);
+        }
+
+        // Arrays are judged apart, and nil is compared with anything.
+        private static string? KindOf(TypeExpr type, bool heldByDotNet) => type switch
+        {
+            BoundedType bounded => KindOf(bounded.Type, heldByDotNet),
+            WhereType where => KindOf(where.Type, heldByDotNet),
+            TupleType => "sequence",
+            DeclaredType { IsRecord: true } record => $"record {record.Name}",
+            NamedType { Name: var name } when Unify.IsNumber(name) => "number",
+            NamedType { Name: "Vector" or "List" or "LazySeq" } => "sequence",
+            NamedType { Name: "String" or "Char" or "Keyword" or "Boolean" or "Symbol" or "Set" or "Map" } named => named.Name,
+            // A .NET method's sequence is an object of .NET's, and any other may be a sequence of Lispish's.
+            NamedType { Name: var name } when heldByDotNet && (name == "Seq" || name.Contains('.')) => ".NET",
+            _ => null
+        };
 
         // A function given where one that is called with another number of arguments is declared.
         private void JudgeArities(ClosureValue closure, List call)

@@ -35,6 +35,7 @@ export function createSignaturePanel(runtime, changed) {
     let selected = 0; // the call whose card is shown
     let carded; // what the card was last asked of
     let shownCard = ''; // what it shows, so that it is rebuilt only when that changes
+    let cardName; // the name that it is about
     let drawn = ''; // the calls that the rows were made from
     let asked = 0;
 
@@ -114,6 +115,7 @@ export function createSignaturePanel(runtime, changed) {
         const next = written ? JSON.stringify([name, said, written]) : '';
         if (next === shownCard) return;
         shownCard = next;
+        cardName = written ? name : undefined;
         card.replaceChildren(...written ? docCardOf(name, written, runtime.highlight, { said }) : []);
         card.scrollTop = 0;
         changed();
@@ -124,6 +126,8 @@ export function createSignaturePanel(runtime, changed) {
         card,
         /** Asks for the card of the chosen call, if it is not the one there is; changed is called once it is in. */
         fillCard,
+        /** The name that the card is about, or undefined while it is hidden. */
+        get carded() { return card.hidden ? undefined : cardName; },
         /** Whether a node is in the panel or its card. */
         holds: node => panel.contains(node) || card.contains(node),
         /** Takes the calls around the cursor, innermost first. */

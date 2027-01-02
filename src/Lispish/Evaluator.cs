@@ -380,7 +380,8 @@ public sealed partial class Evaluator
 
                     // An expansion takes the place of the call, so it is in tail position if the call was. Counting them
                     // catches a macro that never stops expanding, whether it does so in tail position or by nesting.
-                    if (++expansions > MaxExpansions || !RuntimeHelpers.TryEnsureSufficientExecutionStack())
+                    if (++expansions > MaxExpansions || _nestedExpansions > MaxExpansions
+                        || !RuntimeHelpers.TryEnsureSufficientExecutionStack())
                     {
                         // Out of stack inside calls, it is more likely that they are what has used it, unless the
                         // expansions since the last one show that they do not end.

@@ -124,7 +124,9 @@ internal sealed partial class Server
                     || !TypeSource.IsLanguage(conversion))
                     continue;
                 if (OwnKind(type.Name) is { } kind) NotDotNet(conversion.Name, type, kind);
-                else if (NoSuchType(type.Name, span))
+                else if (NoSuchType(type.Name, span)
+                         || !Context.Names.Known.Contains(type.Name) && !File.Named(type.Name).Any()
+                            && Context.Server.PlainExporter(File, type.Name) is not null)
                     Emit(DotNet.UnknownType(type.Name, type.Position).Diagnostic, type.Position, $"unknown type {type.Name}", "unknown-type");
             }
         }
@@ -439,11 +441,17 @@ internal sealed partial class Server
         public override void Run()
         {
             foreach (var (form, headIsLocal, isStep, span) in Judged)
-                if (!headIsLocal && !isStep && !Skipped.Holds(span) && !Thrown.Holds(span)
-                    && form.First is Symbol { Name: "match" } match && TypeSource.IsLanguage(match))
+            {
+                if (headIsLocal || isStep || Skipped.Holds(span) || Thrown.Holds(span)
+                    || form.First is not Symbol { Name: "match" or "case" } match || !TypeSource.IsLanguage(match))
+                    continue;
+                if (match.Name == "case")
+                    Context.Server.CaseRules(new CaseForm(Text, Index, form, KnownAs(form[1])?.Type, Policy), Findings, Seen);
+                else
                     Context.Server.MatchRules(new MatchForm(Text, Index, form, Context.Records(), KnownAs(form[1])?.Type,
                         Context.ParameterDeclared(form[1]),
                         protocol => Context.Server.Extended(File, Lists, protocol), Context.SeesTest, Policy), Findings, Seen);
+            }
         }
     }
 }

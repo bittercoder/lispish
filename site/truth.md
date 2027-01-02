@@ -79,7 +79,8 @@ a sequence, such as a number or a string, it throws. Use it to test for the end 
 ## Equality
 
 `=` compares numbers by value, much as `==` does in C#, so `1` equals `1.0`. It throws for values of different kinds.
-You can compare anything with `nil`.
+`lispish check` reports this where it knows both kinds. A .NET collection, such as a `List<T>`, is never the same kind as
+a vector. You can compare anything with `nil`.
 
 ```lisp
 (= 1 1.0)

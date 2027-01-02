@@ -121,17 +121,22 @@ public sealed class PlaygroundChecker
         };
     }
 
-    // The names that the headline shows as code are shown so in the advice too. A name that is also an article, and
+    // The names that the headline shows as code are shown so in the advice too, as is a type written with brackets. A name that is also an article, and
     // code that the advice quotes on an indented line, are left as they are.
     private static string AsCode(string hint, string headline)
     {
         var names = headline.Split('`').Where((name, i) => i % 2 == 1 && name is not ("a" or "an")).Distinct().ToList();
         return string.Join('\n', hint.Split('\n').Select(line => line.StartsWith("    ", StringComparison.Ordinal)
             ? line
-            : names.Aggregate(line, (said, name) => Regex.Replace(said,
+            : names.Aggregate(TypesAsCode(line), (said, name) => Regex.Replace(said,
                 $@"(?<=\b(?:Give|Declare|declare|Make|let|start|for|type of) ){Regex.Escape(name)}(?![\w?!*/-])",
                 _ => $"`{name}`"))));
     }
+
+    // Such as (or Seq nil), outside what is already code.
+    private static string TypesAsCode(string line) => string.Join('`', line.Split('`').Select((part, i) => i % 2 == 1
+        ? part
+        : Regex.Replace(part, @"\((?:or|List|Vector|Set|Map|Seq) (?:[^()]|\((?:[^()])*\))*\)", "`$0`")));
 
     private static string TitleOf(string? code) => code switch
     {

@@ -4,7 +4,7 @@ import { docCardOf } from './doc-card.js';
 import { colouredNodes, create } from './dom.js';
 import { rules, segments, shiftSpans } from './highlight.js';
 import { Stopped } from './lispish-client.js';
-import { applyCompletion, changeBetween, kindMark, stepSelection } from './repl-logic.js';
+import { applyCompletion, briefOf, changeBetween, kindMark, stepSelection } from './repl-logic.js';
 import { createSignaturePanel } from './signature-panel.js';
 
 /** The text as nodes, coloured as the spans say. */
@@ -65,6 +65,7 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
     docCard.addEventListener('mousedown', event => event.preventDefault());
     const signaturePanel = createSignaturePanel(runtime, () => placeSignature());
     let dismissed; // where the call starts that Esc closed the panel on
+    let popupsChanged = () => { };
     const element = create('div', { class: 'lispish-field' }, field, suggestionList, docCard, signaturePanel.panel, signaturePanel.card);
 
     let state;
@@ -155,11 +156,12 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
         signaturePanel.panel.hidden = !shown;
         if (shown) signaturePanel.fillCard();
         signaturePanel.card.hidden = !shown || !signaturePanel.card.hasChildNodes();
-        if (!shown) return;
+        if (!shown) return popupsChanged();
         const cursor = placeOf(input.selectionStart);
         const opening = placeOf(start);
         const left = opening.top === cursor.top ? opening.left : cursor.left;
         placePopups(signaturePanel.panel, signaturePanel.card, { left, top: cursor.top, bottom: cursor.bottom });
+        popupsChanged();
     }
 
     // Suggestions for the name being typed. As in the terminal, Up and Down choose one, Tab (or Enter, once one is
@@ -238,7 +240,18 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
     }
 
     // Under the word being completed.
-    const place = () => placePopups(suggestionList, docCard, placeOf(suggestions.start));
+    const place = () => {
+        placePopups(suggestionList, docCard, placeOf(suggestions.start));
+        popupsChanged();
+    };
+
+    // What of the editor's popups is on screen, for what is to keep clear of them and not say what they say.
+    const popups = () => ({
+        rects: [signaturePanel.panel, signaturePanel.card, suggestionList, docCard]
+            .filter(popup => !popup.hidden).map(popup => popup.getBoundingClientRect()),
+        carded: signaturePanel.carded,
+        listOpen: !suggestionList.hidden,
+    });
 
     // Under a line, or over it if there is not room below, so that it is over the input and not over the example around it.
     function placePopups(main, side, line) {
@@ -273,11 +286,13 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
         chosen = false;
         suggestionList.replaceChildren(...found.items.map((item, i) => {
             const kind = found.kinds?.[i];
+            const detail = found.details?.[i];
             const entry = create('li', { role: 'option', id: `${listId}-${i}` },
                 create('span', { class: 'lispish-suggestion-name' },
                     ...kind ? [create('span', { class: 'lispish-kind-mark', title: kind.replace(/-/g, ' '), 'aria-hidden': 'true' }, kindMark(kind))] : [],
                     item),
-                ...found.details?.[i] ? [create('small', { class: 'lispish-suggestion-detail' }, found.details[i])] : []);
+                ...detail ? [create('small', { class: 'lispish-suggestion-detail' },
+                    runtime.documentation ? briefOf(detail) : detail)] : []);
             // Mouse down, not click, so that the input keeps its focus.
             entry.addEventListener('mousedown', event => {
                 event.preventDefault();
@@ -494,6 +509,10 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
         input,
         /** Where a character of the text is on the page. */
         placeOf,
+        popups,
+        listOpen: () => !suggestionList.hidden,
+        /** Has a function called whenever a popup opens, closes or moves. */
+        onPopups: changed => void (popupsChanged = changed),
         sync,
         newLine,
         /** Puts other text in the place of the input's, as typing does, so that it can be undone. */

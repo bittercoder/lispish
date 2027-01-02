@@ -1,0 +1,1 @@
+(definterface IShape (area))

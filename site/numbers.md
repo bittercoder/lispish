@@ -14,7 +14,7 @@ Lispish numbers are .NET numbers, plus exact ratios. How you write one decides i
 | `#C(1 2)` | complex | `System.Numerics.Complex` |
 
 `0x` is hexadecimal. `2r1010` is 1010 in base 2, and the base can be from 2 to 36. `##Inf`, `##-Inf` and `##NaN` are
-the special doubles.
+the special doubles. A float that isn't finite is shown the same way, such as `##NaN`.
 
 ## Other spellings
 

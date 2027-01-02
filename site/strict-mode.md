@@ -72,6 +72,26 @@ functions:
   (* n 2))   ; error: the type of n is unknown until it runs
 ```
 
+The same applies to the items that a function passes to your typed function. So `(map double xs)` is reported where
+`xs` is declared `List`. Declaring it `(List Integer)` fixes it. This covers `apply`, `map`, `mapcat`, `filter`,
+`remove`, `reduce`, `some`, `every?`, `any?`, `take-while` and `sort-by`.
+
+Your own function is covered when a type variable links its parameters, as `A` does here. So is a call of a parameter
+that has a function type, such as `(h (first xs))`:
+
+```lisp no-run
+(defn each<A> [(h :type (fn [A] A)) (xs :type (List A))] :returns Any
+  (map h xs))
+
+(defn double [(n :type Integer)] :returns Integer
+  (* n 2))
+
+(defn run [(xs :type List)] :returns Any
+  (each double xs))   ; error: the type of each item of xs is unknown until it runs
+```
+
+A parameter of type `Object` takes anything but `nil`, so it can't be given a value of unknown type either.
+
 To fix it, declare the parameter, as in `(n :type Integer)`. For a value from outside your program, check it with
 [`expect`](checking-values.md), or test it with `matches?` before the call. This rule doesn't apply to .NET calls.
 
@@ -111,10 +131,10 @@ knows what `apply` returns when it knows what the function returns. In a [`recei
 [union](unions.md) case, its variables get the types of that case's fields. A call to a [protocol](protocols.md)
 function gives the `:returns` that the protocol declares.
 
-A static .NET method has a known type when it returns a string, a character, a Boolean, an integer, a `Double` or a
-`Decimal`. It has none when it returns a collection, as `System.IO.File:ReadAllLines` does. Say what the collection
-holds with [`expect`](checking-values.md), as [text and files](text-and-files.md#strict-mode-and-arrays) shows. A static
-.NET method that returns nothing gives `nil`.
+A .NET method has a known type when it returns a string, a character, a Boolean, an integer, a `Double` or a `Decimal`.
+So does a method that returns an array or a collection of those, such as `List<T>`. A generic method doesn't. For a
+type that Lispish doesn't know, say what it is with [`expect`](checking-values.md), as
+[text and files](text-and-files.md#strict-mode-and-arrays) shows. A static .NET method that returns nothing gives `nil`.
 
 An empty `{}` doesn't say what the map will hold. In a `reduce` that starts with one, check what `get` returns, as in
 `(expect Integer (get counts word 0))`.
@@ -182,21 +202,4 @@ Strict mode also asks a `match` to handle every case, and reports values that ma
 
 ## What it doesn't find
 
-Strict mode doesn't check that every value will fit. It doesn't report the following mistakes, which can still cause an
-error or a wrong value when the program runs:
-
-- A value that may be of another type, when you didn't declare the `(or ...)`. One example is `(if ready 1 "a")`,
-  passed where a string is taken.
-- A misspelled key of a map shape, such as `(:nam o)`.
-- Using `set!` to give a property a value of the wrong type, in some places. Lispish reports it when the object was made
-  with `new`, is the first parameter of a method, or is a parameter declared with a class, as in `(box :type Box)`. The
-  class has to declare the property itself, with `defclass` in the same file. Other objects aren't checked, such as those
-  of a .NET class.
-- A misspelled member of a .NET value whose type may have subclasses, such as a `System.IO.Stream`. See
-  [.NET members](editor-warnings.md#net-members).
-- A function declared to return a type variable, such as `A`, that returns something else. This is missed when the value
-  comes from a call that was passed an `A`. It's also missed after an `if`, `cond` or `match` that tests such a value.
-
-`Int32` limits a number to a range, but arithmetic can leave that range. `(+ x 1)` is an `Integer`, so it may not fit a
-result declared `Int32`. Dividing two integers can return a ratio. Use `Integer` and `Number` for your own values, and
-`Int32` or `Double` where .NET requires them.
+Strict mode doesn't check that every value will fit. See [what strict mode doesn't find](strict-mode-limits.md).

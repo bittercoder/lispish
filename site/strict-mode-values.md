@@ -20,6 +20,25 @@ about a clause that can never match.
   (match c :red "R"))   ; error: missing :green
 ```
 
+Strict mode asks this of every type it knows, except `Any`. No list of clauses can name every `Integer` or `String`.
+Add `:else`, or a [type pattern](pattern-matching.md#constants-and-types) that takes the whole type. A `case` on such a
+value needs a default.
+
+```lisp no-run
+(defn word [(n :type Integer)] :returns String
+  (match n 1 "one"))   ; error: missing Integer
+```
+
+Inside a clause with a type pattern, strict mode also knows the type of the value you matched. A later clause knows
+what it isn't.
+
+```lisp
+(defn size [(x :type (or String Integer))] :returns Integer
+  (match x
+    (String _) (count x)
+    :else (+ x 1)))
+```
+
 You can only read a key from a union if every possible case has it. Otherwise, use `match`, or test for the case
 first:
 
@@ -107,6 +126,33 @@ These errors have the code `other-case`. Strict mode reports them when the `(or 
 declared. The value can be the declared name or a copy of it, such as `shown` in `(let [shown id] ...)`. It can also be
 a record field such as `(:id order)` or a call to a function with an `(or ...)` in its `:returns`. It can also be
 an item of a declared collection, such as `(first ids)` where `ids` is a `(Vector (or String Integer))`.
+Some cases are missed: see [what strict mode doesn't find](strict-mode-limits.md#values-that-may-not-fit).
+
+They're also reported when your own branches give different types, as in `(if ready 1 "a")` passed where a string is
+taken.
 
 A test narrows the type in the code that it guards. This works on a field too, so after `(matches? String (:id order))`,
 `(:id order)` is a string.
+
+## A broader type
+
+A type that you declared can take more than the code wants. A `Number` may not be an `Integer`:
+
+```lisp no-run
+(defn half [(n :type Integer)] :returns Number
+  (/ n 2))
+
+(defn f [(x :type Number)] :returns Number
+  (half x))   ; error: x may be another type
+```
+
+Test it first, as in `(if (integer? x) (half x) 0)`, or declare `x` as an `Integer`.
+
+The same applies to a `(Seq Integer)` where a list is taken, and to an `Object` where a string is taken. It also applies
+to a shape that may lack a key that's needed. These have the code `other-case` too.
+
+Some broader types aren't reported:
+
+- an `Integer` where a sized type such as `Int32` is taken
+- a plain `Map` where a shape is taken
+- a plain `List` where a `(List Integer)` is taken, as nothing is known of its items

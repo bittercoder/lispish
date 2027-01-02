@@ -50,9 +50,15 @@ public sealed class StrictOtherChoiceTests
 
     [Theory]
     [InlineData("(defn f [(name :type String) (ready :type Boolean)] :returns String (need (if ready name 1)))")]
-    [InlineData("(defn make [] {:a (if true 1 \"a\")})\n(defn f [] :returns String (need (:a (make))))")]
-    public void A_union_that_nothing_declares_is_not_asked_about(string source) =>
-        Assert.DoesNotContain(Found(source), f => f.Code == "other-case");
+    [InlineData("(defn f [(ready :type Boolean)] :returns String (need (cond ready \"a\" :else 1)))")]
+    [InlineData("(defn f [(ready :type Boolean)] :returns String (need (let [y (if ready 1 \"a\")] y)))")]
+    public void A_union_that_branches_make_is_reported(string source) =>
+        Assert.Equal("other-case", Assert.Single(Found(source)).Code);
+
+    [Fact]
+    public void A_union_of_types_that_may_fit_is_not_asked_about() =>
+        Assert.Empty(Found("(defn small [(x :type (or (List Int32) (Map Keyword Int32)))] :returns String \"\")\n"
+                           + "(defn f [(ready :type Boolean)] :returns String (small (if ready (list 1) {:a 1})))"));
 
     [Fact]
     public void A_predicate_that_calls_itself_is_read_once() =>

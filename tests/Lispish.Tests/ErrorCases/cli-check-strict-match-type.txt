@@ -1,0 +1,14 @@
+error: Match does not cover every case
+  ┌─ main.lsp:3:4
+  │
+3 │   (match n 1 "one"))
+  │    ^^^^^ nothing here fits Integer
+
+match: not exhaustive, missing Integer
+
+Add a clause for (Integer x), or :else with a result for the rest.
+
+    (defn word [(n :type Integer)] :returns String
+      (match n 1 "one" (Integer x) nil))
+Checked 1 file: 1 error.
+To turn strict mode off, write (language :types :loose) at the top of a file.

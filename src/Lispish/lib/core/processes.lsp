@@ -1,7 +1,7 @@
 (needs async match errors)
 
 ; The clauses of a receive as a match that says whether a message fits one: each result is true, and nothing else is false.
-(defn %receive-accepting [(parsed :type (or Seq nil))] :returns (or Seq nil)
+(defn %receive-accepting [(parsed :type (or (Seq (or Seq nil)) nil))] :returns (or Seq nil)
   (concat (expect (or Seq nil) (apply concat (map (fn [(clause :type (or Seq nil))]
                                                     (concat (list (first clause))
                                                             (let [guard (expect (or Seq nil) (nth 2 clause))]
@@ -52,7 +52,7 @@
     (when (any? (fn [(clause :type (or Seq nil))]
                   (let [guard (expect (or Seq nil) (nth 2 clause))]
                     (and (not (empty? guard)) (awaits? (first guard)))))
-                (expect (or Seq nil) (%match-clauses arms "receive")))
+                (%assume (Seq (or Seq nil)) (expect (or Seq nil) (%match-clauses arms "receive"))))
       (%union-fail "receive" "a guard cannot await, as it is run for each message that comes in"))
     (when (and timed? (< (count (expect (or Seq nil) final)) 2)) (raise-error "receive: after expects (after milliseconds body...)"
                                                                               :title "Missing timeout" :label "this after says nothing of how long to wait"

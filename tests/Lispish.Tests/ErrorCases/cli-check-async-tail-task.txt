@@ -1,0 +1,13 @@
+error: Wrong result
+  ┌─ cli-check-async-tail-task.lsp:4:5
+  │
+1 │ (defn-async count-down [(n :type Integer)] :returns Integer
+  │                                                     ------- the result is declared here
+  ⋮
+4 │     (count-down (- n 1))))
+  │     ^^^^^^^^^^^^^^^^^^^^ this call gives a task
+
+count-down is async, so calling it gives a task. count-down returns that task, not what the task gives.
+
+Use await, as (await (count-down (- n 1))).
+Checked 1 file: 1 error.

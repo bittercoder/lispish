@@ -18,27 +18,15 @@ internal sealed record Definition(string Name, string Form, int SymbolKind, int 
     public bool Broken { get; init; }
 
     /// <summary>
-    /// The form's first line, as the name's signature. For a defn whose parameters are below that line, its head, name and
-    /// parameters.
+    /// The name's signature: a defn without its doc or body, and for another form its first line.
     /// </summary>
     public string Signature(string text)
     {
         var form = text[Start..End];
+        if (Syntax.OfPiece(form).Top.FirstOrDefault() is { } node && TextDefinition.Header(form, node) is { } header)
+            return header;
         var newline = form.IndexOf('\n');
-        if (newline < 0) return form.TrimEnd();
-        return SplitDefn(form, newline) ?? form[..newline].TrimEnd();
-    }
-
-    // A docstring puts the parameters of a defn below its first line.
-    private static string? SplitDefn(string form, int newline)
-    {
-        if (Syntax.OfPiece(form).Top.FirstOrDefault() is not { } node
-            || TextDefinition.Of(form, node) is not { } found || found.Parameters.End <= newline)
-            return null;
-        var head = node.Children[0].TextIn(form);
-        return DefinitionHeads.IsDefn(Evaluator.Unprefixed(head))
-            ? $"({head} {found.Name.TextIn(form)} [{string.Join(' ', found.Parameters.Children.Select(p => p.TextIn(form)))}]"
-            : null;
+        return (newline < 0 ? form : form[..newline]).TrimEnd();
     }
 }
 

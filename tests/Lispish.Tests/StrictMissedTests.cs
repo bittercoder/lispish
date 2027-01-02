@@ -71,12 +71,12 @@ public sealed class StrictMissedTests
     [InlineData("(defn f [x] :returns Integer (let [y x] y))")]
     [InlineData("(defclass Box\n  (method size [this x] Integer x))")]
     [InlineData("(defn-async f [x] :returns Integer x)")]
+    [InlineData("(defn f [x] :returns Object x)")]
     public void A_result_of_unknown_type_is_reported(string source) =>
         Assert.Equal("strict", Assert.Single(Found(source)).Code);
 
     [Theory]
     [InlineData("(defn f [x] :returns Any x)")]
-    [InlineData("(defn f [x] :returns Object x)")]
     [InlineData("(defn f [x] :returns Integer (expect Integer x))")]
     [InlineData("(defn f [x] :returns Integer (expect Any x))")]
     [InlineData("(defn-async g [] :returns Integer 1)\n(defn-async f [] :returns Integer (await (g)))")]
