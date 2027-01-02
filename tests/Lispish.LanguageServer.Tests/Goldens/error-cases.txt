@@ -1892,7 +1892,7 @@ strict 2:7-2:12 error strict: what total returns is unknown | Write :returns and
 == tests/Lispish.Tests/ErrorCases/set-dotnet-dictionary-key.lsp
 both 2:19-2:23 error wrong-type: this is a Keyword | Pass a value of type String in its place.
 == tests/Lispish.Tests/ErrorCases/set-parameter-wrong-type.lsp
-strict 1:7-1:12 error strict: what clear returns is unknown | Write :returns and a type after its parameters.
+strict 1:7-1:12 hint strict: clear returns Integer, as worked out | Write it, so that it is checked and stays so.
 both 2:15-2:18 error wrong-type: this is nil | To let count be nil, declare it as (or Integer nil).
 == tests/Lispish.Tests/ErrorCases/set-undefined.lsp
 both 1:7-1:13 warning undefined-symbol: 'countr' is not defined | Did you mean count?
